@@ -86,10 +86,8 @@ public sealed class NotesView : UserControl
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(12, 8, 12, 8)
         };
-        var headerGrid = new Grid();
-        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // WrapPanel: v úzkém okně se tlačítka zalomí na další řádek, nepřetékají.
+        var headerGrid = new WrapPanel { Orientation = Orientation.Horizontal };
 
         var left = new StackPanel
         {
@@ -109,18 +107,14 @@ public sealed class NotesView : UserControl
         _notebookCombo.VerticalAlignment = VerticalAlignment.Center;
         _notebookCombo.SelectionChanged += OnNotebookSelectionChanged;
         left.Children.Add(_notebookCombo);
-        Grid.SetColumn(left, 0);
+        left.Margin = new Thickness(0, 4, 12, 4);
         headerGrid.Children.Add(left);
 
         _countLabel.FontSize = 13;
         _countLabel.Foreground = NoteUi.Text2;
         _countLabel.VerticalAlignment = VerticalAlignment.Center;
-        _countLabel.HorizontalAlignment = HorizontalAlignment.Center;
-        _countLabel.Margin = new Thickness(10, 0, 10, 0);
-        Grid.SetColumn(_countLabel, 1);
-        headerGrid.Children.Add(_countLabel);
 
-        var actions = new StackPanel
+        var actions = new WrapPanel
         {
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center
@@ -137,8 +131,11 @@ public sealed class NotesView : UserControl
         actions.Children.Add(newNote);
         actions.Children.Add(_renameNotebookButton);
         actions.Children.Add(_membersButton);
-        Grid.SetColumn(actions, 2);
+        foreach (UIElement child in actions.Children)
+            if (child is FrameworkElement fe) fe.Margin = new Thickness(0, 4, 6, 4);
         headerGrid.Children.Add(actions);
+        _countLabel.Margin = new Thickness(6, 4, 6, 4);
+        headerGrid.Children.Add(_countLabel);
         header.Child = headerGrid;
         Grid.SetRow(header, 0);
         _listRoot.Children.Add(header);

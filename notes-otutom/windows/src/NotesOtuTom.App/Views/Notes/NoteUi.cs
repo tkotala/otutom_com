@@ -41,38 +41,62 @@ internal static class NoteUi
         var b = new Button
         {
             Content = text,
-            FontSize = 14,
-            Padding = new Thickness(12, 6, 12, 6),
-            Margin = new Thickness(0, 0, 6, 0),
-            Cursor = Cursors.Hand,
-            Background = primary ? Green : Card,
-            Foreground = primary ? Brushes.White : foreground ?? Text,
-            BorderBrush = primary ? Green : Divider,
-            BorderThickness = new Thickness(1),
-            MinHeight = 32
+            Style = (Style)Application.Current.FindResource(primary ? "PrimaryButton" : "OutlineButton"),
+            Margin = new Thickness(0, 0, 6, 0)
         };
+        if (foreground != null)
+            b.Foreground = foreground;
         return b;
     }
 
     public static Button ToolButton(string text, string tooltip, Action action)
+        => ToolButton((object)text, tooltip, action);
+
+    public static Button ToolButton(object content, string tooltip, Action action)
     {
         var b = new Button
         {
-            Content = text,
+            Content = content,
             ToolTip = tooltip,
-            FontSize = 15,
-            MinWidth = 36,
-            Height = 34,
-            Padding = new Thickness(8, 2, 8, 2),
-            Margin = new Thickness(0, 0, 4, 0),
-            Cursor = Cursors.Hand,
-            Background = Brushes.Transparent,
-            Foreground = Text,
-            BorderThickness = new Thickness(0)
+            Style = (Style)Application.Current.FindResource("ToolbarButton"),
+            Margin = new Thickness(0, 0, 2, 0)
         };
         System.Windows.Automation.AutomationProperties.SetName(b, tooltip);
         b.Click += (_, _) => action();
         return b;
+    }
+
+    /// <summary>Písmeno jako ikona formátu (B tučně, I kurzívou, S přeškrtnuté…).</summary>
+    public static TextBlock Glyph(string text, FontWeight? weight = null, FontStyle? style = null,
+        bool strike = false, double size = 16)
+    {
+        var tb = new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            FontWeight = weight ?? FontWeights.Normal,
+            FontStyle = style ?? FontStyles.Normal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (strike) tb.TextDecorations = TextDecorations.Strikethrough;
+        return tb;
+    }
+
+    /// <summary>Systémová ikona Windows a volitelně popisek vedle ní.</summary>
+    public static FrameworkElement IconLabel(string glyph, string? label = null)
+    {
+        var icon = new TextBlock
+        {
+            Text = glyph,
+            FontFamily = UiHelpers.IconFont,
+            FontSize = 16,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (label == null) return icon;
+        var panel = new StackPanel { Orientation = Orientation.Horizontal };
+        panel.Children.Add(icon);
+        panel.Children.Add(new TextBlock { Text = label, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        return panel;
     }
 
     public static Border CardBorder(UIElement child)

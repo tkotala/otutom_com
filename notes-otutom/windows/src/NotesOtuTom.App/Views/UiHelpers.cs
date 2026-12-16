@@ -100,6 +100,44 @@ public static class UiHelpers
         System.Windows.Automation.AutomationProperties.SetName(button, name);
     }
 
+    /// <summary>Písmo systémových ikon: Windows 11 Segoe Fluent Icons, Windows 10 Segoe MDL2 Assets.</summary>
+    public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
+    /// <summary>Symboly a emoji použité jako ikony → kód ikony v IconFont (stejné v obou písmech).</summary>
+    private static readonly System.Collections.Generic.Dictionary<string, string> IconGlyphs = new()
+    {
+        ["←"] = "\uE72B", ["✕"] = "\uE711", ["⋯"] = "\uE712", ["📎"] = "\uE723",
+        ["⧉"] = "\uE8C8", ["⬇"] = "\uE896", ["📄"] = "\uE8A5", ["⚠"] = "\uE7BA",
+        ["−"] = "\uE738", ["🗑"] = "\uE74D", ["🏷"] = "\uE8EC", ["☐"] = "\uE739",
+        ["🖼"] = "\uEB9F", ["↻"] = "\uE72C", ["⇄"] = "\uE8AB", ["🔍"] = "\uE721",
+        ["▤"] = "\uE772", ["◉"] = "\uE716", ["✎"] = "\uE70F", ["⚙"] = "\uE713",
+        ["ⓘ"] = "\uE946",
+    };
+
+    /// <summary>
+    /// Tlačítka a texty, jejichž obsah je jen jeden symbol (📎, 🗑, 🏷…), vykreslí
+    /// systémovou ikonou Windows místo černobílého emoji. Volá se jednou při startu.
+    /// </summary>
+    public static void InstallSystemIcons()
+    {
+        EventManager.RegisterClassHandler(typeof(Button), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((s, _) =>
+            {
+                if (s is Button b && b.Content is string text && IconGlyphs.TryGetValue(text.Trim(), out string? glyph))
+                    b.Content = new TextBlock { Text = glyph, FontFamily = IconFont, VerticalAlignment = VerticalAlignment.Center };
+            }));
+        EventManager.RegisterClassHandler(typeof(TextBlock), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((s, _) =>
+            {
+                if (s is TextBlock tb && tb.Inlines.Count <= 1 && tb.Text is { Length: > 0 and <= 3 } text
+                    && IconGlyphs.TryGetValue(text.Trim(), out string? glyph))
+                {
+                    tb.FontFamily = IconFont;
+                    tb.Text = glyph;
+                }
+            }));
+    }
+
     public static Border Avatar(string? name, double size)
     {
         string text = Initial(name);

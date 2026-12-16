@@ -35,6 +35,16 @@ jobs:
           $verze = @($proj.Project.PropertyGroup.Version) | Where-Object { $_ } | Select-Object -First 1
           if ([string]::IsNullOrWhiteSpace($verze)) { throw "V NotesOtuTom.App.csproj chybí <Version>." }
           Add-Content -Path $env:GITHUB_OUTPUT -Value "verze=$($verze.Trim())" -Encoding utf8
+          # Verze v UI (AppInfo.VersionName) musí sedět s csproj – jinak menu ukazuje starou verzi.
+          $info = Get-Content -Raw -Encoding UTF8 windows/src/NotesOtuTom.Core/Engine/AppInfo.cs
+          if ($info -notmatch ('VersionName = "' + [regex]::Escape($verze.Trim()) + '-win"')) {
+            throw "AppInfo.VersionName neodpovídá verzi $($verze.Trim()) z csproj."
+          }
+          $apk = Get-Content -Raw -Encoding UTF8 build.sh
+          if ($apk -notmatch ('VERSION_NAME:-' + [regex]::Escape($verze.Trim()) + '\}')) {
+            throw "Verze Androidu v build.sh neodpovídá verzi $($verze.Trim())."
+          }
+
 
       - name: Publikace aplikace
         if: hashFiles('notes-otutom/windows/src/NotesOtuTom.App/App.xaml') != ''

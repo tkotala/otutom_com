@@ -103,7 +103,8 @@ public sealed class NoteEditor : UserControl
             Padding = new Thickness(10, 7, 10, 7)
         };
         var headerRow = new DockPanel { LastChildFill = true };
-        var back = NoteUi.Button("← Zpět");
+        var back = NoteUi.Button("Zpět");
+        back.Content = NoteUi.IconLabel("\uE72B", "Zpět");
         back.Click += (_, _) => RequestClose();
         DockPanel.SetDock(back, Dock.Left);
         headerRow.Children.Add(back);
@@ -118,9 +119,11 @@ public sealed class NoteEditor : UserControl
         tags.Click += (_, _) => EditTags();
         headerActions.Children.Add(tags);
         var allAttachments = NoteUi.Button("Přílohy");
+        allAttachments.Content = NoteUi.IconLabel("\uE723", "Přílohy");
         allAttachments.ToolTip = "Všechny přílohy";
         allAttachments.Click += (_, _) => ShowObjects(false);
         var allImages = NoteUi.Button("Obrázky");
+        allImages.Content = NoteUi.IconLabel("\uEB9F", "Obrázky");
         allImages.ToolTip = "Všechny obrázky";
         allImages.Click += (_, _) => ShowObjects(true);
         var save = NoteUi.Button("Uložit", true);
@@ -214,17 +217,19 @@ public sealed class NoteEditor : UserControl
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Button headingButton = NoteUi.ToolButton("H", "Nadpis", () => { });
+        Button headingButton = NoteUi.ToolButton(NoteUi.Glyph("H", FontWeights.Bold, size: 17), "Nadpis", () => { });
         headingButton.Click += (_, _) => ShowHeadingMenu(headingButton);
         toolbar.Children.Add(headingButton);
-        toolbar.Children.Add(NoteUi.ToolButton("B", "Tučné", ToggleBold));
-        toolbar.Children.Add(NoteUi.ToolButton("I", "Kurzíva", ToggleItalic));
-        toolbar.Children.Add(NoteUi.ToolButton("S", "Přeškrtnuté", ToggleStrike));
-        toolbar.Children.Add(NoteUi.ToolButton("•", "Odrážkový seznam", () => ApplyList(1)));
-        toolbar.Children.Add(NoteUi.ToolButton("1.", "Číslovaný seznam", () => ApplyList(2)));
-        toolbar.Children.Add(NoteUi.ToolButton("☐", "Úkoly (zaškrtávací seznam)", () => ApplyList(3)));
-        toolbar.Children.Add(NoteUi.ToolButton("Obrázek", "Vložit obrázek", () => PickFile(true)));
-        toolbar.Children.Add(NoteUi.ToolButton("Příloha", "Vložit přílohu", () => PickFile(false)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("B", FontWeights.Bold), "Tučné", ToggleBold));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("I", style: FontStyles.Italic), "Kurzíva", ToggleItalic));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("S", strike: true), "Přeškrtnuté", ToggleStrike));
+        toolbar.Children.Add(new Border { Margin = new Thickness(6, 8, 6, 8), Width = 1, Background = NoteUi.Divider });
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE8FD"), "Odrážkový seznam", () => ApplyList(1)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("1.", FontWeights.SemiBold), "Číslovaný seznam", () => ApplyList(2)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE73A"), "Úkoly (zaškrtávací seznam)", () => ApplyList(3)));
+        toolbar.Children.Add(new Border { Margin = new Thickness(6, 8, 6, 8), Width = 1, Background = NoteUi.Divider });
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uEB9F", "Obrázek"), "Vložit obrázek", () => PickFile(true)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE723", "Příloha"), "Vložit přílohu", () => PickFile(false)));
         toolbarScroll.Content = toolbar;
         toolbarBorder.Child = toolbarScroll;
         Grid.SetRow(toolbarBorder, 2);

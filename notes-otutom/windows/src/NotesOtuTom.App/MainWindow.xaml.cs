@@ -96,10 +96,15 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ navigace
 
+    private static readonly System.Windows.Media.FontFamily IconFont =
+        new("Segoe Fluent Icons, Segoe MDL2 Assets");
+
     private void BuildNav()
     {
         string[] labels = { "Zařízení", "Skupiny", "Poznámky", "Fronta", "Nastavení" };
-        string[] icons = { "▤", "◉", "✎", "⇄", "⚙" };
+        // Systémové ikony Windows 11 (Segoe Fluent Icons), na Windows 10 Segoe MDL2 Assets –
+        // stejné kódy: Devices, People, QuickNote, Switch, Setting.
+        string[] icons = { "\uE772", "\uE716", "\uE70B", "\uE8AB", "\uE713" };
         NavPanel.Children.Clear();
         for (int i = 0; i < labels.Length; i++)
         {
@@ -108,8 +113,9 @@ public partial class MainWindow : Window
             content.Children.Add(new TextBlock
             {
                 Text = icons[i],
+                FontFamily = IconFont,
                 FontSize = 18,
-                Width = 26,
+                Width = 30,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap
             });
@@ -125,6 +131,7 @@ public partial class MainWindow : Window
             {
                 Content = content,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
+                FocusVisualStyle = null,
                 Style = (Style)FindResource("BaseButton"),
                 Background = Brushes.Transparent,
                 Foreground = UiHelpers.Brush("TextBrush"),
