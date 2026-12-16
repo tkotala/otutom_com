@@ -12,9 +12,9 @@ public static class UiHelpers
 {
     private static readonly string[] AvatarColors =
     {
-        "#607D8B", "#795548", "#9C27B0", "#3F51B5", "#009688",
-        "#F4511E", "#546E7A", "#8E24AA", "#3949AB", "#00897B",
-        "#D81B60", "#6D4C41", "#5E35B1", "#43A047", "#1E88E5"
+        "#455A64", "#795548", "#9C27B0", "#3F51B5", "#00796B",
+        "#BF360C", "#546E7A", "#8E24AA", "#3949AB", "#00695C",
+        "#D81B60", "#6D4C41", "#5E35B1", "#2E7D32", "#1565C0"
     };
 
     public static Brush Brush(string key) =>
@@ -174,7 +174,7 @@ public static class UiHelpers
     {
         return new Border
         {
-            Background = on ? Brush("OnlineBrush") : Brush("PillOffBrush"),
+            Background = on ? Brush("AccentBrush") : Brush("PillOffBrush"),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 3, 8, 3),
             Margin = new Thickness(0, 0, 6, 0),

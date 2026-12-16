@@ -26,29 +26,17 @@ public partial class App : Application
     public MainWindow? MainWin { get; private set; }
     public bool IsExiting { get; private set; }
 
-    private static readonly Style ButtonTextStyle = CreateButtonTextStyle();
-
-    private static Style CreateButtonTextStyle()
-    {
-        var s = new Style(typeof(System.Windows.Controls.TextBlock));
-        s.Setters.Add(new Setter(System.Windows.Controls.TextBlock.TextWrappingProperty, TextWrapping.NoWrap));
-        s.Seal();
-        return s;
-    }
-
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        // Globální styl TextBlock (barva TextBrush) by jinak přebil barvu písma
-        // tlačítek – bílý text na zelené byl tmavý. Uvnitř tlačítek proto platí
-        // prázdný styl a TextBlock dědí Foreground a velikost písma z tlačítka.
-        UiHelpers.InstallSystemIcons();
-        EventManager.RegisterClassHandler(typeof(System.Windows.Controls.Button), FrameworkElement.LoadedEvent,
+        // Barva textu se dědí z okna: každé okno dostane Foreground = TextBrush (dynamicky,
+        // takže přepnutí světlý/tmavý vzhled se projeví hned). Tlačítka mají vlastní Foreground.
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
             new RoutedEventHandler((s, _) =>
             {
-                if (s is System.Windows.Controls.Button b && !b.Resources.Contains(typeof(System.Windows.Controls.TextBlock)))
-                    b.Resources[typeof(System.Windows.Controls.TextBlock)] = ButtonTextStyle;
+                if (s is Window w && w.ReadLocalValue(Window.ForegroundProperty) == DependencyProperty.UnsetValue)
+                    w.SetResourceReference(Window.ForegroundProperty, "TextBrush");
             }));
 
         _instanceMutex = new Mutex(true, MutexName, out bool createdNew);

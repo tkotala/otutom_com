@@ -39,6 +39,7 @@ public static class Theme
             Set("GreenDarkBrush", "#9CCC65");
             Set("GreenLightBrush", "#25351C");
             Set("DangerBrush", "#EF6B6B");
+            Set("DangerFillBrush", "#C62828");
             Set("DangerLightBrush", "#3A2225");
             Set("WarnBrush", "#E0A64B");
             Set("InputBgBrush", "#25313B");
@@ -64,6 +65,7 @@ public static class Theme
             Set("GreenDarkBrush", "#467021");
             Set("GreenLightBrush", "#EDF6E3");
             Set("DangerBrush", "#C62828");
+            Set("DangerFillBrush", "#C62828");
             Set("DangerLightBrush", "#FDECEC");
             Set("WarnBrush", "#9A5B00");
             Set("InputBgBrush", "#F1F4F6");

@@ -417,7 +417,7 @@ public partial class MainWindow : Window
         var pills = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
         if (c.Removed())
         {
-            pills.Children.Add(UiHelpers.PillCustom("Odebráno", UiHelpers.Brush("DangerBrush"), Brushes.White));
+            pills.Children.Add(UiHelpers.PillCustom("Odebráno", UiHelpers.Brush("DangerFillBrush"), Brushes.White));
         }
         else
         {

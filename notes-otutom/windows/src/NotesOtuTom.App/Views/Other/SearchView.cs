@@ -342,7 +342,7 @@ public sealed class SearchView : UserControl
     {
         var chip = new Border
         {
-            Background = selected ? UiHelpers.Brush("OnlineBrush") : UiHelpers.Brush("GreenLightBrush"),
+            Background = selected ? UiHelpers.Brush("AccentBrush") : UiHelpers.Brush("GreenLightBrush"),
             CornerRadius = new CornerRadius(14),
             Padding = new Thickness(12, 6, 12, 6),
             Margin = new Thickness(0, 0, 6, 0),

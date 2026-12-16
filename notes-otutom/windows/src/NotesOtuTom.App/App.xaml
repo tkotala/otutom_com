@@ -20,6 +20,7 @@
         <SolidColorBrush x:Key="GreenDarkBrush" Color="#467021" />
         <SolidColorBrush x:Key="GreenLightBrush" Color="#EDF6E3" />
         <SolidColorBrush x:Key="DangerBrush" Color="#C62828" />
+        <SolidColorBrush x:Key="DangerFillBrush" Color="#C62828" />
         <SolidColorBrush x:Key="DangerLightBrush" Color="#FDECEC" />
         <SolidColorBrush x:Key="WarnBrush" Color="#9A5B00" />
         <SolidColorBrush x:Key="InputBgBrush" Color="#F1F4F6" />
@@ -36,9 +37,10 @@
             <Setter Property="Background" Value="{DynamicResource BgBrush}" />
         </Style>
 
+        <!-- Bez Foreground: barvu text dědí z okna (TextBrush) nebo z tlačítka (bílá na zelené/červené).
+             Implicitní styl s Foreground by přebil barvu písma uvnitř šablon tlačítek. -->
         <Style TargetType="TextBlock">
             <Setter Property="FontSize" Value="{StaticResource NormalFontSize}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
@@ -284,7 +286,8 @@
         <Style x:Key="SecondaryButton" TargetType="Button" BasedOn="{StaticResource TextButton}" />
 
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-            <Setter Property="Background" Value="{DynamicResource DangerBrush}" />
+            <!-- Výplň vždy tmavě červená: bílé písmo 5,6 : 1 i v tmavém vzhledu. -->
+            <Setter Property="Background" Value="{DynamicResource DangerFillBrush}" />
             <Setter Property="Foreground" Value="White" />
         </Style>
 
