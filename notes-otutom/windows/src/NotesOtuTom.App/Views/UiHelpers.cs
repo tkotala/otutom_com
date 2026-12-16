@@ -147,7 +147,8 @@ public static class UiHelpers
             Height = size,
             CornerRadius = new CornerRadius(size / 2),
             Background = new SolidColorBrush(AvatarColor(name)),
-            Child = new TextBlock
+            // Emoji.Wpf: barevné emoji (např. 🛠️ jako první znak názvu skupiny).
+            Child = new Emoji.Wpf.TextBlock
             {
                 Text = text,
                 Foreground = Brushes.White,

@@ -120,7 +120,7 @@ internal sealed class AccessDialogWindow : Window
             foreach (var (g, m, member) in rows)
             {
                 var col = new StackPanel();
-                col.Children.Add(new TextBlock
+                col.Children.Add(new Emoji.Wpf.TextBlock
                 {
                     Text = g.Name,
                     FontSize = 16,

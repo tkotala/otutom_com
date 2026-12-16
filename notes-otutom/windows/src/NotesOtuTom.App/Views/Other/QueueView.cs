@@ -378,7 +378,7 @@ public sealed class QueueView : UserControl
     {
         var avatar = UiHelpers.Avatar(c.Name, 40);
         var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        col.Children.Add(new TextBlock
+        col.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = c.Name,
             FontSize = 15,

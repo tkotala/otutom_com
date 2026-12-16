@@ -10,7 +10,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>NotesOtuTom</AssemblyName>
     <RootNamespace>NotesOtuTom.App</RootNamespace>
-    <Version>0.9.4</Version>
+    <Version>0.9.5</Version>
     <ApplicationIcon>Assets\notesotutom.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -21,6 +21,7 @@
     <Resource Include="Assets\notesotutom.ico" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Emoji.Wpf" Version="0.3.4" />
     <ProjectReference Include="..\NotesOtuTom.Core\NotesOtuTom.Core.csproj" />
     <ProjectReference Include="..\NotesOtuTom.Ble\NotesOtuTom.Ble.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />

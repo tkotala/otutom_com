@@ -32,7 +32,7 @@ public sealed class ChatView : UserControl
     private DataGroup? _groupObj;
     private string _selfId = "";
 
-    private readonly TextBlock _titleText = new() { FontSize = 19, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _titleText = new Emoji.Wpf.TextBlock { FontSize = 19, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
     private readonly TextBlock _subtitleText = new() { FontSize = 13, Foreground = UiHelpers.Brush("Text2Brush"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
     private readonly Border _avatarHost = new() { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 10, 0) };
     private readonly Border _replyBar;

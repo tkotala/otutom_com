@@ -300,7 +300,7 @@ public partial class MainWindow : Window
             row.Children.Add(av);
             var col = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             string? check = Engine.QrCheckCode(IdentityStore.Get(_prefs).Pub, r.Pub);
-            col.Children.Add(new TextBlock { Text = name, FontWeight = FontWeights.SemiBold });
+            col.Children.Add(new Emoji.Wpf.TextBlock { Text = name, FontWeight = FontWeights.SemiBold });
             col.Children.Add(new TextBlock
             {
                 Text = check == null
@@ -362,7 +362,7 @@ public partial class MainWindow : Window
             Grid.SetColumn(av, 0);
             row.Children.Add(av);
             var col = new StackPanel { Margin = new Thickness(10, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            col.Children.Add(new TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold });
+            col.Children.Add(new Emoji.Wpf.TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold });
             col.Children.Add(new TextBlock
             {
                 Text = "Čeká se na potvrzení protějškem.",
@@ -407,7 +407,7 @@ public partial class MainWindow : Window
         grid.Children.Add(av);
 
         var col = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        col.Children.Add(new TextBlock
+        col.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = c.Name,
             FontWeight = FontWeights.SemiBold,
@@ -624,7 +624,7 @@ public partial class MainWindow : Window
         grid.Children.Add(av);
 
         var col = new StackPanel { Margin = new Thickness(12, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        col.Children.Add(new TextBlock
+        col.Children.Add(new Emoji.Wpf.TextBlock
         {
             Text = g.Name,
             FontWeight = FontWeights.SemiBold,

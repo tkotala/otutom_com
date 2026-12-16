@@ -135,7 +135,7 @@ public sealed class NoteEditor : UserControl
         DockPanel.SetDock(headerActions, Dock.Right);
         headerRow.Children.Add(headerActions);
 
-        _headerSubtitle = new TextBlock
+        _headerSubtitle = new Emoji.Wpf.TextBlock
         {
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
