@@ -1,0 +1,2661 @@
+using System.Globalization;
+using System.Text;
+using Microsoft.Data.Sqlite;
+
+namespace NotesOtuTom.Core.Data;
+
+/// <summary>
+/// SQLite databáze (přepis data/Db.java, schéma verze 8).
+/// Cesta k souboru se předává konstruktoru; všechny operace jsou serializované
+/// zámkem nad jedním spojením, takže je Db vláknově bezpečná.
+/// </summary>
+public sealed class Db : IDisposable
+{
+    private const int VERSION = 8;
+    private const long INVITE_TTL_MS = 7L * 24 * 3600 * 1000;
+    private const long UNCONFIRMED_TTL_MS = 7L * 24 * 60 * 60 * 1000;
+    private const long DELETED_TTL_MS = 30L * 24 * 60 * 60 * 1000;
+
+    private const string INVITE_COLS =
+        "group_id,peer_id,msg_id,name,kind,payload,updated,state";
+
+    private static readonly string[] SchemaStatements =
+    {
+        "CREATE TABLE IF NOT EXISTS contacts(" +
+            "peer_id TEXT PRIMARY KEY," +
+            "name TEXT NOT NULL," +
+            "pub BLOB NOT NULL," +
+            "status INTEGER NOT NULL," +
+            "addresses TEXT," +
+            "bt_addr TEXT," +
+            "token BLOB," +
+            "custom_name INTEGER NOT NULL DEFAULT 0," +
+            "added INTEGER NOT NULL," +
+            "last_seen INTEGER NOT NULL DEFAULT 0," +
+            "last_msg TEXT," +
+            "last_msg_time INTEGER NOT NULL DEFAULT 0," +
+            "unread INTEGER NOT NULL DEFAULT 0," +
+            "saved_addresses TEXT)",
+        "CREATE TABLE IF NOT EXISTS pending_requests(" +
+            "peer_id TEXT PRIMARY KEY," +
+            "name TEXT," +
+            "pub BLOB," +
+            "addresses TEXT," +
+            "created INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS pending_invites(" +
+            "token TEXT PRIMARY KEY," +
+            "name TEXT," +
+            "created INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS groups(" +
+            "id TEXT PRIMARY KEY," +
+            "name TEXT NOT NULL," +
+            "key BLOB NOT NULL," +
+            "creator_id TEXT NOT NULL," +
+            "creator_name TEXT," +
+            "created INTEGER NOT NULL," +
+            "last_msg TEXT," +
+            "last_msg_time INTEGER NOT NULL DEFAULT 0," +
+            "unread INTEGER NOT NULL DEFAULT 0," +
+            "members_updated INTEGER NOT NULL DEFAULT 0," +
+            "kind INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE IF NOT EXISTS members(" +
+            "group_id TEXT NOT NULL," +
+            "peer_id TEXT NOT NULL," +
+            "name TEXT," +
+            "pub BLOB," +
+            "status INTEGER NOT NULL," +
+            "joined INTEGER NOT NULL," +
+            "PRIMARY KEY(group_id, peer_id))",
+        "CREATE TABLE IF NOT EXISTS messages(" +
+            "id TEXT PRIMARY KEY," +
+            "is_group INTEGER NOT NULL," +
+            "peer_id TEXT," +
+            "group_id TEXT," +
+            "author_id TEXT NOT NULL," +
+            "author_name TEXT," +
+            "text TEXT," +
+            "attachment_id TEXT," +
+            "attachment_name TEXT," +
+            "attachment_size INTEGER NOT NULL DEFAULT 0," +
+            "attachment_mime TEXT," +
+            "attachment_path TEXT," +
+            "timestamp INTEGER NOT NULL," +
+            "reply_to TEXT," +
+            "sig BLOB," +
+            "state INTEGER NOT NULL," +
+            "incoming INTEGER NOT NULL," +
+            "unread INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE IF NOT EXISTS tags(" +
+            "message_id TEXT NOT NULL," +
+            "tag TEXT NOT NULL," +
+            "PRIMARY KEY(message_id, tag))",
+        "CREATE TABLE IF NOT EXISTS post_receipts(" +
+            "message_id TEXT NOT NULL," +
+            "peer_id TEXT NOT NULL," +
+            "at INTEGER NOT NULL," +
+            "PRIMARY KEY(message_id, peer_id))",
+        "CREATE TABLE IF NOT EXISTS deleted_messages(" +
+            "id TEXT PRIMARY KEY," +
+            "is_group INTEGER NOT NULL," +
+            "conv_id TEXT," +
+            "at INTEGER NOT NULL," +
+            "ts INTEGER," +
+            "local INTEGER NOT NULL DEFAULT 0)",
+        "CREATE INDEX IF NOT EXISTS idx_deleted_conv ON deleted_messages(conv_id, ts)",
+        "CREATE INDEX IF NOT EXISTS idx_messages_peer ON messages(peer_id, timestamp)",
+        "CREATE INDEX IF NOT EXISTS idx_messages_group ON messages(group_id, timestamp)",
+        "CREATE INDEX IF NOT EXISTS idx_messages_out ON messages(incoming, state)",
+        "CREATE INDEX IF NOT EXISTS idx_members_group ON members(group_id)",
+        "CREATE INDEX IF NOT EXISTS idx_tags_tag ON tags(tag)",
+        "CREATE TABLE IF NOT EXISTS notes(" +
+            "id TEXT PRIMARY KEY," +
+            "notebook_id TEXT NOT NULL," +
+            "title TEXT NOT NULL," +
+            "content TEXT NOT NULL," +
+            "author_id TEXT NOT NULL," +
+            "author_name TEXT," +
+            "created INTEGER NOT NULL," +
+            "updated INTEGER NOT NULL," +
+            "deleted INTEGER NOT NULL DEFAULT 0," +
+            "base_updated INTEGER NOT NULL DEFAULT 0)",
+        "CREATE TABLE IF NOT EXISTS group_invites(" +
+            "group_id TEXT PRIMARY KEY," +
+            "peer_id TEXT NOT NULL," +
+            "msg_id TEXT NOT NULL," +
+            "name TEXT," +
+            "kind INTEGER NOT NULL DEFAULT 0," +
+            "payload BLOB NOT NULL," +
+            "updated INTEGER NOT NULL," +
+            "state INTEGER NOT NULL DEFAULT 0)",
+        "CREATE INDEX IF NOT EXISTS idx_notes_notebook ON notes(notebook_id, updated)",
+        "CREATE TABLE IF NOT EXISTS note_tags(" +
+            "note_id TEXT NOT NULL," +
+            "tag TEXT NOT NULL," +
+            "PRIMARY KEY(note_id, tag))",
+        "CREATE INDEX IF NOT EXISTS idx_note_tags_tag ON note_tags(tag)",
+        "CREATE TABLE IF NOT EXISTS contact_meta(" +
+            "peer_id TEXT PRIMARY KEY," +
+            "app_version TEXT," +
+            "updated INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS note_payloads(" +
+            "note_id TEXT PRIMARY KEY," +
+            "payload BLOB NOT NULL)"
+    };
+
+    private readonly SqliteConnection _conn;
+    private readonly object _sync = new();
+    private bool _disposed;
+
+    // Počítadlo zápisů pro levné revize (stejné jako v Java Db).
+    private long _writeCount;
+    private readonly Dictionary<string, (long WriteCount, string Revision)> _revisionCache = new();
+
+    public Db(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        _conn = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = path,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Pooling = false
+        }.ToString());
+        _conn.Open();
+        try
+        {
+            using (SqliteCommand pragma = _conn.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA journal_mode=WAL";
+                pragma.ExecuteScalar();
+            }
+            ExecNonQuery("PRAGMA foreign_keys=OFF", null);
+            ExecNonQuery("PRAGMA busy_timeout=5000", null);
+            EnsureSchema();
+        }
+        catch
+        {
+            _conn.Dispose();
+            throw;
+        }
+    }
+
+    private void EnsureSchema()
+    {
+        long version = AsLong(Scalar("PRAGMA user_version", null));
+        if (version < VERSION)
+        {
+            foreach (string sql in SchemaStatements)
+                ExecNonQuery(sql, null);
+            ExecNonQuery("PRAGMA user_version=" + VERSION.ToString(CultureInfo.InvariantCulture), null);
+        }
+    }
+
+    /// <summary>Uzavře spojení (SQLiteOpenHelper.close()).</summary>
+    public void Close()
+    {
+        Dispose();
+    }
+
+    public void Dispose()
+    {
+        lock (_sync)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            _conn.Dispose();
+        }
+        GC.SuppressFinalize(this);
+    }
+
+    // ---------------- kontakty ----------------
+
+    public void AddContact(string id, string name, byte[]? pub, int status,
+        List<string>? addresses, string? btAddress, byte[]? token)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            string joined = Join(addresses);
+            ExecNonQuery(
+                "INSERT OR IGNORE INTO contacts(peer_id,name,pub,status,addresses,bt_addr,token,added) " +
+                "VALUES($id,$name,$pub,$status,$addr,$bt,$token,$added)",
+                null,
+                ("$id", id), ("$name", Safe(name)), ("$pub", pub), ("$status", status),
+                ("$addr", joined), ("$bt", btAddress), ("$token", token), ("$added", NowMillis()));
+
+            var sets = new List<string> { "name=$name", "pub=$pub", "status=$status" };
+            var ps = new List<(string Name, object? Value)>
+            {
+                ("$name", Safe(name)), ("$pub", pub), ("$status", status)
+            };
+            if (addresses != null)
+            {
+                sets.Add("addresses=$addr");
+                ps.Add(("$addr", joined));
+            }
+            if (btAddress != null)
+            {
+                sets.Add("bt_addr=$bt");
+                ps.Add(("$bt", btAddress));
+            }
+            if (token != null)
+            {
+                sets.Add("token=$token");
+                ps.Add(("$token", token));
+            }
+            ps.Add(("$id", id));
+            ExecNonQuery("UPDATE contacts SET " + string.Join(", ", sets) + " WHERE peer_id=$id",
+                null, ps.ToArray());
+        }
+    }
+
+    public void AddContact(string id, string name, byte[]? pub, int status,
+        List<string>? addresses, string? btAddress)
+    {
+        AddContact(id, name, pub, status, addresses, btAddress, null);
+    }
+
+    public Contact? GetContact(string id)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM contacts WHERE peer_id=$id", ReadContact, ("$id", id));
+        }
+    }
+
+    public List<Contact> GetContacts()
+    {
+        lock (_sync)
+        {
+            return GetContactsByStatus(Protocol.ContactAccepted);
+        }
+    }
+
+    /// <summary>Seznam v sekci Zařízení: přidaná i ta, která mě odebrala (kvůli historii).</summary>
+    public List<Contact> GetDeviceList()
+    {
+        lock (_sync)
+        {
+            using SqliteCommand cmd = NewCommand(
+                "SELECT * FROM contacts WHERE status IN (1,2) " +
+                "ORDER BY status ASC, last_msg_time DESC, name COLLATE NOCASE ASC", null);
+            return ReadList(cmd, ReadContact);
+        }
+    }
+
+    public List<Contact> GetPendingContacts()
+    {
+        lock (_sync)
+        {
+            return GetContactsByStatus(Protocol.ContactPending);
+        }
+    }
+
+    private List<Contact> GetContactsByStatus(int status)
+    {
+        // Řazení řeší SQL (COLLATE NOCASE), proto používám přímo dotaz.
+        using SqliteCommand cmd = NewCommand(
+            "SELECT * FROM contacts WHERE status=$status " +
+            "ORDER BY last_msg_time DESC, name COLLATE NOCASE ASC",
+            null, ("$status", status));
+        return ReadList(cmd, ReadContact);
+    }
+
+    public void SetContactStatus(string id, int status)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE contacts SET status=$status WHERE peer_id=$id", null,
+                ("$status", status), ("$id", id));
+        }
+    }
+
+    public void UpdateContactName(string id, string? name)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE contacts SET name=$name, custom_name=1 WHERE peer_id=$id", null,
+                ("$name", Safe(name)), ("$id", id));
+        }
+    }
+
+    public void UpdateContactToken(string id, byte[]? token)
+    {
+        lock (_sync)
+        {
+            if (token == null || token.Length != 16) return;
+            MarkWrite();
+            ExecNonQuery("UPDATE contacts SET token=$token WHERE peer_id=$id", null,
+                ("$token", token), ("$id", id));
+        }
+    }
+
+    public void UpdateContactEndpoints(string id, List<string>? addresses, string? btAddress)
+    {
+        lock (_sync)
+        {
+            var sets = new List<string>();
+            var ps = new List<(string Name, object? Value)>();
+            if (addresses != null && addresses.Count > 0)
+            {
+                sets.Add("addresses=$addr");
+                ps.Add(("$addr", Join(addresses)));
+            }
+            if (btAddress != null && btAddress.Length > 0)
+            {
+                sets.Add("bt_addr=$bt");
+                ps.Add(("$bt", btAddress));
+            }
+            if (sets.Count == 0) return;
+            MarkWrite();
+            ps.Add(("$id", id));
+            ExecNonQuery("UPDATE contacts SET " + string.Join(", ", sets) + " WHERE peer_id=$id",
+                null, ps.ToArray());
+        }
+    }
+
+    /// <summary>Sloučí nové adresy s uloženými (kontakt může být dostupný z více sítí).</summary>
+    public void MergeContactEndpoints(string id, List<string>? addresses, string? btAddress)
+    {
+        lock (_sync)
+        {
+            Contact? c = GetContact(id);
+            if (c == null) return;
+            var merged = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            if (c.Addresses != null)
+            {
+                foreach (string a in c.Addresses)
+                    if (seen.Add(a)) merged.Add(a);
+            }
+            if (addresses != null)
+            {
+                foreach (string a in addresses)
+                {
+                    if (a is null) continue;
+                    string t = JavaTrim(a);
+                    if (t.Length > 0 && seen.Add(t)) merged.Add(t);
+                }
+            }
+            // Držet jen posledních 20 adres, ať kontaktní řádek neroste.
+            while (merged.Count > 20) merged.RemoveAt(0);
+
+            var sets = new List<string>();
+            var ps = new List<(string Name, object? Value)>();
+            if (merged.Count > 0)
+            {
+                sets.Add("addresses=$addr");
+                ps.Add(("$addr", Join(merged)));
+            }
+            if (btAddress != null)
+            {
+                string bt = JavaTrim(btAddress);
+                if (bt.Length > 0)
+                {
+                    sets.Add("bt_addr=$bt");
+                    ps.Add(("$bt", bt));
+                }
+            }
+            if (sets.Count == 0) return;
+            MarkWrite();
+            ps.Add(("$id", id));
+            ExecNonQuery("UPDATE contacts SET " + string.Join(", ", sets) + " WHERE peer_id=$id",
+                null, ps.ToArray());
+        }
+    }
+
+    /// <summary>Uložené adresy zařízení (pořadí = priorita).</summary>
+    public void SetSavedAddresses(string id, List<string>? addresses)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            object? saved = addresses == null || addresses.Count == 0 ? null : Join(addresses);
+            ExecNonQuery("UPDATE contacts SET saved_addresses=$saved WHERE peer_id=$id", null,
+                ("$saved", saved), ("$id", id));
+        }
+    }
+
+    /// <summary>Přijetí kontaktu: status, adresy a jméno jen pokud nebylo ručně změněné.</summary>
+    public void AcceptContact(string id, string? name, List<string>? addresses, string? btAddress)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            string joined = Join(addresses);
+            string bt = btAddress ?? "";
+            ExecNonQuery(
+                "UPDATE contacts SET status=$status, " +
+                "addresses=CASE WHEN $addr1='' THEN addresses ELSE $addr2 END, " +
+                "bt_addr=CASE WHEN $bt1='' THEN bt_addr ELSE $bt2 END, " +
+                "name=CASE WHEN custom_name=0 THEN $name ELSE name END WHERE peer_id=$id",
+                null,
+                ("$status", Protocol.ContactAccepted),
+                ("$addr1", joined), ("$addr2", joined),
+                ("$bt1", bt), ("$bt2", bt),
+                ("$name", Safe(name)), ("$id", id));
+            RemovePendingRequest(id);
+        }
+    }
+
+    public void TouchContact(string id, string? currentName)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            long now = NowMillis();
+            if (currentName != null && JavaTrim(currentName).Length > 0)
+            {
+                ExecNonQuery(
+                    "UPDATE contacts SET last_seen=$now, " +
+                    "name=CASE WHEN custom_name=0 THEN $name ELSE name END WHERE peer_id=$id",
+                    null, ("$now", now), ("$name", Safe(currentName)), ("$id", id));
+            }
+            else
+            {
+                ExecNonQuery("UPDATE contacts SET last_seen=$now WHERE peer_id=$id", null,
+                    ("$now", now), ("$id", id));
+            }
+        }
+    }
+
+    public void DeleteContact(string id)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("DELETE FROM tags WHERE message_id IN " +
+                "(SELECT id FROM messages WHERE is_group=0 AND peer_id=$id)", null, ("$id", id));
+            ExecNonQuery("DELETE FROM contacts WHERE peer_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM pending_requests WHERE peer_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM messages WHERE is_group=0 AND peer_id=$id", null, ("$id", id));
+        }
+    }
+
+    // ---------------- žádosti o kontakt ----------------
+
+    public void AddPendingRequest(string peerId, string? name, byte[]? pub, string? addresses)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO pending_requests(peer_id,name,pub,addresses,created) " +
+                "VALUES($id,$name,$pub,$addr,$created)",
+                null,
+                ("$id", peerId), ("$name", Safe(name)), ("$pub", pub),
+                ("$addr", addresses), ("$created", NowMillis()));
+        }
+    }
+
+    public List<PendingRequest> GetPendingRequests()
+    {
+        lock (_sync)
+        {
+            return QueryList("SELECT * FROM pending_requests ORDER BY created ASC",
+                r => new PendingRequest(
+                    GetStr(r, "peer_id"),
+                    GetStrOrNull(r, "name"),
+                    GetBlobOrNull(r, "pub"),
+                    GetLong(r, "created"),
+                    GetStrOrNull(r, "addresses")));
+        }
+    }
+
+    public PendingRequest? GetPendingRequest(string peerId)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM pending_requests WHERE peer_id=$id",
+                r => new PendingRequest(
+                    GetStr(r, "peer_id"),
+                    GetStrOrNull(r, "name"),
+                    GetBlobOrNull(r, "pub"),
+                    GetLong(r, "created"),
+                    GetStrOrNull(r, "addresses")),
+                ("$id", peerId));
+        }
+    }
+
+    public void RemovePendingRequest(string peerId)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("DELETE FROM pending_requests WHERE peer_id=$id", null, ("$id", peerId));
+        }
+    }
+
+    // ---------------- pozvánky ----------------
+
+    public void AddInvite(byte[] token, string? name)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO pending_invites(token,name,created) VALUES($token,$name,$created)",
+                null, ("$token", Hex(token)), ("$name", Safe(name)), ("$created", NowMillis()));
+        }
+    }
+
+    /// <summary>Vrací true, pokud token existuje a není starší než 7 dní. Token se nemaže.</summary>
+    public bool HasInvite(byte[] token)
+    {
+        lock (_sync)
+        {
+            using SqliteCommand cmd = NewCommand(
+                "SELECT created FROM pending_invites WHERE token=$token", null,
+                ("$token", Hex(token)));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            if (!r.Read()) return false;
+            long created = r.GetInt64(0);
+            return NowMillis() - created < INVITE_TTL_MS;
+        }
+    }
+
+    public void RemoveInvite(byte[] token)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("DELETE FROM pending_invites WHERE token=$token", null,
+                ("$token", Hex(token)));
+        }
+    }
+
+    public void CleanupInvites()
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            long cutoff = NowMillis() - INVITE_TTL_MS;
+            ExecNonQuery("DELETE FROM pending_invites WHERE created<$cutoff", null,
+                ("$cutoff", cutoff));
+        }
+    }
+
+    // ---------------- skupiny ----------------
+
+    public void UpsertGroup(Group g)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR IGNORE INTO groups(id,name,key,creator_id,creator_name,created,members_updated,kind) " +
+                "VALUES($id,$name,$key,$creatorId,$creatorName,$created,$mu,$kind)",
+                null,
+                ("$id", g.Id), ("$name", Safe(g.Name)), ("$key", g.Key),
+                ("$creatorId", g.CreatorId), ("$creatorName", g.CreatorName),
+                ("$created", g.Created), ("$mu", g.MembersUpdated), ("$kind", g.Kind));
+
+            var sets = new List<string>
+            {
+                "name=$name", "key=$key", "creator_id=$creatorId",
+                "creator_name=$creatorName", "kind=$kind"
+            };
+            var ps = new List<(string Name, object? Value)>
+            {
+                ("$name", Safe(g.Name)), ("$key", g.Key), ("$creatorId", g.CreatorId),
+                ("$creatorName", g.CreatorName), ("$kind", g.Kind)
+            };
+            if (g.MembersUpdated > 0)
+            {
+                sets.Add("members_updated=$mu");
+                ps.Add(("$mu", g.MembersUpdated));
+            }
+            ps.Add(("$id", g.Id));
+            ExecNonQuery("UPDATE groups SET " + string.Join(", ", sets) + " WHERE id=$id",
+                null, ps.ToArray());
+        }
+    }
+
+    public Group? GetGroup(string id)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM groups WHERE id=$id", ReadGroup, ("$id", id));
+        }
+    }
+
+    public List<Group> GetGroups()
+    {
+        lock (_sync)
+        {
+            return GetGroups(-1);
+        }
+    }
+
+    /// <summary>Skupiny podle druhu: -1 vše, 0 chat, 1 sešity.</summary>
+    public List<Group> GetGroups(int kind)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT g.*, " +
+                "(SELECT COUNT(*) FROM members m WHERE m.group_id=g.id AND m.status=1) AS member_count " +
+                "FROM groups g " +
+                (kind >= 0 ? "WHERE g.kind=" + kind.ToString(CultureInfo.InvariantCulture) + " " : "") +
+                "ORDER BY g.last_msg_time DESC, g.name COLLATE NOCASE ASC";
+            using SqliteCommand cmd = NewCommand(sql, null);
+            return ReadList(cmd, ReadGroup);
+        }
+    }
+
+    public void SetGroupName(string id, string? name)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE groups SET name=$name WHERE id=$id", null,
+                ("$name", Safe(name)), ("$id", id));
+        }
+    }
+
+    public void SetGroupMembersUpdated(string id, long updated)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE groups SET members_updated=$updated WHERE id=$id", null,
+                ("$updated", updated), ("$id", id));
+        }
+    }
+
+    public void DeleteGroup(string id)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("DELETE FROM tags WHERE message_id IN " +
+                "(SELECT id FROM messages WHERE is_group=1 AND group_id=$id)", null, ("$id", id));
+            ExecNonQuery("DELETE FROM groups WHERE id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM members WHERE group_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM messages WHERE is_group=1 AND group_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM note_tags WHERE note_id IN " +
+                "(SELECT id FROM notes WHERE notebook_id=$id)", null, ("$id", id));
+            ExecNonQuery("DELETE FROM note_payloads WHERE note_id IN " +
+                "(SELECT id FROM notes WHERE notebook_id=$id)", null, ("$id", id));
+            ExecNonQuery("DELETE FROM notes WHERE notebook_id=$id", null, ("$id", id));
+        }
+    }
+
+    // ---------------- členové skupiny ----------------
+
+    public void UpsertMember(Member m)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO members(group_id,peer_id,name,pub,status,joined) " +
+                "VALUES($gid,$pid,$name,$pub,$status,$joined)",
+                null,
+                ("$gid", m.GroupId), ("$pid", m.PeerId), ("$name", Safe(m.Name)),
+                ("$pub", m.Pub), ("$status", m.Status), ("$joined", m.Joined));
+        }
+    }
+
+    /// <summary>Členové bez odebraných (pro zobrazení a pozvánky).</summary>
+    public List<Member> GetActiveMembers(string groupId)
+    {
+        lock (_sync)
+        {
+            var result = new List<Member>();
+            foreach (Member m in GetMembers(groupId))
+            {
+                if (m.Status != Protocol.MemberLeft) result.Add(m);
+            }
+            return result;
+        }
+    }
+
+    public List<Member> GetMembers(string groupId)
+    {
+        lock (_sync)
+        {
+            return QueryList("SELECT * FROM members WHERE group_id=$gid AND status<>2 " +
+                "ORDER BY joined ASC, name COLLATE NOCASE ASC",
+                ReadMember, ("$gid", groupId));
+        }
+    }
+
+    public List<string> GetMemberIdsByStatus(string groupId, int status)
+    {
+        lock (_sync)
+        {
+            return QueryList("SELECT peer_id FROM members WHERE group_id=$gid AND status=$status",
+                r => GetStr(r, "peer_id"), ("$gid", groupId), ("$status", status));
+        }
+    }
+
+    public Member? GetMember(string groupId, string peerId)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM members WHERE group_id=$gid AND peer_id=$pid",
+                ReadMember, ("$gid", groupId), ("$pid", peerId));
+        }
+    }
+
+    public void RemoveMember(string groupId, string peerId)
+    {
+        RemoveMember(groupId, peerId, NowMillis());
+    }
+
+    /// <summary>Odebrání člena; joined nese čas změny, aby šlo slučovat seznamy po rozpojení.</summary>
+    public void RemoveMember(string groupId, string peerId, long ts)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "UPDATE members SET status=$status, joined=$ts WHERE group_id=$gid AND peer_id=$pid",
+                null,
+                ("$status", Protocol.MemberLeft), ("$ts", ts),
+                ("$gid", groupId), ("$pid", peerId));
+        }
+    }
+
+    public void ReplaceMembers(string groupId, List<Member> members, long updated)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            try
+            {
+                ExecNonQuery("DELETE FROM members WHERE group_id=$gid", tx, ("$gid", groupId));
+                foreach (Member m in members)
+                {
+                    ExecNonQuery(
+                        "INSERT OR REPLACE INTO members(group_id,peer_id,name,pub,status,joined) " +
+                        "VALUES($gid,$pid,$name,$pub,$status,$joined)",
+                        tx,
+                        ("$gid", groupId), ("$pid", m.PeerId), ("$name", Safe(m.Name)),
+                        ("$pub", m.Pub), ("$status", m.Status), ("$joined", m.Joined));
+                }
+                ExecNonQuery("UPDATE groups SET members_updated=$updated WHERE id=$gid", tx,
+                    ("$updated", updated), ("$gid", groupId));
+                tx.Commit();
+            }
+            finally
+            {
+                // Dispose při neúspěchu transakci vrátí zpět.
+            }
+        }
+    }
+
+    /// <summary>
+    /// Sloučení dvou seznamů členů (Engine.mergeMembers). U každého člena vyhrává
+    /// novější změna; při shodě času odebrání před členstvím a členství před pozvánkou.
+    /// </summary>
+    public static List<Member> MergeMembers(List<Member> a, List<Member> b)
+    {
+        var map = new Dictionary<string, Member>(StringComparer.Ordinal);
+        var order = new List<string>();
+        foreach (Member m in a)
+        {
+            if (!map.ContainsKey(m.PeerId)) order.Add(m.PeerId);
+            map[m.PeerId] = m;
+        }
+        foreach (Member m in b)
+        {
+            if (!map.TryGetValue(m.PeerId, out Member? o))
+            {
+                order.Add(m.PeerId);
+                map[m.PeerId] = m;
+                continue;
+            }
+            if (m.Joined > o.Joined ||
+                (m.Joined == o.Joined && StatusRank(m.Status) > StatusRank(o.Status)))
+            {
+                Member keep = m;
+                if ((m.Pub == null || m.Pub.Length == 0) && o.Pub != null)
+                {
+                    keep = new Member(m.GroupId, m.PeerId, m.Name, o.Pub, m.Status, m.Joined);
+                }
+                map[m.PeerId] = keep;
+            }
+        }
+        var result = new List<Member>(order.Count);
+        foreach (string id in order) result.Add(map[id]);
+        return result;
+    }
+
+    private static int StatusRank(int status) =>
+        status == Protocol.MemberLeft ? 3 : status == Protocol.MemberJoined ? 2 : 1;
+
+    public List<string> GetMemberIds(string groupId)
+    {
+        lock (_sync)
+        {
+            return QueryList("SELECT peer_id FROM members WHERE group_id=$gid AND status=1",
+                r => GetStr(r, "peer_id"), ("$gid", groupId));
+        }
+    }
+
+    public List<string> GetGroupsForMember(string peerId)
+    {
+        return GetGroupsForMember(peerId, Protocol.MemberJoined);
+    }
+
+    public List<string> GetGroupsForMember(string peerId, int status)
+    {
+        lock (_sync)
+        {
+            return QueryList("SELECT group_id FROM members WHERE peer_id=$pid AND status=$status",
+                r => GetStr(r, "group_id"), ("$pid", peerId), ("$status", status));
+        }
+    }
+
+    public List<Message> GetOutgoingMessages(string peerId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=0 AND peer_id=$pid " +
+                "AND incoming=0 AND state IN (1,2) ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 500).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$pid", peerId));
+        }
+    }
+
+    /// <summary>Zprávy ve frontě (čeká / selhalo) pro jeden chat.</summary>
+    public List<Message> GetOutgoingQueue(bool group, string convId, int limit)
+    {
+        lock (_sync)
+        {
+            string col = group ? "group_id" : "peer_id";
+            string sql = "SELECT * FROM messages WHERE is_group=$ig AND " + col +
+                "=$conv AND incoming=0 AND state IN (1,4) ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 500).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage,
+                ("$ig", group ? 1 : 0), ("$conv", convId));
+        }
+    }
+
+    /// <summary>Odeslané zprávy bez potvrzení (pro opakované doručení po výpadku).</summary>
+    public List<Message> GetUnconfirmedOutgoing(int limit)
+    {
+        lock (_sync)
+        {
+            long since = NowMillis() - UNCONFIRMED_TTL_MS;
+            string sql = "SELECT * FROM messages WHERE incoming=0 AND state=2 AND timestamp>=$since " +
+                "ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 500).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$since", since));
+        }
+    }
+
+    public int CountOutgoingQueue(bool group, string convId)
+    {
+        lock (_sync)
+        {
+            string col = group ? "group_id" : "peer_id";
+            string sql = "SELECT COUNT(*) FROM messages WHERE is_group=$ig AND " + col +
+                "=$conv AND incoming=0 AND state IN (1,4)";
+            return AsInt(Scalar(sql, null, ("$ig", group ? 1 : 0), ("$conv", convId)));
+        }
+    }
+
+    /// <summary>Vlastní skupinové příspěvky, které ještě nebyly odeslány žádnému členovi.</summary>
+    public List<Message> GetQueuedGroupPosts(string groupId, string authorId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=1 AND group_id=$gid " +
+                "AND author_id=$aid AND incoming=0 AND state IN (1,4) " +
+                "ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 200).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$gid", groupId), ("$aid", authorId));
+        }
+    }
+
+    /// <summary>Vlastní skupinové příspěvky odeslané, ale ještě nepotvrzené všemi.</summary>
+    public List<Message> GetAwaitingGroupPosts(string groupId, string authorId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=1 AND group_id=$gid " +
+                "AND author_id=$aid AND incoming=0 AND state=2 " +
+                "ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 200).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$gid", groupId), ("$aid", authorId));
+        }
+    }
+
+    /// <summary>
+    /// Lehká revize jednoho chatu pro jednosekundové obnovování. Změna počtu,
+    /// času, stavu, přílohy nebo štítku vrátí jiný řetězec.
+    /// </summary>
+    public string ConversationRevision(bool group, string convId)
+    {
+        lock (_sync)
+        {
+            return CachedRevision((group ? "g:" : "c:") + convId,
+                () => ComputeConversationRevision(group, convId));
+        }
+    }
+
+    private string CachedRevision(string key, Func<string> source)
+    {
+        if (_revisionCache.TryGetValue(key, out var hit) && hit.WriteCount == _writeCount)
+            return hit.Revision;
+        string rev = source();
+        if (_revisionCache.Count > 64) _revisionCache.Clear();
+        _revisionCache[key] = (_writeCount, rev);
+        return rev;
+    }
+
+    private string ComputeConversationRevision(bool group, string convId)
+    {
+        string col = group ? "group_id" : "peer_id";
+        string sql = "SELECT COUNT(*), COALESCE(MAX(timestamp),0), " +
+            "COALESCE(SUM(state),0), " +
+            "COALESCE(SUM(CASE WHEN attachment_path IS NOT NULL AND attachment_path<>'' THEN 1 ELSE 0 END),0) " +
+            "FROM messages WHERE is_group=$ig AND " + col + "=$conv";
+        long count = 0, ts = 0, states = 0, atts = 0, tags = 0, members = 0;
+        using (SqliteCommand cmd = NewCommand(sql, null, ("$ig", group ? 1 : 0), ("$conv", convId)))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read())
+            {
+                count = GetLong(r, 0);
+                ts = GetLong(r, 1);
+                states = GetLong(r, 2);
+                atts = GetLong(r, 3);
+            }
+        }
+        using (SqliteCommand cmd = NewCommand(
+            "SELECT COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id " +
+            "WHERE m.is_group=$ig AND m." + col + "=$conv",
+            null, ("$ig", group ? 1 : 0), ("$conv", convId)))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read()) tags = GetLong(r, 0);
+        }
+        if (group)
+        {
+            Group? g = GetGroup(convId);
+            members = g == null ? 0 : g.MembersUpdated;
+        }
+        return string.Join(":", new[]
+        {
+            count.ToString(CultureInfo.InvariantCulture),
+            ts.ToString(CultureInfo.InvariantCulture),
+            states.ToString(CultureInfo.InvariantCulture),
+            atts.ToString(CultureInfo.InvariantCulture),
+            tags.ToString(CultureInfo.InvariantCulture),
+            members.ToString(CultureInfo.InvariantCulture)
+        });
+    }
+
+    /// <summary>Revize kontaktů, skupin a žádostí pro hlavní obrazovku.</summary>
+    public string UiRevision()
+    {
+        lock (_sync)
+        {
+            return CachedRevision("ui", ComputeUiRevision);
+        }
+    }
+
+    private string ComputeUiRevision()
+    {
+        var sb = new StringBuilder();
+        using (SqliteCommand cmd = NewCommand(
+            "SELECT COUNT(*), COALESCE(SUM(last_seen),0), " +
+            "COALESCE(SUM(last_msg_time),0), COALESCE(SUM(unread),0), " +
+            "COALESCE(SUM(CASE WHEN status=0 THEN 1 ELSE 0 END),0) FROM contacts", null))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read())
+            {
+                sb.Append(GetLong(r, 0).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 1).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 2).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 3).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 4).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        using (SqliteCommand cmd = NewCommand(
+            "SELECT COUNT(*), COALESCE(SUM(last_msg_time),0), COALESCE(SUM(unread),0), " +
+            "COALESCE(SUM(members_updated),0) FROM groups", null))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read())
+            {
+                sb.Append('|')
+                    .Append(GetLong(r, 0).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 1).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 2).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 3).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        using (SqliteCommand cmd = NewCommand(
+            "SELECT (SELECT COUNT(*) FROM pending_requests), " +
+            "(SELECT COUNT(*) FROM members WHERE status=0), " +
+            "(SELECT COUNT(*) FROM messages), " +
+            "(SELECT COUNT(*) FROM tags)", null))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read())
+            {
+                sb.Append('|')
+                    .Append(GetLong(r, 0).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 1).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 2).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 3).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        return sb.ToString();
+    }
+
+    // ---------------- zprávy ----------------
+
+    /// <summary>Vrací true, pokud byla zpráva vložena (nebyla duplicitní).</summary>
+    public bool InsertMessage(Message m)
+    {
+        return InsertMessage(m, false);
+    }
+
+    /// <summary>
+    /// Vloží zprávu. Historické zprávy (backfill skupiny) se nepočítají jako
+    /// nepřečtené a nesmí vrátit náhled konverzace zpět v čase.
+    /// </summary>
+    public bool InsertMessage(Message m, bool historical)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            int unread = (!historical && m.Incoming) ? 1 : 0;
+            int row = ExecNonQuery(
+                "INSERT OR IGNORE INTO messages(" +
+                "id,is_group,peer_id,group_id,author_id,author_name,text," +
+                "attachment_id,attachment_name,attachment_size,attachment_mime,attachment_path," +
+                "timestamp,reply_to,sig,state,incoming,unread) " +
+                "VALUES($id,$ig,$pid,$gid,$aid,$aname,$text,$atid,$atname,$atsize,$atmime,$atpath," +
+                "$ts,$reply,$sig,$state,$incoming,$unread)",
+                null,
+                ("$id", m.Id), ("$ig", m.Group ? 1 : 0),
+                ("$pid", m.PeerId), ("$gid", m.GroupId),
+                ("$aid", m.AuthorId), ("$aname", m.AuthorName),
+                ("$text", m.Text ?? ""), ("$atid", m.AttachmentId),
+                ("$atname", m.AttachmentName), ("$atsize", m.AttachmentSize),
+                ("$atmime", m.AttachmentMime), ("$atpath", m.AttachmentPath),
+                ("$ts", m.Timestamp), ("$reply", m.ReplyTo), ("$sig", m.Signature),
+                ("$state", m.State), ("$incoming", m.Incoming ? 1 : 0),
+                ("$unread", unread));
+            if (row <= 0) return false;
+
+            string preview = Preview(m);
+            if (m.Group)
+            {
+                ExecNonQuery(
+                    "UPDATE groups SET " +
+                    "last_msg=CASE WHEN last_msg_time<=$t1 THEN $preview ELSE last_msg END, " +
+                    "last_msg_time=CASE WHEN last_msg_time<=$t2 THEN $t3 ELSE last_msg_time END, " +
+                    "unread=unread+$unread WHERE id=$id",
+                    null,
+                    ("$t1", m.Timestamp), ("$preview", preview),
+                    ("$t2", m.Timestamp), ("$t3", m.Timestamp),
+                    ("$unread", unread), ("$id", m.GroupId));
+            }
+            else
+            {
+                string? peer = m.Incoming ? m.AuthorId : m.PeerId;
+                ExecNonQuery(
+                    "UPDATE contacts SET " +
+                    "last_msg=CASE WHEN last_msg_time<=$t1 THEN $preview ELSE last_msg END, " +
+                    "last_msg_time=CASE WHEN last_msg_time<=$t2 THEN $t3 ELSE last_msg_time END, " +
+                    "unread=unread+$unread WHERE peer_id=$id",
+                    null,
+                    ("$t1", m.Timestamp), ("$preview", preview),
+                    ("$t2", m.Timestamp), ("$t3", m.Timestamp),
+                    ("$unread", unread), ("$id", peer));
+            }
+            return true;
+        }
+    }
+
+    public Message? GetMessage(string id)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM messages WHERE id=$id", ReadMessage, ("$id", id));
+        }
+    }
+
+    public Message? GetMessageByAttachment(string attachmentId)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM messages WHERE attachment_id=$aid",
+                ReadMessage, ("$aid", attachmentId));
+        }
+    }
+
+    public List<Message> GetMessages(bool group, string convId, int limit)
+    {
+        lock (_sync)
+        {
+            string col = group ? "group_id" : "peer_id";
+            string sql = "SELECT * FROM (SELECT * FROM messages WHERE " + col +
+                "=$conv ORDER BY timestamp DESC, id DESC LIMIT $limit) " +
+                "ORDER BY timestamp ASC, id ASC";
+            return QueryList(sql, ReadMessage, ("$conv", convId), ("$limit", limit));
+        }
+    }
+
+    /// <summary>
+    /// Stránka zpráv starších (older) nebo novějších než (ts, id), vzestupně.
+    /// </summary>
+    public List<Message> GetMessagesBeside(bool group, string convId, long ts,
+        string id, bool older, int limit)
+    {
+        lock (_sync)
+        {
+            string col = group ? "group_id" : "peer_id";
+            int lim = Math.Max(1, limit);
+            string sql = older
+                ? "SELECT * FROM (SELECT * FROM messages WHERE " + col + "=$conv AND " +
+                    "(timestamp < $t1 OR (timestamp = $t2 AND id < $id)) " +
+                    "ORDER BY timestamp DESC, id DESC LIMIT $limit) ORDER BY timestamp ASC, id ASC"
+                : "SELECT * FROM messages WHERE " + col + "=$conv AND " +
+                    "(timestamp > $t1 OR (timestamp = $t2 AND id > $id)) " +
+                    "ORDER BY timestamp ASC, id ASC LIMIT $limit";
+            return QueryList(sql, ReadMessage,
+                ("$conv", convId), ("$t1", ts), ("$t2", ts), ("$id", id), ("$limit", lim));
+        }
+    }
+
+    /// <summary>
+    /// Zprávy od (fromTs, fromId) včetně po (toTs, toId) včetně; toId null =
+    /// až po nejnovější. Při přebytku vrací nejnovějších limit.
+    /// </summary>
+    public List<Message> GetMessagesRange(bool group, string convId, long fromTs,
+        string fromId, long toTs, string? toId, int limit)
+    {
+        lock (_sync)
+        {
+            string col = group ? "group_id" : "peer_id";
+            var where = new StringBuilder();
+            where.Append(col)
+                .Append("=$conv AND (timestamp > $ft1 OR (timestamp = $ft2 AND id >= $fid))");
+            var ps = new List<(string Name, object? Value)>
+            {
+                ("$conv", convId), ("$ft1", fromTs), ("$ft2", fromTs), ("$fid", fromId)
+            };
+            if (toId != null)
+            {
+                where.Append(" AND (timestamp < $tt1 OR (timestamp = $tt2 AND id <= $tid))");
+                ps.Add(("$tt1", toTs));
+                ps.Add(("$tt2", toTs));
+                ps.Add(("$tid", toId));
+            }
+            ps.Add(("$limit", Math.Max(1, limit)));
+            string sql = "SELECT * FROM (SELECT * FROM messages WHERE " + where +
+                " ORDER BY timestamp DESC, id DESC LIMIT $limit) ORDER BY timestamp ASC, id ASC";
+            return QueryList(sql, ReadMessage, ps.ToArray());
+        }
+    }
+
+    /// <summary>Okno zpráv kolem konkrétní zprávy.</summary>
+    public List<Message>? GetMessagesAround(bool group, string convId,
+        string anchorId, int limit)
+    {
+        lock (_sync)
+        {
+            Message? anchor = GetMessage(anchorId);
+            if (anchor == null) return null;
+            if (group)
+            {
+                if (!anchor.Group || !string.Equals(convId, anchor.GroupId, StringComparison.Ordinal))
+                    return null;
+            }
+            else
+            {
+                if (anchor.Group || !string.Equals(convId, anchor.PeerId, StringComparison.Ordinal))
+                    return null;
+            }
+            int before = Math.Max(1, limit / 2);
+            int after = Math.Max(1, limit - before);
+            string col = group ? "group_id" : "peer_id";
+            var result = new List<Message>();
+            using (SqliteCommand cmd = NewCommand(
+                "SELECT * FROM (SELECT * FROM messages WHERE " + col + "=$conv AND " +
+                "(timestamp < $t1 OR (timestamp = $t2 AND id <= $id)) " +
+                "ORDER BY timestamp DESC, id DESC LIMIT $limit) ORDER BY timestamp ASC, id ASC",
+                null,
+                ("$conv", convId), ("$t1", anchor.Timestamp), ("$t2", anchor.Timestamp),
+                ("$id", anchor.Id), ("$limit", before)))
+            using (SqliteDataReader r = cmd.ExecuteReader())
+            {
+                while (r.Read()) result.Add(ReadMessage(r));
+            }
+            using (SqliteCommand cmd = NewCommand(
+                "SELECT * FROM messages WHERE " + col + "=$conv AND " +
+                "(timestamp > $t1 OR (timestamp = $t2 AND id > $id)) " +
+                "ORDER BY timestamp ASC, id ASC LIMIT $limit",
+                null,
+                ("$conv", convId), ("$t1", anchor.Timestamp), ("$t2", anchor.Timestamp),
+                ("$id", anchor.Id), ("$limit", after)))
+            using (SqliteDataReader r = cmd.ExecuteReader())
+            {
+                while (r.Read()) result.Add(ReadMessage(r));
+            }
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Nejnovější známá ID zpráv skupiny pro synchronizaci – včetně zpráv, které
+    /// jsou tu smazané (i jen na tomto zařízení).
+    /// </summary>
+    public List<string> GetGroupMessageIds(string groupId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT id, timestamp AS t FROM messages WHERE is_group=1 AND group_id=$g1 " +
+                "UNION ALL SELECT id, ts AS t FROM deleted_messages " +
+                "WHERE is_group=1 AND conv_id=$g2 AND ts IS NOT NULL " +
+                "ORDER BY t DESC LIMIT " +
+                Clamp(limit, 500).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, r => GetStr(r, 0), ("$g1", groupId), ("$g2", groupId));
+        }
+    }
+
+    public List<Message> GetGroupPostsForSync(string groupId, List<string>? known, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=1 AND group_id=$gid " +
+                "ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 500).ToString(CultureInfo.InvariantCulture);
+            var result = new List<Message>();
+            using SqliteCommand cmd = NewCommand(sql, null, ("$gid", groupId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read() && result.Count < limit)
+            {
+                Message m = ReadMessage(r);
+                if (known == null || !known.Contains(m.Id)) result.Add(m);
+            }
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Příspěvky, které protistraně chybí. Když poslala plné okno svých
+    /// nejnovějších ID (windowFull), starší příspěvky než nejstarší z nich
+    /// nejspíš má.
+    /// </summary>
+    public List<Message> GetGroupPostsMissingNewest(string groupId, List<string>? known,
+        int limit, bool windowFull)
+    {
+        lock (_sync)
+        {
+            var knownSet = known == null
+                ? new HashSet<string>(StringComparer.Ordinal)
+                : new HashSet<string>(known, StringComparer.Ordinal);
+            var candidates = new List<Message>();
+            long floor = long.MinValue;
+            using (SqliteCommand cmd = NewCommand(
+                "SELECT * FROM messages WHERE is_group=1 AND group_id=$gid " +
+                "ORDER BY timestamp DESC, id DESC LIMIT 600",
+                null, ("$gid", groupId)))
+            using (SqliteDataReader r = cmd.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    Message m = ReadMessage(r);
+                    if (knownSet.Contains(m.Id)) floor = m.Timestamp; // sestupně → nejstarší známý
+                    else candidates.Add(m);
+                }
+            }
+            var result = new List<Message>();
+            foreach (Message m in candidates)
+            {
+                if (result.Count >= limit) break;
+                if (windowFull && floor != long.MinValue && m.Timestamp < floor) continue;
+                result.Add(m);
+            }
+            return result;
+        }
+    }
+
+    /// <summary>Celá historie skupiny pro zpětné nahrání novému členovi.</summary>
+    public List<Message> GetAllGroupPosts(string groupId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=1 AND group_id=$gid " +
+                "ORDER BY timestamp ASC, id ASC LIMIT " +
+                Clamp(limit, 5000).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$gid", groupId));
+        }
+    }
+
+    public void UpdateMessageState(string id, int state)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE messages SET state=$state WHERE id=$id", null,
+                ("$state", state), ("$id", id));
+        }
+    }
+
+    public void UpdateMessageText(string id, string? text)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE messages SET text=$text WHERE id=$id", null,
+                ("$text", text), ("$id", id));
+        }
+    }
+
+    public void UpdateAttachmentPath(string id, string? path)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE messages SET attachment_path=$path WHERE id=$id", null,
+                ("$path", path), ("$id", id));
+        }
+    }
+
+    public List<Message> GetMissingDirectAttachments(string peerId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=0 AND peer_id=$pid AND incoming=1 " +
+                "AND attachment_id IS NOT NULL AND attachment_id<>'' " +
+                "AND (attachment_path IS NULL OR attachment_path='') " +
+                "ORDER BY timestamp DESC LIMIT " +
+                Clamp(limit, 100).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$pid", peerId));
+        }
+    }
+
+    public List<Message> GetMissingGroupAttachments(string groupId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE is_group=1 AND group_id=$gid " +
+                "AND attachment_id IS NOT NULL AND attachment_id<>'' " +
+                "AND (attachment_path IS NULL OR attachment_path='') " +
+                "ORDER BY timestamp DESC LIMIT " +
+                Clamp(limit, 100).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage, ("$gid", groupId));
+        }
+    }
+
+    public void MarkConversationRead(bool group, string convId)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            string col = group ? "group_id" : "peer_id";
+            ExecNonQuery("UPDATE messages SET unread=0 WHERE " + col + "=$conv", null,
+                ("$conv", convId));
+            ExecNonQuery("UPDATE " + (group ? "groups" : "contacts") + " SET unread=0 WHERE " +
+                (group ? "id" : "peer_id") + "=$conv", null, ("$conv", convId));
+        }
+    }
+
+    /// <summary>Trvale označí zprávu jako smazanou, aby ji opožděný přenos nevrátil.</summary>
+    public void MarkMessageDeleted(string id, bool group, string? convId)
+    {
+        MarkMessageDeleted(id, group, convId, null, false);
+    }
+
+    /// <param name="local">smazáno jen tady – nerozesílá se ostatním zařízením</param>
+    public void MarkMessageDeleted(string id, bool group, string? convId,
+        long? ts, bool local)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR IGNORE INTO deleted_messages(id,is_group,conv_id,at,ts,local) " +
+                "VALUES($id,$ig,$conv,$at,$ts,$local)",
+                null,
+                ("$id", id), ("$ig", group ? 1 : 0), ("$conv", convId),
+                ("$at", NowMillis()), ("$ts", ts), ("$local", local ? 1 : 0));
+        }
+    }
+
+    /// <summary>Smazané zprávy za posledních 30 dní pro dorovnání u ostatních zařízení.</summary>
+    public List<DeletedRef> GetDeletedRefs(int limit)
+    {
+        lock (_sync)
+        {
+            long since = NowMillis() - DELETED_TTL_MS;
+            string sql = "SELECT id, is_group, conv_id FROM deleted_messages " +
+                "WHERE local=0 AND at>=$since ORDER BY at DESC LIMIT " +
+                Clamp(limit, 1000).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql,
+                r => new DeletedRef(GetStr(r, 0), GetInt(r, 1) == 1, GetStrOrNull(r, 2)),
+                ("$since", since));
+        }
+    }
+
+    public bool IsMessageDeleted(string id)
+    {
+        lock (_sync)
+        {
+            using SqliteCommand cmd = NewCommand(
+                "SELECT id FROM deleted_messages WHERE id=$id", null, ("$id", id));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            return r.Read();
+        }
+    }
+
+    public void DeleteMessage(string id)
+    {
+        DeleteMessage(id, false);
+    }
+
+    /// <param name="local">smazat jen na tomto zařízení (náhrobek se nerozesílá)</param>
+    public void DeleteMessage(string id, bool local)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            Message? m = GetMessage(id);
+            if (m == null) return;
+            MarkMessageDeleted(id, m.Group, m.Group ? m.GroupId : m.PeerId, m.Timestamp, local);
+            ExecNonQuery("DELETE FROM post_receipts WHERE message_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM tags WHERE message_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM messages WHERE id=$id", null, ("$id", id));
+
+            string col = m.Group ? "group_id" : "peer_id";
+            string? conv = m.Group ? m.GroupId : (m.Incoming ? m.AuthorId : m.PeerId);
+            if (conv != null)
+            {
+                Message? last = null;
+                using (SqliteCommand cmd = NewCommand(
+                    "SELECT * FROM messages WHERE " + col + "=$conv " +
+                    "ORDER BY timestamp DESC, id DESC LIMIT 1",
+                    null, ("$conv", conv)))
+                using (SqliteDataReader r = cmd.ExecuteReader())
+                {
+                    if (r.Read()) last = ReadMessage(r);
+                }
+                string lastMsg = last == null ? "" : Preview(last);
+                long lastTs = last == null ? 0 : last.Timestamp;
+                ExecNonQuery(
+                    "UPDATE " + (m.Group ? "groups" : "contacts") + " SET last_msg=$last, " +
+                    "last_msg_time=$ts WHERE " + (m.Group ? "id" : "peer_id") + "=$conv",
+                    null, ("$last", lastMsg), ("$ts", lastTs), ("$conv", conv));
+            }
+        }
+    }
+
+    /// <summary>
+    /// Smaže všechny zprávy konverzace jen na tomto zařízení. Náhrobky brání
+    /// tomu, aby se zprávy vrátily synchronizací, a nerozesílají se.
+    /// </summary>
+    /// <returns>ID příloh smazaných zpráv (soubory maže volající)</returns>
+    public List<string> ClearConversation(bool group, string? convId)
+    {
+        lock (_sync)
+        {
+            var attachments = new List<string>();
+            if (convId == null) return attachments;
+            MarkWrite();
+            string whereBase = group ? "is_group=1 AND group_id=" : "is_group=0 AND peer_id=";
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            using (SqliteCommand cmd = NewCommand(
+                "SELECT attachment_id FROM messages WHERE " + whereBase + "$s " +
+                "AND attachment_id IS NOT NULL",
+                tx, ("$s", convId)))
+            using (SqliteDataReader r = cmd.ExecuteReader())
+            {
+                while (r.Read())
+                {
+                    if (!r.IsDBNull(0)) attachments.Add(r.GetString(0));
+                }
+            }
+            ExecNonQuery(
+                "INSERT OR IGNORE INTO deleted_messages(id, is_group, conv_id, at, ts, local) " +
+                "SELECT id, " + (group ? "1" : "0") + ", $c, $at, timestamp, 1 " +
+                "FROM messages WHERE " + whereBase + "$w",
+                tx, ("$c", convId), ("$at", NowMillis()), ("$w", convId));
+            string sub = "message_id IN (SELECT id FROM messages WHERE " + whereBase + "$s)";
+            ExecNonQuery("DELETE FROM post_receipts WHERE " + sub, tx, ("$s", convId));
+            ExecNonQuery("DELETE FROM tags WHERE " + sub, tx, ("$s", convId));
+            ExecNonQuery("DELETE FROM messages WHERE " + whereBase + "$d", tx, ("$d", convId));
+            ExecNonQuery(
+                "UPDATE " + (group ? "groups" : "contacts") +
+                " SET last_msg='', last_msg_time=0, unread=0 WHERE " +
+                (group ? "id" : "peer_id") + "=$u",
+                tx, ("$u", convId));
+            tx.Commit();
+            return attachments;
+        }
+    }
+
+    // ---------------- potvrzení skupinových příspěvků ----------------
+
+    public void AddPostReceipt(string messageId, string peerId)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR IGNORE INTO post_receipts(message_id,peer_id,at) VALUES($mid,$pid,$at)",
+                null, ("$mid", messageId), ("$pid", peerId), ("$at", NowMillis()));
+        }
+    }
+
+    /// <summary>Potvrdil už tento člen skupinový příspěvek?</summary>
+    public bool HasPostReceipt(string messageId, string peerId)
+    {
+        lock (_sync)
+        {
+            using SqliteCommand cmd = NewCommand(
+                "SELECT 1 FROM post_receipts WHERE message_id=$mid AND peer_id=$pid LIMIT 1",
+                null, ("$mid", messageId), ("$pid", peerId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            return r.Read();
+        }
+    }
+
+    public int CountPostReceipts(string messageId)
+    {
+        lock (_sync)
+        {
+            return AsInt(Scalar("SELECT COUNT(*) FROM post_receipts WHERE message_id=$mid",
+                null, ("$mid", messageId)));
+        }
+    }
+
+    // ---------------- štítky a hledání ve fórech ----------------
+
+    /// <summary>Všechny štítky napříč skupinami (pro globální filtr).</summary>
+    public List<string> GetAllGroupTags()
+    {
+        lock (_sync)
+        {
+            var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            using SqliteCommand cmd = NewCommand(
+                "SELECT DISTINCT t.tag FROM tags t JOIN messages m ON m.id=t.message_id " +
+                "WHERE m.is_group=1", null);
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read()) set.Add(GetStr(r, 0));
+            return new List<string>(set);
+        }
+    }
+
+    public void SetTags(string messageId, List<string>? tags)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            ExecNonQuery("DELETE FROM tags WHERE message_id=$id", tx, ("$id", messageId));
+            if (tags != null)
+            {
+                var unique = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string t in tags)
+                {
+                    string? clean = CleanTag(t);
+                    if (clean != null) unique.Add(clean);
+                    if (unique.Count >= 20) break;
+                }
+                foreach (string t in unique)
+                {
+                    ExecNonQuery(
+                        "INSERT OR IGNORE INTO tags(message_id,tag) VALUES($id,$tag)",
+                        tx, ("$id", messageId), ("$tag", t));
+                }
+            }
+            tx.Commit();
+        }
+    }
+
+    /// <summary>Přidá štítky k více zprávám najednou (bez smazání existujících).</summary>
+    public void AddTagsToMessages(List<string>? messageIds, List<string>? tags)
+    {
+        lock (_sync)
+        {
+            if (messageIds == null || messageIds.Count == 0 || tags == null) return;
+            var clean = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string t in tags)
+            {
+                string? c = CleanTag(t);
+                if (c != null) clean.Add(c);
+                if (clean.Count >= 20) break;
+            }
+            if (clean.Count == 0) return;
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            foreach (string? id in messageIds)
+            {
+                if (id == null) continue;
+                var merged = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+                using (SqliteCommand cmd = NewCommand(
+                    "SELECT tag FROM tags WHERE message_id=$id", tx, ("$id", id)))
+                using (SqliteDataReader r = cmd.ExecuteReader())
+                {
+                    while (r.Read()) merged.Add(GetStr(r, 0));
+                }
+                merged.UnionWith(clean);
+                int count = 0;
+                foreach (string t in merged)
+                {
+                    if (count++ >= 20) break;
+                    ExecNonQuery(
+                        "INSERT OR IGNORE INTO tags(message_id,tag) VALUES($id,$tag)",
+                        tx, ("$id", id), ("$tag", t));
+                }
+            }
+            tx.Commit();
+        }
+    }
+
+    public List<string> GetTags(string messageId)
+    {
+        lock (_sync)
+        {
+            return QueryList(
+                "SELECT tag FROM tags WHERE message_id=$id ORDER BY tag COLLATE NOCASE ASC",
+                r => GetStr(r, 0), ("$id", messageId));
+        }
+    }
+
+    /// <summary>Všechny štítky zpráv jednoho chatu – skupiny i přímého.</summary>
+    public List<string> GetConversationTags(bool group, string convId)
+    {
+        lock (_sync)
+        {
+            var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+            string sql = "SELECT DISTINCT t.tag FROM tags t JOIN messages m ON m.id=t.message_id " +
+                "WHERE m.is_group=$ig AND m." + (group ? "group_id" : "peer_id") + "=$conv";
+            using SqliteCommand cmd = NewCommand(sql, null,
+                ("$ig", group ? 1 : 0), ("$conv", convId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read()) set.Add(GetStr(r, 0));
+            return new List<string>(set);
+        }
+    }
+
+    /// <summary>Všechny štítky zpráv jedné skupiny (pro dialog a filtr).</summary>
+    public List<string> GetGroupTags(string groupId)
+    {
+        return GetConversationTags(true, groupId);
+    }
+
+    /// <summary>Štítky jednoho chatu s počtem zpráv, seřazené abecedně.</summary>
+    public Dictionary<string, int> GetConversationTagCounts(bool group, string convId)
+    {
+        lock (_sync)
+        {
+            var result = new Dictionary<string, int>();
+            string sql = "SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id " +
+                "WHERE m.is_group=$ig AND m." + (group ? "group_id" : "peer_id") + "=$conv " +
+                "GROUP BY t.tag COLLATE NOCASE ORDER BY t.tag COLLATE NOCASE ASC";
+            using SqliteCommand cmd = NewCommand(sql, null,
+                ("$ig", group ? 1 : 0), ("$conv", convId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read()) result[GetStr(r, 0)] = GetInt(r, 1);
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Štítky jen pro dané zprávy (okno chatu). Po dávkách 400 – starší SQLite
+    /// má limit 999 proměnných v dotazu.
+    /// </summary>
+    public Dictionary<string, List<string>> GetTagsForMessages(List<string>? ids)
+    {
+        lock (_sync)
+        {
+            var result = new Dictionary<string, List<string>>();
+            if (ids == null || ids.Count == 0) return result;
+            for (int from = 0; from < ids.Count; from += 400)
+            {
+                int to = Math.Min(ids.Count, from + 400);
+                List<string> part = ids.GetRange(from, to - from);
+                var q = new StringBuilder("SELECT message_id, tag FROM tags WHERE message_id IN (");
+                var ps = new List<(string Name, object? Value)>();
+                for (int i = 0; i < part.Count; i++)
+                {
+                    if (i > 0) q.Append(',');
+                    string pn = "$p" + i.ToString(CultureInfo.InvariantCulture);
+                    q.Append(pn);
+                    ps.Add((pn, part[i]));
+                }
+                q.Append(") ORDER BY tag COLLATE NOCASE ASC");
+                using SqliteCommand cmd = NewCommand(q.ToString(), null, ps.ToArray());
+                using SqliteDataReader r = cmd.ExecuteReader();
+                while (r.Read())
+                {
+                    string id = GetStr(r, 0);
+                    if (!result.TryGetValue(id, out List<string>? list))
+                    {
+                        list = new List<string>();
+                        result[id] = list;
+                    }
+                    list.Add(GetStr(r, 1));
+                }
+            }
+            return result;
+        }
+    }
+
+    /// <summary>Mapa messageId -> štítky pro všechny zprávy jednoho chatu.</summary>
+    public Dictionary<string, List<string>> GetTagsForConversation(bool group, string convId)
+    {
+        lock (_sync)
+        {
+            var result = new Dictionary<string, List<string>>();
+            string sql = "SELECT t.message_id, t.tag FROM tags t JOIN messages m ON m.id=t.message_id " +
+                "WHERE m.is_group=$ig AND m." + (group ? "group_id" : "peer_id") + "=$conv " +
+                "ORDER BY t.tag COLLATE NOCASE ASC";
+            using SqliteCommand cmd = NewCommand(sql, null,
+                ("$ig", group ? 1 : 0), ("$conv", convId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                string id = GetStr(r, 0);
+                if (!result.TryGetValue(id, out List<string>? list))
+                {
+                    list = new List<string>();
+                    result[id] = list;
+                }
+                list.Add(GetStr(r, 1));
+            }
+            return result;
+        }
+    }
+
+    /// <summary>Mapa messageId -> štítky pro všechny zprávy skupiny.</summary>
+    public Dictionary<string, List<string>> GetTagsForGroup(string groupId)
+    {
+        return GetTagsForConversation(true, groupId);
+    }
+
+    /// <summary>
+    /// Fulltextové hledání v jednom chatu (skupina i přímá zpráva). Hledá v textu,
+    /// jménu autora a štítcích. Diakritika a velikost písmen se ignorují.
+    /// Prázdný dotaz + štítek = filtr štítku.
+    /// </summary>
+    public List<SearchResult> SearchConversationMessages(bool group, string convId,
+        string? query, string? tag, int limit)
+    {
+        return SearchConversationMessages(group, convId, query, tag, limit, null);
+    }
+
+    /// <param name="cancelled">hledání skončí, jakmile vrátí true (Java BooleanSupplier)</param>
+    public List<SearchResult> SearchConversationMessages(bool group, string convId,
+        string? query, string? tag, int limit, Func<bool>? cancelled)
+    {
+        lock (_sync)
+        {
+            string? name;
+            if (group)
+            {
+                Group? g = GetGroup(convId);
+                if (g == null) return new List<SearchResult>();
+                name = g.Name;
+            }
+            else
+            {
+                Contact? ct = GetContact(convId);
+                if (ct == null) return new List<SearchResult>();
+                name = ct.Name;
+            }
+            var result = new List<SearchResult>();
+            string q = Normalized(query);
+            string[] tokens = SplitSearchTokens(q);
+            Dictionary<string, List<string>> allTags = GetTagsForConversation(group, convId);
+            string sql = "SELECT * FROM messages WHERE is_group=$ig AND " +
+                (group ? "group_id" : "peer_id") + "=$conv ORDER BY timestamp DESC, id DESC";
+            using SqliteCommand cmd = NewCommand(sql, null,
+                ("$ig", group ? 1 : 0), ("$conv", convId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            int seen = 0;
+            while (r.Read() && result.Count < limit)
+            {
+                if (cancelled != null && (++seen & 255) == 0 && cancelled()) break;
+                Message m = ReadMessage(r);
+                allTags.TryGetValue(m.Id, out List<string>? tags);
+                if (tag != null && JavaTrim(tag).Length > 0 && !HasTag(tags, tag)) continue;
+                if (!Matches(m, tags, tokens)) continue;
+                result.Add(new SearchResult(m, name, tags ?? new List<string>()));
+            }
+            return result;
+        }
+    }
+
+    /// <summary>Fulltextové hledání v jedné skupině.</summary>
+    public List<SearchResult> SearchGroupMessages(string groupId, string? query,
+        string? tag, int limit)
+    {
+        return SearchConversationMessages(true, groupId, query, tag, limit);
+    }
+
+    /// <summary>Hledání napříč všemi skupinami.</summary>
+    public List<SearchResult> SearchAllGroupMessages(string? query, string? tag, int limit)
+    {
+        return SearchAllGroupMessages(query, tag, limit, null);
+    }
+
+    public List<SearchResult> SearchAllGroupMessages(string? query, string? tag, int limit,
+        Func<bool>? cancelled)
+    {
+        lock (_sync)
+        {
+            var result = new List<SearchResult>();
+            var allTags = new Dictionary<string, List<string>>();
+            using (SqliteCommand tc = NewCommand(
+                "SELECT t.message_id, t.tag FROM tags t JOIN messages m ON m.id=t.message_id " +
+                "WHERE m.is_group=1 ORDER BY t.tag COLLATE NOCASE ASC", null))
+            using (SqliteDataReader tr = tc.ExecuteReader())
+            {
+                while (tr.Read())
+                {
+                    string id = GetStr(tr, 0);
+                    if (!allTags.TryGetValue(id, out List<string>? list))
+                    {
+                        list = new List<string>();
+                        allTags[id] = list;
+                    }
+                    list.Add(GetStr(tr, 1));
+                }
+            }
+            string q = Normalized(query);
+            string[] tokens = SplitSearchTokens(q);
+            string sql = "SELECT m.*, g.name AS gname FROM messages m " +
+                "JOIN groups g ON g.id=m.group_id WHERE m.is_group=1 " +
+                "ORDER BY m.timestamp DESC, m.id DESC";
+            using SqliteCommand cmd = NewCommand(sql, null);
+            using SqliteDataReader r = cmd.ExecuteReader();
+            int seen = 0;
+            while (r.Read() && result.Count < limit)
+            {
+                if (cancelled != null && (++seen & 255) == 0 && cancelled()) break;
+                Message m = ReadMessage(r);
+                allTags.TryGetValue(m.Id, out List<string>? tags);
+                tags ??= new List<string>();
+                if (tag != null && JavaTrim(tag).Length > 0 && !HasTag(tags, tag)) continue;
+                if (!Matches(m, tags, tokens)) continue;
+                string? gname = GetStrOrNull(r, "gname");
+                result.Add(new SearchResult(m, gname, tags));
+            }
+            return result;
+        }
+    }
+
+    private static bool HasTag(List<string>? tags, string tag)
+    {
+        if (tags == null) return false;
+        string trimmed = JavaTrim(tag);
+        foreach (string t in tags)
+        {
+            if (t.Equals(trimmed, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        return false;
+    }
+
+    private static bool Matches(Message m, List<string>? tags, string[] tokens)
+    {
+        if (tokens.Length == 0) return true;
+        var sb = new StringBuilder();
+        sb.Append(m.Text ?? "").Append(' ').Append(m.AuthorName ?? "").Append(' ');
+        if (tags != null)
+        {
+            foreach (string t in tags) sb.Append(t).Append(' ');
+        }
+        string hay = Normalized(sb.ToString());
+        foreach (string t in tokens)
+        {
+            if (!hay.Contains(t, StringComparison.Ordinal)) return false;
+        }
+        return true;
+    }
+
+    // Java String.split("\\s+") dělí jen ASCII bílé znaky, ne všechny Unicode.
+    private static readonly char[] SearchWhitespace =
+        { ' ', '\t', '\n', '\x0B', '\f', '\r' };
+
+    private static string[] SplitSearchTokens(string q)
+    {
+        if (q.Length == 0) return Array.Empty<string>();
+        return q.Split(SearchWhitespace, StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    public static string Normalized(string? s)
+    {
+        if (s == null) return "";
+        string decomposed = s.Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(decomposed.Length);
+        foreach (char ch in decomposed)
+        {
+            UnicodeCategory cat = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (cat == UnicodeCategory.NonSpacingMark ||
+                cat == UnicodeCategory.SpacingCombiningMark ||
+                cat == UnicodeCategory.EnclosingMark)
+            {
+                continue;
+            }
+            sb.Append(ch);
+        }
+        return JavaTrim(sb.ToString().ToLowerInvariant());
+    }
+
+    private static string? CleanTag(string? s)
+    {
+        if (s == null) return null;
+        s = JavaTrim(s).Replace('\n', ' ').Replace('\r', ' ');
+        while (s.Contains("  ")) s = s.Replace("  ", " ");
+        if (s.Length == 0) return null;
+        if (s.Length > 32) s = JavaTrim(s.Substring(0, 32));
+        return s.Length == 0 ? null : s;
+    }
+
+    public int CountMessages()
+    {
+        lock (_sync)
+        {
+            return AsInt(Scalar("SELECT COUNT(*) FROM messages", null));
+        }
+    }
+
+    public void ClearAll()
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            ExecNonQuery("DELETE FROM tags", tx);
+            ExecNonQuery("DELETE FROM messages", tx);
+            ExecNonQuery("DELETE FROM members", tx);
+            ExecNonQuery("DELETE FROM groups", tx);
+            ExecNonQuery("DELETE FROM contacts", tx);
+            ExecNonQuery("DELETE FROM pending_requests", tx);
+            ExecNonQuery("DELETE FROM pending_invites", tx);
+            ExecNonQuery("DELETE FROM notes", tx);
+            ExecNonQuery("DELETE FROM note_tags", tx);
+            ExecNonQuery("DELETE FROM note_payloads", tx);
+            ExecNonQuery("DELETE FROM contact_meta", tx);
+            tx.Commit();
+        }
+    }
+
+    // ---------------- sešity a poznámky ----------------
+
+    /// <summary>Uloží poznámku; při ifNewer=true se starší verze ignoruje (synchronizace).</summary>
+    public bool PutNote(Note? n, bool ifNewer)
+    {
+        lock (_sync)
+        {
+            if (n == null || n.Id == null) return false;
+            if (ifNewer)
+            {
+                Note? old = GetNote(n.Id);
+                if (old != null && n.Updated <= old.Updated) return false;
+            }
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO notes(" +
+                "id,notebook_id,title,content,author_id,author_name,created,updated,deleted) " +
+                "VALUES($id,$nb,$title,$content,$aid,$aname,$created,$updated,$deleted)",
+                null,
+                ("$id", n.Id), ("$nb", n.NotebookId),
+                ("$title", n.Title ?? ""), ("$content", n.Content ?? ""),
+                ("$aid", n.AuthorId), ("$aname", n.AuthorName),
+                ("$created", n.Created > 0 ? n.Created : n.Updated),
+                ("$updated", n.Updated), ("$deleted", n.Deleted ? 1 : 0));
+            return true;
+        }
+    }
+
+    public Note? GetNote(string id)
+    {
+        lock (_sync)
+        {
+            return QueryFirst("SELECT * FROM notes WHERE id=$id", ReadNote, ("$id", id));
+        }
+    }
+
+    /// <summary>Poznámky pro seznam, volitelně filtr sešitu, textu a štítku.</summary>
+    public List<Note> GetNotes(string? notebookId, string? query, string? tag,
+        bool alphabetical, int limit)
+    {
+        lock (_sync)
+        {
+            var sql = new StringBuilder("SELECT n.* FROM notes n WHERE n.deleted=0");
+            var ps = new List<(string Name, object? Value)>();
+            if (!string.IsNullOrEmpty(notebookId))
+            {
+                sql.Append(" AND n.notebook_id=$nb");
+                ps.Add(("$nb", notebookId));
+            }
+            if (query != null && JavaTrim(query).Length > 0)
+            {
+                // % a _ jsou v LIKE zástupné znaky – hledání „_“ dřív našlo vše.
+                sql.Append(" AND (n.title LIKE $q1 ESCAPE '\\' OR n.content LIKE $q2 ESCAPE '\\')");
+                string q = "%" + JavaTrim(query)
+                    .Replace("\\", "\\\\")
+                    .Replace("%", "\\%")
+                    .Replace("_", "\\_") + "%";
+                ps.Add(("$q1", q));
+                ps.Add(("$q2", q));
+            }
+            if (tag != null && tag.Length > 0)
+            {
+                sql.Append(" AND n.id IN (SELECT note_id FROM note_tags WHERE tag=$tag)");
+                ps.Add(("$tag", tag));
+            }
+            sql.Append(alphabetical
+                ? " ORDER BY n.title COLLATE NOCASE ASC, n.updated DESC"
+                : " ORDER BY n.updated DESC");
+            sql.Append(" LIMIT ").Append(Clamp(limit, 1000).ToString(CultureInfo.InvariantCulture));
+            using SqliteCommand cmd = NewCommand(sql.ToString(), null, ps.ToArray());
+            return ReadList(cmd, ReadNote);
+        }
+    }
+
+    public List<Note> GetAllNotes(string? notebookId, int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM notes WHERE notebook_id=$nb ORDER BY updated ASC LIMIT " +
+                Clamp(limit, 1000).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadNote, ("$nb", notebookId));
+        }
+    }
+
+    public int CountNotes(string? notebookId)
+    {
+        lock (_sync)
+        {
+            if (notebookId == null)
+                return AsInt(Scalar("SELECT COUNT(*) FROM notes WHERE deleted=0", null));
+            return AsInt(Scalar(
+                "SELECT COUNT(*) FROM notes WHERE deleted=0 AND notebook_id=$nb",
+                null, ("$nb", notebookId)));
+        }
+    }
+
+    public string NotesRevision()
+    {
+        lock (_sync)
+        {
+            return CachedRevision("notes", ComputeNotesRevision);
+        }
+    }
+
+    private string ComputeNotesRevision()
+    {
+        var sb = new StringBuilder();
+        using (SqliteCommand cmd = NewCommand(
+            "SELECT COUNT(*), IFNULL(MAX(updated),0) FROM notes", null))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read())
+            {
+                sb.Append(GetLong(r, 0).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 1).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        using (SqliteCommand cmd = NewCommand(
+            "SELECT COUNT(*), IFNULL(MAX(members_updated),0) FROM groups WHERE kind=1", null))
+        using (SqliteDataReader r = cmd.ExecuteReader())
+        {
+            if (r.Read())
+            {
+                sb.Append('|')
+                    .Append(GetLong(r, 0).ToString(CultureInfo.InvariantCulture)).Append(':')
+                    .Append(GetLong(r, 1).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        return sb.ToString();
+    }
+
+    public void SetNoteTags(string noteId, List<string>? tags)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("DELETE FROM note_tags WHERE note_id=$id", null, ("$id", noteId));
+            if (tags == null) return;
+            foreach (string? tag in tags)
+            {
+                string t = tag == null ? "" : JavaTrim(tag);
+                if (t.Length == 0) continue;
+                ExecNonQuery(
+                    "INSERT OR IGNORE INTO note_tags(note_id,tag) VALUES($nid,$tag)",
+                    null, ("$nid", noteId), ("$tag", t));
+            }
+        }
+    }
+
+    public List<string> GetNoteTags(string noteId)
+    {
+        lock (_sync)
+        {
+            return QueryList(
+                "SELECT tag FROM note_tags WHERE note_id=$id ORDER BY tag COLLATE NOCASE ASC",
+                r => GetStr(r, 0), ("$id", noteId));
+        }
+    }
+
+    public List<string> GetAllNoteTags()
+    {
+        lock (_sync)
+        {
+            return QueryList(
+                "SELECT DISTINCT tag FROM note_tags ORDER BY tag COLLATE NOCASE ASC",
+                r => GetStr(r, 0));
+        }
+    }
+
+    public Dictionary<string, List<string>> GetNoteTagsFor(string? notebookId)
+    {
+        lock (_sync)
+        {
+            var result = new Dictionary<string, List<string>>();
+            string sql = "SELECT t.note_id, t.tag FROM note_tags t" +
+                (notebookId == null
+                    ? ""
+                    : " JOIN notes n ON n.id=t.note_id WHERE n.notebook_id=$nb") +
+                " ORDER BY t.tag COLLATE NOCASE ASC";
+            using SqliteCommand cmd = notebookId == null
+                ? NewCommand(sql, null)
+                : NewCommand(sql, null, ("$nb", notebookId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                string id = GetStr(r, 0);
+                if (!result.TryGetValue(id, out List<string>? tags))
+                {
+                    tags = new List<string>();
+                    result[id] = tags;
+                }
+                tags.Add(GetStr(r, 1));
+            }
+            return result;
+        }
+    }
+
+    // ---------------- pozvánky do skupin ----------------
+
+    public GroupInvite? GetGroupInvite(string groupId)
+    {
+        lock (_sync)
+        {
+            return QueryFirst(
+                "SELECT " + INVITE_COLS + " FROM group_invites WHERE group_id=$gid",
+                ReadGroupInvite, ("$gid", groupId));
+        }
+    }
+
+    /// <summary>Pozvánky zobrazené jako zprávy v přímém chatu (klíč = ID zprávy).</summary>
+    public Dictionary<string, GroupInvite> GetGroupInvitesFor(string peerId)
+    {
+        lock (_sync)
+        {
+            var result = new Dictionary<string, GroupInvite>();
+            using SqliteCommand cmd = NewCommand(
+                "SELECT " + INVITE_COLS + " FROM group_invites WHERE peer_id=$pid",
+                null, ("$pid", peerId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                GroupInvite g = ReadGroupInvite(r);
+                result[g.MsgId] = g;
+            }
+            return result;
+        }
+    }
+
+    public void PutGroupInvite(string groupId, string peerId, string msgId, string? name,
+        int kind, byte[]? payload, long updated)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO group_invites(" +
+                "group_id,peer_id,msg_id,name,kind,payload,updated,state) " +
+                "VALUES($gid,$pid,$mid,$name,$kind,$payload,$updated,0)",
+                null,
+                ("$gid", groupId), ("$pid", peerId), ("$mid", msgId),
+                ("$name", name), ("$kind", kind), ("$payload", payload),
+                ("$updated", updated));
+        }
+    }
+
+    public void SetGroupInviteState(string groupId, int state)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("UPDATE group_invites SET state=$state WHERE group_id=$gid", null,
+                ("$state", state), ("$gid", groupId));
+        }
+    }
+
+    /// <summary>Verze poznámky, kterou už viděli ostatní (0 = neznámo).</summary>
+    public long GetNoteBase(string id)
+    {
+        lock (_sync)
+        {
+            return AsLong(Scalar("SELECT base_updated FROM notes WHERE id=$id", null, ("$id", id)));
+        }
+    }
+
+    public void SetNoteBase(string id, long updated)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "UPDATE notes SET base_updated=MAX(base_updated, $updated) WHERE id=$id",
+                null, ("$updated", updated), ("$id", id));
+        }
+    }
+
+    public void PutNotePayload(string noteId, byte[]? payload)
+    {
+        lock (_sync)
+        {
+            if (noteId == null || payload == null) return;
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO note_payloads(note_id,payload) VALUES($id,$payload)",
+                null, ("$id", noteId), ("$payload", payload));
+        }
+    }
+
+    public byte[]? GetNotePayload(string noteId)
+    {
+        lock (_sync)
+        {
+            using SqliteCommand cmd = NewCommand(
+                "SELECT payload FROM note_payloads WHERE note_id=$id", null, ("$id", noteId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            return r.Read() ? GetBlobOrNull(r, 0) : null;
+        }
+    }
+
+    // ---------------- verze aplikace u kontaktů ----------------
+
+    public void SetContactAppVersion(string peerId, string? version)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery(
+                "INSERT OR REPLACE INTO contact_meta(peer_id,app_version,updated) " +
+                "VALUES($pid,$ver,$updated)",
+                null, ("$pid", peerId), ("$ver", version), ("$updated", NowMillis()));
+        }
+    }
+
+    public string? GetContactAppVersion(string peerId)
+    {
+        lock (_sync)
+        {
+            object? value = Scalar(
+                "SELECT app_version FROM contact_meta WHERE peer_id=$pid",
+                null, ("$pid", peerId));
+            if (value == null || value == DBNull.Value) return null;
+            return Convert.ToString(value, CultureInfo.InvariantCulture);
+        }
+    }
+
+    /// <summary>Otisk fronty pro levné obnovení obrazovky bez porovnávání všech zpráv.</summary>
+    public string QueueRevision()
+    {
+        lock (_sync)
+        {
+            return CachedRevision("queue", ComputeQueueRevision);
+        }
+    }
+
+    private string ComputeQueueRevision()
+    {
+        using SqliteCommand cmd = NewCommand(
+            "SELECT COUNT(*), IFNULL(SUM(state),0), IFNULL(MAX(timestamp),0) " +
+            "FROM messages WHERE incoming=0 AND (state=$q1 OR state=$q2)",
+            null, ("$q1", Protocol.StateQueued), ("$q2", Protocol.StateFailed));
+        using SqliteDataReader r = cmd.ExecuteReader();
+        if (!r.Read()) return "";
+        return string.Join(":", new[]
+        {
+            GetLong(r, 0).ToString(CultureInfo.InvariantCulture),
+            GetLong(r, 1).ToString(CultureInfo.InvariantCulture),
+            GetLong(r, 2).ToString(CultureInfo.InvariantCulture)
+        });
+    }
+
+    public List<Message> GetOutgoingQueueAll(int limit)
+    {
+        lock (_sync)
+        {
+            string sql = "SELECT * FROM messages WHERE incoming=0 AND (state=1 OR state=4) " +
+                "ORDER BY timestamp DESC LIMIT " +
+                Clamp(limit, 500).ToString(CultureInfo.InvariantCulture);
+            return QueryList(sql, ReadMessage);
+        }
+    }
+
+    // ---------------- čtení řádků ----------------
+
+    private static Contact ReadContact(SqliteDataReader r)
+    {
+        return new Contact(
+            GetStr(r, "peer_id"),
+            GetStr(r, "name"),
+            GetBlobOrNull(r, "pub"),
+            GetInt(r, "status"),
+            Split(GetStrOrNull(r, "addresses")),
+            GetStrOrNull(r, "bt_addr"),
+            GetBlobOrNull(r, "token"),
+            GetLong(r, "added"),
+            GetLong(r, "last_seen"),
+            GetStrOrNull(r, "last_msg"),
+            GetLong(r, "last_msg_time"),
+            GetInt(r, "unread"),
+            Split(GetStrOrNull(r, "saved_addresses")));
+    }
+
+    private static Group ReadGroup(SqliteDataReader r)
+    {
+        int mc = HasColumn(r, "member_count") ? r.GetOrdinal("member_count") : -1;
+        int kindOrd = HasColumn(r, "kind") ? r.GetOrdinal("kind") : -1;
+        return new Group(
+            GetStr(r, "id"),
+            GetStr(r, "name"),
+            GetBlobOrNull(r, "key"),
+            GetStrOrNull(r, "creator_id"),
+            GetStrOrNull(r, "creator_name"),
+            GetLong(r, "created"),
+            GetStrOrNull(r, "last_msg"),
+            GetLong(r, "last_msg_time"),
+            GetInt(r, "unread"),
+            mc >= 0 ? GetInt(r, mc) : 0,
+            GetLong(r, "members_updated"),
+            kindOrd >= 0 ? GetInt(r, kindOrd) : 0);
+    }
+
+    private static Member ReadMember(SqliteDataReader r)
+    {
+        return new Member(
+            GetStr(r, "group_id"),
+            GetStr(r, "peer_id"),
+            GetStrOrNull(r, "name"),
+            GetBlobOrNull(r, "pub"),
+            GetInt(r, "status"),
+            GetLong(r, "joined"));
+    }
+
+    private static Message ReadMessage(SqliteDataReader r)
+    {
+        return new Message(
+            GetStr(r, "id"),
+            GetInt(r, "is_group") == 1,
+            GetStrOrNull(r, "peer_id"),
+            GetStrOrNull(r, "group_id"),
+            GetStrOrNull(r, "author_id"),
+            GetStrOrNull(r, "author_name"),
+            GetStrOrNull(r, "text"),
+            GetStrOrNull(r, "attachment_id"),
+            GetStrOrNull(r, "attachment_name"),
+            GetLong(r, "attachment_size"),
+            GetStrOrNull(r, "attachment_mime"),
+            GetStrOrNull(r, "attachment_path"),
+            GetLong(r, "timestamp"),
+            GetStrOrNull(r, "reply_to"),
+            GetBlobOrNull(r, "sig"),
+            GetInt(r, "state"),
+            GetInt(r, "incoming") == 1);
+    }
+
+    private static Note ReadNote(SqliteDataReader r)
+    {
+        return new Note(
+            GetStr(r, "id"),
+            GetStr(r, "notebook_id"),
+            GetStrOrNull(r, "title"),
+            GetStrOrNull(r, "content"),
+            GetStrOrNull(r, "author_id"),
+            GetStrOrNull(r, "author_name"),
+            GetLong(r, "created"),
+            GetLong(r, "updated"),
+            GetInt(r, "deleted") == 1);
+    }
+
+    private static GroupInvite ReadGroupInvite(SqliteDataReader r)
+    {
+        return new GroupInvite(
+            GetStr(r, 0),
+            GetStr(r, 1),
+            GetStr(r, 2),
+            GetStrOrNull(r, 3),
+            GetInt(r, 4),
+            GetBlobOrNull(r, 5),
+            GetLong(r, 6),
+            GetInt(r, 7));
+    }
+
+    // ---------------- pomocné ----------------
+
+    public static string Preview(Message m)
+    {
+        string text;
+        if (m.HasAttachment())
+        {
+            if (m.IsImage())
+            {
+                text = "📷 Fotografie";
+            }
+            else
+            {
+                text = "📎 " + (m.AttachmentName == null ? "Soubor" : m.AttachmentName);
+            }
+            if (m.Text != null && JavaTrim(m.Text).Length > 0)
+                text += " – " + JavaTrim(m.Text);
+        }
+        else
+        {
+            text = m.Text == null ? "" : JavaTrim(m.Text);
+        }
+        text = text.Replace('\n', ' ');
+        if (text.Length > 120) text = text.Substring(0, 120) + "…";
+        return text;
+    }
+
+    private static string Safe(string? s)
+    {
+        return s ?? "";
+    }
+
+    private static string Join(List<string>? list)
+    {
+        if (list == null || list.Count == 0) return "";
+        var sb = new StringBuilder();
+        foreach (string? s in list)
+        {
+            if (s == null || JavaTrim(s).Length == 0) continue;
+            if (sb.Length > 0) sb.Append('\n');
+            sb.Append(JavaTrim(s));
+        }
+        return sb.ToString();
+    }
+
+    public static List<string> Split(string? s)
+    {
+        var result = new List<string>();
+        if (s == null || JavaTrim(s).Length == 0) return result;
+        foreach (string part in s.Split('\n'))
+        {
+            string trimmed = JavaTrim(part);
+            if (trimmed.Length > 0) result.Add(trimmed);
+        }
+        return result;
+    }
+
+    private static string Hex(byte[] b)
+    {
+        if (b == null) throw new ArgumentNullException(nameof(b));
+        return Convert.ToHexString(b).ToLowerInvariant();
+    }
+
+    private static string JavaTrim(string? s)
+    {
+        if (s == null) return "";
+        int start = 0;
+        int end = s.Length;
+        while (start < end && s[start] <= ' ') start++;
+        while (end > start && s[end - 1] <= ' ') end--;
+        if (start == 0 && end == s.Length) return s;
+        return s.Substring(start, end - start);
+    }
+
+    private static string GetStr(SqliteDataReader r, int ordinal)
+    {
+        return r.IsDBNull(ordinal) ? "" : r.GetString(ordinal);
+    }
+
+    private static string GetStr(SqliteDataReader r, string column)
+    {
+        return GetStr(r, r.GetOrdinal(column));
+    }
+
+    private static string? GetStrOrNull(SqliteDataReader r, int ordinal)
+    {
+        return r.IsDBNull(ordinal) ? null : r.GetString(ordinal);
+    }
+
+    private static string? GetStrOrNull(SqliteDataReader r, string column)
+    {
+        return GetStrOrNull(r, r.GetOrdinal(column));
+    }
+
+    private static int GetInt(SqliteDataReader r, int ordinal)
+    {
+        return r.IsDBNull(ordinal) ? 0 : (int)r.GetInt64(ordinal);
+    }
+
+    private static int GetInt(SqliteDataReader r, string column)
+    {
+        return GetInt(r, r.GetOrdinal(column));
+    }
+
+    private static long GetLong(SqliteDataReader r, int ordinal)
+    {
+        return r.IsDBNull(ordinal) ? 0L : r.GetInt64(ordinal);
+    }
+
+    private static long GetLong(SqliteDataReader r, string column)
+    {
+        return GetLong(r, r.GetOrdinal(column));
+    }
+
+    private static byte[]? GetBlobOrNull(SqliteDataReader r, int ordinal)
+    {
+        if (r.IsDBNull(ordinal)) return null;
+        object value = r.GetValue(ordinal);
+        return value as byte[] ?? Array.Empty<byte>();
+    }
+
+    private static byte[]? GetBlobOrNull(SqliteDataReader r, string column)
+    {
+        return GetBlobOrNull(r, r.GetOrdinal(column));
+    }
+
+    private static bool HasColumn(SqliteDataReader r, string column)
+    {
+        for (int i = 0; i < r.FieldCount; i++)
+        {
+            if (string.Equals(r.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
+    }
+
+    // ---------------- SQLite pomocné ----------------
+
+    private void MarkWrite()
+    {
+        _writeCount++;
+    }
+
+    private static long NowMillis()
+    {
+        return DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    }
+
+    private static int Clamp(int limit, int max)
+    {
+        return Math.Max(1, Math.Min(limit, max));
+    }
+
+    private static long AsLong(object? value)
+    {
+        if (value == null || value == DBNull.Value) return 0L;
+        return Convert.ToInt64(value, CultureInfo.InvariantCulture);
+    }
+
+    private static int AsInt(object? value)
+    {
+        if (value == null || value == DBNull.Value) return 0;
+        return Convert.ToInt32(value, CultureInfo.InvariantCulture);
+    }
+
+    private SqliteCommand NewCommand(string sql, SqliteTransaction? tx,
+        params (string Name, object? Value)[] ps)
+    {
+        SqliteCommand cmd = _conn.CreateCommand();
+        cmd.CommandText = sql;
+        if (tx != null) cmd.Transaction = tx;
+        foreach ((string name, object? value) in ps)
+            cmd.Parameters.AddWithValue(name, value ?? DBNull.Value);
+        return cmd;
+    }
+
+    private int ExecNonQuery(string sql, SqliteTransaction? tx,
+        params (string Name, object? Value)[] ps)
+    {
+        using SqliteCommand cmd = NewCommand(sql, tx, ps);
+        return cmd.ExecuteNonQuery();
+    }
+
+    private object? Scalar(string sql, SqliteTransaction? tx,
+        params (string Name, object? Value)[] ps)
+    {
+        using SqliteCommand cmd = NewCommand(sql, tx, ps);
+        return cmd.ExecuteScalar();
+    }
+
+    private List<T> QueryList<T>(string sql, Func<SqliteDataReader, T> map,
+        params (string Name, object? Value)[] ps)
+    {
+        using SqliteCommand cmd = NewCommand(sql, null, ps);
+        return ReadList(cmd, map);
+    }
+
+    private static List<T> ReadList<T>(SqliteCommand cmd, Func<SqliteDataReader, T> map)
+    {
+        using SqliteDataReader r = cmd.ExecuteReader();
+        var list = new List<T>();
+        while (r.Read()) list.Add(map(r));
+        return list;
+    }
+
+    private T? QueryFirst<T>(string sql, Func<SqliteDataReader, T> map,
+        params (string Name, object? Value)[] ps) where T : class
+    {
+        using SqliteCommand cmd = NewCommand(sql, null, ps);
+        using SqliteDataReader r = cmd.ExecuteReader();
+        if (!r.Read()) return null;
+        return map(r);
+    }
+}

@@ -1,0 +1,85 @@
+name: Notes OtuTom – Windows
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'notes-otutom/windows/**'
+      - '.github/workflows/notes-otutom-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: notes-otutom
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Testy jádra
+        run: dotnet test windows/tests/NotesOtuTom.Core.Tests -c Release
+
+      - name: Verze z csproj
+        id: verze
+        shell: pwsh
+        run: |
+          [xml]$proj = Get-Content -Raw -Encoding UTF8 windows/src/NotesOtuTom.App/NotesOtuTom.App.csproj
+          $verze = @($proj.Project.PropertyGroup.Version) | Where-Object { $_ } | Select-Object -First 1
+          if ([string]::IsNullOrWhiteSpace($verze)) { throw "V NotesOtuTom.App.csproj chybí <Version>." }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "verze=$($verze.Trim())" -Encoding utf8
+
+      - name: Publikace aplikace
+        if: hashFiles('notes-otutom/windows/src/NotesOtuTom.App/App.xaml') != ''
+        run: dotnet publish windows/src/NotesOtuTom.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o windows/out
+
+      - name: Sestavení instalátoru (Inno Setup)
+        id: instalator
+        if: hashFiles('notes-otutom/windows/src/NotesOtuTom.App/App.xaml') != ''
+        shell: pwsh
+        env:
+          APP_VERSION: ${{ steps.verze.outputs.verze }}
+        run: |
+          $pf86 = [Environment]::GetFolderPath('ProgramFilesX86')
+          $iscc = Join-Path $pf86 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          if (-not (Test-Path $iscc)) {
+            $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $iscc = $cmd.Source } else { throw "ISCC.exe nenalezen." }
+          }
+          & $iscc "/DAppVersion=$env:APP_VERSION" "windows\installer\NotesOtuTom.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "windows/out/NotesOtuTom-Setup-$env:APP_VERSION.exe"
+          if (-not (Test-Path $exe)) { throw "Instalátor nevznikl: $exe" }
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "exe=$exe" -Encoding utf8
+
+      - name: Vydání (prerelease)
+        if: github.event_name == 'push' && hashFiles('notes-otutom/windows/src/NotesOtuTom.App/App.xaml') != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERZE: ${{ steps.verze.outputs.verze }}
+          EXE: ${{ steps.instalator.outputs.exe }}
+          VETEV: ${{ github.ref_name }}
+        run: |
+          tag="notes-otutom-win-v$VERZE"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release view "$tag" --json assets --jq '.assets[].name' | while read -r a; do
+              gh release delete-asset "$tag" "$a" -y
+            done
+            gh release upload "$tag" "$EXE"
+            true
+          else
+            gh release create "$tag" --title "Notes OtuTom Windows $VERZE" \
+              --notes "Build #${{ github.run_number }}, commit ${GITHUB_SHA::7}, větev $VETEV." \
+              --target "$GITHUB_SHA" "$EXE"
+          fi

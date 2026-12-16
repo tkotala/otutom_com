@@ -1,0 +1,4258 @@
+package com.otutom.notes.net;
+
+import android.content.Context;
+import android.util.Log;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.security.MessageDigest;
+import java.security.interfaces.ECPrivateKey;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import com.otutom.notes.App;
+import com.otutom.notes.Bus;
+import com.otutom.notes.IdentityStore;
+import com.otutom.notes.LogStore;
+import com.otutom.notes.R;
+import com.otutom.notes.core.Crypto;
+import com.otutom.notes.core.Invite;
+import com.otutom.notes.core.Protocol;
+import com.otutom.notes.core.Wire;
+import com.otutom.notes.data.Contact;
+import com.otutom.notes.data.Db;
+import com.otutom.notes.data.Group;
+import com.otutom.notes.data.Member;
+import com.otutom.notes.data.Message;
+import com.otutom.notes.data.Note;
+import com.otutom.notes.data.PendingRequest;
+import com.otutom.notes.media.AttachmentStore;
+import com.otutom.notes.media.PreparedAttachment;
+import com.otutom.notes.service.Notifier;
+
+/** Síťový engine: TCP (LAN/Tailscale), Bluetooth, kontaktní protokol, skupiny a soubory. */
+public final class Engine implements Connection.Host {
+    private static final String TAG = "VatraEngine";
+
+    public interface StateListener {
+        void onConnectionsChanged(int count);
+    }
+
+    private final Context ctx;
+    private final App app;
+    private final ExecutorService pool;
+    /** Síťové start/stop operace nesmí běžet na hlavním (UI) vlákně. */
+    private final ExecutorService control;
+    /** Primární datové spojení: LAN/Tailscale má přednost, jinak Bluetooth. */
+    private final Map<String, Connection> connections = new ConcurrentHashMap<>();
+    /** Trvale otevřené BLE GATT spojení (nejvýš jedno na peer). */
+    private final Map<String, Connection> bleConnections = new ConcurrentHashMap<>();
+    private final Map<String, SeenPeer> seen = new ConcurrentHashMap<>();
+    /** Neznámá BLE zařízení, která neodpověděla na handshake: MAC → {počet, odloženo do, poslední pokus}. */
+    private final Map<String, long[]> bleUnknownFail = new ConcurrentHashMap<>();
+    private static final long BLE_UNKNOWN_BACKOFF_MS = 10 * 60_000L;
+    private static final long BLE_UNKNOWN_RETRY_MS = 30_000L;
+    private final Map<String, Long> connectAttempts = new ConcurrentHashMap<>();
+    private final Map<String, Long> lanUpgrades = new ConcurrentHashMap<>();
+    /** ID zpráv čekajících na potvrzení → [nejbližší pokus, počet pokusů]. */
+    private final Map<String, long[]> receiptRetries = new ConcurrentHashMap<>();
+    private final Map<String, Long> syncTimes = new ConcurrentHashMap<>();
+    private final Map<String, Long> fileRequests = new ConcurrentHashMap<>();
+    private final Map<String, Transfer> transfers = new ConcurrentHashMap<>();
+    private final Map<String, Long> noteFileRequests = new ConcurrentHashMap<>();
+    private final Map<String, Transfer> noteTransfers = new ConcurrentHashMap<>();
+    private final Set<String> backfills = ConcurrentHashMap.newKeySet();
+    /** Běží příjem historické dávky: klíč peerId:groupId. */
+    private final Set<String> historyIncoming = ConcurrentHashMap.newKeySet();
+    private final Map<String, Long> historyUiRefresh = new ConcurrentHashMap<>();
+    private final Map<String, TransferProgress> transferProgress = new ConcurrentHashMap<>();
+    /** Odchozí přenosy podle „zpráva:zařízení“ – Fronta ukazuje, komu a kolik. */
+    /** Kolik bajtů souboru smí čekat ve frontě zápisu (BLE i LAN). */
+    private static final long STREAM_WINDOW = 256 * 1024;
+    private final Map<String, TransferProgress> outgoingProgress = new ConcurrentHashMap<>();
+    private final Map<String, SeenPeer> nearbyIntent = new ConcurrentHashMap<>();
+    /** Právě odesílané soubory (id:peer) – druhá žádost o totéž nespustí souběžný proud. */
+    private final Set<String> outgoingStreams = ConcurrentHashMap.newKeySet();
+    private final Set<String> manualHosts = ConcurrentHashMap.newKeySet();
+    /** Probíhající párování podle peerId (nebo "host:" + IP, dokud není handshake). */
+    private final Map<String, Pairing> pairings = new ConcurrentHashMap<>();
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+    /** Poslední výsledek TCP pokusu podle hostu: kladný čas = úspěch, záporný = selhání. */
+    private final Map<String, Long> hostResults = new ConcurrentHashMap<>();
+
+    private volatile boolean running;
+    private ServerSocket server;
+    private Discovery discovery;
+    private BleTransport ble;
+    private volatile StateListener listener;
+    private Thread acceptThread;
+    private Thread keepaliveThread;
+    private Thread retryThread;
+
+    public Engine(Context ctx) {
+        this.ctx = ctx.getApplicationContext();
+        this.app = App.get(ctx);
+        AtomicInteger n = new AtomicInteger(1);
+        this.pool = Executors.newFixedThreadPool(8, r -> {
+            Thread t = new Thread(r, "vatra-net-" + n.getAndIncrement());
+            t.setDaemon(true);
+            return t;
+        });
+        this.control = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "vatra-control");
+            t.setDaemon(true);
+            return t;
+        });
+    }
+
+    public void setStateListener(StateListener l) {
+        listener = l;
+    }
+
+    // ------------------------------------------------------------------ životní cyklus
+
+    public synchronized void start() {
+        if (running) return;
+        IdentityStore.Identity id;
+        try {
+            id = IdentityStore.get(ctx);
+        } catch (Throwable t) {
+            Log.e(TAG, "Bez identity nelze spustit síť", t);
+            return;
+        }
+        Notifier.init(ctx);
+        try {
+            migrateCustomAddresses();
+        } catch (Throwable t) {
+            LogStore.warn(TAG, "převod vlastních adres", t);
+        }
+        try {
+            cleanupOrphanMembers();
+        } catch (Throwable t) {
+            LogStore.warn(TAG, "úklid členů", t);
+        }
+        running = true;
+        acceptThread = new Thread(this::acceptLoop, "vatra-tcp-server");
+        acceptThread.setDaemon(true);
+        acceptThread.start();
+        keepaliveThread = new Thread(this::keepaliveLoop, "vatra-keepalive");
+        keepaliveThread.setDaemon(true);
+        keepaliveThread.start();
+        retryThread = new Thread(this::receiptRetryLoop, "vatra-receipt-retry");
+        retryThread.setDaemon(true);
+        retryThread.start();
+        try {
+            for (Message m : app.db.getUnconfirmedOutgoing(300)) scheduleReceiptRetry(m.id);
+        } catch (Throwable t) {
+            Log.w(TAG, "obnova čekajících potvrzení", t);
+        }
+        applySettings();
+        app.db.cleanupInvites();
+        Log.i(TAG, "Engine spuštěn, ID " + id.id);
+        LogStore.log(TAG, "engine start, " + App.versionLabel(ctx) + ", ID " + id.id);
+    }
+
+    public synchronized void stop() {
+        if (!running) return;
+        running = false;
+        try { if (server != null) server.close(); } catch (Throwable ignored) {}
+        server = null;
+        if (discovery != null) discovery.stop();
+        discovery = null;
+        if (ble != null) ble.stop();
+        ble = null;
+        if (acceptThread != null) acceptThread.interrupt();
+        if (keepaliveThread != null) keepaliveThread.interrupt();
+        if (retryThread != null) retryThread.interrupt();
+        for (Connection c : connections.values()) c.close(null);
+        connections.clear();
+        for (Connection c : bleConnections.values()) c.close(null);
+        bleConnections.clear();
+        notifyConnections();
+        Log.i(TAG, "Engine zastaven");
+        LogStore.log(TAG, "engine stop");
+    }
+
+    public boolean isRunning() {
+        return running;
+    }
+
+    /** Reaguje na změnu přepínačů v nastavení (vždy mimo hlavní vlákno). */
+    public void applySettings() {
+        try {
+            control.execute(this::applySettingsNow);
+        } catch (Throwable t) {
+            Log.w(TAG, "applySettings", t);
+        }
+    }
+
+    private synchronized void applySettingsNow() {
+        if (!running) return;
+        if (app.prefs.lanEnabled()) {
+            startDiscovery();
+        } else {
+            if (discovery != null) discovery.stop();
+            discovery = null;
+        }
+        if (app.prefs.btEnabled()) {
+            startBluetooth();
+        } else {
+            if (ble != null) ble.stop();
+            ble = null;
+            // Vypnutí přepínače musí ukončit i už otevřená BLE spojení.
+            for (Connection c : bleConnections.values()) {
+                c.close(new IOException("Bluetooth vypnuto v nastavení"));
+            }
+        }
+        if (discovery != null) {
+            discovery.setInterval(app.prefs.eco() ? 90 : 30);
+            discovery.setExtraAddresses(app.prefs.customAddresses());
+        }
+        LogStore.log(TAG, "nastavení sítě: LAN=" + (app.prefs.lanEnabled() ? "zap" : "vyp")
+                + " Bluetooth=" + (app.prefs.btEnabled() ? "zap" : "vyp")
+                + " režim=" + (app.prefs.eco() ? "úsporný" : "normální")
+                + " adresy=" + app.prefs.customAddresses().size()
+                + " | důvod: " + (app.prefs.lanEnabled()
+                ? "LAN/Tailscale má přednost pro data; " : "LAN vypnuta v nastavení; ")
+                + (app.prefs.btEnabled()
+                ? "BLE běží souběžně s LAN" : "Bluetooth vypnuto v nastavení"));
+        refreshEndpoints();
+    }
+
+    /** Po změně vlastních adres je pošleme připojeným kontaktům. */
+    private void refreshEndpoints() {
+        for (Connection c : connections.values()) {
+            Contact ct = app.db.getContact(c.peerId);
+            if (ct != null && ct.accepted() && c.handshaken) sendContactAccept(c);
+        }
+    }
+
+    private void startDiscovery() {
+        if (discovery != null) return;
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        try {
+            discovery = new Discovery(ctx, id.id, app.prefs.name(), NetInfo.DEFAULT_PORT, peer -> {
+                SeenPeer old = seen.get(peer.id);
+                seen.put(peer.id, old == null ? peer : old.merge(peer));
+                Contact ct = app.db.getContact(peer.id);
+                if (ct != null) {
+                    if (peer.addresses != null && !peer.addresses.isEmpty()) {
+                        app.db.mergeContactEndpoints(peer.id, peer.addresses, null);
+                    }
+                    if (ct.accepted()) {
+                        Connection c = connections.get(peer.id);
+                        if (c == null || c.isClosed()) ensureConnected(peer.id);
+                    }
+                }
+                Bus.post(Bus.REFRESH, null);
+            });
+            discovery.setExtraAddresses(app.prefs.customAddresses());
+            discovery.start();
+        } catch (Throwable t) {
+            Log.w(TAG, "Discovery", t);
+            discovery = null;
+        }
+    }
+
+    private void startBluetooth() {
+        if (ble == null) {
+            ble = new BleTransport(ctx, new BleTransport.Listener() {
+                @Override
+                public void onBleStream(BleTransport.BleStream stream, String mac, boolean initiator) {
+                    try {
+                        Connection c = new Connection(stream, stream.input(), stream.output(),
+                                "BLE", null, mac, initiator, IdentityStore.get(ctx), Engine.this);
+                        c.startWithHello(pool, hello(Protocol.FLAG_BT));
+                    } catch (Throwable t) {
+                        try { stream.close(); } catch (Throwable ignored) {}
+                    }
+                }
+
+                @Override
+                public boolean isBleConnected(String mac) {
+                    return hasBleMac(mac);
+                }
+
+                @Override
+                public boolean isKnownBleTag(int tag) {
+                    return tag != 0 && contactIdForTag(tag) != null;
+                }
+
+                @Override
+                public void onBleNearby(String mac, int tag, int rssi) {
+                    // Zařízení s touto MAC už známe z handshake: obnovit „naposledy viděno“,
+                    // aby v seznamu okolí zůstalo, dokud vysílá.
+                    long seenNow = System.currentTimeMillis();
+                    for (SeenPeer sp : seen.values()) {
+                        if (sp.btMac != null && sp.btMac.equalsIgnoreCase(mac)
+                                && seenNow - sp.lastSeen > 30_000L) {
+                            seen.put(sp.id, sp.touched(seenNow));
+                        }
+                    }
+                    // S tímto MAC už běží hotové BLE spojení – nic dalšího.
+                    if (hasBleMac(mac)) return;
+                    String pid = tag == 0 ? null : contactIdForTag(tag);
+                    Contact ct = pid == null ? null : app.db.getContact(pid);
+                    if (ct != null) {
+                        if (ct.accepted()) {
+                            // BLE adresa se může měnit (randomizace), uložíme
+                            // tu aktuální, ze které se dá znovu připojit.
+                            String old = ct.btAddress == null ? "" : ct.btAddress;
+                            if (!mac.equalsIgnoreCase(old)) {
+                                app.db.mergeContactEndpoints(pid, null, mac);
+                            }
+                            if (!hasBleConnection(pid)) ble.connectTo(mac);
+                        }
+                        return;
+                    }
+                    // Neznámé zařízení s naší službou: spojíme se a handshake
+                    // zjistí identitu. Zařízení se pak objeví v „Zařízení v okolí“.
+                    // Když už bylo v poslední době objevené, neopakujeme spojení
+                    // kvůli spotřebě – stačí, že je v seznamu.
+                    if (!recentlyDiscoveredBle(mac)) {
+                        long now = System.currentTimeMillis();
+                        long[] f = bleUnknownFail.computeIfAbsent(mac.toUpperCase(), k -> new long[3]);
+                        // Odložené zařízení (opakovaně bez handshake) a pokus, který
+                        // ještě běží, nezkoušíme znovu – skener hlásí MAC každé 2 s.
+                        if (now < f[1] || now - f[2] < BLE_UNKNOWN_RETRY_MS) return;
+                        f[2] = now;
+                        LogStore.log(TAG, "BLE v okolí: neznámé zařízení mac=" + mac
+                                + " → zjišťuji identitu");
+                        ble.connectTo(mac);
+                    }
+                }
+
+                @Override
+                public void onBleTick() {
+                    for (Contact ct : app.db.getContacts()) {
+                        if (!ct.accepted()) continue;
+                        if (ct.btAddress == null || ct.btAddress.isEmpty()) continue;
+                        if (!hasBleConnection(ct.id)) ble.connectTo(ct.btAddress);
+                    }
+                }
+            });
+        }
+        ble.start();
+    }
+
+    /**
+     * Neznámé zařízení s naší BLE službou neodpovědělo na úvodní handshake. Po druhém
+     * neúspěchu ho na 10 minut odložíme, ať se baterie a log nezahltí opakováním.
+     */
+    private void noteUnknownBleFailure(String mac) {
+        long[] f = bleUnknownFail.computeIfAbsent(mac.toUpperCase(), k -> new long[3]);
+        f[0]++;
+        if (f[0] >= 2) {
+            f[1] = System.currentTimeMillis() + BLE_UNKNOWN_BACKOFF_MS;
+            LogStore.log(TAG, "BLE zařízení mac=" + mac + " odloženo na 10 min | důvod: "
+                    + f[0] + "× bez úvodního handshake – nejspíš jiná aplikace nebo starší verze"
+                    + " (např. BriarTK) se stejnou službou, nebo zařízení v Notes OtuTom není spárované"
+                    + " | další krok: spárujte ho přes Přidat zařízení, případně aktualizujte aplikaci");
+            f[0] = 0;
+        }
+    }
+
+    /** Je s daným MAC navázané handshaken BLE spojení? */
+    private boolean hasBleMac(String mac) {
+        if (mac == null) return false;
+        for (Connection c : bleConnections.values()) {
+            if (!c.isClosed() && c.handshaken && mac.equalsIgnoreCase(c.btMac)) return true;
+        }
+        return false;
+    }
+
+    /** Bylo tohle BLE zařízení v posledních 10 minutách už objevené? */
+    private boolean recentlyDiscoveredBle(String mac) {
+        if (mac == null) return false;
+        long now = System.currentTimeMillis();
+        for (SeenPeer p : seen.values()) {
+            if (p.btMac != null && p.btMac.equalsIgnoreCase(mac)
+                    && now - p.lastSeen < 10 * 60_000L) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Najde kontakt podle prvních čtyř bajtů jeho peer ID (BLE reklamní tag). */
+    private String contactIdForTag(int tag) {
+        if (tag == 0) return null;
+        for (Contact ct : app.db.getContacts()) {
+            if (ct.accepted() && BleTransport.tagOf(ct.id) == tag) return ct.id;
+        }
+        return null;
+    }
+
+    private void acceptLoop() {
+        try {
+            ServerSocket ss = new ServerSocket();
+            ss.setReuseAddress(true);
+            ss.bind(new InetSocketAddress(NetInfo.DEFAULT_PORT));
+            server = ss;
+            while (running) {
+                Socket s = ss.accept();
+                try {
+                    s.setTcpNoDelay(true);
+                } catch (Throwable ignored) {}
+                String rh = s.getInetAddress() == null ? null : s.getInetAddress().getHostAddress();
+                Connection c = new Connection(s, s.getInputStream(), s.getOutputStream(),
+                        NetInfo.isTailscaleIp(rh) ? "Tailscale" : "LAN", rh,
+                        null, false, IdentityStore.get(ctx), this);
+                c.startWithHello(pool, hello(Protocol.FLAG_LAN));
+            }
+        } catch (Throwable t) {
+            if (running) Log.w(TAG, "TCP server: " + t.getMessage(), t);
+        }
+    }
+
+    private void keepaliveLoop() {
+        while (running) {
+            try {
+                Thread.sleep(app.prefs.eco() ? 60_000L : 30_000L);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (!running) return;
+            // Po zapnutí adaptéru / udělení oprávnění se služby samy nastartují.
+            if (app.prefs.lanEnabled() && discovery == null) startDiscovery();
+            if (app.prefs.btEnabled()) startBluetooth();
+            // Ticho se měří v čase běhu CPU: po probuzení telefonu ze spánku
+            // by nástěnný čas ukázal minuty „ticha“ a zdravá spojení by se
+            // zbytečně zavírala.
+            long now = Connection.clock();
+            long silentLimit = app.prefs.eco() ? 240_000L : 100_000L;
+            List<Connection> all = new ArrayList<>(connections.values());
+            for (Connection c : bleConnections.values()) {
+                if (!all.contains(c)) all.add(c);
+            }
+            for (Connection c : all) {
+                if (c.isClosed() || !c.handshaken) continue;
+                if (now - c.lastActivity > silentLimit) {
+                    // Mrtvý socket: zápisy procházejí do bufferu, ale protistrana
+                    // neodpovídá. Ukončit, aby data převzala druhá cesta.
+                    LogStore.log(TAG, "spojení " + c.transport + " mlčí "
+                            + ((now - c.lastActivity) / 1000) + " s"
+                            + " peer=" + NetInfo.shortId(c.peerId)
+                            + " → uzavírám, data převezme druhá cesta");
+                    c.close(new IOException("peer dlouho neodpovídá"));
+                    continue;
+                }
+                try { c.ping(); } catch (Throwable ignored) {}
+            }
+            // Trvalé spojení: doplní chybějící BLE i při aktivní LAN.
+            try {
+                for (Contact ct : app.db.getContacts()) {
+                    if (!ct.accepted()) continue;
+                    ensureConnected(ct.id);
+                }
+            } catch (Throwable t) {
+                Log.w(TAG, "keepalive kontakty", t);
+            }
+            // Když jedeme přes Bluetooth, zkusíme na pozadí lepší přímé IP.
+            for (Connection c : connections.values()) {
+                if (c.isClosed() || !c.handshaken) continue;
+                if (isBtTransport(c.transport) && c.peerId != null) {
+                    tryLanUpgrade(c.peerId);
+                }
+            }
+        }
+    }
+
+    private Wire.Hello hello(int flags) {
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        return new Wire.Hello(id.pub, app.prefs.name(), NetInfo.DEFAULT_PORT,
+                Crypto.random(16), flags);
+    }
+
+    // ------------------------------------------------------------------ Connection.Host
+
+    @Override
+    public void onHandshake(Connection c, Wire.Hello hello) {
+        if (!running) {
+            c.close(null);
+            return;
+        }
+        String pid = c.peerId;
+        if (pid == null) {
+            c.close(null);
+            return;
+        }
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        boolean newBt = isBtTransport(c.transport);
+        if (newBt) {
+            // BLE držíme otevřené současně s LAN. Duplicitu řeší směr,
+            // aby se obě strany nerozhodly připojit současně.
+            Connection oldBt = bleConnections.get(pid);
+            boolean oldWasPrimary = oldBt != null && connections.get(pid) == oldBt;
+            if (oldBt != null && oldBt != c) {
+                boolean preferOutgoing = id.id.compareTo(pid) < 0;
+                boolean keepNew = c.initiator == preferOutgoing;
+                if (!keepNew) {
+                    LogStore.log(TAG, "duplicitní BLE spojení uzavřeno peer="
+                            + NetInfo.shortId(pid) + " mac=" + c.btMac
+                            + " | důvod: BLE spojení už existuje,"
+                            + " rozhodl směr (initiator=" + c.initiator + ")");
+                    c.close(new IOException("duplicitní BLE spojení"));
+                    return;
+                }
+                bleConnections.put(pid, c);
+                if (oldWasPrimary) connections.put(pid, c);
+                LogStore.log(TAG, "BLE spojení nahrazeno peer="
+                        + NetInfo.shortId(pid) + " mac=" + c.btMac
+                        + " | důvod: novější socket od stejného zařízení");
+                oldBt.close(new IOException("nahrazeno novějším BLE spojením"));
+            } else {
+                bleConnections.put(pid, c);
+            }
+            // Primární spojení zůstává LAN, případně první navázané BLE.
+            Connection primary = connections.get(pid);
+            if (primary == null || primary.isClosed()) {
+                connections.put(pid, c);
+            }
+        } else {
+            // LAN/Tailscale je primární datový kanál. Případné Bluetooth
+            // spojení zůstává otevřené jako trvalá záloha.
+            Connection existing = connections.get(pid);
+            if (existing != null && existing != c && isLanTransport(existing.transport)) {
+                boolean preferOutgoing = id.id.compareTo(pid) < 0;
+                boolean keepNew = c.initiator == preferOutgoing;
+                if (!keepNew) {
+                    LogStore.log(TAG, "LAN duplicitní spojení uzavřeno peer="
+                            + NetInfo.shortId(pid) + " host=" + c.remoteHost
+                            + " | důvod: už existuje LAN spojení, rozhodl směr"
+                            + " (initiator=" + c.initiator + ")");
+                    c.close(new IOException("duplicitní spojení"));
+                    return;
+                }
+                connections.put(pid, c);
+                LogStore.log(TAG, "LAN spojení nahrazeno novějším peer="
+                        + NetInfo.shortId(pid) + " host=" + c.remoteHost
+                        + " | důvod: novější TCP socket od stejného zařízení");
+                existing.close(new IOException("nahrazeno lepším spojením"));
+            } else {
+                connections.put(pid, c);
+            }
+        }
+        boolean primary = connections.get(pid) == c;
+        Connection primaryConn = connections.get(pid);
+        String usedForData = primary ? "přes toto spojení"
+                : (primaryConn == null ? "žádné" : "přes " + primaryConn.transport);
+        LogStore.log(TAG, c.transport + " spojení navázáno"
+                + " peer=" + NetInfo.shortId(pid)
+                + " name=" + hello.name
+                + " transport=" + c.transport
+                + (c.remoteHost == null ? "" : " host=" + c.remoteHost)
+                + (c.btMac == null ? "" : " mac=" + c.btMac)
+                + " | LAN: " + lanState(pid)
+                + " | Bluetooth: " + btState(pid)
+                + " | data: " + usedForData
+                + " | důvod: " + transportReason(pid));
+        SeenPeer sp = new SeenPeer(pid, hello.name, hello.pub, c.remoteHost, hello.tcpPort,
+                c.btMac, c.transport, System.currentTimeMillis());
+        SeenPeer old = seen.get(pid);
+        seen.put(pid, old == null ? sp : old.merge(sp));
+
+        List<String> endpoints = new ArrayList<>();
+        SeenPeer advertised = seen.get(pid);
+        if (advertised != null && advertised.addresses != null) {
+            endpoints.addAll(advertised.addresses);
+        }
+        if (c.remoteHost != null && hello.tcpPort > 0) {
+            String observed = NetInfo.formatHostPort(c.remoteHost, hello.tcpPort);
+            if (!endpoints.contains(observed)) endpoints.add(observed);
+        }
+        Contact ct = app.db.getContact(pid);
+        if (ct == null) {
+            SeenPeer intent = nearbyIntent.remove(pid);
+            if (intent != null) {
+                app.db.addContact(pid, hello.name, hello.pub, Protocol.CONTACT_PENDING,
+                        endpoints, c.btMac);
+                ct = app.db.getContact(pid);
+            } else if (c.remoteHost != null && manualHosts.contains(c.remoteHost)) {
+                manualHosts.remove(c.remoteHost);
+                app.db.addContact(pid, hello.name, hello.pub, Protocol.CONTACT_PENDING,
+                        endpoints, c.btMac);
+                ct = app.db.getContact(pid);
+            }
+        }
+        Pairing hostPair = c.remoteHost == null ? null : pairings.remove("host:" + c.remoteHost);
+        if (hostPair != null) {
+            hostPair.peerId = pid;
+            pairings.put(pid, hostPair);
+        }
+        Pairing pair = pairings.get(pid);
+        if (pair != null && pair.initiator && pair.state == Pairing.CONNECTING) {
+            beginPairing(c, pair);
+        }
+        if (ct != null) {
+            app.db.mergeContactEndpoints(pid, endpoints, c.btMac);
+            app.db.touchContact(pid, hello.name);
+            if (primary && ct.status == Protocol.CONTACT_PENDING) {
+                sendContactRequest(c);
+            } else if (primary && ct.status == Protocol.CONTACT_ACCEPTED) {
+                acceptedConnected(c);
+            } else if (ct.status == Protocol.CONTACT_ACCEPTED) {
+                // Dorazila další cesta (typicky BLE) – znovu odešleme zprávy,
+                // které ještě nemají potvrzení, aby nezůstaly viset na LAN.
+                resendUndelivered(c);
+            }
+        }
+        notifyConnections();
+        if (c.btMac != null) bleUnknownFail.remove(c.btMac.toUpperCase());
+        LogStore.log(TAG, "handshake " + c.transport + " peer=" + NetInfo.shortId(pid)
+                + " name=" + hello.name);
+        Bus.post(Bus.CONNECTION, null);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    @Override
+    public void onFrame(Connection c, int type, byte[] payload) {
+        try {
+            if (needsContact(type)) noticeIfRemoved(c);
+            switch (type) {
+                case Protocol.PING: {
+                    c.send(Protocol.PONG, payload);
+                    break;
+                }
+                case Protocol.PONG:
+                    break;
+                case Protocol.PROFILE:
+                    handleProfile(c, payload);
+                    break;
+                case Protocol.CONTACT_REQUEST:
+                    handleContactRequest(c, payload);
+                    break;
+                case Protocol.CONTACT_ACCEPT:
+                    handleContactAccept(c, payload);
+                    break;
+                case Protocol.CONTACT_DECLINE:
+                    handleContactDecline(c, payload);
+                    break;
+                case Protocol.PAIR_COMMIT:
+                    handlePairCommit(c, payload);
+                    break;
+                case Protocol.PAIR_NONCE:
+                    handlePairNonce(c, payload);
+                    break;
+                case Protocol.PAIR_REVEAL:
+                    handlePairReveal(c, payload);
+                    break;
+                case Protocol.PAIR_CANCEL:
+                    handlePairCancel(c);
+                    break;
+                case Protocol.PAIR_CONFIRM:
+                    handlePairConfirm(c);
+                    break;
+                case Protocol.CONTACT_REMOVED_FRAME:
+                    handleContactRemoved(c);
+                    break;
+                case Protocol.TEXT:
+                    handleText(c, payload);
+                    break;
+                case Protocol.RECEIPT:
+                    handleReceipt(c, payload);
+                    break;
+                case Protocol.GROUP_INVITE:
+                    handleGroupInvite(c, payload);
+                    break;
+                case Protocol.GROUP_POST:
+                    handleGroupPost(c, payload);
+                    break;
+                case Protocol.GROUP_ACCEPT:
+                    handleGroupAccept(c, payload);
+                    break;
+                case Protocol.GROUP_MEMBERS:
+                    handleGroupMembers(c, payload);
+                    break;
+                case Protocol.GROUP_KICK:
+                    handleGroupKick(c, payload);
+                    break;
+                case Protocol.MESSAGE_DELETE:
+                    handleMessageDelete(c, payload);
+                    break;
+                case Protocol.GROUP_LEAVE:
+                    handleGroupLeave(c, payload);
+                    break;
+                case Protocol.GROUP_HISTORY_BEGIN:
+                    handleHistoryBegin(c, payload);
+                    break;
+                case Protocol.GROUP_HISTORY_END:
+                    handleHistoryEnd(c, payload);
+                    break;
+                case Protocol.SYNC_REQUEST:
+                    handleSyncRequest(c, payload);
+                    break;
+                case Protocol.APP_INFO:
+                    handleAppInfo(c, payload);
+                    break;
+                case Protocol.NOTE_DATA:
+                    handleNoteData(c, payload);
+                    break;
+                case Protocol.NOTE_SYNC_REQUEST:
+                    handleNoteSyncRequest(c, payload);
+                    break;
+                case Protocol.NOTE_FILE_REQUEST:
+                    handleNoteFileRequest(c, payload);
+                    break;
+                case Protocol.NOTE_FILE_CHUNK:
+                    handleNoteFileChunk(c, payload);
+                    break;
+                case Protocol.NOTE_FILE_END:
+                    handleNoteFileEnd(c, payload);
+                    break;
+                case Protocol.NOTE_FILE_ERROR:
+                    handleNoteFileError(c, payload);
+                    break;
+                case Protocol.FILE_REQUEST:
+                    handleFileRequest(c, payload);
+                    break;
+                case Protocol.FILE_CHUNK:
+                    handleFileChunk(c, payload);
+                    break;
+                case Protocol.FILE_END:
+                    handleFileEnd(c, payload);
+                    break;
+                case Protocol.FILE_ERROR:
+                    handleFileError(c, payload);
+                    break;
+                default:
+                    Log.w(TAG, "Neznámý rámec " + type);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Frame " + type + " od " + c.peerId, t);
+            LogStore.warn(TAG, "frame " + type + " od " + NetInfo.shortId(c.peerId), t);
+        }
+    }
+
+    @Override
+    public void onClosed(Connection c, Throwable error) {
+        String pid = c.peerId;
+        if (pid == null && isBtTransport(c.transport) && c.btMac != null && error != null
+                && String.valueOf(error.getMessage()).contains("handshake")) {
+            noteUnknownBleFailure(c.btMac);
+        }
+        boolean wasPrimary = false;
+        if (pid != null) {
+            if (isBtTransport(c.transport)) bleConnections.remove(pid, c);
+            wasPrimary = connections.remove(pid, c);
+            if (wasPrimary) {
+                // Primární cesta zmizela – okamžitě pokračujeme jinou
+                // otevřenou cestou (LAN > BLE).
+                Connection alt = fallbackConnection(pid, c);
+                if (alt != null) {
+                    connections.put(pid, alt);
+                    LogStore.log(TAG, "výpadek " + c.transport
+                            + " → data přebírá " + alt.transport
+                            + " peer=" + NetInfo.shortId(pid)
+                            + (alt.btMac == null ? "" : " mac=" + alt.btMac)
+                            + " | důvod: spojení skončilo, náhradní cesta byla připravená");
+                    Contact ct = app.db.getContact(pid);
+                    if (ct != null && ct.accepted()) acceptedConnected(alt);
+                }
+            }
+            String prefix = pid + ":";
+            historyIncoming.removeIf(k -> k.startsWith(prefix));
+        }
+        boolean replaced = false;
+        if (error != null && error.getMessage() != null) {
+            String msg = error.getMessage();
+            replaced = msg.contains("duplicitní") || msg.contains("nahrazeno");
+        }
+        boolean btLink = isBtTransport(c.transport);
+        Connection nowPrimary = pid == null ? null : connections.get(pid);
+        String next;
+        if (nowPrimary != null && nowPrimary != c && !nowPrimary.isClosed()) {
+            next = "data přebírá " + nowPrimary.transport;
+        } else if (btLink) {
+            next = "BLE se zkusí znovu navázat";
+        } else {
+            next = hasBleConnection(pid) ? "zkusí se LAN znovu; BLE zůstává připravené"
+                    : "zkusí se LAN i BLE znovu";
+        }
+        String state = "peer=" + NetInfo.shortId(pid)
+                + " transport=" + c.transport
+                + " | LAN: " + lanState(pid)
+                + " | Bluetooth: " + btState(pid)
+                + " | další krok: " + next
+                + " | důvod: " + (replaced ? "spojení nahrazeno jiným"
+                : error == null ? "spojení ukončeno"
+                : String.valueOf(error.getMessage()));
+        if (error != null && !replaced) {
+            LogStore.warn(TAG, "spojení uzavřeno " + state, error);
+        } else {
+            LogStore.log(TAG, "spojení uzavřeno " + state);
+        }
+        // Trvalé spojení: chybějící BLE cesta se hned zkouší znovu,
+        // LAN zůstává primární a obnoví se při dalším pokusu.
+        if (running && pid != null && !replaced) {
+            Contact ct = app.db.getContact(pid);
+            if (ct != null && ct.accepted()) {
+                if (btLink) {
+                    if (ct.btAddress != null && !ct.btAddress.isEmpty()
+                            && !hasBleConnection(pid)) {
+                        reconnectBluetooth(pid, ct);
+                    }
+                } else {
+                    ensureConnected(pid);
+                }
+            }
+        }
+        notifyConnections();
+        Bus.post(Bus.CONNECTION, null);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void notifyConnections() {
+        StateListener l = listener;
+        if (l != null) {
+            try { l.onConnectionsChanged(connections.size()); } catch (Throwable ignored) {}
+        }
+    }
+
+    // ------------------------------------------------------------------ diagnostika spojení
+
+    /** Popis LAN/Tailscale spojení s daným peerem pro log. */
+    private String lanState(String peerId) {
+        Connection c = peerId == null ? null : connections.get(peerId);
+        if (c != null && isLanTransport(c.transport) && c.handshaken && !c.isClosed()) {
+            return "navázáno (" + c.transport + (c.remoteHost == null ? "" : " " + c.remoteHost) + ")";
+        }
+        return "není navázáno";
+    }
+
+    /** Popis BLE kanálu pro log. */
+    private String btState(String peerId) {
+        if (ble == null) return "vypnuto v nastavení";
+        Connection c = peerId == null ? null : bleConnections.get(peerId);
+        if (c == null) {
+            Contact ct = peerId == null ? null : app.db.getContact(peerId);
+            if (ct != null && ct.accepted() && (ct.btAddress == null || ct.btAddress.isEmpty())) {
+                return "bez Bluetooth adresy kontaktu";
+            }
+            return "žádné spojení";
+        }
+        if (c.isClosed()) return "zavírá se";
+        String s = c.handshaken ? "navázáno" : "čeká handshake";
+        if (c.btMac != null) s += " (" + c.btMac + ")";
+        return s;
+    }
+
+    /** Důvod, proč se právě používá LAN, nebo že data jdou přes BLE. */
+    private String transportReason(String peerId) {
+        Connection primary = peerId == null ? null : connections.get(peerId);
+        boolean lan = primary != null && isLanTransport(primary.transport)
+                && primary.handshaken && !primary.isClosed();
+        boolean bleOk = hasBleConnection(peerId);
+        if (lan) {
+            return "LAN má přednost; zprávy jdou i přes BLE"
+                    + " (BLE=" + (bleOk ? "navázáno" : "chybí") + ")";
+        }
+        if (bleOk) return "LAN není dostupná; data jdou přes BLE";
+        return "není dostupné žádné datové spojení";
+    }
+
+    /** Souhrn pro semafor a log: kolik LAN a kolik Bluetooth spojení je aktivních. */
+    public int lanConnectionCount() {
+        int n = 0;
+        for (Connection c : connections.values()) {
+            if (isLanTransport(c.transport) && c.handshaken && !c.isClosed()) n++;
+        }
+        return n;
+    }
+
+    public int btConnectionCount() {
+        return bleConnectionCount();
+    }
+
+    public int bleConnectionCount() {
+        int n = 0;
+        for (Connection c : bleConnections.values()) {
+            if (c.handshaken && !c.isClosed()) n++;
+        }
+        return n;
+    }
+
+    /** Jednořádkový popis stavu sítí pro diagnostický log. */
+    public String networkSummary() {
+        return "LAN aktivních=" + lanConnectionCount()
+                + " BLE aktivních=" + bleConnectionCount()
+                + " primárních=" + connections.size();
+    }
+
+    // ------------------------------------------------------------------ připojení
+
+    public boolean isOnline(String peerId) {
+        Connection c = peerId == null ? null : connections.get(peerId);
+        return c != null && !c.isClosed() && c.handshaken;
+    }
+
+    public int connectionCount() {
+        return connections.size();
+    }
+
+    /** Je navázané alespoň jedno přímé LAN/Tailscale spojení? */
+    public boolean lanConnected() {
+        for (Connection c : connections.values()) {
+            if (isLanTransport(c.transport) && c.handshaken && !c.isClosed()) return true;
+        }
+        return false;
+    }
+
+    /** Je navázané alespoň jedno Bluetooth (BLE) spojení? */
+    public boolean btConnected() {
+        return bleConnectionCount() > 0;
+    }
+
+    /** Je navázané BLE spojení s daným peerem? */
+    public boolean hasBleConnection(String peerId) {
+        Connection c = peerId == null ? null : bleConnections.get(peerId);
+        return c != null && c.handshaken && !c.isClosed();
+    }
+
+    public Connection connection(String peerId) {
+        return peerId == null ? null : connections.get(peerId);
+    }
+
+    /** Zařízení viděná v posledních 5 minutách (starší zmizí ze seznamu „Zařízení v okolí“). */
+    public List<SeenPeer> seenPeers() {
+        long since = System.currentTimeMillis() - SEEN_TTL_MS;
+        List<SeenPeer> out = new ArrayList<>();
+        for (SeenPeer p : seen.values()) if (p.lastSeen >= since) out.add(p);
+        return out;
+    }
+
+    private static final long SEEN_TTL_MS = 5 * 60_000L;
+
+    public void ensureConnected(String peerId) {
+        Contact ct = app.db.getContact(peerId);
+        if (ct == null || ct.removed()) return;
+        Connection primary = connections.get(peerId);
+        boolean lanOk = primary != null && isLanTransport(primary.transport)
+                && primary.handshaken && !primary.isClosed();
+        boolean btOk = hasBleConnection(peerId);
+        boolean wantBt = ble != null
+                && ct.btAddress != null && !ct.btAddress.isEmpty();
+        // LAN i BLE se udržují souběžně. Data jdou primárně přes LAN,
+        // BLE zůstává připravené jako trvalá záloha.
+        if (lanOk && (btOk || !wantBt)) return;
+        Long last = connectAttempts.get(peerId);
+        long now = System.currentTimeMillis();
+        if (last != null && now - last < 10_000) return;
+        connectAttempts.put(peerId, now);
+        LogStore.log(TAG, "plán připojení peer=" + NetInfo.shortId(peerId)
+                + " LAN=" + (lanOk ? "navázáno" : "chybí")
+                + " Bluetooth: " + btState(peerId)
+                + " → " + (lanOk ? "LAN ponecháno" : "zkusit LAN adresy")
+                + (wantBt && !btOk ? " + připojit Bluetooth" : "")
+                + " | důvod: " + (lanOk
+                ? "LAN aktivní, doplňuje se trvalé Bluetooth jako záloha"
+                : "LAN není dostupná, Bluetooth je náhradní cesta"));
+        pool.execute(() -> {
+            if (!lanOk) {
+                for (String a : candidateAddresses(peerId, ct)) {
+                    HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
+                    if (hp == null) continue;
+                    if (connectHost(hp, peerId)) break;
+                }
+            }
+            if (wantBt && !hasBleConnection(peerId)) {
+                reconnectBluetooth(peerId, ct);
+            }
+        });
+    }
+
+    /** Naváže BLE spojení s kontaktem, pokud už není otevřené. */
+    private void reconnectBluetooth(String peerId, Contact ct) {
+        if (ct == null || ct.btAddress == null || ct.btAddress.isEmpty()) return;
+        if (ble == null) return;
+        if (hasBleConnection(peerId)) return;
+        ble.resetAttempt(ct.btAddress);
+        ble.connectTo(ct.btAddress);
+    }
+
+    /** Všechny známé IP adresy kontaktu: inzerované, uložené a pozorované. */
+    private LinkedHashSet<String> candidateAddresses(String peerId, Contact ct) {
+        LinkedHashSet<String> addresses = new LinkedHashSet<>();
+        // Adresy zadané uživatelem u zařízení mají přednost.
+        if (ct != null && ct.saved != null) {
+            for (String a : ct.saved) {
+                if (a != null && !a.trim().isEmpty()) addresses.add(a.trim());
+            }
+        }
+        SeenPeer sp = seen.get(peerId);
+        if (sp != null && sp.addresses != null) {
+            for (String a : sp.addresses) {
+                if (a != null && !a.trim().isEmpty()) addresses.add(a.trim());
+            }
+        }
+        if (ct != null && ct.addresses != null) {
+            for (String a : ct.addresses) {
+                if (a != null && !a.trim().isEmpty()) addresses.add(a.trim());
+            }
+        }
+        if (sp != null && sp.host != null && sp.port > 0) {
+            addresses.add(NetInfo.formatHostPort(sp.host, sp.port));
+        }
+        return addresses;
+    }
+
+    private static boolean isLanTransport(String transport) {
+        return "LAN".equals(transport) || "Tailscale".equals(transport);
+    }
+
+    private static boolean isBtTransport(String transport) {
+        return "BLE".equals(transport);
+    }
+
+    /**
+     * Když visí spojení jen přes Bluetooth, zkusí na pozadí přímé IP spojení.
+     * Fungující LAN se pak stane preferovaným kanálem.
+     */
+    private void tryLanUpgrade(String peerId) {
+        Connection c = connections.get(peerId);
+        if (c == null || c.isClosed() || !isBtTransport(c.transport)) return;
+        long now = System.currentTimeMillis();
+        Long last = lanUpgrades.get(peerId);
+        long min = app.prefs.eco() ? 180_000L : 60_000L;
+        if (last != null && now - last < min) return;
+        lanUpgrades.put(peerId, now);
+        Contact ct = app.db.getContact(peerId);
+        if (ct == null) return;
+        pool.execute(() -> {
+            for (String a : candidateAddresses(peerId, ct)) {
+                HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
+                if (hp == null) continue;
+                if (connectHost(hp, peerId)) return;
+            }
+        });
+    }
+
+    /** Připojí se na ruční adresu a po handshaku pošle žádost o kontakt. */
+    public void addManualContact(String rawAddress) {
+        HostPort hp = NetInfo.parseHostPort(rawAddress, NetInfo.DEFAULT_PORT);
+        if (hp == null) return;
+        manualHosts.add(hp.host);
+        pool.execute(() -> connectHost(hp, null));
+    }
+
+    /** Přidá zařízení z okolí; po handshaku vznikne čekající kontakt. */
+    public void addNearby(SeenPeer peer) {
+        if (peer == null || peer.id == null) return;
+        Contact ct = app.db.getContact(peer.id);
+        if (ct == null && peer.pub != null) {
+            // BLE handshake už zná identitu i veřejný klíč, takže kontakt
+            // můžeme založit hned; u LAN se počká na handshake.
+            app.db.addContact(peer.id, peer.name, peer.pub, Protocol.CONTACT_PENDING,
+                    peer.addresses, peer.btMac);
+            ct = app.db.getContact(peer.id);
+            LogStore.log(TAG, "přidávám zařízení z okolí peer="
+                    + NetInfo.shortId(peer.id) + " transport=" + peer.transport);
+        }
+        nearbyIntent.put(peer.id, peer);
+        boolean connecting = false;
+        if (peer.host != null && peer.port > 0) {
+            HostPort hp = new HostPort(peer.host, peer.port);
+            pool.execute(() -> connectHost(hp, null));
+            connecting = true;
+        } else if (peer.btMac != null && ble != null) {
+            if (hasBleConnection(peer.id)) {
+                // Link z průzkumu okolí už stojí – rovnou pošleme žádost.
+                Connection c = bleConnections.get(peer.id);
+                if (c != null && ct != null) sendContactRequest(c);
+            } else {
+                ble.connectTo(peer.btMac);
+            }
+            connecting = true;
+        }
+        ct = app.db.getContact(peer.id);
+        if (!connecting && ct != null && ct.status == Protocol.CONTACT_PENDING) {
+            ensureConnected(peer.id);
+        }
+    }
+
+    private boolean connectHost(HostPort hp, String expectPeer) {
+        Socket s = null;
+        long started = System.currentTimeMillis();
+        try {
+            s = new Socket();
+            s.setTcpNoDelay(true);
+            s.connect(new InetSocketAddress(hp.host, hp.port), 8000);
+            LogStore.log(TAG, "TCP spojení otevřeno " + hp.host + ":" + hp.port
+                    + " za " + (System.currentTimeMillis() - started) + " ms"
+                    + " → čeká handshake");
+            Connection c = new Connection(s, s.getInputStream(), s.getOutputStream(),
+                    NetInfo.isTailscaleIp(hp.host) ? "Tailscale" : "LAN", hp.host, null,
+                    true, IdentityStore.get(ctx), this);
+            c.startWithHello(pool, hello(Protocol.FLAG_LAN));
+            hostResults.put(hp.host, System.currentTimeMillis());
+            return true;
+        } catch (Throwable t) {
+            hostResults.put(hp.host, -System.currentTimeMillis());
+            try { if (s != null) s.close(); } catch (Throwable ignored) {}
+            LogStore.log(TAG, "TCP spojení selhalo " + hp.host + ":" + hp.port
+                    + " za " + (System.currentTimeMillis() - started) + " ms"
+                    + " | důvod: " + t.getMessage());
+            return false;
+        }
+    }
+
+
+    // ------------------------------------------------------------------ stav pro přehled zařízení
+
+    /** "LAN" / "Tailscale", když s peerem stojí přímé IP spojení, jinak null. */
+    public String ipTransport(String peerId) {
+        if (peerId == null) return null;
+        for (Connection c : connections.values()) {
+            if (peerId.equals(c.peerId) && isLanTransport(c.transport) && c.handshaken
+                    && !c.isClosed()) {
+                return NetInfo.isTailscaleIp(c.remoteHost) ? "Tailscale" : c.transport;
+            }
+        }
+        return null;
+    }
+
+    public static final int ADDR_CONNECTED = 2;
+    public static final int ADDR_TRYING = 1;
+    public static final int ADDR_FAILED = 0;
+
+    /** Stav uložené adresy zařízení: spojeno / zkouší se / nedostupná. */
+    public int addressState(String peerId, String address) {
+        HostPort hp = NetInfo.parseHostPort(address, NetInfo.DEFAULT_PORT);
+        if (hp == null) return ADDR_FAILED;
+        Connection c = peerId == null ? null : connections.get(peerId);
+        if (c != null && c.handshaken && !c.isClosed() && hp.host.equalsIgnoreCase(c.remoteHost)) {
+            return ADDR_CONNECTED;
+        }
+        Long r = hostResults.get(hp.host);
+        if (r != null && r < 0 && System.currentTimeMillis() + r < 5 * 60_000L) return ADDR_FAILED;
+        return ADDR_TRYING;
+    }
+
+    /** Uloží adresy zařízení zadané uživatelem a hned je zkusí. */
+    public void setSavedAddresses(String peerId, List<String> addresses) {
+        app.db.setSavedAddresses(peerId, addresses);
+        connectAttempts.remove(peerId);
+        ensureConnected(peerId);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Objevování: hned ohlásit se na LAN, ať se zařízení najdou bez čekání. */
+    public void searchNow() {
+        Discovery d = discovery;
+        if (d != null) pool.execute(d::announceNow);
+    }
+
+    /**
+     * Převod starých globálních „Vlastních adres“: adresa, kterou zná některý
+     * kontakt, se uloží k němu. Zbytek zůstává jako vlastní adresy zařízení.
+     */
+    public void migrateCustomAddresses() {
+        if (app.prefs.customAddressesMigrated()) return;
+        List<String> left = new ArrayList<>();
+        List<String> own = NetInfo.interfaceAddresses();
+        for (String a : app.prefs.customAddresses()) {
+            HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
+            Contact owner = null;
+            if (hp != null && !own.contains(hp.host)) {
+                for (Contact ct : app.db.getContacts()) {
+                    for (String x : ct.addresses) {
+                        HostPort xp = NetInfo.parseHostPort(x, NetInfo.DEFAULT_PORT);
+                        if (xp != null && xp.host.equalsIgnoreCase(hp.host)) owner = ct;
+                    }
+                }
+            }
+            if (owner == null) {
+                left.add(a);
+                continue;
+            }
+            List<String> saved = new ArrayList<>(owner.saved);
+            if (!saved.contains(a)) saved.add(a);
+            app.db.setSavedAddresses(owner.id, saved);
+            LogStore.log(TAG, "vlastní adresa " + a + " převedena k zařízení "
+                    + NetInfo.shortId(owner.id));
+        }
+        app.prefs.setCustomAddresses(left);
+        app.prefs.setCustomAddressesMigrated();
+    }
+
+    // ------------------------------------------------------------------ párování s kódem
+
+    /**
+     * Párování dvou zařízení s ověřovacím kódem. Iniciátor pošle závazek
+     * H(svůj klíč, nonce), druhá strana odpoví svou nonce, pak iniciátor nonce
+     * odkryje. Kód vzniká z obou klíčů a obou nonce – útočník uprostřed by musel
+     * trefit oba kódy bez možnosti zkoušet (šance 1 : 1 000 000).
+     */
+    public static final class Pairing {
+        public static final int CONNECTING = 0;
+        public static final int WAITING = 1;
+        public static final int CODES = 2;
+        public static final int DONE = 3;
+        public static final int FAILED = 4;
+
+        public volatile String peerId;
+        public volatile String name;
+        public volatile byte[] pub;
+        public final boolean initiator;
+        public final String host;
+        public volatile int state;
+        public volatile String myCode;
+        volatile String peerCode;
+        public volatile boolean peerConfirmed;
+        /** Kód z druhého zařízení zadán správně (zatím nepotvrzeno). */
+        public volatile boolean codeOk;
+        /** Uživatel stiskl Párovat. */
+        public volatile boolean localConfirmed;
+        public volatile int wrong;
+        public volatile String error;
+        public final List<String> addresses = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final long started = System.currentTimeMillis();
+        byte[] myNonce;
+        byte[] peerCommit;
+
+        Pairing(String peerId, String name, boolean initiator, String host) {
+            this.peerId = peerId;
+            this.name = name;
+            this.initiator = initiator;
+            this.host = host;
+        }
+
+        public boolean active() {
+            return state != DONE && state != FAILED;
+        }
+    }
+
+    public Pairing pairing(String peerId) {
+        return peerId == null ? null : pairings.get(peerId);
+    }
+
+    /** Spáruje zařízení z okolí (LAN nebo BLE). */
+    public Pairing startPairing(SeenPeer peer) {
+        Pairing p = new Pairing(peer.id, peer.name, true, null);
+        p.pub = peer.pub;
+        rememberAddresses(p, peer);
+        Pairing old = pairings.put(peer.id, p);
+        if (old != null && old.active() && !old.initiator) {
+            // Druhá strana už párování zahájila – pokračujeme v její výměně.
+            pairings.put(peer.id, old);
+            return old;
+        }
+        LogStore.log(TAG, "párování: start peer=" + NetInfo.shortId(peer.id)
+                + " host=" + peer.host + " mac=" + peer.btMac);
+        Connection c = anyConnection(peer.id);
+        if (c != null) {
+            beginPairing(c, p);
+        } else if (peer.host != null && peer.port > 0) {
+            HostPort hp = new HostPort(peer.host, peer.port);
+            pool.execute(() -> {
+                if (!connectHost(hp, peer.id)) failPairing(p, ctx.getString(R.string.pair_unreachable));
+            });
+        } else if (peer.btMac != null && ble != null) {
+            ble.resetAttempt(peer.btMac);
+            ble.connectTo(peer.btMac);
+        } else {
+            failPairing(p, ctx.getString(R.string.pair_unreachable));
+        }
+        schedulePairTimeout(p);
+        Bus.post(Bus.PAIR, p);
+        return p;
+    }
+
+    /** Spáruje zařízení podle ručně zadané IP adresy. */
+    public Pairing startPairingHost(String rawAddress) {
+        HostPort hp = NetInfo.parseHostPort(rawAddress, NetInfo.DEFAULT_PORT);
+        if (hp == null) return null;
+        Pairing p = new Pairing(null, hp.host, true, hp.host);
+        p.addresses.add(rawAddress.trim());
+        pairings.put("host:" + hp.host, p);
+        pool.execute(() -> {
+            if (!connectHost(hp, null)) failPairing(p, ctx.getString(R.string.pair_unreachable));
+        });
+        schedulePairTimeout(p);
+        Bus.post(Bus.PAIR, p);
+        return p;
+    }
+
+    public void cancelPairing(Pairing p) {
+        if (p == null) return;
+        if (p.active() && p.peerId != null) {
+            sendPair(p.peerId, Protocol.PAIR_CANCEL, dropType(new Wire.BufOut(0).u8(1).finish()));
+        }
+        p.state = Pairing.FAILED;
+        removePairing(p);
+    }
+
+    /** Kontrola kódu z druhého zařízení (bez dokončení). */
+    public boolean checkPairCode(Pairing p, String entered) {
+        if (p == null || !p.initiator || p.state != Pairing.CODES || p.peerCode == null) return false;
+        String digits = entered == null ? "" : entered.replaceAll("[^0-9]", "");
+        if (digits.equals(p.peerCode)) {
+            p.codeOk = true;
+            return true;
+        }
+        p.wrong++;
+        LogStore.log(TAG, "párování: špatný kód peer=" + NetInfo.shortId(p.peerId)
+                + " pokus=" + p.wrong);
+        if (p.wrong >= 3) {
+            sendPair(p.peerId, Protocol.PAIR_CANCEL, dropType(new Wire.BufOut(0).u8(1).finish()));
+            failPairing(p, ctx.getString(R.string.pair_wrong_code_end));
+        }
+        return false;
+    }
+
+    /**
+     * Potvrzení párování (od 0.9.3 jednostranný kód):
+     * <ul>
+     * <li>iniciátor – volá se automaticky po správně opsaném kódu druhého zařízení;</li>
+     * <li>druhé zařízení – „Přijmout“: vědomý souhlas; teprve potom ukáže svůj kód.</li>
+     * </ul>
+     * Dokončí se, až potvrdí obě strany.
+     */
+    public void confirmPairing(Pairing p) {
+        if (p == null || !p.active() || p.localConfirmed) return;
+        if (p.initiator) {
+            if (p.state != Pairing.CODES || !p.codeOk) return;
+        } else if (p.state != Pairing.WAITING && p.state != Pairing.CODES) {
+            return;
+        }
+        p.localConfirmed = true;
+        LogStore.log(TAG, "párování: " + (p.initiator ? "kód opsán správně" : "přijato zde")
+                + " peer=" + NetInfo.shortId(p.peerId) + " druhé=" + p.peerConfirmed);
+        // Druhé zařízení, které přijalo ještě před výpočtem kódů, pošle potvrzení až s nimi.
+        if (p.state == Pairing.CODES) sendPairConfirm(p);
+        else Bus.post(Bus.PAIR, p);
+    }
+
+    private void sendPairConfirm(Pairing p) {
+        sendPair(p.peerId, Protocol.PAIR_CONFIRM, dropType(new Wire.BufOut(0).u8(1).finish()));
+        if (p.peerConfirmed) finishPairing(p);
+        else Bus.post(Bus.PAIR, p);
+    }
+
+    private void handlePairConfirm(Connection c) {
+        Pairing p = pairings.get(c.peerId);
+        if (p == null || p.state != Pairing.CODES || p.peerConfirmed) return;
+        if (!p.initiator && !p.localConfirmed) {
+            // Kód se tady ukáže až po „Přijmout“ – dřívější potvrzení nemůže být opsaným kódem.
+            LogStore.log(TAG, "párování: potvrzení před přijetím ignorováno peer="
+                    + NetInfo.shortId(c.peerId));
+            return;
+        }
+        p.peerConfirmed = true;
+        LogStore.log(TAG, "párování: druhé zařízení potvrdilo peer=" + NetInfo.shortId(c.peerId));
+        if (p.localConfirmed) finishPairing(p);
+        else Bus.post(Bus.PAIR, p);
+    }
+
+    private void finishPairing(Pairing p) {
+        String pid = p.peerId;
+        Connection c = anyConnection(pid);
+        String bt = null;
+        SeenPeer sp = seen.get(pid);
+        if (sp != null) bt = sp.btMac;
+        if (c != null && c.btMac != null) bt = c.btMac;
+        List<String> endpoints = new ArrayList<>(p.addresses);
+        Contact ct = app.db.getContact(pid);
+        if (ct == null) {
+            app.db.addContact(pid, p.name, p.pub, Protocol.CONTACT_ACCEPTED, endpoints, bt);
+        } else {
+            app.db.acceptContact(pid, p.name, endpoints, bt);
+        }
+        app.db.removePendingRequest(pid);
+        p.state = Pairing.DONE;
+        LogStore.log(TAG, "párování: kód ověřen, zařízení přidáno peer=" + NetInfo.shortId(pid));
+        for (Connection x : allConnections(pid)) {
+            sendContactAccept(x);
+        }
+        Connection primary = connections.get(pid);
+        if (primary != null && primary.handshaken) acceptedConnected(primary);
+        ensureConnected(pid);
+        Bus.post(Bus.PAIR, p);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void rememberAddresses(Pairing p, SeenPeer sp) {
+        if (sp == null) return;
+        if (sp.host != null && sp.port > 0) {
+            String a = NetInfo.formatHostPort(sp.host, sp.port);
+            if (!p.addresses.contains(a)) p.addresses.add(a);
+        }
+        for (String a : sp.addresses) {
+            if (a != null && !a.trim().isEmpty() && !p.addresses.contains(a.trim())) {
+                p.addresses.add(a.trim());
+            }
+        }
+    }
+
+
+    /** Přidá k rámci párování naše adresy (starší verze je ignorují). */
+    private Wire.BufOut withAddresses(Wire.BufOut b) {
+        List<String> addrs = NetInfo.advertisedAddresses(ctx, app.prefs.customAddresses());
+        int n = Math.min(addrs.size(), 12);
+        b.u8(n);
+        for (int i = 0; i < n; i++) b.str(addrs.get(i), 200);
+        return b;
+    }
+
+    private static List<String> readAddresses(Wire.BufIn in) {
+        List<String> out = new ArrayList<>();
+        try {
+            if (in.remaining() <= 0) return out;
+            int n = Math.min(in.u8(), 12);
+            for (int i = 0; i < n; i++) {
+                String a = in.str(200).trim();
+                if (!a.isEmpty() && !out.contains(a)) out.add(a);
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    /**
+     * Všechny známé IP adresy zařízení (inzerované, pozorované, z párování),
+     * bez portu, když je výchozí. Uložené zvlášť nevynechává.
+     */
+    public List<String> knownAddresses(String peerId) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        Contact ct = app.db.getContact(peerId);
+        List<String> raw = new ArrayList<>();
+        if (ct != null) raw.addAll(ct.addresses);
+        SeenPeer sp = seen.get(peerId);
+        if (sp != null) {
+            raw.addAll(sp.addresses);
+            if (sp.host != null) raw.add(sp.host);
+        }
+        Pairing p = pairings.get(peerId);
+        if (p != null) raw.addAll(p.addresses);
+        for (Connection c : allConnections(peerId)) if (c.remoteHost != null) raw.add(c.remoteHost);
+        for (String a : raw) {
+            String h = displayAddress(a);
+            if (h != null) out.add(h);
+        }
+        List<String> v4 = new ArrayList<>();
+        List<String> other = new ArrayList<>();
+        for (String a : out) (a.contains(":") && !a.contains(".") ? other : v4).add(a);
+        v4.addAll(other);
+        return v4;
+    }
+
+    /** host:port → host, když je port výchozí; neplatné → null. */
+    public static String displayAddress(String a) {
+        if (a == null || a.trim().isEmpty()) return null;
+        HostPort hp = NetInfo.parseHostPort(a.trim(), NetInfo.DEFAULT_PORT);
+        if (hp == null || hp.host == null || hp.host.isEmpty()) return null;
+        return hp.port == NetInfo.DEFAULT_PORT ? hp.host : a.trim();
+    }
+
+    private Connection anyConnection(String pid) {
+        if (pid == null) return null;
+        Connection c = connections.get(pid);
+        if (c != null && c.handshaken && !c.isClosed()) return c;
+        c = bleConnections.get(pid);
+        if (c != null && c.handshaken && !c.isClosed()) return c;
+        return null;
+    }
+
+    private boolean sendPair(String pid, int type, byte[] payload) {
+        Connection c = anyConnection(pid);
+        return c != null && c.send(type, payload);
+    }
+
+    private static final byte[] PAIR_C = Crypto.utf8("NotesOtuTom-pair-commit");
+    private static final byte[] PAIR_S = Crypto.utf8("NotesOtuTom-pair-code");
+
+    private static byte[] concat(byte[]... parts) {
+        int n = 0;
+        for (byte[] b : parts) n += b.length;
+        byte[] out = new byte[n];
+        int o = 0;
+        for (byte[] b : parts) {
+            System.arraycopy(b, 0, out, o, b.length);
+            o += b.length;
+        }
+        return out;
+    }
+
+    private void beginPairing(Connection c, Pairing p) {
+        p.pub = c.peerPub;
+        if (c.peerName != null && !c.peerName.isEmpty()) p.name = c.peerName;
+        SeenPeer sp = seen.get(c.peerId);
+        rememberAddresses(p, sp);
+        if (c.remoteHost != null && c.peerPort > 0) {
+            String a = NetInfo.formatHostPort(c.remoteHost, c.peerPort);
+            if (!p.addresses.contains(a)) p.addresses.add(a);
+        }
+        p.myNonce = Crypto.random(32);
+        byte[] commit = Crypto.sha256(concat(PAIR_C, IdentityStore.get(ctx).pub, p.myNonce));
+        p.state = Pairing.WAITING;
+        c.send(Protocol.PAIR_COMMIT, dropType(withAddresses(new Wire.BufOut(0).u8(1).bytes(commit)).finish()));
+        LogStore.log(TAG, "párování: závazek odeslán peer=" + NetInfo.shortId(c.peerId)
+                + " přes " + c.transport);
+        Bus.post(Bus.PAIR, p);
+    }
+
+    private void handlePairCommit(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        if (in.u8() != 1) throw new IOException("pair verze");
+        byte[] commit = in.bytes(32);
+        if (commit.length != 32) throw new IOException("pair commit");
+        List<String> theirAddresses = readAddresses(in);
+        String pid = c.peerId;
+        Pairing mine = pairings.get(pid);
+        if (mine != null && mine.initiator && mine.state == Pairing.WAITING) {
+            // Oba začali současně: iniciátorem zůstane menší ID.
+            if (IdentityStore.get(ctx).id.compareTo(pid) < 0) return;
+        }
+        Pairing p = new Pairing(pid, c.peerName, false, null);
+        p.pub = c.peerPub;
+        rememberAddresses(p, seen.get(pid));
+        if (c.remoteHost != null && c.peerPort > 0) {
+            p.addresses.add(NetInfo.formatHostPort(c.remoteHost, c.peerPort));
+        }
+        for (String a : theirAddresses) if (!p.addresses.contains(a)) p.addresses.add(a);
+        p.peerCommit = commit;
+        p.myNonce = Crypto.random(32);
+        p.state = Pairing.WAITING;
+        pairings.put(pid, p);
+        c.send(Protocol.PAIR_NONCE, dropType(withAddresses(new Wire.BufOut(0).u8(1).bytes(p.myNonce)).finish()));
+        LogStore.log(TAG, "párování: žádost od peer=" + NetInfo.shortId(pid) + " přes " + c.transport);
+        schedulePairTimeout(p);
+        Bus.post(Bus.PAIR, p);
+        showIncomingPairing(p);
+    }
+
+    private void handlePairNonce(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        if (in.u8() != 1) throw new IOException("pair verze");
+        byte[] nonce = in.bytes(32);
+        List<String> theirAddresses = readAddresses(in);
+        Pairing p = pairings.get(c.peerId);
+        if (p == null || !p.initiator || p.state != Pairing.WAITING || nonce.length != 32) return;
+        for (String a : theirAddresses) if (!p.addresses.contains(a)) p.addresses.add(a);
+        c.send(Protocol.PAIR_REVEAL, dropType(new Wire.BufOut(0).u8(1).bytes(p.myNonce).finish()));
+        computeCodes(p, IdentityStore.get(ctx).pub, c.peerPub, p.myNonce, nonce);
+    }
+
+    private void handlePairReveal(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        if (in.u8() != 1) throw new IOException("pair verze");
+        byte[] nonce = in.bytes(32);
+        Pairing p = pairings.get(c.peerId);
+        if (p == null || p.initiator || p.state != Pairing.WAITING) return;
+        byte[] expect = Crypto.sha256(concat(PAIR_C, c.peerPub, nonce));
+        if (!java.security.MessageDigest.isEqual(expect, p.peerCommit)) {
+            LogStore.log(TAG, "párování: závazek nesouhlasí peer=" + NetInfo.shortId(c.peerId));
+            failPairing(p, ctx.getString(R.string.pair_failed));
+            return;
+        }
+        computeCodes(p, c.peerPub, IdentityStore.get(ctx).pub, nonce, p.myNonce);
+    }
+
+    private void handlePairCancel(Connection c) {
+        Pairing p = pairings.get(c.peerId);
+        if (p == null || !p.active()) return;
+        failPairing(p, ctx.getString(R.string.pair_cancelled_peer));
+    }
+
+    private void computeCodes(Pairing p, byte[] pubI, byte[] pubR, byte[] nI, byte[] nR) {
+        byte[] h = Crypto.sha256(concat(PAIR_S, pubI, pubR, nI, nR));
+        String codeI = sixDigits(h, 0);
+        String codeR = sixDigits(h, 4);
+        p.myCode = p.initiator ? codeI : codeR;
+        p.peerCode = p.initiator ? codeR : codeI;
+        p.state = Pairing.CODES;
+        LogStore.log(TAG, "párování: kódy připravené peer=" + NetInfo.shortId(p.peerId));
+        if (!p.initiator && p.localConfirmed) sendPairConfirm(p);
+        else Bus.post(Bus.PAIR, p);
+    }
+
+    private static final byte[] QR_S = Crypto.utf8("NotesOtuTom-qr-code");
+
+    /**
+     * Kontrolní kód párování přes QR: ukáže ho zařízení, které QR naskenovalo, i to,
+     * které přidání potvrzuje (pozvánka je už ověřená tajným tokenem z QR).
+     */
+    public static String qrCheckCode(byte[] inviterPub, byte[] scannerPub) {
+        if (inviterPub == null || scannerPub == null) return null;
+        return sixDigits(Crypto.sha256(concat(QR_S, inviterPub, scannerPub)), 0);
+    }
+
+    static String sixDigits(byte[] h, int off) {
+        long v = ((h[off] & 0xFFL) << 24) | ((h[off + 1] & 0xFFL) << 16)
+                | ((h[off + 2] & 0xFFL) << 8) | (h[off + 3] & 0xFFL);
+        return String.format(java.util.Locale.ROOT, "%06d", v % 1_000_000L);
+    }
+
+    private void failPairing(Pairing p, String why) {
+        if (p == null || !p.active()) return;
+        p.state = Pairing.FAILED;
+        p.error = why;
+        LogStore.log(TAG, "párování: konec peer=" + NetInfo.shortId(p.peerId) + " | důvod: " + why);
+        Bus.post(Bus.PAIR, p);
+        removePairing(p);
+    }
+
+    private void removePairing(Pairing p) {
+        if (p.peerId != null) pairings.remove(p.peerId, p);
+        if (p.host != null) pairings.remove("host:" + p.host, p);
+    }
+
+    private void schedulePairTimeout(Pairing p) {
+        // Na opsání kódu je dost času; bez odezvy druhé strany párování skončí.
+        handler.postDelayed(() -> {
+            if (p.state == Pairing.CONNECTING || p.state == Pairing.WAITING) {
+                failPairing(p, ctx.getString(R.string.pair_timeout));
+            }
+        }, 45_000L);
+        handler.postDelayed(() -> {
+            if (p.active()) failPairing(p, ctx.getString(R.string.pair_timeout));
+        }, 10 * 60_000L);
+    }
+
+    /** Příchozí párování: otevřít průvodce, nebo upozornit notifikací. */
+    private void showIncomingPairing(Pairing p) {
+        android.content.Intent i = new android.content.Intent(ctx,
+                com.otutom.notes.AddContactActivity.class)
+                .putExtra(com.otutom.notes.AddContactActivity.EXTRA_PAIR, p.peerId)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (Bus.isAppVisible() && !Bus.pairScreenOpen()) {
+            try {
+                ctx.startActivity(i);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+        if (!Bus.pairScreenOpen()) Notifier.pairing(ctx, p.peerId, p.name);
+    }
+
+    // ------------------------------------------------------------------ pozvánky a kontakty
+
+    public String createInvite() {
+        try {
+            IdentityStore.Identity id = IdentityStore.get(ctx);
+            byte[] token = Crypto.random(16);
+            app.db.addInvite(token, app.prefs.name());
+            Invite inv = Invite.create(id.pub, app.prefs.name(), NetInfo.DEFAULT_PORT,
+                    NetInfo.localAddresses(ctx), token);
+            return inv.encode();
+        } catch (Throwable t) {
+            throw new IllegalStateException("Pozvánku nelze vytvořit", t);
+        }
+    }
+
+    /** Druhá polovina výměny: náš QR s klíčem a tokenem pozvánky protějšku. */
+    public String createResponseInvite(byte[] inviteToken) {
+        if (inviteToken == null || inviteToken.length != 16) {
+            throw new IllegalArgumentException("Neplatný token pozvánky");
+        }
+        try {
+            IdentityStore.Identity id = IdentityStore.get(ctx);
+            Invite inv = Invite.create(id.pub, app.prefs.name(), NetInfo.DEFAULT_PORT,
+                    NetInfo.localAddresses(ctx), null, inviteToken);
+            return inv.encode();
+        } catch (Throwable t) {
+            throw new IllegalStateException("Odpověď na pozvánku nelze vytvořit", t);
+        }
+    }
+
+    public Invite addContactFromInvite(String text) throws Exception {
+        Invite inv = Invite.parse(text);
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        if (inv.peerId.equals(id.id)) throw new IllegalArgumentException("self");
+        if (inv.isResponse()) {
+            // Druhá polovina výměny: protějšek naskenoval naši pozvánku a
+            // poslal zpět svůj klíč. Teprve teď je výměna oboustranná.
+            boolean known = app.db.hasInvite(inv.replyToken);
+            LogStore.log(TAG, "contact response from " + NetInfo.shortId(inv.peerId)
+                    + " knownToken=" + known);
+            if (!known) {
+                throw new IllegalArgumentException("invite-token");
+            }
+            Contact existing = app.db.getContact(inv.peerId);
+            if (existing == null) {
+                app.db.addContact(inv.peerId, inv.name, inv.pub, Protocol.CONTACT_ACCEPTED,
+                        inv.addresses, null, null);
+            } else {
+                app.db.acceptContact(inv.peerId, inv.name, inv.addresses, null);
+            }
+            app.db.removePendingRequest(inv.peerId);
+            app.db.removeInvite(inv.replyToken);
+            Connection c = connections.get(inv.peerId);
+            if (c != null && c.handshaken) {
+                sendContactAccept(c);
+                acceptedConnected(c);
+            }
+            ensureConnected(inv.peerId);
+            Bus.toast(ctx.getString(R.string.contact_added));
+            Bus.post(Bus.REFRESH, null);
+            return inv;
+        }
+        Contact existing = app.db.getContact(inv.peerId);
+        if (existing == null) {
+            app.db.addContact(inv.peerId, inv.name, inv.pub, Protocol.CONTACT_PENDING,
+                    inv.addresses, null, inv.token);
+        } else if (existing.status == Protocol.CONTACT_PENDING && inv.token != null) {
+            // Uložit token, aby šlo kdykoli znovu zobrazit odpověď na pozvánku.
+            app.db.updateContactToken(inv.peerId, inv.token);
+        }
+        LogStore.log(TAG, "contact invite scanned from " + NetInfo.shortId(inv.peerId)
+                + ", waiting for response QR");
+        ensureConnected(inv.peerId);
+        Bus.post(Bus.REFRESH, null);
+        return inv;
+    }
+
+    public void acceptRequest(String peerId) {
+        PendingRequest r = app.db.getPendingRequest(peerId);
+        Contact ct = app.db.getContact(peerId);
+        if (r != null) {
+            if (!Crypto.peerId(r.pub).equals(peerId)) {
+                app.db.removePendingRequest(peerId);
+                return;
+            }
+            if (ct == null) {
+                app.db.addContact(peerId, r.name, r.pub, Protocol.CONTACT_ACCEPTED,
+                        com.otutom.notes.data.Db.split(r.addresses), null);
+            } else {
+                app.db.acceptContact(peerId, r.name, com.otutom.notes.data.Db.split(r.addresses), null);
+            }
+            app.db.removePendingRequest(peerId);
+        } else if (ct != null) {
+            app.db.setContactStatus(peerId, Protocol.CONTACT_ACCEPTED);
+        }
+        Connection c = connections.get(peerId);
+        if (c != null) {
+            sendContactAccept(c);
+            acceptedConnected(c);
+        }
+        Bus.toast(ctx.getString(R.string.contact_added));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    public void declineRequest(String peerId) {
+        app.db.removePendingRequest(peerId);
+        Contact ct = app.db.getContact(peerId);
+        if (ct != null && ct.status == Protocol.CONTACT_PENDING) {
+            app.db.deleteContact(peerId);
+        }
+        Connection c = connections.get(peerId);
+        if (c != null) {
+            byte[] p = dropType(new Wire.BufOut(0).u8(1).finish());
+            c.send(Protocol.CONTACT_DECLINE, p);
+        }
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    public void deleteContact(String peerId) {
+        // Odebrané zařízení ztratí přístup do společných skupin a sešitů;
+        // znovu ho lze kdykoli pozvat.
+        String selfId = IdentityStore.get(ctx).id;
+        int kicked = 0;
+        for (Group g : app.db.getGroups()) {
+            Member me = app.db.getMember(g.id, selfId);
+            Member target = app.db.getMember(g.id, peerId);
+            if (me == null || me.status != Protocol.MEMBER_JOINED || target == null
+                    || target.status == Protocol.MEMBER_LEFT) continue;
+            kickFromGroup(g.id, peerId, false);
+            kicked++;
+        }
+        byte[] removed = dropType(new Wire.BufOut(0).u8(1).finish());
+        for (Connection x : allConnections(peerId)) x.send(Protocol.CONTACT_REMOVED_FRAME, removed);
+        LogStore.log(TAG, "zařízení odebráno peer=" + NetInfo.shortId(peerId)
+                + " | odebráno ze skupin/sešitů: " + kicked);
+        Connection c = connections.get(peerId);
+        if (c != null) c.close(null);
+        app.db.deleteContact(peerId);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void sendContactRequest(Connection c) {
+        Contact ct = app.db.getContact(c.peerId);
+        byte[] token = ct == null ? null : ct.token;
+        List<String> addrs = NetInfo.localAddresses(ctx);
+        Wire.BufOut b = new Wire.BufOut(0).u8(1).bytes(token)
+                .str(app.prefs.name(), Protocol.MAX_NAME)
+                .i32(NetInfo.DEFAULT_PORT)
+                .u8(Math.min(addrs.size(), 12));
+        for (int i = 0; i < Math.min(addrs.size(), 12); i++) b.str(addrs.get(i), 200);
+        c.send(Protocol.CONTACT_REQUEST, dropType(b.finish()));
+    }
+
+    private void handleContactRequest(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) throw new IOException("contact request verze");
+        byte[] token = in.bytes(16);
+        String name = in.str(Protocol.MAX_NAME);
+        int port = in.i32();
+        int n = in.u8();
+        List<String> addrs = new ArrayList<>();
+        if (c.remoteHost != null && port > 0) addrs.add(NetInfo.formatHostPort(c.remoteHost, port));
+        for (int i = 0; i < n && i < 16; i++) addrs.add(in.str(200));
+        in.requireEnd();
+
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct != null && ct.status == Protocol.CONTACT_ACCEPTED) {
+            app.db.mergeContactEndpoints(c.peerId, addrs, c.btMac);
+            sendContactAccept(c);
+            acceptedConnected(c);
+            LogStore.log(TAG, "contact request from known " + NetInfo.shortId(c.peerId));
+            return;
+        }
+        // Pozvánkový token sám o sobě kontakt nepřijímá: skenování QR je jen
+        // první polovina výměny. Druhá strana musí naskenovat náš QR (nebo
+        // žádost přijmout), teprve pak je výměna klíčů oboustranná.
+        // Vzájemná žádost: pokud jsme je už žádali, není co potvrzovat.
+        if (ct != null && ct.status == Protocol.CONTACT_PENDING) {
+            app.db.acceptContact(c.peerId, name, addrs, c.btMac);
+            sendContactAccept(c);
+            acceptedConnected(c);
+            Bus.post(Bus.REFRESH, null);
+            return;
+        }
+        if (app.db.getPendingRequest(c.peerId) == null) {
+            app.db.addPendingRequest(c.peerId, name, c.peerPub,
+                    String.join("\n", addrs));
+            Notifier.request(ctx, c.peerId, name);
+            Bus.post(Bus.REQUEST, c.peerId);
+            Bus.post(Bus.REFRESH, null);
+        }
+    }
+
+    private void sendContactAccept(Connection c) {
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null) return;
+        List<String> addrs = NetInfo.localAddresses(ctx);
+        Wire.BufOut b = new Wire.BufOut(0).u8(1)
+                .str(app.prefs.name(), Protocol.MAX_NAME)
+                .i32(NetInfo.DEFAULT_PORT)
+                .u8(Math.min(addrs.size(), 12));
+        for (int i = 0; i < Math.min(addrs.size(), 12); i++) b.str(addrs.get(i), 200);
+        c.send(Protocol.CONTACT_ACCEPT, dropType(b.finish()));
+    }
+
+    private void handleContactAccept(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) throw new IOException("contact accept verze");
+        String name = in.str(Protocol.MAX_NAME);
+        int port = in.i32();
+        int n = in.u8();
+        List<String> addrs = new ArrayList<>();
+        if (c.remoteHost != null && port > 0) addrs.add(NetInfo.formatHostPort(c.remoteHost, port));
+        for (int i = 0; i < n && i < 16; i++) addrs.add(in.str(200));
+        in.requireEnd();
+        Pairing pair = pairings.get(c.peerId);
+        if (pair != null) Bus.post(Bus.PAIR, pair);
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null) {
+            // Potvrzení bez předchozí žádosti: cizí zařízení se nesmí samo
+            // přidat mezi kontakty.
+            Log.w(TAG, "CONTACT_ACCEPT bez čekajícího kontaktu");
+            return;
+        }
+        if (!Crypto.same(ct.pub, c.peerPub)) {
+            Log.w(TAG, "CONTACT_ACCEPT s jiným klíčem");
+            return;
+        }
+        app.db.acceptContact(c.peerId, name, addrs, c.btMac);
+        app.db.touchContact(c.peerId, name);
+        LogStore.log(TAG, "contact accepted " + NetInfo.shortId(c.peerId));
+        if (pair == null) Bus.toast(ctx.getString(R.string.contact_added));
+        acceptedConnected(c);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void handleContactDecline(Connection c, byte[] payload) {
+        app.db.removePendingRequest(c.peerId);
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct != null && ct.status == Protocol.CONTACT_PENDING) app.db.deleteContact(c.peerId);
+        Bus.toast(ctx.getString(R.string.contact_declined));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void handleProfile(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) throw new IOException("profile verze");
+        String name = in.str(Protocol.MAX_NAME);
+        in.requireEnd();
+        if (name.isEmpty()) return;
+        app.db.touchContact(c.peerId, name);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    public void renameSelf(String name) {
+        name = name == null ? "" : name.trim();
+        if (name.isEmpty() || name.length() > Protocol.MAX_NAME) return;
+        app.prefs.setName(name);
+        Wire.BufOut b = new Wire.BufOut(0).u8(1).str(name, Protocol.MAX_NAME);
+        byte[] p = dropType(b.finish());
+        for (Connection c : connections.values()) c.send(Protocol.PROFILE, p);
+        if (discovery != null) {
+            discovery.update(name, NetInfo.DEFAULT_PORT);
+            discovery.setExtraAddresses(app.prefs.customAddresses());
+        }
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void acceptedConnected(Connection c) {
+        try {
+            for (Message m : app.db.getOutgoingMessages(c.peerId, 100)) {
+                byte[] payload = textPayload(m);
+                boolean any = false;
+                for (Connection x : allConnections(c.peerId)) {
+                    if (x.send(Protocol.TEXT, payload)) any = true;
+                }
+                if (any) {
+                    app.db.updateMessageState(m.id, Protocol.STATE_SENT);
+                    scheduleReceiptRetry(m.id);
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "fronta zpráv", t);
+        }
+        flushQueuedGroupPosts(c);
+        sendGroupInvitesFor(c);
+        syncGroups(c);
+        sendMembersFor(c);
+        syncNotes(c);
+        sendAppInfo(c);
+        requestMissingDirect(c);
+        resendDeletes(c.peerId);
+    }
+
+    /**
+     * Když se naváže další datová cesta (např. BLE při visícím LAN socketu),
+     * znovu odešle zprávy, které ještě nemají potvrzení o doručení.
+     */
+    private void resendUndelivered(Connection conn) {
+        String peerId = conn == null ? null : conn.peerId;
+        if (peerId == null) return;
+        try {
+            for (Message m : app.db.getOutgoingMessages(peerId, 100)) {
+                byte[] payload = textPayload(m);
+                boolean any = false;
+                for (Connection x : allConnections(peerId)) {
+                    if (x.send(Protocol.TEXT, payload)) any = true;
+                }
+                if (any) {
+                    app.db.updateMessageState(m.id, Protocol.STATE_SENT);
+                    scheduleReceiptRetry(m.id);
+                }
+            }
+            String selfId = IdentityStore.get(ctx).id;
+            for (Group g : app.db.getGroups(0)) {
+                Member member = app.db.getMember(g.id, peerId);
+                if (member == null || member.status != Protocol.MEMBER_JOINED) continue;
+                for (Message post : app.db.getQueuedGroupPosts(g.id, selfId, 50)) {
+                    if (sendEverywhere(peerId, Protocol.GROUP_POST,
+                            Codec.encodePostPayload(post))) {
+                        app.db.updateMessageState(post.id, Protocol.STATE_SENT);
+                        scheduleReceiptRetry(post.id);
+                    }
+                }
+                // Odesláno, ale bez potvrzení – členovi, který byl tenkrát
+                // offline, se příspěvek doručí až teď. Duplicity řeší ID.
+                for (Message post : app.db.getAwaitingGroupPosts(g.id, selfId, 50)) {
+                    if (app.db.hasPostReceipt(post.id, peerId)) continue;
+                    sendEverywhere(peerId, Protocol.GROUP_POST,
+                            Codec.encodePostPayload(post));
+                }
+            }
+            // Přílohy, které ještě nejsou stažené, zkusit znovu přes novou cestu.
+            requestMissingDirect(conn);
+        } catch (Throwable t) {
+            Log.w(TAG, "opakované doručení", t);
+        }
+    }
+
+    /** Po připojení člena dodá příspěvky, které ještě neměly komu odejít. */
+    private void flushQueuedGroupPosts(Connection c) {
+        try {
+            String selfId = IdentityStore.get(ctx).id;
+            for (Group g : app.db.getGroups(0)) {
+                Member member = app.db.getMember(g.id, c.peerId);
+                if (member == null || member.status != Protocol.MEMBER_JOINED) continue;
+                for (Message post : app.db.getQueuedGroupPosts(g.id, selfId, 200)) {
+                    if (sendEverywhere(c.peerId, Protocol.GROUP_POST,
+                            Codec.encodePostPayload(post))) {
+                        app.db.updateMessageState(post.id, Protocol.STATE_SENT);
+                        scheduleReceiptRetry(post.id);
+                    } else {
+                        break;
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "fronta skupin", t);
+        }
+    }
+
+    /** Po připojení si vyžádá chybějící přílohy přímých zpráv. */
+    private void requestMissingDirect(Connection c) {
+        try {
+            for (Message m : app.db.getMissingDirectAttachments(c.peerId, 20)) {
+                requestAttachmentFrom(m, c.peerId);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "chybějící přílohy", t);
+        }
+    }
+
+    // ------------------------------------------------------------------ přímé zprávy
+
+    public Message sendText(String peerId, String text, String replyTo, PreparedAttachment att) {
+        Contact ct = app.db.getContact(peerId);
+        if (ct == null || !ct.accepted()) throw new IllegalStateException("Zařízení není přidané");
+        if (text != null && text.length() > Protocol.MAX_TEXT) {
+            throw new IllegalArgumentException(ctx.getString(R.string.message_too_long));
+        }
+        String id = randomId();
+        String attId = null, attName = null, attMime = null, attPath = null;
+        long attSize = 0;
+        if (att != null) {
+            attId = randomId();
+            try {
+                AttachmentStore.moveIntoPlace(ctx, attId, att.file);
+            } catch (Exception e) {
+                throw new IllegalStateException("Přílohu nelze uložit", e);
+            }
+            attName = att.name;
+            attMime = att.mime;
+            attSize = att.size;
+            attPath = "local";
+        }
+        long now = System.currentTimeMillis();
+        Message m = new Message(id, false, peerId, null, IdentityStore.get(ctx).id,
+                app.prefs.name(), text == null ? "" : text, attId, attName, attSize,
+                attMime, attPath, now, replyTo, null, Protocol.STATE_QUEUED, false);
+        app.db.insertMessage(m);
+        boolean sent = sendEverywhere(peerId, Protocol.TEXT, textPayload(m));
+        if (sent) {
+            app.db.updateMessageState(id, Protocol.STATE_SENT);
+            m = app.db.getMessage(id);
+        } else {
+            ensureConnected(peerId);
+        }
+        scheduleReceiptRetry(id);
+        Bus.post(Bus.REFRESH, null);
+        return m;
+    }
+
+    /** Znovu zařadí zprávu z fronty a zkusí ji hned doručit. */
+    public void retryMessage(String id) {
+        Message m = app.db.getMessage(id);
+        if (m == null || m.incoming) return;
+        app.db.updateMessageState(id, Protocol.STATE_QUEUED);
+        boolean sent = false;
+        if (m.group) {
+            String selfId = IdentityStore.get(ctx).id;
+            try {
+                byte[] payload = Codec.encodePostPayload(m);
+                for (Member mem : app.db.getMembers(m.groupId)) {
+                    if (mem.status != Protocol.MEMBER_JOINED || mem.peerId.equals(selfId)) continue;
+                    if (app.db.hasPostReceipt(id, mem.peerId)) continue;
+                    if (sendEverywhere(mem.peerId, Protocol.GROUP_POST, payload)) sent = true;
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "retry skupiny", e);
+            }
+        } else {
+            byte[] payload = textPayload(m);
+            boolean any = false;
+            for (Connection c : allConnections(m.peerId)) {
+                if (c.send(Protocol.TEXT, payload)) any = true;
+            }
+            sent = any;
+            if (!sent) ensureConnected(m.peerId);
+        }
+        if (sent) app.db.updateMessageState(id, Protocol.STATE_SENT);
+        scheduleReceiptRetry(id);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private byte[] textPayload(Message m) {
+        Wire.BufOut b = new Wire.BufOut(0).u8(1)
+                .str(m.id, 64)
+                .lstr(m.text == null ? "" : m.text, Protocol.MAX_TEXT)
+                .str(m.attachmentId == null ? "" : m.attachmentId, 64)
+                .str(m.attachmentName == null ? "" : m.attachmentName, Protocol.MAX_FILE_NAME)
+                .i64(m.attachmentSize)
+                .str(m.attachmentMime == null ? "" : m.attachmentMime, 128)
+                .i64(m.timestamp)
+                .str(m.replyTo == null ? "" : m.replyTo, 128);
+        return dropType(b.finish());
+    }
+
+    /**
+     * Potvrzení o doručení. Nově nese i cestu, po které zpráva dorazila
+     * (LAN nebo Bluetooth), aby odesílatel viděl, že BLE doručení prošlo.
+     */
+    private static byte[] receiptPayload(String id, String transport) {
+        int flag = isBtTransport(transport) ? Protocol.FLAG_BT : Protocol.FLAG_LAN;
+        return dropType(new Wire.BufOut(0).str(id, 64).u8(flag).finish());
+    }
+
+    /**
+     * Všechna otevřená datová spojení s peerem: primární cesta a BLE.
+     * Bez duplicit.
+     */
+    private List<Connection> allConnections(String peerId) {
+        List<Connection> out = new ArrayList<>(2);
+        Connection primary = peerId == null ? null : connections.get(peerId);
+        if (primary != null && primary.handshaken && !primary.isClosed()) out.add(primary);
+        Connection bleConn = peerId == null ? null : bleConnections.get(peerId);
+        if (bleConn != null && bleConn != primary
+                && bleConn.handshaken && !bleConn.isClosed()) {
+            out.add(bleConn);
+        }
+        return out;
+    }
+
+    /** Náhradní primární cesta po výpadku: otevřené BLE. */
+    private Connection fallbackConnection(String peerId, Connection except) {
+        Connection bleC = bleConnections.get(peerId);
+        if (bleC != null && bleC != except && bleC.handshaken && !bleC.isClosed()) {
+            return bleC;
+        }
+        return null;
+    }
+
+    /**
+     * Nejživější datové spojení pro přenosy, které musí jít jednou cestou
+     * (přílohy). Zdravá LAN má přednost; když její socket mlčí příliš dlouho
+     * (mrtvé spojení), použije se čerstvější BLE.
+     */
+    private Connection bestConnection(String peerId) {
+        List<Connection> list = allConnections(peerId);
+        if (list.isEmpty()) return null;
+        long now = Connection.clock();
+        long stale = app.prefs.eco() ? 150_000L : 90_000L;
+        Connection primary = connections.get(peerId);
+        if (primary != null && list.contains(primary)
+                && now - primary.lastActivity < stale) {
+            return primary;
+        }
+        Connection best = list.get(0);
+        for (Connection c : list) {
+            if (c.lastActivity > best.lastActivity) best = c;
+        }
+        return best;
+    }
+
+    /**
+     * Odešle rámec okamžitě po všech dostupných cestách (LAN i BLE).
+     * Doručení potvrdí ta cesta, která skutečně projde – zpráva
+     * nezůstane viset na mrtvém socketu.
+     */
+    private boolean sendEverywhere(String peerId, int type, byte[] payload) {
+        boolean any = false;
+        for (Connection c : allConnections(peerId)) {
+            if (c.send(type, payload)) any = true;
+        }
+        return any;
+    }
+
+    /**
+     * Zpráva čeká na potvrzení. Když nedorazí (mrtvý LAN socket, zpožděný
+     * BLE handshake), zkusí se znovu – nejdřív za 5 s, pak s rostoucím
+     * odstupem. Duplicity na příjemci řeší ID zprávy.
+     */
+    private void scheduleReceiptRetry(String messageId) {
+        if (!running || messageId == null) return;
+        long due = System.currentTimeMillis() + 5_000L;
+        receiptRetries.putIfAbsent(messageId, new long[]{due, 0});
+    }
+
+    private void clearReceiptRetry(String messageId) {
+        if (messageId != null) receiptRetries.remove(messageId);
+    }
+
+    private void receiptRetryLoop() {
+        while (running) {
+            try {
+                Thread.sleep(1_500L);
+            } catch (InterruptedException e) {
+                return;
+            }
+            if (!running) return;
+            try {
+                retryPendingReceipts();
+            } catch (Throwable t) {
+                Log.w(TAG, "opakování potvrzení", t);
+            }
+        }
+    }
+
+    private void retryPendingReceipts() {
+        if (receiptRetries.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        for (Map.Entry<String, long[]> e : receiptRetries.entrySet()) {
+            String id = e.getKey();
+            long[] st = e.getValue();
+            if (st == null || now < st[0]) continue;
+            Message m = app.db.getMessage(id);
+            if (m == null || m.incoming) {
+                receiptRetries.remove(id, st);
+                continue;
+            }
+            boolean done;
+            boolean sent = false;
+            if (m.group) {
+                done = m.state == Protocol.STATE_DELIVERED;
+                if (!done) {
+                    String selfId = IdentityStore.get(ctx).id;
+                    try {
+                        byte[] payload = Codec.encodePostPayload(m);
+                        for (Member mem : app.db.getMembers(m.groupId)) {
+                            if (mem.status != Protocol.MEMBER_JOINED
+                                    || mem.peerId.equals(selfId)) continue;
+                            // Kdo už potvrdil, tomu se znovu neposílá (šetří BLE).
+                            if (app.db.hasPostReceipt(id, mem.peerId)) continue;
+                            if (sendEverywhere(mem.peerId, Protocol.GROUP_POST, payload)) {
+                                sent = true;
+                            }
+                        }
+                    } catch (Throwable t) {
+                        Log.w(TAG, "opakování skupinového příspěvku", t);
+                    }
+                }
+            } else {
+                done = m.state == Protocol.STATE_DELIVERED
+                        || m.state == Protocol.STATE_DELIVERED_BT;
+                if (!done) {
+                    // Doplní chybějící BLE, i když LAN socket vypadá živě.
+                    ensureConnected(m.peerId);
+                    sent = sendEverywhere(m.peerId, Protocol.TEXT,
+                            textPayload(m));
+                }
+            }
+            if (done) {
+                receiptRetries.remove(id, st);
+                continue;
+            }
+            if (sent) {
+                // Stav se mezitím mohl změnit potvrzením – nikdy nedowngradovat.
+                Message cur = app.db.getMessage(id);
+                if (cur != null && (cur.state == Protocol.STATE_QUEUED
+                        || cur.state == Protocol.STATE_FAILED)) {
+                    app.db.updateMessageState(id, Protocol.STATE_SENT);
+                    Bus.post(Bus.REFRESH, null);
+                }
+            }
+            int attempt = (int) st[1] + 1;
+            if (attempt >= 16) {
+                LogStore.log(TAG, "zpráva stále bez potvrzení, přestávám opakovat id="
+                        + NetInfo.shortId(id));
+                receiptRetries.remove(id, st);
+                continue;
+            }
+            long delay = Math.min(60_000L, 5_000L * (1L << Math.min(attempt - 1, 3)));
+            st[0] = now + delay;
+            st[1] = attempt;
+        }
+    }
+
+    private void handleText(Connection c, byte[] payload) throws Exception {
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null || !ct.accepted()) return;
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) throw new IOException("text verze");
+        String id = in.str(64);
+        String text = in.lstr(Protocol.MAX_TEXT);
+        String attId = in.str(64);
+        String attName = in.str(Protocol.MAX_FILE_NAME);
+        long attSize = in.i64();
+        String attMime = in.str(128);
+        long ts = in.i64();
+        String reply = in.str(128);
+        in.requireEnd();
+        if (!id.matches("[0-9a-f]{32}")) throw new IOException("id");
+        if (!attId.isEmpty() && !attId.matches("[0-9a-f]{32}")) throw new IOException("att id");
+        if (attSize < 0 || attSize > Protocol.MAX_ATTACHMENT) throw new IOException("att size");
+        if (app.db.isMessageDeleted(id)) return;
+        Message m = new Message(id, false, c.peerId, null, c.peerId, ct.name, text,
+                attId.isEmpty() ? null : attId, attName, attSize, attMime, null,
+                ts, reply, null, Protocol.STATE_INCOMING, true);
+        boolean added = app.db.insertMessage(m);
+        app.db.touchContact(c.peerId, c.peerName);
+        c.send(Protocol.RECEIPT, receiptPayload(id, c.transport));
+        if (added) {
+            deliverNotification(m);
+            if (m.hasAttachment()) requestAttachment(m);
+            Bus.post(Bus.MESSAGE, m.conversationKey());
+            Bus.post(Bus.REFRESH, null);
+        }
+    }
+
+    private void handleReceipt(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String id = in.str(64);
+        // Starší verze posílaly potvrzení bez cesty; nová ji přidává na konec.
+        int flag = in.remaining() > 0 ? in.u8() : Protocol.FLAG_LAN;
+        in.requireEnd();
+        Message m = app.db.getMessage(id);
+        if (m == null) return;
+        if (m.group) {
+            // Potvrzení skupinového příspěvku od jednoho člena.
+            if (m.incoming || c.peerId == null) return;
+            Member member = app.db.getMember(m.groupId, c.peerId);
+            if (member == null || member.status != Protocol.MEMBER_JOINED) return;
+            app.db.addPostReceipt(id, c.peerId);
+            String selfId = IdentityStore.get(ctx).id;
+            // Počítají se jen potvrzení od současných členů – potvrzení od
+            // odebraného nebo odešlého člena nesmí nahradit chybějící.
+            int expected = 0;
+            int got = 0;
+            for (Member x : app.db.getMembers(m.groupId)) {
+                if (x.status != Protocol.MEMBER_JOINED || x.peerId.equals(selfId)) continue;
+                expected++;
+                if (app.db.hasPostReceipt(id, x.peerId)) got++;
+            }
+            if (expected > 0 && got >= expected) {
+                app.db.updateMessageState(id, Protocol.STATE_DELIVERED);
+                clearReceiptRetry(id);
+                LogStore.log(TAG, "skupinový příspěvek doručen všem id="
+                        + NetInfo.shortId(id) + " (" + got + "/" + expected + ")");
+            } else if (m.state == Protocol.STATE_DELIVERED) {
+                // Členů mezitím přibylo – zůstává odesláno, čeká na potvrzení.
+                app.db.updateMessageState(id, Protocol.STATE_SENT);
+                LogStore.log(TAG, "skupinový příspěvek čeká na další potvrzení id="
+                        + NetInfo.shortId(id) + " (" + got + "/" + expected + ")");
+            }
+            Bus.post(Bus.REFRESH, null);
+            return;
+        }
+        if (m.incoming || !c.peerId.equals(m.peerId)) return;
+        // První potvrzení vyhrává – druhá cesta už jen potvrzuje totéž.
+        if (m.state == Protocol.STATE_DELIVERED || m.state == Protocol.STATE_DELIVERED_BT) {
+            return;
+        }
+        boolean viaBt = (flag & Protocol.FLAG_BT) != 0;
+        app.db.updateMessageState(id,
+                viaBt ? Protocol.STATE_DELIVERED_BT : Protocol.STATE_DELIVERED);
+        clearReceiptRetry(id);
+        if (viaBt) {
+            LogStore.log(TAG, "zpráva doručena přes " + c.transport
+                    + " peer=" + NetInfo.shortId(c.peerId) + " id=" + NetInfo.shortId(id)
+                    + " | důvod: potvrzení přišlo po Bluetooth, LAN už není potřeba");
+        }
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    // ------------------------------------------------------------------ skupiny
+
+    public Group createGroup(String name, List<String> contactIds) {
+        name = name == null ? "" : name.trim();
+        if (name.isEmpty()) throw new IllegalArgumentException("Název je prázdný");
+        if (name.length() > Protocol.MAX_GROUP_NAME) name = name.substring(0, Protocol.MAX_GROUP_NAME);
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        String gid = randomId();
+        long now = System.currentTimeMillis();
+        Group g = new Group(gid, name, Crypto.random(32), id.id, app.prefs.name(),
+                now, null, 0, 0, 1, now);
+        app.db.upsertGroup(g);
+        app.db.upsertMember(new Member(gid, id.id, app.prefs.name(), id.pub,
+                Protocol.MEMBER_JOINED, now));
+        if (contactIds != null) {
+            for (String pid : contactIds) {
+                Contact ct = app.db.getContact(pid);
+                if (ct == null || !ct.accepted()) continue;
+                app.db.upsertMember(new Member(gid, pid, ct.name, ct.pub,
+                        Protocol.MEMBER_INVITED, now));
+                sendGroupInvite(gid, pid);
+            }
+        }
+        Bus.toast(ctx.getString(R.string.group_created));
+        Bus.post(Bus.REFRESH, null);
+        return app.db.getGroup(gid);
+    }
+
+    /** Založí poznámkový sešit. Členství, pozvánky i odebírání jsou stejné jako u skupin. */
+    public Group createNotebook(String name, List<String> contactIds) {
+        name = name == null ? "" : name.trim();
+        if (name.isEmpty()) throw new IllegalArgumentException(ctx.getString(R.string.notebook_name_empty));
+        if (name.length() > Protocol.MAX_GROUP_NAME) name = name.substring(0, Protocol.MAX_GROUP_NAME);
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        String gid = randomId();
+        long now = System.currentTimeMillis();
+        Group g = new Group(gid, name, Crypto.random(32), id.id, app.prefs.name(),
+                now, null, 0, 0, 1, now, 1);
+        app.db.upsertGroup(g);
+        app.db.upsertMember(new Member(gid, id.id, app.prefs.name(), id.pub,
+                Protocol.MEMBER_JOINED, now));
+        if (contactIds != null) {
+            for (String pid : contactIds) {
+                Contact ct = app.db.getContact(pid);
+                if (ct == null || !ct.accepted()) continue;
+                app.db.upsertMember(new Member(gid, pid, ct.name, ct.pub,
+                        Protocol.MEMBER_INVITED, now));
+                sendGroupInvite(gid, pid);
+            }
+        }
+        Bus.post(Bus.REFRESH, null);
+        return app.db.getGroup(gid);
+    }
+
+    /** Přejmenuje sešit a změnu rozešle členům. */
+    public void renameNotebook(String notebookId, String name) {
+        renameGroup(notebookId, name);
+    }
+
+    /** Přejmenuje skupinu nebo sešit a změnu rozešle členům (nový název nese seznam členů). */
+    public void renameGroup(String notebookId, String name) {
+        Group g = app.db.getGroup(notebookId);
+        if (g == null) return;
+        String n = name == null ? "" : name.trim();
+        if (n.isEmpty()) throw new IllegalArgumentException(ctx.getString(R.string.notebook_name_empty));
+        if (n.length() > Protocol.MAX_GROUP_NAME) n = n.substring(0, Protocol.MAX_GROUP_NAME);
+        app.db.setGroupName(notebookId, n);
+        app.db.setGroupMembersUpdated(notebookId,
+                Math.max(System.currentTimeMillis(), g.membersUpdated + 1));
+        broadcastMembers(notebookId);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Uloží přílohu vloženou do poznámky a vrátí její ID. */
+    public String storeNoteAttachment(PreparedAttachment att) {
+        if (att == null) throw new IllegalArgumentException("Příloha chybí");
+        String id = randomId();
+        try {
+            AttachmentStore.moveIntoPlace(ctx, id, att.file);
+        } catch (Exception e) {
+            throw new IllegalStateException("Přílohu nelze uložit", e);
+        }
+        return id;
+    }
+
+    public void inviteToGroup(String groupId, String peerId) {
+        Group g = app.db.getGroup(groupId);
+        Contact ct = app.db.getContact(peerId);
+        if (g == null || ct == null || !ct.accepted()) return;
+        Member existing = app.db.getMember(groupId, peerId);
+        if (existing != null && (existing.status == Protocol.MEMBER_JOINED
+                || existing.status == Protocol.MEMBER_INVITED)) return;
+        if (app.db.getActiveMembers(groupId).size() >= Protocol.MAX_GROUP_MEMBERS) return;
+        long now = Math.max(System.currentTimeMillis(), g.membersUpdated + 1);
+        app.db.upsertMember(new Member(groupId, peerId, ct.name, ct.pub,
+                Protocol.MEMBER_INVITED, now));
+        app.db.setGroupMembersUpdated(groupId, now);
+        sendGroupInvite(groupId, peerId);
+        broadcastMembers(groupId);
+        Bus.toast(ctx.getString(R.string.group_invite_sent));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void sendGroupInvitesFor(Connection c) {
+        for (Group g : app.db.getGroups()) {
+            Member m = app.db.getMember(g.id, c.peerId);
+            if (m != null && m.status == Protocol.MEMBER_INVITED) {
+                sendGroupInvite(g.id, c.peerId);
+            }
+        }
+    }
+
+    private void sendGroupInvite(String groupId, String peerId) {
+        Group g = app.db.getGroup(groupId);
+        if (g == null) return;
+        Member me = app.db.getMember(groupId, IdentityStore.get(ctx).id);
+        if (me == null || me.status != Protocol.MEMBER_JOINED) return;
+        List<Member> members = app.db.getMembers(groupId);
+        if (members.size() > Protocol.MAX_GROUP_MEMBERS) return;
+        try {
+            List<Member> all = new ArrayList<>(members);
+            long updated = Math.max(g.membersUpdated, System.currentTimeMillis());
+            Group signed = new Group(g.id, g.name, g.key, g.creatorId, g.creatorName,
+                    g.created, g.lastMessage, g.lastMessageTime, g.unread,
+                    all.size(), updated, g.kind);
+            String intro = g.notebook()
+                    ? ctx.getString(R.string.notebook_invite_message, g.name)
+                    : ctx.getString(R.string.group_invite_message, g.name);
+            byte[] payload = Codec.encodeInvite(signed, all, intro,
+                    IdentityStore.get(ctx).priv);
+            app.db.setGroupMembersUpdated(groupId, updated);
+            for (Connection c : allConnections(peerId)) {
+                c.send(Protocol.GROUP_INVITE, payload);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "group invite", t);
+        }
+    }
+
+    private void handleGroupInvite(Connection c, byte[] payload) throws Exception {
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null || !ct.accepted()) return;
+        Codec.InviteData data = Codec.decodeInvite(payload);
+        if (!Codec.verifyInvite(data, Crypto.decodePublic(c.peerPub))) {
+            Log.w(TAG, "Neplatný podpis pozvánky do skupiny");
+            return;
+        }
+        boolean inviterIsMember = false;
+        for (Member m : data.members) {
+            if (m.peerId.equals(c.peerId) && m.status == Protocol.MEMBER_JOINED) {
+                inviterIsMember = true;
+                break;
+            }
+        }
+        if (!inviterIsMember) return;
+        String selfId = IdentityStore.get(ctx).id;
+        Member self = null;
+        for (Member m : data.members) if (m.peerId.equals(selfId)) self = m;
+        if (self == null) return;
+
+        Group existing = app.db.getGroup(data.group.id);
+        if (existing == null) {
+            // Do nové skupiny/sešitu jen po potvrzení: pozvánka jako zpráva v chatu.
+            offerGroupInvite(c.peerId, ct.name, data, payload);
+            return;
+        }
+        applyGroupInvite(data, c);
+    }
+
+    public static final int INVITE_PENDING = 0;
+    public static final int INVITE_ACCEPTED = 1;
+    public static final int INVITE_DECLINED = 2;
+
+    private void offerGroupInvite(String inviterId, String inviterName, Codec.InviteData data,
+                                  byte[] payload) {
+        com.otutom.notes.data.Db.GroupInvite old = app.db.getGroupInvite(data.group.id);
+        // Odvolené nebo vyřízené pozvánky se opakovaně posílají při každém spojení;
+        // znovu se nabídne jen novější pozvánka (např. po odebrání a novém pozvání).
+        if (old != null && (old.state == INVITE_PENDING || data.updated <= old.updated)) {
+            if (old.state == INVITE_PENDING && data.updated > old.updated) {
+                app.db.putGroupInvite(data.group.id, inviterId, old.msgId, data.group.name,
+                        data.group.notebook() ? 1 : 0, payload, data.updated);
+            }
+            return;
+        }
+        String msgId = Crypto.hex(java.util.Arrays.copyOf(Crypto.sha256(Crypto.utf8(
+                "group-invite:" + data.group.id + ":" + data.updated)), 16));
+        app.db.putGroupInvite(data.group.id, inviterId, msgId, data.group.name,
+                data.group.notebook() ? 1 : 0, payload, data.updated);
+        String text = ctx.getString(data.group.notebook() ? R.string.invite_msg_notebook
+                : R.string.invite_msg_group, data.group.name);
+        Message m = new Message(msgId, false, inviterId, null, inviterId, inviterName, text,
+                null, null, 0, null, null, System.currentTimeMillis(), null, null,
+                Protocol.STATE_INCOMING, true);
+        if (app.db.insertMessage(m)) {
+            deliverNotification(m);
+            Bus.post(Bus.MESSAGE, m.conversationKey());
+        }
+        LogStore.log(TAG, "pozvánka do " + (data.group.notebook() ? "sešitu" : "skupiny")
+                + " " + NetInfo.shortId(data.group.id) + " od " + NetInfo.shortId(inviterId)
+                + " → čeká na potvrzení v chatu");
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Přijmout / Odmítnout pozvánku ze zprávy v chatu. */
+    public boolean answerGroupInvite(String groupId, boolean accept) {
+        com.otutom.notes.data.Db.GroupInvite inv = app.db.getGroupInvite(groupId);
+        if (inv == null || inv.state != INVITE_PENDING) return false;
+        if (!accept) {
+            app.db.setGroupInviteState(groupId, INVITE_DECLINED);
+            Bus.post(Bus.REFRESH, null);
+            return true;
+        }
+        try {
+            Contact ct = app.db.getContact(inv.peerId);
+            if (ct == null || !ct.accepted()) return false;
+            Codec.InviteData data = Codec.decodeInvite(inv.payload);
+            if (!Codec.verifyInvite(data, Crypto.decodePublic(ct.pub))) return false;
+            app.db.setGroupInviteState(groupId, INVITE_ACCEPTED);
+            applyGroupInvite(data, anyConnection(inv.peerId));
+            return true;
+        } catch (Throwable t) {
+            LogStore.warn(TAG, "přijetí pozvánky", t);
+            return false;
+        }
+    }
+
+    private void applyGroupInvite(Codec.InviteData data, Connection c) {
+        String selfId = IdentityStore.get(ctx).id;
+        Member self = null;
+        for (Member m : data.members) if (m.peerId.equals(selfId)) self = m;
+        if (self == null) return;
+        Group existing = app.db.getGroup(data.group.id);
+        boolean isNew = existing == null;
+        if (!isNew && existing.key != null && !Crypto.same(existing.key, data.group.key)) return;
+        if (!isNew && data.updated <= existing.membersUpdated) {
+            // Starší seznam členů; jen případně potvrdit členství.
+            sendGroupAccept(data.group.id, c);
+            return;
+        }
+        app.db.upsertGroup(data.group);
+        List<Member> members = new ArrayList<>(data.members);
+        Member selfJoined = new Member(data.group.id, selfId, app.prefs.name(),
+                IdentityStore.get(ctx).pub, Protocol.MEMBER_JOINED,
+                self.joined > 0 ? self.joined : System.currentTimeMillis());
+        boolean replaced = false;
+        for (int i = 0; i < members.size(); i++) {
+            if (members.get(i).peerId.equals(selfId)) {
+                members.set(i, selfJoined);
+                replaced = true;
+            }
+        }
+        if (!replaced) members.add(selfJoined);
+        app.db.replaceMembers(data.group.id, members, data.updated);
+        sendGroupAccept(data.group.id, c);
+        if (isNew) {
+            Notifier.message(ctx, "g:" + data.group.id, true, data.group.name,
+                    ctx.getString(R.string.group_joined, data.group.name));
+            Bus.toast(ctx.getString(R.string.group_joined, data.group.name));
+        }
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void sendGroupAccept(String groupId, Connection c) {
+        if (c == null) return; // potvrdí se při příštím spojení (pozvánka přijde znovu)
+        try {
+            Group g = app.db.getGroup(groupId);
+            if (g == null) return;
+            IdentityStore.Identity id = IdentityStore.get(ctx);
+            Member me = app.db.getMember(groupId, id.id);
+            if (me == null) return;
+            byte[] payload = Codec.encodeAccept(g, me, id.priv);
+            c.send(Protocol.GROUP_ACCEPT, payload);
+        } catch (Throwable t) {
+            Log.w(TAG, "group accept", t);
+        }
+    }
+
+    private void handleGroupAccept(Connection c, byte[] payload) throws Exception {
+        Codec.AcceptData d = Codec.decodeAccept(payload);
+        if (!Codec.verifyAccept(d)) return;
+        Group g = app.db.getGroup(d.groupId);
+        if (g == null) return;
+        Member m = app.db.getMember(d.groupId, d.member.peerId);
+        if (m == null) return;
+        if (!Crypto.same(m.pub, d.member.pub)) return;
+        app.db.upsertMember(new Member(d.groupId, d.member.peerId,
+                d.member.name != null && !d.member.name.isEmpty() ? d.member.name : m.name,
+                m.pub, Protocol.MEMBER_JOINED, d.member.joined));
+        long now = Math.max(System.currentTimeMillis(), g.membersUpdated + 1);
+        app.db.setGroupMembersUpdated(d.groupId, now);
+        broadcastMembers(d.groupId);
+        if (g.notebook()) pushNotesTo(d.groupId, c.peerId);
+        else backfillHistory(d.groupId, c.peerId);
+        Bus.toast(ctx.getString(R.string.group_member_joined,
+                m.name == null ? c.peerName : m.name));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+
+    /**
+     * Jednorázový úklid po starších verzích, kde odebrání zařízení nechalo
+     * zařízení ve skupinách: ve skupině/sešitu, kde není žádné z mých zařízení,
+     * nemá zbylý člen se mnou žádné spojení – odebere se.
+     */
+    private void cleanupOrphanMembers() {
+        if (app.prefs.flag("orphan_members_cleaned_1")) return;
+        String selfId = IdentityStore.get(ctx).id;
+        int n = 0;
+        for (Group g : app.db.getGroups()) {
+            Member me = app.db.getMember(g.id, selfId);
+            if (me == null || me.status != Protocol.MEMBER_JOINED) continue;
+            List<Member> others = new ArrayList<>();
+            boolean anyContact = false;
+            for (Member m : app.db.getActiveMembers(g.id)) {
+                if (m.peerId.equals(selfId)) continue;
+                Contact ct = app.db.getContact(m.peerId);
+                if (ct != null && ct.accepted()) anyContact = true;
+                others.add(m);
+            }
+            if (anyContact || others.isEmpty()) continue;
+            for (Member m : others) {
+                kickFromGroup(g.id, m.peerId, false);
+                n++;
+            }
+        }
+        app.prefs.setFlag("orphan_members_cleaned_1");
+        LogStore.log(TAG, "úklid členů bez spojení: odebráno " + n);
+        if (n > 0) Bus.post(Bus.REFRESH, null);
+    }
+
+
+    /** Rámce, které posílá jen přidané zařízení (zprávy, synchronizace). */
+    private static boolean needsContact(int type) {
+        return type == Protocol.TEXT || type == Protocol.RECEIPT || type == Protocol.SYNC_REQUEST
+                || type == Protocol.NOTE_SYNC_REQUEST || type == Protocol.APP_INFO
+                || type == Protocol.FILE_REQUEST;
+    }
+
+    private final Map<String, Long> removedNotices = new ConcurrentHashMap<>();
+
+    /**
+     * Ozvalo se zařízení, které tu není přidané (odebrali jsme ho, nebo mu
+     * nedošlo odebrání) – řekneme mu, že spojení je potřeba znovu spárovat.
+     */
+    private void noticeIfRemoved(Connection c) {
+        String pid = c.peerId;
+        if (pid == null || app.db.getContact(pid) != null || pairings.containsKey(pid)) return;
+        long now = System.currentTimeMillis();
+        Long last = removedNotices.get(pid);
+        if (last != null && now - last < 60_000) return;
+        removedNotices.put(pid, now);
+        LogStore.log(TAG, "zařízení není přidané, posílám CONTACT_REMOVED peer=" + NetInfo.shortId(pid));
+        c.send(Protocol.CONTACT_REMOVED_FRAME, dropType(new Wire.BufOut(0).u8(1).finish()));
+    }
+
+    private void handleContactRemoved(Connection c) {
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null || ct.removed()) return;
+        if (pairings.containsKey(c.peerId)) return; // právě se znovu páruje
+        if (ct.status == Protocol.CONTACT_PENDING) {
+            app.db.deleteContact(c.peerId);
+        } else {
+            app.db.setContactStatus(c.peerId, Protocol.CONTACT_REMOVED);
+        }
+        LogStore.log(TAG, "druhé zařízení mě odebralo peer=" + NetInfo.shortId(c.peerId)
+                + " → potřeba znovu spárovat");
+        for (Connection x : allConnections(c.peerId)) x.close(null);
+        Bus.toast(ctx.getString(R.string.device_removed_toast, ct.name));
+        Bus.post(Bus.CONNECTION, null);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Pošle aktuální podepsaný seznam členů jednomu zařízení (i odebranému). */
+    private void sendMembersTo(String groupId, String peerId) {
+        try {
+            Group g = app.db.getGroup(groupId);
+            if (g == null) return;
+            byte[] payload = Codec.encodeMembers(g, app.db.getMembers(groupId),
+                    IdentityStore.get(ctx).priv);
+            sendEverywhere(peerId, Protocol.GROUP_MEMBERS, payload);
+        } catch (Throwable t) {
+            Log.w(TAG, "members to", t);
+        }
+    }
+
+    private final Map<String, Long> leftNotices = new ConcurrentHashMap<>();
+
+    /**
+     * Odebraný člen se ozval (synchronizace) – nejspíš mu nedošlo vykopnutí.
+     * Pošleme mu seznam členů, ze kterého pozná, že už ve skupině není.
+     */
+    private void noticeLeftMember(String groupId, String peerId) {
+        String key = groupId + ":" + peerId;
+        long now = System.currentTimeMillis();
+        Long last = leftNotices.get(key);
+        if (last != null && now - last < 60_000) return;
+        leftNotices.put(key, now);
+        Member me = app.db.getMember(groupId, IdentityStore.get(ctx).id);
+        if (me == null || me.status != Protocol.MEMBER_JOINED) return;
+        sendMembersTo(groupId, peerId);
+    }
+
+    private static int statusRank(int status) {
+        return status == Protocol.MEMBER_LEFT ? 3 : status == Protocol.MEMBER_JOINED ? 2 : 1;
+    }
+
+    /**
+     * Sloučení dvou seznamů členů (po rozpojení mohly obě strany přidávat
+     * i odebírat). U každého člena vyhrává novější změna; při shodě času
+     * odebrání před členstvím a členství před pozvánkou.
+     */
+    static List<Member> mergeMembers(List<Member> a, List<Member> b) {
+        Map<String, Member> out = new java.util.LinkedHashMap<>();
+        for (Member m : a) out.put(m.peerId, m);
+        for (Member m : b) {
+            Member o = out.get(m.peerId);
+            if (o == null || m.joined > o.joined
+                    || (m.joined == o.joined && statusRank(m.status) > statusRank(o.status))) {
+                Member keep = m;
+                if (o != null && (m.pub == null || m.pub.length == 0) && o.pub != null) {
+                    keep = new Member(m.groupId, m.peerId, m.name, o.pub, m.status, m.joined);
+                }
+                out.put(m.peerId, keep);
+            }
+        }
+        return new ArrayList<>(out.values());
+    }
+
+    private static String membersKey(List<Member> list) {
+        List<String> parts = new ArrayList<>();
+        for (Member m : list) parts.add(m.peerId + "/" + m.status + "/" + m.joined);
+        java.util.Collections.sort(parts);
+        return String.join(",", parts);
+    }
+
+    private void handleGroupMembers(Connection c, byte[] payload) throws Exception {
+        Codec.MembersData d = Codec.decodeMembers(payload);
+        if (!Codec.verifyMembers(d, Crypto.decodePublic(c.peerPub))) return;
+        Group g = app.db.getGroup(d.groupId);
+        if (g == null) return;
+        Member sender = null;
+        for (Member m : d.members) if (m.peerId.equals(c.peerId)) sender = m;
+        if (sender == null || sender.status != Protocol.MEMBER_JOINED) return;
+        String selfId = IdentityStore.get(ctx).id;
+        List<Member> mine = app.db.getMembers(d.groupId);
+        boolean newer = d.updated > g.membersUpdated;
+        // Sloučit oba seznamy – změny z doby rozpojení se nezahodí.
+        List<Member> merged = mergeMembers(mine, d.members);
+        Member self = null;
+        Member senderNow = null;
+        for (Member m : merged) {
+            if (m.peerId.equals(selfId)) self = m;
+            if (m.peerId.equals(c.peerId)) senderNow = m;
+        }
+        if (newer && (self == null || self.status == Protocol.MEMBER_LEFT)) {
+            // Novější seznam, ve kterém nejsme, znamená, že nás někdo odebral.
+            app.db.deleteGroup(d.groupId);
+            Bus.toast(ctx.getString(R.string.group_kicked_self, g.name));
+            Bus.post(Bus.REFRESH, null);
+            return;
+        }
+        if (newer && d.kind == g.kind && d.name != null && !d.name.trim().isEmpty()
+                && !d.name.equals(g.name)) {
+            app.db.setGroupName(d.groupId, d.name);
+        }
+        String mergedKey = membersKey(merged);
+        boolean differsFromMine = !mergedKey.equals(membersKey(mine));
+        boolean differsFromTheirs = !mergedKey.equals(membersKey(d.members));
+        if (!differsFromMine && !differsFromTheirs) {
+            if (newer) app.db.replaceMembers(d.groupId, merged, d.updated);
+            return;
+        }
+        long updated = newer ? d.updated : g.membersUpdated;
+        if (differsFromTheirs) updated = Math.max(updated, Math.max(d.updated, g.membersUpdated)) + 1;
+        app.db.replaceMembers(d.groupId, merged, updated);
+        if (differsFromTheirs) {
+            LogStore.log(TAG, "seznam členů sloučen group=" + NetInfo.shortId(d.groupId)
+                    + " od " + NetInfo.shortId(c.peerId));
+            broadcastMembers(d.groupId);
+            if (senderNow != null && senderNow.status == Protocol.MEMBER_LEFT) {
+                sendMembersTo(d.groupId, c.peerId);
+            }
+        }
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void broadcastMembers(String groupId) {
+        try {
+            Group g = app.db.getGroup(groupId);
+            if (g == null) return;
+            List<Member> members = app.db.getMembers(groupId);
+            byte[] payload = Codec.encodeMembers(g, members, IdentityStore.get(ctx).priv);
+            for (Member m : members) {
+                if (m.status != Protocol.MEMBER_JOINED) continue;
+                if (m.peerId.equals(IdentityStore.get(ctx).id)) continue;
+                sendEverywhere(m.peerId, Protocol.GROUP_MEMBERS, payload);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "broadcast members", t);
+        }
+    }
+
+    public Message sendGroupPost(String groupId, String text, String replyTo, PreparedAttachment att) {
+        Group g = app.db.getGroup(groupId);
+        if (g == null) throw new IllegalStateException("Skupina neexistuje");
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        Member me = app.db.getMember(groupId, id.id);
+        if (me == null || me.status != Protocol.MEMBER_JOINED) {
+            throw new IllegalStateException("Nejste členem skupiny");
+        }
+        if (text != null && text.length() > Protocol.MAX_TEXT) {
+            throw new IllegalArgumentException(ctx.getString(R.string.message_too_long));
+        }
+        String mid = randomId();
+        String attId = null, attName = null, attMime = null, attPath = null;
+        long attSize = 0;
+        if (att != null) {
+            attId = randomId();
+            try {
+                AttachmentStore.moveIntoPlace(ctx, attId, att.file);
+            } catch (Exception e) {
+                throw new IllegalStateException("Přílohu nelze uložit", e);
+            }
+            attName = att.name;
+            attMime = att.mime;
+            attSize = att.size;
+            attPath = "local";
+        }
+        long now = System.currentTimeMillis();
+        Message unsigned = new Message(mid, true, null, groupId, id.id, app.prefs.name(),
+                text == null ? "" : text, attId, attName, attSize, attMime, attPath,
+                now, replyTo, null, Protocol.STATE_QUEUED, false);
+        try {
+            byte[] sig = Codec.signPost(unsigned, id.priv);
+            Message signed = new Message(mid, true, null, groupId, id.id, app.prefs.name(),
+                    text == null ? "" : text, attId, attName, attSize, attMime, attPath,
+                    now, replyTo, sig, Protocol.STATE_QUEUED, false);
+            byte[] payload = Codec.encodePostPayload(signed);
+            app.db.insertMessage(signed);
+            boolean any = false;
+            for (Member m : app.db.getMembers(groupId)) {
+                if (m.status != Protocol.MEMBER_JOINED || m.peerId.equals(id.id)) continue;
+                if (sendEverywhere(m.peerId, Protocol.GROUP_POST, payload)) any = true;
+            }
+            if (any) app.db.updateMessageState(mid, Protocol.STATE_SENT);
+            scheduleReceiptRetry(mid);
+            Bus.post(Bus.REFRESH, null);
+            return app.db.getMessage(mid);
+        } catch (Exception e) {
+            throw new IllegalStateException("Příspěvek nelze podepsat", e);
+        }
+    }
+
+    private void handleGroupPost(Connection c, byte[] payload) throws Exception {
+        Message m = Codec.decodePost(payload);
+        Group g = app.db.getGroup(m.groupId);
+        if (g == null) return;
+        Member member = app.db.getMember(m.groupId, m.authorId);
+        if (member == null || member.status != Protocol.MEMBER_JOINED) return;
+        if (!Crypto.same(member.pub, c.peerPub)) {
+            // Příspěvek může přijít přes jiného člena, ale autor musí být člen.
+            Member author = app.db.getMember(m.groupId, m.authorId);
+            if (author == null) return;
+            member = author;
+        }
+        if (!Codec.verifyPost(m, Crypto.decodePublic(member.pub))) return;
+        if (app.db.isMessageDeleted(m.id)) return;
+        boolean historical = c.peerId != null
+                && historyIncoming.contains(c.peerId + ":" + m.groupId);
+        Message stored = new Message(m.id, true, null, m.groupId, m.authorId,
+                member.name == null || member.name.isEmpty() ? m.authorName : member.name,
+                m.text, m.attachmentId, m.attachmentName, m.attachmentSize, m.attachmentMime,
+                null, m.timestamp, m.replyTo, m.signature, Protocol.STATE_INCOMING, true);
+        boolean added = app.db.insertMessage(stored, historical);
+        if (!historical) {
+            // Potvrzení autorovi, aby viděl dvě fajvky až po doručení všem.
+            c.send(Protocol.RECEIPT, receiptPayload(m.id, c.transport));
+        }
+        if (!added) return;
+        if (historical) {
+            // Historie se doplňuje potichu: žádná notifikace, žádné nepřečtené.
+            // UI stačí obnovit nejvýš jednou za sekundu, konec dávky pošle REFRESH.
+            long now = System.currentTimeMillis();
+            Long last = historyUiRefresh.get(m.groupId);
+            if (last == null || now - last >= 1000) {
+                historyUiRefresh.put(m.groupId, now);
+                Bus.post(Bus.REFRESH, null);
+            }
+            return;
+        }
+        deliverNotification(stored);
+        if (stored.hasAttachment()) requestAttachment(stored);
+        Bus.post(Bus.MESSAGE, stored.conversationKey());
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void handleHistoryBegin(Connection c, byte[] payload) throws Exception {
+        Codec.HistoryData d = Codec.decodeHistoryMarker(payload);
+        Member m = app.db.getMember(d.groupId, c.peerId);
+        if (m == null || m.status != Protocol.MEMBER_JOINED) return;
+        historyIncoming.add(c.peerId + ":" + d.groupId);
+        LogStore.log(TAG, "history begin group=" + d.groupId + " from="
+                + NetInfo.shortId(c.peerId) + " count=" + d.count);
+    }
+
+    private void handleHistoryEnd(Connection c, byte[] payload) throws Exception {
+        Codec.HistoryData d = Codec.decodeHistoryMarker(payload);
+        historyIncoming.remove(c.peerId + ":" + d.groupId);
+        historyUiRefresh.remove(d.groupId);
+        LogStore.log(TAG, "history end group=" + d.groupId + " from="
+                + NetInfo.shortId(c.peerId));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    public void leaveGroup(String groupId) {
+        Group g = app.db.getGroup(groupId);
+        if (g == null) return;
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        try {
+            byte[] payload = Codec.encodeLeave(groupId, id.id, System.currentTimeMillis(), id.priv);
+            for (Member m : app.db.getMembers(groupId)) {
+                if (m.status != Protocol.MEMBER_JOINED || m.peerId.equals(id.id)) continue;
+                sendEverywhere(m.peerId, Protocol.GROUP_LEAVE, payload);
+            }
+        } catch (Throwable ignored) {
+        }
+        app.db.deleteGroup(groupId);
+        Bus.toast(ctx.getString(R.string.group_left));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void handleGroupLeave(Connection c, byte[] payload) throws Exception {
+        Codec.LeaveData d = Codec.decodeLeave(payload);
+        Member m = app.db.getMember(d.groupId, d.peerId);
+        if (m == null) return;
+        if (!Crypto.same(m.pub, c.peerPub)) return;
+        if (!Codec.verifyLeave(d, Crypto.decodePublic(m.pub))) return;
+        app.db.removeMember(d.groupId, d.peerId, d.timestamp);
+        Bus.toast(ctx.getString(R.string.group_member_left, m.name));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /**
+     * Odebere člena ze skupiny. Všechna zařízení jsou jednoho uživatele,
+     * takže to smí kterýkoli člen; změna se pošle ostatním a ověří podpisem.
+     */
+    public void kickFromGroup(String groupId, String peerId) {
+        kickFromGroup(groupId, peerId, true);
+    }
+
+    private void kickFromGroup(String groupId, String peerId, boolean toast) {
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        Group g = app.db.getGroup(groupId);
+        Member me = app.db.getMember(groupId, id.id);
+        Member target = app.db.getMember(groupId, peerId);
+        if (g == null || me == null || me.status != Protocol.MEMBER_JOINED) return;
+        if (target == null || peerId.equals(id.id)) return;
+        long now = Math.max(System.currentTimeMillis(), g.membersUpdated + 1);
+        try {
+            byte[] payload = Codec.encodeKick(groupId, peerId, id.id, now, id.priv);
+            for (Member m : app.db.getMembers(groupId)) {
+                if (m.status != Protocol.MEMBER_JOINED || m.peerId.equals(id.id)) continue;
+                sendEverywhere(m.peerId, Protocol.GROUP_KICK, payload);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "kick", t);
+            return;
+        }
+        app.db.removeMember(groupId, peerId, now);
+        app.db.setGroupMembersUpdated(groupId, now);
+        broadcastMembers(groupId);
+        // Vykopnutý se to dozví i z nového seznamu členů (kdyby rámec KICK nedošel).
+        sendMembersTo(groupId, peerId);
+        if (toast) Bus.toast(ctx.getString(R.string.group_member_kicked,
+                target.name == null || target.name.isEmpty() ? NetInfo.shortId(peerId) : target.name));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void handleGroupKick(Connection c, byte[] payload) throws Exception {
+        Codec.KickData d = Codec.decodeKick(payload);
+        Group g = app.db.getGroup(d.groupId);
+        if (g == null) return;
+        Member sender = app.db.getMember(d.groupId, c.peerId);
+        if (sender == null || sender.status != Protocol.MEMBER_JOINED || sender.pub == null) return;
+        if (!Crypto.same(sender.pub, c.peerPub)) return;
+        if (!d.actorId.equals(c.peerId)) return;
+        if (!Codec.verifyKick(d, Crypto.decodePublic(sender.pub))) return;
+        Member target = app.db.getMember(d.groupId, d.targetId);
+        String selfId = IdentityStore.get(ctx).id;
+        if (d.targetId.equals(selfId)) {
+            app.db.deleteGroup(d.groupId);
+            Bus.toast(ctx.getString(R.string.group_kicked_self, g.name));
+            Bus.post(Bus.REFRESH, null);
+            return;
+        }
+        if (target == null) return;
+        app.db.removeMember(d.groupId, d.targetId, d.timestamp);
+        Bus.toast(ctx.getString(R.string.group_member_kicked,
+                target.name == null || target.name.isEmpty()
+                        ? NetInfo.shortId(d.targetId) : target.name));
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Smaže zprávu lokálně i na ostatních zařízeních. */
+    public void deleteMessageEverywhere(Message m) {
+        if (m == null) return;
+        sendDelete(m, IdentityStore.get(ctx));
+        deleteMessageLocal(m, false);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /**
+     * Smaže více zpráv najednou (na pozadí, jedno obnovení UI na konci).
+     * @param everywhere true = i u ostatních zařízení konverzace, false = jen tady
+     */
+    public void deleteMessages(List<Message> list, boolean everywhere) {
+        if (list == null || list.isEmpty()) return;
+        final List<Message> copy = new ArrayList<>(list);
+        control.execute(() -> {
+            IdentityStore.Identity id = IdentityStore.get(ctx);
+            for (Message m : copy) {
+                try {
+                    if (everywhere) sendDelete(m, id);
+                    deleteMessageLocal(m, !everywhere);
+                } catch (Throwable t) {
+                    Log.w(TAG, "hromadné mazání", t);
+                }
+            }
+            Bus.post(Bus.REFRESH, null);
+        });
+    }
+
+    /** Vyčistí celou konverzaci jen na tomto zařízení (ostatním zůstane). */
+    public void clearConversation(boolean group, String convId) {
+        control.execute(() -> {
+            try {
+                for (String a : app.db.clearConversation(group, convId)) {
+                    try { AttachmentStore.fileFor(ctx, a).delete(); } catch (Throwable ignored) {}
+                }
+            } catch (Throwable t) {
+                LogStore.warn(TAG, "vyčištění chatu selhalo", t);
+            }
+            Bus.post(Bus.REFRESH, null);
+        });
+    }
+
+    private void sendDelete(Message m, IdentityStore.Identity id) {
+        long now = System.currentTimeMillis();
+        try {
+            if (m.group) {
+                if (m.groupId == null) return;
+                byte[] payload = Codec.encodeDelete(true, m.groupId, m.id, id.id, now, id.priv);
+                for (Member x : app.db.getMembers(m.groupId)) {
+                    if (x.status != Protocol.MEMBER_JOINED || x.peerId.equals(id.id)) continue;
+                    sendEverywhere(x.peerId, Protocol.MESSAGE_DELETE, payload);
+                }
+            } else {
+                String peer = m.peerId != null ? m.peerId : m.authorId;
+                if (peer == null) return;
+                byte[] payload = Codec.encodeDelete(false, peer, m.id, id.id, now, id.priv);
+                sendEverywhere(peer, Protocol.MESSAGE_DELETE, payload);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "delete sync", t);
+        }
+    }
+
+    private void handleMessageDelete(Connection c, byte[] payload) throws Exception {
+        Codec.DeleteData d = Codec.decodeDelete(payload);
+        if (c.peerId == null || !d.actorId.equals(c.peerId)) return;
+        byte[] pub;
+        if (d.group) {
+            Member member = app.db.getMember(d.convId, c.peerId);
+            if (member == null || member.status != Protocol.MEMBER_JOINED || member.pub == null) return;
+            pub = member.pub;
+        } else {
+            Contact ct = app.db.getContact(c.peerId);
+            if (ct == null) return;
+            pub = ct.pub;
+        }
+        if (!Codec.verifyDelete(d, Crypto.decodePublic(pub))) return;
+        Message m = app.db.getMessage(d.messageId);
+        if (m == null) {
+            // Zpráva ještě nedošla (jiná cesta) – zapamatovat, ať se nevrátí.
+            // U přímého chatu je konverzace z pohledu příjemce odesílatel.
+            app.db.markMessageDeleted(d.messageId, d.group, d.group ? d.convId : c.peerId);
+            return;
+        }
+        if (m.group != d.group) return;
+        if (d.group) {
+            if (m.groupId == null || !m.groupId.equals(d.convId)) return;
+        } else if (m.peerId == null || !m.peerId.equals(c.peerId)) {
+            // convId je z pohledu odesílatele (= my); zpráva musí patřit do
+            // konverzace s ověřeným odesílatelem smazání.
+            return;
+        }
+        deleteMessageLocal(m);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void deleteMessageLocal(Message m) {
+        deleteMessageLocal(m, false);
+    }
+
+    private void deleteMessageLocal(Message m, boolean onlyHere) {
+        if (m == null) return;
+        if (m.hasAttachment() && m.attachmentId != null) {
+            try { AttachmentStore.fileFor(ctx, m.attachmentId).delete(); } catch (Throwable ignored) {}
+        }
+        app.db.deleteMessage(m.id, onlyHere);
+    }
+
+    /** Dorovná smazané zprávy při novém připojení (např. po offline smazání). */
+    private void resendDeletes(String peerId) {
+        if (peerId == null) return;
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        try {
+            for (Db.DeletedRef d : app.db.getDeletedRefs(300)) {
+                if (d.group) {
+                    Member member = d.convId == null ? null : app.db.getMember(d.convId, peerId);
+                    if (member == null || member.status != Protocol.MEMBER_JOINED) continue;
+                } else if (!peerId.equals(d.convId)) {
+                    continue;
+                }
+                byte[] payload = Codec.encodeDelete(d.group, d.convId, d.id,
+                        id.id, System.currentTimeMillis(), id.priv);
+                sendEverywhere(peerId, Protocol.MESSAGE_DELETE, payload);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "resend deletes", t);
+        }
+    }
+
+    /** Zpětné nahrání celé historie novému členovi. */
+    private void backfillHistory(String groupId, String peerId) {
+        String key = groupId + ":" + peerId;
+        if (!backfills.add(key)) return;
+        pool.execute(() -> {
+            try {
+                Connection c = connections.get(peerId);
+                if (c == null) return;
+                List<Message> all = app.db.getAllGroupPosts(groupId, 5000);
+                List<Message> posts = new ArrayList<>();
+                for (Message m : all) if (m.signature != null) posts.add(m);
+                if (posts.isEmpty()) return;
+                c.send(Protocol.GROUP_HISTORY_BEGIN,
+                        Codec.encodeHistoryMarker(groupId, posts.size()));
+                int sent = 0;
+                for (Message m : posts) {
+                    if (c.isClosed()) break;
+                    try {
+                        if (c.send(Protocol.GROUP_POST, Codec.encodePostPayload(m))) sent++;
+                    } catch (Throwable ignored) {
+                    }
+                    if ((sent % 40) == 0) {
+                        try { Thread.sleep(40); } catch (InterruptedException e) { return; }
+                    }
+                }
+                if (!c.isClosed()) {
+                    c.send(Protocol.GROUP_HISTORY_END,
+                            Codec.encodeHistoryMarker(groupId, sent));
+                }
+                Log.i(TAG, "Backfill " + groupId + " -> " + peerId + ": " + sent + " příspěvků");
+                LogStore.log(TAG, "backfill " + groupId + " -> " + NetInfo.shortId(peerId)
+                        + ": " + sent + " posts");
+                Bus.post(Bus.REFRESH, null);
+            } finally {
+                backfills.remove(key);
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ synchronizace
+
+    /**
+     * Pošle druhému zařízení náš seznam členů společných skupin. Dorovná
+     * i odebrání člena, ke kterému došlo, když bylo zařízení offline.
+     */
+    private void sendMembersFor(Connection c) {
+        try {
+            String selfId = IdentityStore.get(ctx).id;
+            for (Group g : app.db.getGroups()) {
+                Member me = app.db.getMember(g.id, selfId);
+                Member peer = app.db.getMember(g.id, c.peerId);
+                if (me == null || peer == null) continue;
+                if (me.status != Protocol.MEMBER_JOINED
+                        || peer.status != Protocol.MEMBER_JOINED) continue;
+                c.send(Protocol.GROUP_MEMBERS,
+                        Codec.encodeMembers(g, app.db.getMembers(g.id), IdentityStore.get(ctx).priv));
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "seznam členů", t);
+        }
+    }
+
+    private void syncGroups(Connection c) {
+        try {
+            String selfId = IdentityStore.get(ctx).id;
+            List<String> gids = new ArrayList<>();
+            List<List<String>> known = new ArrayList<>();
+            for (Group g : app.db.getGroups(0)) {
+                Member me = app.db.getMember(g.id, selfId);
+                Member peer = app.db.getMember(g.id, c.peerId);
+                if (me == null || peer == null || me.status != Protocol.MEMBER_JOINED
+                        || peer.status != Protocol.MEMBER_JOINED) continue;
+                gids.add(g.id);
+                known.add(app.db.getGroupMessageIds(g.id, Protocol.MAX_SYNC_IDS));
+            }
+            if (!gids.isEmpty()) {
+                byte[] payload = Codec.encodeSyncRequest(gids, known);
+                c.send(Protocol.SYNC_REQUEST, payload);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "sync request", t);
+        }
+    }
+
+    private void handleSyncRequest(Connection c, byte[] payload) throws Exception {
+        List<Codec.SyncData> list = Codec.decodeSyncRequest(payload);
+        for (Codec.SyncData d : list) {
+            Member peer = app.db.getMember(d.groupId, c.peerId);
+            if (peer != null && peer.status == Protocol.MEMBER_LEFT) {
+                noticeLeftMember(d.groupId, c.peerId);
+                continue;
+            }
+            if (peer == null || peer.status != Protocol.MEMBER_JOINED) continue;
+            String key = c.peerId + ":" + d.groupId;
+            Long last = syncTimes.get(key);
+            long now = System.currentTimeMillis();
+            if (last != null && now - last < 15_000) continue;
+            syncTimes.put(key, now);
+            List<Message> posts;
+            if (d.knownIds.isEmpty()) {
+                posts = app.db.getAllGroupPosts(d.groupId, 2000);
+            } else {
+                posts = app.db.getGroupPostsMissingNewest(d.groupId, d.knownIds, 100,
+                        d.knownIds.size() >= Protocol.MAX_SYNC_IDS);
+            }
+            // Prázdný seznam známých zpráv = nový člen; historie se doplní potichu.
+            boolean fresh = d.knownIds.isEmpty() && !posts.isEmpty();
+            if (fresh) {
+                c.send(Protocol.GROUP_HISTORY_BEGIN,
+                        Codec.encodeHistoryMarker(d.groupId, posts.size()));
+            }
+            int sent = 0;
+            for (Message m : posts) {
+                if (m.signature == null) continue;
+                if (!c.send(Protocol.GROUP_POST, Codec.encodePostPayload(m))) break;
+                sent++;
+            }
+            if (fresh && !c.isClosed()) {
+                c.send(Protocol.GROUP_HISTORY_END,
+                        Codec.encodeHistoryMarker(d.groupId, sent));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ poznámky
+
+    /** Uloží poznámku, podepíše ji a rozešle členům sešitu. */
+    public Note saveNote(String noteId, String notebookId, String title, String content) {
+        Group g = app.db.getGroup(notebookId);
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        if (g == null || !g.notebook()) throw new IllegalStateException("Sešit neexistuje");
+        Member me = app.db.getMember(notebookId, id.id);
+        if (me == null || me.status != Protocol.MEMBER_JOINED) {
+            throw new IllegalStateException("Nejste členem sešitu");
+        }
+        Note old = noteId == null ? null : app.db.getNote(noteId);
+        String nid = old != null ? old.id : randomId();
+        long now = System.currentTimeMillis();
+        long created = old != null && old.created > 0 ? old.created : now;
+        long updated = Math.max(now, old != null ? old.updated + 1 : 0);
+        String t = title == null ? "" : title.trim();
+        if (t.length() > Protocol.MAX_NOTE_TITLE) t = t.substring(0, Protocol.MAX_NOTE_TITLE);
+        String c = content == null ? "" : content;
+        if (c.length() > Protocol.MAX_NOTE_CONTENT) {
+            c = c.substring(0, Protocol.MAX_NOTE_CONTENT);
+        }
+        Note n = new Note(nid, notebookId, t, c, id.id, app.prefs.name(),
+                created, updated, false);
+        try {
+            byte[] payload = Codec.encodeNote(n, id.priv);
+            app.db.putNote(n, false);
+            app.db.putNotePayload(n.id, payload);
+            broadcastNote(n, payload);
+            Bus.post(Bus.REFRESH, null);
+            return app.db.getNote(nid);
+        } catch (Throwable e) {
+            throw new IllegalStateException("Poznámku nelze uložit", e);
+        }
+    }
+
+    /** Smaže poznámku na všech zařízeních (zůstává tichý tombstone). */
+    public void deleteNote(Note note) {
+        if (note == null) return;
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        long now = Math.max(System.currentTimeMillis(), note.updated + 1);
+        Note tomb = new Note(note.id, note.notebookId, note.title, "", id.id,
+                app.prefs.name(), note.created, now, true);
+        try {
+            byte[] payload = Codec.encodeNote(tomb, id.priv);
+            app.db.putNote(tomb, false);
+            app.db.putNotePayload(tomb.id, payload);
+            app.db.setNoteTags(tomb.id, new ArrayList<>());
+            broadcastNote(tomb, payload);
+            Bus.post(Bus.REFRESH, null);
+        } catch (Throwable t) {
+            Log.w(TAG, "smazání poznámky", t);
+        }
+    }
+
+    private void broadcastNote(Note n, byte[] payload) {
+        String selfId = IdentityStore.get(ctx).id;
+        boolean any = false;
+        for (Member m : app.db.getMembers(n.notebookId)) {
+            if (m.status != Protocol.MEMBER_JOINED || m.peerId.equals(selfId)) continue;
+            if (sendEverywhere(m.peerId, Protocol.NOTE_DATA, payload)) any = true;
+        }
+        // Doručeno živě – tuto verzi už ostatní znají (nejde o souběžnou úpravu).
+        if (any) app.db.setNoteBase(n.id, n.updated);
+    }
+
+    /** Po připojení si vyměníme jen novější verze poznámek ve společných sešitech. */
+    private void syncNotes(Connection c) {
+        try {
+            String selfId = IdentityStore.get(ctx).id;
+            List<Codec.NoteSync> list = new ArrayList<>();
+            for (Group g : app.db.getGroups(1)) {
+                Member me = app.db.getMember(g.id, selfId);
+                Member peer = app.db.getMember(g.id, c.peerId);
+                if (me == null || peer == null || me.status != Protocol.MEMBER_JOINED
+                        || peer.status != Protocol.MEMBER_JOINED) continue;
+                List<Note> notes = app.db.getAllNotes(g.id, Protocol.MAX_NOTE_SYNC_IDS);
+                List<String> ids = new ArrayList<>();
+                List<Long> updated = new ArrayList<>();
+                for (Note n : notes) {
+                    ids.add(n.id);
+                    updated.add(n.updated);
+                }
+                list.add(new Codec.NoteSync(g.id, ids, updated));
+            }
+            if (!list.isEmpty()) {
+                c.send(Protocol.NOTE_SYNC_REQUEST, Codec.encodeNoteSyncRequest(list));
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "sync poznámek", t);
+        }
+    }
+
+    private void handleNoteSyncRequest(Connection c, byte[] payload) throws Exception {
+        List<Codec.NoteSync> list = Codec.decodeNoteSyncRequest(payload);
+        String selfId = IdentityStore.get(ctx).id;
+        for (Codec.NoteSync s : list) {
+            Member peer = app.db.getMember(s.notebookId, c.peerId);
+            Member me = app.db.getMember(s.notebookId, selfId);
+            if (peer != null && peer.status == Protocol.MEMBER_LEFT) {
+                noticeLeftMember(s.notebookId, c.peerId);
+                continue;
+            }
+            if (peer == null || me == null || peer.status != Protocol.MEMBER_JOINED
+                    || me.status != Protocol.MEMBER_JOINED) continue;
+            Map<String, Long> known = new HashMap<>();
+            for (int i = 0; i < s.ids.size(); i++) known.put(s.ids.get(i), s.updated.get(i));
+            for (Note n : app.db.getAllNotes(s.notebookId, Protocol.MAX_NOTE_SYNC_IDS)) {
+                Long have = known.get(n.id);
+                if (have != null && n.updated <= have) continue;
+                byte[] signed = notePayload(n);
+                if (signed != null) c.send(Protocol.NOTE_DATA, signed);
+            }
+        }
+    }
+
+    /**
+     * Přeposíláme původní podepsaný rámec, i když je poznámka od jiného
+     * člena. Tím se historie poznámek dostane i k novému členovi, který
+     * s autorem nikdy nebyl přímo spojený.
+     */
+    private byte[] notePayload(Note n) {
+        try {
+            byte[] stored = app.db.getNotePayload(n.id);
+            if (stored != null) return stored;
+            IdentityStore.Identity id = IdentityStore.get(ctx);
+            if (id.id.equals(n.authorId)) {
+                byte[] payload = Codec.encodeNote(n, id.priv);
+                app.db.putNotePayload(n.id, payload);
+                return payload;
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+
+    private static boolean differs(Note a, Note b) {
+        return !a.title.equals(b.title) || !a.content.equals(b.content);
+    }
+
+    /**
+     * Kopie verze, která by jinak při sloučení zmizela. ID je odvozené z
+     * původní poznámky a verze, takže když kopii vytvoří obě strany, splyne.
+     */
+    private void saveConflictCopy(Note loser) {
+        try {
+            IdentityStore.Identity id = IdentityStore.get(ctx);
+            String cid = Crypto.hex(java.util.Arrays.copyOf(Crypto.sha256(Crypto.utf8(
+                    "conflict:" + loser.id + ":" + loser.updated + ":" + loser.authorId)), 16));
+            if (app.db.getNote(cid) != null) return;
+            String who = loser.authorName == null || loser.authorName.isEmpty()
+                    ? NetInfo.shortId(loser.authorId) : loser.authorName;
+            String title = (loser.title.isEmpty() ? "" : loser.title + " ")
+                    + ctx.getString(R.string.note_conflict_suffix, who);
+            if (title.length() > Protocol.MAX_NOTE_TITLE) {
+                title = title.substring(0, Protocol.MAX_NOTE_TITLE);
+            }
+            // Pevný čas verze: obě strany vytvoří stejnou kopii.
+            Note copy = new Note(cid, loser.notebookId, title, loser.content, id.id,
+                    app.prefs.name(), loser.updated, loser.updated, false);
+            byte[] payload = Codec.encodeNote(copy, id.priv);
+            app.db.putNote(copy, false);
+            app.db.putNotePayload(copy.id, payload);
+            broadcastNote(copy, payload);
+            LogStore.log(TAG, "poznámka: souběžná úprava, kopie " + NetInfo.shortId(cid)
+                    + " z " + NetInfo.shortId(loser.id));
+        } catch (Throwable t) {
+            LogStore.warn(TAG, "kopie poznámky při konfliktu", t);
+        }
+    }
+
+    private void handleNoteData(Connection c, byte[] payload) throws Exception {
+        Codec.NoteData d = Codec.decodeNote(payload);
+        Group g = app.db.getGroup(d.note.notebookId);
+        if (g == null || !g.notebook()) return;
+        Member sender = app.db.getMember(d.note.notebookId, c.peerId);
+        Member author = app.db.getMember(d.note.notebookId, d.note.authorId);
+        if (sender == null || sender.status != Protocol.MEMBER_JOINED) return;
+        if (author == null || author.status != Protocol.MEMBER_JOINED || author.pub == null) return;
+        if (!Codec.verifyNote(d, Crypto.decodePublic(author.pub))) {
+            Log.w(TAG, "Neplatný podpis poznámky " + NetInfo.shortId(d.note.id));
+            return;
+        }
+        Note old = app.db.getNote(d.note.id);
+        if (old != null && !old.deleted && !d.note.deleted && differs(old, d.note)
+                && old.updated > app.db.getNoteBase(old.id)) {
+            // Obě strany upravily poznámku nezávisle (po dobu rozpojení):
+            // starší verze se zachová jako kopie, ať se nic neztratí.
+            Note loser = d.note.updated > old.updated ? old : d.note;
+            saveConflictCopy(loser);
+        }
+        if (old != null && d.note.updated <= old.updated) {
+            app.db.setNoteBase(old.id, old.updated);
+            return;
+        }
+        app.db.putNote(d.note, true);
+        app.db.setNoteBase(d.note.id, d.note.updated);
+        app.db.putNotePayload(d.note.id, payload);
+        if (d.note.deleted) app.db.setNoteTags(d.note.id, new ArrayList<>());
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Doručí všechny poznámky sešitu novému členovi hned po přijetí pozvánky. */
+    private void pushNotesTo(String notebookId, String peerId) {
+        try {
+            for (Note n : app.db.getAllNotes(notebookId, Protocol.MAX_NOTE_SYNC_IDS)) {
+                byte[] signed = notePayload(n);
+                if (signed != null) sendEverywhere(peerId, Protocol.NOTE_DATA, signed);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "push poznámek", t);
+        }
+    }
+
+    /** Stáhne soubor vložený do poznámky od kteréhokoli člena sešitu. */
+    public void requestNoteAttachment(String attachmentId, String notebookId) {
+        if (attachmentId == null || AttachmentStore.exists(ctx, attachmentId)) return;
+        Group g = app.db.getGroup(notebookId);
+        if (g == null) return;
+        String selfId = IdentityStore.get(ctx).id;
+        long now = System.currentTimeMillis();
+        // Přenos běží – další žádost by spustila souběžný proud.
+        if (transferActive(noteTransfers.get(attachmentId))) return;
+        // Žádá se jeden člen po druhém: kdyby poslali všichni najednou,
+        // bloky by se v souboru smíchaly. Člen, který soubor nemá, se
+        // na 10 minut přeskočí (handleNoteFileError).
+        for (Member m : app.db.getMembers(notebookId)) {
+            if (m.status != Protocol.MEMBER_JOINED || m.peerId.equals(selfId)) continue;
+            Connection c = bestConnection(m.peerId);
+            if (c == null) {
+                ensureConnected(m.peerId);
+                continue;
+            }
+            String key = attachmentId + ":" + m.peerId;
+            Long last = noteFileRequests.get(key);
+            if (last != null && now - last < 20_000) continue;
+            noteFileRequests.put(key, now);
+            Wire.BufOut b = new Wire.BufOut(0).u8(1).str(attachmentId, 64);
+            if (c.send(Protocol.NOTE_FILE_REQUEST, dropType(b.finish()))) break;
+        }
+    }
+
+    private void handleNoteFileRequest(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) throw new IOException("note file request");
+        String attId = in.str(64);
+        in.requireEnd();
+        if (!attId.matches("[0-9a-f]{32}")) throw new IOException("att id");
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null || !ct.accepted()) return;
+        // Přílohu poznámky smí stáhnout jen člen společného sešitu, který
+        // má poznámku s odkazem na tuto přílohu.
+        if (!noteAttachmentSharedWith(c.peerId, attId)) {
+            sendNoteFileError(c, attId, "denied");
+            return;
+        }
+        File f = AttachmentStore.fileFor(ctx, attId);
+        if (!f.isFile()) {
+            sendNoteFileError(c, attId, "missing");
+            return;
+        }
+        String streamKey = "n:" + attId + ":" + c.peerId;
+        if (!outgoingStreams.add(streamKey)) return;
+        pool.execute(() -> {
+            try {
+                streamNoteFile(c, attId, f);
+            } finally {
+                outgoingStreams.remove(streamKey);
+            }
+        });
+    }
+
+    private boolean noteAttachmentSharedWith(String peerId, String attId) {
+        String token = "[[o|" + attId + "|";
+        String selfId = IdentityStore.get(ctx).id;
+        for (Group g : app.db.getGroups(1)) {
+            Member me = app.db.getMember(g.id, selfId);
+            Member peer = app.db.getMember(g.id, peerId);
+            if (me == null || peer == null || me.status != Protocol.MEMBER_JOINED
+                    || peer.status != Protocol.MEMBER_JOINED) continue;
+            for (Note n : app.db.getAllNotes(g.id, Protocol.MAX_NOTE_SYNC_IDS)) {
+                if (n.content != null && n.content.contains(token)) return true;
+            }
+        }
+        return false;
+    }
+
+    private void streamNoteFile(Connection c, String attId, File f) {
+        try (FileInputStream in = new FileInputStream(f)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[Protocol.FILE_CHUNK_SIZE];
+            int seq = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                digest.update(buf, 0, n);
+                byte[] chunk = new byte[n];
+                System.arraycopy(buf, 0, chunk, 0, n);
+                Wire.BufOut b = new Wire.BufOut(0).str(attId, 64).i32(seq++).bytes(chunk);
+                if (!c.send(Protocol.NOTE_FILE_CHUNK, dropType(b.finish()))
+                        || !c.awaitWritable(STREAM_WINDOW, 60_000)) return;
+            }
+            String hash = Crypto.hex(digest.digest());
+            Wire.BufOut end = new Wire.BufOut(0).str(attId, 64).str(hash, 128);
+            c.send(Protocol.NOTE_FILE_END, dropType(end.finish()));
+        } catch (Throwable t) {
+            sendNoteFileError(c, attId, "send failed");
+        }
+    }
+
+    private void handleNoteFileChunk(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String attId = in.str(64);
+        int seq = in.i32();
+        byte[] chunk = in.bytes(Protocol.FILE_CHUNK_SIZE + 1024);
+        in.requireEnd();
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null || !ct.accepted()) return;
+        if (!attId.matches("[0-9a-f]{32}")) throw new IOException("att id");
+        // Jen soubor, o který jsme si u tohoto zařízení řekli.
+        if (!noteFileRequests.containsKey(attId + ":" + c.peerId)) return;
+        Transfer t = acceptChunk(noteTransfers, attId, c.peerId, seq, "vatra-note-");
+        if (t == null) return;
+        t.attachmentId = attId;
+        t.size += chunk.length;
+        if (t.size > Protocol.MAX_ATTACHMENT) {
+            abortNoteTransfer(attId);
+            sendNoteFileError(c, attId, "too large");
+            return;
+        }
+        t.out.write(chunk);
+        t.digest.update(chunk);
+    }
+
+    private void handleNoteFileEnd(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String attId = in.str(64);
+        String hash = in.str(128);
+        in.requireEnd();
+        Transfer cur = noteTransfers.get(attId);
+        if (cur != null && !c.peerId.equals(cur.peer)) return;
+        Transfer t = noteTransfers.remove(attId);
+        if (t == null) return;
+        try {
+            t.out.flush();
+            t.out.close();
+            String actual = Crypto.hex(t.digest.digest());
+            if (!actual.equalsIgnoreCase(hash)) {
+                t.temp.delete();
+                return;
+            }
+            AttachmentStore.moveIntoPlace(ctx, attId, t.temp);
+            Bus.post(Bus.TRANSFER, attId);
+            Bus.post(Bus.REFRESH, null);
+            Ui_toastFileSaved();
+        } catch (Throwable e) {
+            t.temp.delete();
+        }
+    }
+
+    private void handleNoteFileError(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String attId = in.str(64);
+        String reason = in.str(128);
+        in.requireEnd();
+        // Tenhle člen soubor nemá (nebo ho nesmí dát): příště zkusit jiného.
+        if ("missing".equals(reason) || "denied".equals(reason)) {
+            noteFileRequests.put(attId + ":" + c.peerId, System.currentTimeMillis() + 10 * 60_000L);
+        }
+        Transfer cur = noteTransfers.get(attId);
+        if (cur != null && !c.peerId.equals(cur.peer)) return;
+        abortNoteTransfer(attId);
+    }
+
+    private void abortNoteTransfer(String attId) {
+        Transfer t = noteTransfers.remove(attId);
+        if (t != null) {
+            try { if (t.out != null) t.out.close(); } catch (Throwable ignored) {}
+            if (t.temp != null) t.temp.delete();
+        }
+    }
+
+    private void sendNoteFileError(Connection c, String attId, String reason) {
+        Wire.BufOut b = new Wire.BufOut(0).str(attId == null ? "" : attId, 64)
+                .str(reason, 128);
+        c.send(Protocol.NOTE_FILE_ERROR, dropType(b.finish()));
+    }
+
+    private void Ui_toastFileSaved() {
+        Bus.toast(ctx.getString(R.string.attachment_saved));
+    }
+
+    // ------------------------------------------------------------------ verze aplikace
+
+    private void sendAppInfo(Connection c) {
+        try {
+            String v = App.versionName(ctx);
+            int code = App.versionCode(ctx);
+            Wire.BufOut b = new Wire.BufOut(0).u8(1).str(v, 32).i32(code);
+            c.send(Protocol.APP_INFO, dropType(b.finish()));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void handleAppInfo(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) return;
+        String version = in.str(32);
+        in.i32();
+        in.requireEnd();
+        if (version.isEmpty()) return;
+        app.db.setContactAppVersion(c.peerId, version);
+        autoSendUpdate(c.peerId, version);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /**
+     * Odešle vlastní instalační APK jako přílohu. Volitelně jen kontaktům
+     * se starší nebo neznámou verzí.
+     */
+    public static final String APK_HASH_PREFIX = "SHA-256: ";
+
+    private static String fileSha256(File f) {
+        try (FileInputStream in = new FileInputStream(f)) {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[64 * 1024];
+            int n;
+            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+            return Crypto.hex(md.digest());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Druhé zařízení má starší verzi: pošleme mu naši aktualizaci (jednou za
+     * verzi a zařízení). Limity příloh z Nastavení se na ni nevztahují.
+     */
+    /** Web s instalačními soubory pro všechny platformy. */
+    public static final String WEB_URL = "https://notes.otutom.com/";
+
+    private void autoSendUpdate(String peerId, String peerVersion) {
+        String mine = App.versionName(ctx);
+        if (peerVersion == null || peerVersion.isEmpty() || !App.versionOlder(peerVersion, mine)) return;
+        Contact ct = app.db.getContact(peerId);
+        if (ct == null || !ct.accepted()) return;
+        if (peerVersion.toLowerCase(java.util.Locale.ROOT).contains("-win")) {
+            // Jiná platforma (Windows): APK nepatří, pošle se jen upozornění s odkazem na web.
+            String key = "update_note:" + peerId + ":" + mine;
+            if (app.prefs.flag(key)) return;
+            app.prefs.setFlag(key);
+            String base = mine.contains("-") ? mine.substring(0, mine.indexOf('-')) : mine;
+            LogStore.log(TAG, "aktualizace: " + NetInfo.shortId(peerId) + " (Windows) má " + peerVersion
+                    + ", posílám odkaz na verzi " + base);
+            pool.execute(() -> {
+                try {
+                    sendText(peerId, "Je k dispozici nová verze Notes OtuTom " + base
+                            + " (Windows i Android): " + WEB_URL, null, null);
+                } catch (Throwable t) {
+                    LogStore.warn(TAG, "upozornění na novou verzi", t);
+                }
+            });
+            return;
+        }
+        String key = "apk_sent:" + peerId + ":" + mine;
+        if (app.prefs.flag(key)) return;
+        app.prefs.setFlag(key);
+        LogStore.log(TAG, "aktualizace: " + NetInfo.shortId(peerId) + " má " + peerVersion
+                + ", posílám " + mine);
+        pool.execute(() -> {
+            try {
+                sendSelfApk(java.util.Collections.singletonList(peerId));
+            } catch (Throwable t) {
+                LogStore.warn(TAG, "automatické odeslání aktualizace", t);
+            }
+        });
+    }
+
+    public int sendSelfApk(List<String> peerIds) {
+        File src = new File(ctx.getApplicationInfo().sourceDir);
+        if (!src.isFile()) throw new IllegalStateException("APK nenalezeno");
+        String name = "NotesOtuTom-" + App.versionName(ctx) + ".apk";
+        // Jedna zpráva: soubor + jeho SHA-256; příjemce po stažení ověří shodu.
+        String text = ctx.getString(R.string.update_message, App.versionName(ctx))
+                + "\n" + APK_HASH_PREFIX + fileSha256(src);
+        int sent = 0;
+        for (String peerId : peerIds) {
+            Contact ct = app.db.getContact(peerId);
+            if (ct == null || !ct.accepted()) continue;
+            try {
+                File tmp = File.createTempFile("notesotutom-update-", ".apk", ctx.getCacheDir());
+                try (FileInputStream in = new FileInputStream(src);
+                     FileOutputStream out = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[64 * 1024];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > Protocol.MAX_ATTACHMENT) {
+                            throw new IllegalStateException("APK je příliš velké");
+                        }
+                        out.write(buf, 0, n);
+                    }
+                }
+                PreparedAttachment att = new PreparedAttachment(tmp, name,
+                        "application/vnd.android.package-archive", tmp.length());
+                sendText(peerId, text, null, att);
+                sent++;
+            } catch (Throwable t) {
+                Log.w(TAG, "odeslání APK " + NetInfo.shortId(peerId), t);
+            }
+        }
+        return sent;
+    }
+
+    // ------------------------------------------------------------------ soubory
+
+    /** Aktuální průběh přenosu přílohy pro jednu zprávu. */
+    public static final class TransferProgress {
+        public final String messageId;
+        public final long done;
+        public final long total;
+        public final boolean incoming;
+        public final String transport;
+        public final long updatedAt;
+        /** Zařízení na druhé straně přenosu (u odchozího příjemce). */
+        public final String peerId;
+
+        TransferProgress(String messageId, long done, long total, boolean incoming,
+                         String transport, long updatedAt, String peerId) {
+            this.peerId = peerId;
+            this.messageId = messageId;
+            this.done = done;
+            this.total = total;
+            this.incoming = incoming;
+            this.transport = transport;
+            this.updatedAt = updatedAt;
+        }
+
+        public int percent() {
+            if (total <= 0) return 0;
+            long p = done * 100L / total;
+            return (int) Math.max(0, Math.min(100, p));
+        }
+    }
+
+    /** Průběh přenosu přílohy, nebo null když se právě nic nepřenáší. */
+    public TransferProgress transferProgress(String messageId) {
+        return messageId == null ? null : transferProgress.get(messageId);
+    }
+
+    private void postTransferProgress(Message m, long done, long total,
+                                      boolean incoming, String transport) {
+        postTransferProgress(m, done, total, incoming, transport, null);
+    }
+
+    private void postTransferProgress(Message m, long done, long total,
+                                      boolean incoming, String transport, String peerId) {
+        if (m == null) return;
+        long now = System.currentTimeMillis();
+        TransferProgress p = new TransferProgress(m.id, done, total, incoming,
+                transport, now, peerId);
+        transferProgress.put(m.id, p);
+        if (!incoming && peerId != null) outgoingProgress.put(m.id + ":" + peerId, p);
+        Bus.post(Bus.TRANSFER, m.conversationKey());
+    }
+
+    /** Běžící odchozí přenosy příloh (pro Frontu), nejstarší zpráva první. */
+    public java.util.List<TransferProgress> outgoingTransfers() {
+        long now = System.currentTimeMillis();
+        java.util.List<TransferProgress> out = new java.util.ArrayList<>();
+        for (Map.Entry<String, TransferProgress> e : outgoingProgress.entrySet()) {
+            // Proud bez zprávy o průběhu přes 2 min = spadlé spojení.
+            if (now - e.getValue().updatedAt > 120_000) outgoingProgress.remove(e.getKey());
+            else out.add(e.getValue());
+        }
+        return out;
+    }
+
+    private void clearOutgoingProgress(String messageId, String peerId) {
+        if (outgoingProgress.remove(messageId + ":" + peerId) != null) {
+            Bus.post(Bus.TRANSFER, null);
+        }
+    }
+
+    private void clearTransferProgress(String messageId) {
+        if (messageId == null) return;
+        if (transferProgress.remove(messageId) != null) {
+            Message m = app.db.getMessage(messageId);
+            Bus.post(Bus.TRANSFER, m == null ? null : m.conversationKey());
+        }
+    }
+
+    private static final class Transfer {
+        File temp;
+        FileOutputStream out;
+        long size;
+        long expected;
+        String attachmentId;
+        MessageDigest digest;
+        long lastProgress;
+        /** Odesílatel proudu – bloky od jiného zařízení se do souboru nemíchají. */
+        String peer;
+        int nextSeq;
+        long lastChunk;
+    }
+
+    /** Přenos, který před chvílí dostal blok, ještě běží (BLE: 1 MB ~ minuta). */
+    private static boolean transferActive(Transfer t) {
+        return t != null && System.currentTimeMillis() - t.lastChunk < 30_000;
+    }
+
+    /**
+     * Přijme blok do přenosu. Proud začíná blokem 0 (nový proud nahradí
+     * starý), bloky musí jít po sobě a jen od jednoho odesílatele; jiné se
+     * zahodí, aby dva souběžné proudy téhož souboru nevytvořily směs.
+     */
+    private Transfer acceptChunk(Map<String, Transfer> map, String key, String peer, int seq,
+                                 String prefix) throws IOException, java.security.NoSuchAlgorithmException {
+        Transfer t = map.get(key);
+        if (t != null && !peer.equals(t.peer)) {
+            if (transferActive(t)) return null;
+            discard(map, key);
+            t = null;
+        }
+        if (seq == 0) {
+            if (t != null) discard(map, key);
+            t = new Transfer();
+            t.peer = peer;
+            t.digest = MessageDigest.getInstance("SHA-256");
+            t.temp = File.createTempFile(prefix, ".tmp", ctx.getCacheDir());
+            t.out = new FileOutputStream(t.temp);
+            map.put(key, t);
+        } else if (t == null || seq != t.nextSeq) {
+            return null;
+        }
+        t.nextSeq = seq + 1;
+        t.lastChunk = System.currentTimeMillis();
+        return t;
+    }
+
+    private static void discard(Map<String, Transfer> map, String key) {
+        Transfer t = map.remove(key);
+        if (t == null) return;
+        try { if (t.out != null) t.out.close(); } catch (Throwable ignored) {}
+        if (t.temp != null) t.temp.delete();
+    }
+
+    public void downloadAttachment(Message m) {
+        if (m == null || !m.hasAttachment() || m.attachmentPath != null) return;
+        String peer = m.authorId;
+        if (!m.group && m.peerId != null) peer = m.peerId;
+        if (bestConnection(peer) != null) {
+            requestAttachmentFrom(m, peer);
+            return;
+        }
+        if (m.group) {
+            Member author = app.db.getMember(m.groupId, m.authorId);
+            if (author != null) {
+                ensureConnected(peer);
+            }
+            for (Member mem : app.db.getMembers(m.groupId)) {
+                if (mem.status == Protocol.MEMBER_JOINED && !mem.peerId.equals(IdentityStore.get(ctx).id)
+                        && bestConnection(mem.peerId) != null) {
+                    requestAttachmentFrom(m, mem.peerId);
+                    return;
+                }
+            }
+            ensureConnected(peer);
+        } else {
+            ensureConnected(peer);
+        }
+        Bus.toast(ctx.getString(R.string.attachment_downloading));
+    }
+
+    private void requestAttachment(Message m) {
+        String peer = m.group ? m.authorId : m.peerId;
+        if (peer == null) return;
+        if (bestConnection(peer) != null) {
+            requestAttachmentFrom(m, peer);
+        } else if (!m.group) {
+            ensureConnected(peer);
+        }
+    }
+
+    private void requestAttachmentFrom(Message m, String peer) {
+        if (m == null || peer == null) return;
+        Connection c = bestConnection(peer);
+        if (c == null) return;
+        // Přenos právě běží – nová žádost by spustila druhý souběžný proud.
+        if (transferActive(transfers.get(m.id))) return;
+        String key = m.id + ":" + peer;
+        Long last = fileRequests.get(key);
+        long now = System.currentTimeMillis();
+        if (last != null && now - last < 20_000) return;
+        fileRequests.put(key, now);
+        Wire.BufOut b = new Wire.BufOut(0).u8(1).str(m.id, 64)
+                .str(m.attachmentId == null ? "" : m.attachmentId, 64);
+        if (c.send(Protocol.FILE_REQUEST, dropType(b.finish()))) {
+            postTransferProgress(m, 0, Math.max(0, m.attachmentSize), true, c.transport);
+            Bus.toast(ctx.getString(R.string.attachment_downloading));
+        }
+    }
+
+    private void handleFileRequest(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        int ver = in.u8();
+        if (ver != 1) throw new IOException("file request verze");
+        String mid = in.str(64);
+        String attId = in.str(64);
+        in.requireEnd();
+        Message m = app.db.getMessage(mid);
+        if (m == null || !m.hasAttachment()) {
+            sendFileError(c, mid, "unknown message");
+            return;
+        }
+        if (!m.attachmentId.equals(attId)) {
+            sendFileError(c, mid, "bad attachment");
+            return;
+        }
+        if (!mayAccess(m, c.peerId)) {
+            sendFileError(c, mid, "forbidden");
+            return;
+        }
+        File f = AttachmentStore.fileFor(ctx, m.attachmentId);
+        if (!f.isFile()) {
+            sendFileError(c, mid, "missing");
+            return;
+        }
+        String streamKey = mid + ":" + c.peerId;
+        if (!outgoingStreams.add(streamKey)) return; // stejný soubor už posíláme
+        pool.execute(() -> {
+            try {
+                streamFile(c, m, f);
+            } finally {
+                outgoingStreams.remove(streamKey);
+            }
+        });
+    }
+
+    private boolean mayAccess(Message m, String peerId) {
+        if (m.group) {
+            Member mem = app.db.getMember(m.groupId, peerId);
+            return mem != null && mem.status == Protocol.MEMBER_JOINED;
+        }
+        return peerId.equals(m.peerId) || peerId.equals(m.authorId);
+    }
+
+    private void streamFile(Connection c, Message m, File f) {
+        long total = f.length();
+        long done = 0;
+        long lastPost = 0;
+        postTransferProgress(m, 0, total, false, c.transport, c.peerId);
+        try (FileInputStream in = new FileInputStream(f)) {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[Protocol.FILE_CHUNK_SIZE];
+            int seq = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                digest.update(buf, 0, n);
+                byte[] chunk = new byte[n];
+                System.arraycopy(buf, 0, chunk, 0, n);
+                Wire.BufOut b = new Wire.BufOut(0).str(m.id, 64).i32(seq++)
+                        .bytes(chunk);
+                if (!c.send(Protocol.FILE_CHUNK, dropType(b.finish()))
+                        || !c.awaitWritable(STREAM_WINDOW, 60_000)) {
+                    clearTransferProgress(m.id);
+                    clearOutgoingProgress(m.id, c.peerId);
+                    return;
+                }
+                done += n;
+                long now = System.currentTimeMillis();
+                if (now - lastPost >= 200 || done >= total) {
+                    lastPost = now;
+                    postTransferProgress(m, done, total, false, c.transport, c.peerId);
+                }
+            }
+            String hash = Crypto.hex(digest.digest());
+            Wire.BufOut end = new Wire.BufOut(0).str(m.id, 64).str(hash, 128);
+            c.send(Protocol.FILE_END, dropType(end.finish()));
+            clearTransferProgress(m.id);
+            clearOutgoingProgress(m.id, c.peerId);
+        } catch (Throwable t) {
+            clearTransferProgress(m.id);
+            clearOutgoingProgress(m.id, c.peerId);
+            sendFileError(c, m.id, "send failed");
+        }
+    }
+
+    private void handleFileChunk(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String mid = in.str(64);
+        int seq = in.i32();
+        byte[] chunk = in.bytes(Protocol.FILE_CHUNK_SIZE + 1024);
+        in.requireEnd();
+        Message m = app.db.getMessage(mid);
+        if (m == null || !m.hasAttachment() || !mayAccess(m, c.peerId)) {
+            sendFileError(c, mid, "forbidden");
+            return;
+        }
+        Transfer t = acceptChunk(transfers, mid, c.peerId, seq, "vatra-in-");
+        if (t == null) return;
+        t.expected = m.attachmentSize;
+        t.attachmentId = m.attachmentId;
+        t.size += chunk.length;
+        if (t.size > Protocol.MAX_ATTACHMENT || (t.expected > 0 && t.size > t.expected)) {
+            abortTransfer(mid, c);
+            sendFileError(c, mid, "too large");
+            return;
+        }
+        t.out.write(chunk);
+        t.digest.update(chunk);
+        long now = System.currentTimeMillis();
+        if (now - t.lastProgress >= 200 || (t.expected > 0 && t.size >= t.expected)) {
+            t.lastProgress = now;
+            postTransferProgress(m, t.size, t.expected > 0 ? t.expected : t.size,
+                    true, c.transport);
+        }
+    }
+
+    /** Aktualizace: porovná SHA-256 ze zprávy se staženým souborem a výsledek připíše. */
+    private void verifyUpdateMessage(Message m, String actual) {
+        if (m.text == null || m.incoming == false) return;
+        int i = m.text.indexOf(APK_HASH_PREFIX);
+        if (i < 0 || m.text.contains("\n✓") || m.text.contains("\n✗")) return;
+        String expected = m.text.substring(i + APK_HASH_PREFIX.length()).trim();
+        int nl = expected.indexOf('\n');
+        if (nl >= 0) expected = expected.substring(0, nl).trim();
+        boolean ok = expected.equalsIgnoreCase(actual);
+        app.db.updateMessageText(m.id, m.text + "\n" + (ok ? "✓ " + ctx.getString(R.string.update_verified)
+                : "✗ " + ctx.getString(R.string.update_corrupt)));
+        LogStore.log(TAG, "aktualizace " + m.attachmentName + " ověřena=" + ok);
+        if (ok) {
+            Notifier.message(ctx, m.conversationKey(), false, ctx.getString(R.string.update_ready_title),
+                    m.attachmentName == null ? "" : m.attachmentName);
+        }
+    }
+
+    private void handleFileEnd(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String mid = in.str(64);
+        String hash = in.str(128);
+        in.requireEnd();
+        Transfer cur = transfers.get(mid);
+        if (cur != null && !c.peerId.equals(cur.peer)) return; // konec cizího proudu
+        Transfer t = transfers.remove(mid);
+        if (t == null) {
+            clearTransferProgress(mid);
+            return;
+        }
+        try {
+            t.out.flush();
+            t.out.close();
+            Message m = app.db.getMessage(mid);
+            if (m == null) {
+                t.temp.delete();
+                return;
+            }
+            String actual = Crypto.hex(t.digest.digest());
+            if (!actual.equalsIgnoreCase(hash) || (t.expected > 0 && t.size != t.expected)) {
+                t.temp.delete();
+                clearTransferProgress(mid);
+                sendFileError(c, mid, "hash mismatch");
+                Bus.toast(ctx.getString(R.string.attachment_failed));
+                return;
+            }
+            AttachmentStore.moveIntoPlace(ctx, m.attachmentId, t.temp);
+            app.db.updateAttachmentPath(mid, "local");
+            clearTransferProgress(mid);
+            verifyUpdateMessage(m, actual);
+            Bus.toast(ctx.getString(R.string.attachment_saved));
+            Bus.post(Bus.REFRESH, null);
+            Bus.post(Bus.MESSAGE, m.conversationKey());
+        } catch (Throwable e) {
+            t.temp.delete();
+            clearTransferProgress(mid);
+            Bus.toast(ctx.getString(R.string.attachment_failed));
+        }
+    }
+
+    private void handleFileError(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        String mid = in.str(64);
+        in.str(128);
+        Transfer cur = transfers.get(mid);
+        // Chyba od jiného zařízení nesmí zrušit běžící přenos.
+        if (cur != null && !c.peerId.equals(cur.peer)) return;
+        discard(transfers, mid);
+        clearTransferProgress(mid);
+        Bus.toast(ctx.getString(R.string.attachment_failed));
+    }
+
+    private void abortTransfer(String mid, Connection c) {
+        Transfer t = transfers.remove(mid);
+        if (t != null) {
+            try { if (t.out != null) t.out.close(); } catch (Throwable ignored) {}
+            if (t.temp != null) t.temp.delete();
+        }
+        clearTransferProgress(mid);
+    }
+
+    private void sendFileError(Connection c, String mid, String reason) {
+        Wire.BufOut b = new Wire.BufOut(0).str(mid == null ? "" : mid, 64).str(reason, 128);
+        c.send(Protocol.FILE_ERROR, dropType(b.finish()));
+    }
+
+    // ------------------------------------------------------------------ pomocné
+
+    private void deliverNotification(Message m) {
+        String title;
+        String body;
+        if (m.group) {
+            Group g = app.db.getGroup(m.groupId);
+            title = g == null ? ctx.getString(R.string.nav_groups) : g.name;
+            body = (m.authorName == null ? "" : m.authorName + ": ") + com.otutom.notes.data.Db.preview(m);
+        } else {
+            Contact ct = app.db.getContact(m.peerId);
+            title = ct == null ? (m.authorName == null ? "" : m.authorName) : ct.name;
+            body = com.otutom.notes.data.Db.preview(m);
+        }
+        Notifier.message(ctx, m.conversationKey(), m.group, title, body);
+    }
+
+    public static String randomId() {
+        return Crypto.hex(Crypto.random(16));
+    }
+
+    private static byte[] dropType(byte[] withType) {
+        if (withType == null || withType.length < 1) return new byte[0];
+        byte[] out = new byte[withType.length - 1];
+        System.arraycopy(withType, 1, out, 0, out.length);
+        return out;
+    }
+
+    public void reconnectAll() {
+        for (Contact c : app.db.getContacts()) ensureConnected(c.id);
+    }
+}

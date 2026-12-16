@@ -1,0 +1,1410 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using NotesOtuTom.Core;
+using NotesOtuTom.Core.Data;
+using NotesOtuTom.Core.Engine;
+using NotesOtuTom.Core.Net;
+using NotesOtuTom.App.Views.Chat;
+using Microsoft.Win32;
+using DataContact = NotesOtuTom.Core.Data.Contact;
+using DataGroup = NotesOtuTom.Core.Data.Group;
+using DataMessage = NotesOtuTom.Core.Data.Message;
+using Member = NotesOtuTom.Core.Data.Member;
+
+namespace NotesOtuTom.App.Views;
+
+public sealed class ChatView : UserControl
+{
+    private readonly MainWindow _owner;
+    private readonly Engine _engine;
+    private readonly Prefs _prefs;
+    private readonly Db _db;
+    private readonly bool _group;
+    private readonly string _convId;
+    private string? _contactName;
+    private DataContact? _contact;
+    private DataGroup? _groupObj;
+    private string _selfId = "";
+
+    private readonly TextBlock _titleText = new() { FontSize = 19, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+    private readonly TextBlock _subtitleText = new() { FontSize = 13, Foreground = UiHelpers.Brush("Text2Brush"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap };
+    private readonly Border _avatarHost = new() { Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 10, 0) };
+    private readonly Border _replyBar;
+    private readonly TextBlock _replyLabel = new() { FontSize = 13, Foreground = UiHelpers.Brush("AccentDarkBrush"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _inviteBar;
+    private readonly TextBlock _inviteLabel = new() { FontSize = 13, Foreground = UiHelpers.Brush("AccentDarkBrush"), TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly ScrollViewer _scroll;
+    private readonly StackPanel _messagesPanel = new() { Margin = new Thickness(14, 8, 14, 10) };
+    private readonly Border _removedBar;
+    private readonly Border _attachBar;
+    private readonly TextBlock _attachLabel = new() { FontSize = 13, Foreground = UiHelpers.Brush("TextBrush"), TextTrimming = TextTrimming.CharacterEllipsis, TextWrapping = TextWrapping.NoWrap, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _composer;
+    private readonly TextBox _input;
+    private readonly TextBlock _placeholder = new() { Text = "", FontSize = 16, Foreground = UiHelpers.Brush("Text2Brush"), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(14, 0, 0, 0), Visibility = Visibility.Collapsed };
+    private readonly Button _sendButton;
+    private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(1) };
+
+    private PreparedAttachment? _pendingAttachment;
+    private string? _replyTo;
+    private string _lastRevision = "";
+    private bool _atBottom = true;
+    private bool _disposed;
+    private readonly Dictionary<string, FrameworkElement> _elementsById = new();
+
+    public string ConvKey { get; }
+    public event Action? BackRequested;
+
+    public ChatView(MainWindow owner, Engine engine, Prefs prefs, Db db, bool group, string convId)
+    {
+        _owner = owner;
+        _engine = engine;
+        _prefs = prefs;
+        _db = db;
+        _group = group;
+        _convId = convId;
+        ConvKey = (group ? "g:" : "c:") + convId;
+        _selfId = IdentityStore.Get(prefs).Id;
+
+        if (group)
+        {
+            _groupObj = _db.GetGroup(convId);
+        }
+        else
+        {
+            _contact = _db.GetContact(convId);
+            _contactName = _contact?.Name;
+        }
+
+        var root = new Grid { Background = UiHelpers.Brush("BgBrush") };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        // ---------- hlavička
+        var header = new Border
+        {
+            Background = UiHelpers.Brush("CardBrush"),
+            BorderBrush = UiHelpers.Brush("DividerBrush"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(10, 10, 12, 10)
+        };
+        var headerGrid = new Grid();
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var back = UiHelpers.Button("←", "IconButton", (_, _) => BackRequested?.Invoke());
+        UiHelpers.A11y(back, "Zpět");
+        back.FontSize = 20;
+        Grid.SetColumn(back, 0);
+        headerGrid.Children.Add(back);
+        Grid.SetColumn(_avatarHost, 1);
+        headerGrid.Children.Add(_avatarHost);
+
+        var titleCol = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        titleCol.Children.Add(_titleText);
+        titleCol.Children.Add(_subtitleText);
+        Grid.SetColumn(titleCol, 2);
+        headerGrid.Children.Add(titleCol);
+
+        var menuBtn = UiHelpers.Button("⋯", "IconButton");
+        UiHelpers.A11y(menuBtn, "Další možnosti");
+        menuBtn.FontSize = 22;
+        menuBtn.ContextMenu = BuildChatMenu();
+        menuBtn.Click += (_, _) =>
+        {
+            if (menuBtn.ContextMenu != null)
+            {
+                menuBtn.ContextMenu.PlacementTarget = menuBtn;
+                menuBtn.ContextMenu.IsOpen = true;
+            }
+        };
+
+        var menuHolder = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        menuHolder.Children.Add(UiHelpers.InfoIcon(_group ? "Skupinový chat. Zprávy jsou šifrované." : "Přímý chat. Zprávy jsou šifrované end-to-end."));
+        menuHolder.Children.Add(menuBtn);
+        Grid.SetColumn(menuHolder, 3);
+        headerGrid.Children.Add(menuHolder);
+        header.Child = headerGrid;
+        Grid.SetRow(header, 0);
+        root.Children.Add(header);
+
+        // ---------- odpověď
+        var replyGrid = new Grid();
+        replyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        replyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _replyLabel.Margin = new Thickness(12, 7, 6, 7);
+        replyGrid.Children.Add(_replyLabel);
+        var cancelReply = UiHelpers.Button("✕", "IconButton", (_, _) => CancelReply());
+        UiHelpers.A11y(cancelReply, "Zrušit odpověď");
+        Grid.SetColumn(cancelReply, 1);
+        replyGrid.Children.Add(cancelReply);
+        _replyBar = new Border
+        {
+            Background = UiHelpers.Brush("ReplyBgBrush"),
+            Child = replyGrid,
+            Visibility = Visibility.Collapsed
+        };
+        Grid.SetRow(_replyBar, 1);
+        root.Children.Add(_replyBar);
+
+        // ---------- pozvánky odeslané
+        _inviteLabel.Margin = new Thickness(14, 7, 12, 7);
+        _inviteLabel.ToolTip = "Odeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.";
+        _inviteBar = new Border
+        {
+            Background = UiHelpers.Brush("GreenLightBrush"),
+            Child = _inviteLabel,
+            Visibility = Visibility.Collapsed,
+            Cursor = Cursors.Hand
+        };
+        _inviteBar.MouseLeftButtonUp += (_, _) => ShowMembersInfo();
+        Grid.SetRow(_inviteBar, 2);
+        root.Children.Add(_inviteBar);
+
+        // ---------- zprávy
+        _scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Content = _messagesPanel,
+            Background = UiHelpers.Brush("BgBrush")
+        };
+        _scroll.ScrollChanged += (_, _) =>
+        {
+            _atBottom = _scroll.VerticalOffset >= _scroll.ScrollableHeight - 30;
+        };
+        Grid.SetRow(_scroll, 3);
+        root.Children.Add(_scroll);
+
+        // ---------- odebrané zařízení
+        var removedGrid = new Grid();
+        removedGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        removedGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var removedText = new TextBlock
+        {
+            Text = "Druhé zařízení vás odebralo. Spojení nefunguje – je potřeba znovu spárovat.",
+            Foreground = UiHelpers.Brush("DangerBrush"),
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 14,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        removedGrid.Children.Add(removedText);
+        var rePair = UiHelpers.Button("Spárovat znovu", "DangerButton", (_, _) =>
+        {
+            App.Current.MainWin?.OpenAddDeviceWindow();
+        });
+        rePair.FontSize = 14;
+        rePair.Padding = new Thickness(12, 7, 12, 7);
+        rePair.MinHeight = 34;
+        Grid.SetColumn(rePair, 1);
+        removedGrid.Children.Add(rePair);
+        _removedBar = new Border
+        {
+            Background = UiHelpers.Brush("DangerLightBrush"),
+            BorderBrush = UiHelpers.Brush("DangerBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 1),
+            Padding = new Thickness(14, 9, 14, 9),
+            Child = removedGrid,
+            Visibility = Visibility.Collapsed
+        };
+        Grid.SetRow(_removedBar, 4);
+        root.Children.Add(_removedBar);
+
+        // ---------- příloha před odesláním
+        var attachGrid = new Grid();
+        attachGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        attachGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        attachGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        attachGrid.Children.Add(new TextBlock { Text = "📎", FontSize = 18, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 8, 0) });
+        Grid.SetColumn(_attachLabel, 1);
+        attachGrid.Children.Add(_attachLabel);
+        var cancelAttach = UiHelpers.Button("✕", "IconButton", (_, _) => ClearAttachment());
+        UiHelpers.A11y(cancelAttach, "Zrušit");
+        Grid.SetColumn(cancelAttach, 2);
+        attachGrid.Children.Add(cancelAttach);
+        _attachBar = new Border
+        {
+            Background = UiHelpers.Brush("InputBgBrush"),
+            Child = attachGrid,
+            Visibility = Visibility.Collapsed
+        };
+        Grid.SetRow(_attachBar, 5);
+        root.Children.Add(_attachBar);
+
+        // ---------- psaní
+        var composerGrid = new Grid();
+        composerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        composerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        composerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var attachBtn = UiHelpers.Button("📎", "IconButton", (_, _) => PickAttachment());
+        UiHelpers.A11y(attachBtn, "Přiložit soubor");
+        attachBtn.FontSize = 20;
+        Grid.SetColumn(attachBtn, 0);
+        composerGrid.Children.Add(attachBtn);
+
+        var inputBox = new Grid { Margin = new Thickness(4, 0, 8, 0) };
+        _input = new TextBox
+        {
+            Style = (Style)Application.Current.FindResource("InputBox"),
+            AcceptsReturn = true,
+            TextWrapping = TextWrapping.Wrap,
+            MaxHeight = 120,
+            MinHeight = 44,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            ToolTip = _group ? "Napsat příspěvek…" : "Napište zprávu…"
+        };
+        _placeholder.Text = _group ? "Napsat příspěvek…" : "Napište zprávu…";
+        _input.TextChanged += (_, _) => UpdatePlaceholder();
+        _input.GotFocus += (_, _) => UpdatePlaceholder();
+        _input.LostFocus += (_, _) => UpdatePlaceholder();
+        _input.PreviewKeyDown += OnInputKeyDown;
+        inputBox.Children.Add(_input);
+        inputBox.Children.Add(_placeholder);
+        Grid.SetColumn(inputBox, 1);
+        composerGrid.Children.Add(inputBox);
+
+        _sendButton = UiHelpers.Button("Odeslat", "PrimaryButton", (_, _) => Send());
+        _sendButton.MinHeight = 44;
+        Grid.SetColumn(_sendButton, 2);
+        composerGrid.Children.Add(_sendButton);
+
+        _composer = new Border
+        {
+            Background = UiHelpers.Brush("CardBrush"),
+            BorderBrush = UiHelpers.Brush("DividerBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(8, 8, 8, 8),
+            Child = composerGrid
+        };
+        Grid.SetRow(_composer, 6);
+        root.Children.Add(_composer);
+
+        Content = root;
+        UpdatePlaceholder();
+
+        Bus.SetOpenConversation(ConvKey);
+        _db.MarkConversationRead(_group, _convId);
+        UpdateHeaderAndState();
+        RefreshMessages(scrollBottom: true);
+        UpdateInviteBar();
+        if (!_group) _engine.EnsureConnected(_convId);
+
+        _tick.Tick += (_, _) => Tick();
+        _tick.Start();
+    }
+
+    public void Deactivate()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _tick.Stop();
+        Bus.ClearOpenConversation(ConvKey);
+        CleanupPendingAttachment();
+    }
+
+    private void CleanupPendingAttachment()
+    {
+        if (_pendingAttachment != null)
+        {
+            try { if (File.Exists(_pendingAttachment.FilePath)) File.Delete(_pendingAttachment.FilePath); } catch { }
+            _pendingAttachment = null;
+        }
+    }
+
+    private void UpdatePlaceholder()
+    {
+        _placeholder.Visibility = string.IsNullOrEmpty(_input.Text) && !_input.IsKeyboardFocused
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void OnInputKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && (Keyboard.Modifiers & ModifierKeys.Shift) == 0)
+        {
+            e.Handled = true;
+            Send();
+        }
+    }
+
+    // ------------------------------------------------------------------ veřejné události z MainWindow (Bus)
+
+    public void OnBusRefresh()
+    {
+        if (_disposed) return;
+        RefreshContactState();
+        UpdateHeaderAndState();
+        RefreshMessages(false);
+        UpdateInviteBar();
+    }
+
+    public void OnBusConnection()
+    {
+        if (_disposed) return;
+        UpdateHeaderAndState();
+    }
+
+    public void OnBusMessage()
+    {
+        if (_disposed) return;
+        _db.MarkConversationRead(_group, _convId);
+        RefreshMessages(false);
+        UpdateHeaderAndState();
+    }
+
+    public void OnBusTransfer(string? key)
+    {
+        if (_disposed) return;
+        if (key == null || key == ConvKey)
+            RefreshMessages(false);
+    }
+
+    public void Tick()
+    {
+        if (_disposed) return;
+        RefreshContactState();
+        UpdateHeaderAndState();
+        string rev = _db.ConversationRevision(_group, _convId);
+        if (rev != _lastRevision)
+        {
+            RefreshMessages(false);
+            UpdateInviteBar();
+        }
+    }
+
+    private void RefreshContactState()
+    {
+        if (_group)
+        {
+            _groupObj = _db.GetGroup(_convId);
+        }
+        else
+        {
+            _contact = _db.GetContact(_convId);
+            _contactName = _contact?.Name;
+        }
+    }
+
+    // ------------------------------------------------------------------ hlavička a stav
+
+    private void UpdateHeaderAndState()
+    {
+        if (_group)
+        {
+            _groupObj ??= _db.GetGroup(_convId);
+            string name = _groupObj?.Name ?? "Skupina";
+            _titleText.Text = name;
+            _avatarHost.Child = UiHelpers.Avatar(name, 40);
+            List<Member> members = _db.GetActiveMembers(_convId);
+            int online = 0;
+            foreach (Member m in members)
+                if (_engine.IsOnline(m.PeerId)) online++;
+            _subtitleText.Text = $"{online} z {members.Count} online";
+        }
+        else
+        {
+            _contact ??= _db.GetContact(_convId);
+            string name = _contact?.Name ?? _contactName ?? NetInfo.ShortId(_convId);
+            _titleText.Text = name;
+            _avatarHost.Child = UiHelpers.Avatar(name, 40);
+            bool removed = _contact?.Removed() == true;
+            if (removed)
+            {
+                _subtitleText.Text = "Odebráno";
+                _removedBar.Visibility = Visibility.Visible;
+                _composer.Visibility = Visibility.Collapsed;
+                _attachBar.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                _removedBar.Visibility = Visibility.Collapsed;
+                _composer.Visibility = Visibility.Visible;
+                bool on = _engine.IsOnline(_convId);
+                string sub = on ? "online" : "offline";
+                if (on)
+                {
+                    var c = _engine.ConnectionFor(_convId);
+                    if (c != null && !string.IsNullOrEmpty(c.Transport))
+                        sub += " · " + TransportLabel(c.Transport);
+                }
+                _subtitleText.Text = sub;
+            }
+        }
+    }
+
+    private void UpdateInviteBar()
+    {
+        if (!_group)
+        {
+            _inviteBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var waiting = new List<string>();
+        foreach (Member m in _db.GetActiveMembers(_convId))
+        {
+            if (m.Status == Protocol.MemberInvited)
+            {
+                waiting.Add(string.IsNullOrWhiteSpace(m.Name) ? NetInfo.ShortId(m.PeerId) : m.Name!);
+            }
+        }
+        if (waiting.Count == 0)
+        {
+            _inviteBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        _inviteLabel.Text = $"{waiting.Count} pozvánek čeká · {string.Join(", ", waiting)}\n"
+            + "Odeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.";
+        _inviteBar.Visibility = Visibility.Visible;
+    }
+
+    private void ShowMembersInfo()
+    {
+        if (!_group) return;
+        var sb = new System.Text.StringBuilder();
+        List<Member> members = _db.GetActiveMembers(_convId);
+        foreach (Member m in members)
+        {
+            string name = string.IsNullOrWhiteSpace(m.Name) ? NetInfo.ShortId(m.PeerId) : m.Name!;
+            if (m.PeerId == _selfId) name += " (Vy)";
+            string status = m.Status == Protocol.MemberInvited ? "pozváno – čeká na připojení"
+                : _engine.IsOnline(m.PeerId) ? "online" : "offline";
+            sb.AppendLine($"• {name} – {status}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("Novému členovi se automaticky nahraje celá historie skupiny.");
+        sb.AppendLine("Klepnutím na člena ho můžete odebrat ze skupiny.");
+        Dialogs.Info(Window.GetWindow(this), "Členové a pozvánky", sb.ToString());
+    }
+
+    // ------------------------------------------------------------------ zprávy
+
+    private void RefreshMessages(bool scrollBottom)
+    {
+        bool wasBottom = scrollBottom || _atBottom || _messagesPanel.Children.Count == 0;
+        _messagesPanel.Children.Clear();
+        _elementsById.Clear();
+
+        List<DataMessage> messages = _db.GetMessages(_group, _convId, 250);
+        Dictionary<string, GroupInvite> invites = _group
+            ? new Dictionary<string, GroupInvite>()
+            : _db.GetGroupInvitesFor(_convId);
+        var ids = messages.Select(m => m.Id).ToList();
+        Dictionary<string, List<string>> tags = _db.GetTagsForMessages(ids);
+
+        if (messages.Count == 0)
+        {
+            _messagesPanel.Children.Add(new TextBlock
+            {
+                Text = "Zatím žádné zprávy",
+                FontSize = 14,
+                Foreground = UiHelpers.Brush("Text2Brush"),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(0, 40, 0, 0)
+            });
+        }
+        else
+        {
+            foreach (DataMessage m in messages)
+            {
+                if (!_group && invites.TryGetValue(m.Id, out GroupInvite? inv))
+                {
+                    var card = BuildInviteCard(m, inv);
+                    _messagesPanel.Children.Add(card);
+                    _elementsById[m.Id] = card;
+                    continue;
+                }
+                var bubble = BuildMessageBubble(m, tags.TryGetValue(m.Id, out var t) ? t : null);
+                _messagesPanel.Children.Add(bubble);
+                _elementsById[m.Id] = bubble;
+            }
+        }
+
+        _lastRevision = _db.ConversationRevision(_group, _convId);
+        _db.MarkConversationRead(_group, _convId);
+
+        if (wasBottom)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                _scroll.UpdateLayout();
+                _scroll.ScrollToEnd();
+                _atBottom = true;
+            }), DispatcherPriority.Background);
+        }
+    }
+
+    private Border BuildInviteCard(DataMessage m, GroupInvite inv)
+    {
+        var col = new StackPanel();
+        col.Children.Add(new TextBlock
+        {
+            Text = inv.Notebook() ? "Byli jste pozváni do sešitu" : "Byli jste pozváni do skupiny",
+            FontSize = 14,
+            Foreground = UiHelpers.Brush("Text2Brush")
+        });
+        col.Children.Add(new TextBlock
+        {
+            Text = inv.Name ?? "",
+            FontSize = 18,
+            FontWeight = FontWeights.SemiBold,
+            Margin = new Thickness(0, 2, 0, 2)
+        });
+        col.Children.Add(new TextBlock
+        {
+            Text = UiHelpers.Time(m.Timestamp),
+            FontSize = 12,
+            Foreground = UiHelpers.Brush("Text2Brush")
+        });
+        if (inv.State == Engine.InvitePending)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
+            var decline = UiHelpers.Button("Odmítnout", "SecondaryButton", (_, _) =>
+            {
+                _engine.AnswerGroupInvite(inv.GroupId, false);
+                RefreshMessages(false);
+            });
+            decline.Margin = new Thickness(0, 0, 8, 0);
+            var accept = UiHelpers.Button("Přijmout", "PrimaryButton", (_, _) =>
+            {
+                if (!_engine.AnswerGroupInvite(inv.GroupId, true))
+                    _owner.ShowToast("Pozvánku se nepodařilo přijmout.");
+                RefreshMessages(false);
+            });
+            row.Children.Add(decline);
+            row.Children.Add(accept);
+            col.Children.Add(row);
+        }
+        else
+        {
+            bool ok = inv.State == Engine.InviteAccepted;
+            col.Children.Add(new TextBlock
+            {
+                Text = ok ? "✓ Přijato" : "Odmítnuto",
+                FontSize = 16,
+                FontWeight = FontWeights.SemiBold,
+                Foreground = ok ? UiHelpers.Brush("GreenDarkBrush") : UiHelpers.Brush("Text2Brush"),
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+        }
+        return new Border
+        {
+            Background = UiHelpers.Brush("GreenLightBrush"),
+            BorderBrush = UiHelpers.Brush("OnlineBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(10, 6, 10, 6),
+            Child = col
+        };
+    }
+
+    private Border BuildMessageBubble(DataMessage m, List<string>? tags)
+    {
+        bool outgoing = !m.Incoming;
+        if (_group && m.AuthorId == _selfId) outgoing = true;
+
+        var content = new StackPanel();
+
+        // hlavička bubliny
+        var head = new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        string meta = "";
+        if (_group && !outgoing && !string.IsNullOrWhiteSpace(m.AuthorName))
+            meta += m.AuthorName + "  ·  ";
+        meta += UiHelpers.Time(m.Timestamp);
+        var metaText = new TextBlock
+        {
+            Text = meta,
+            FontSize = 12,
+            Foreground = outgoing ? UiHelpers.Brush("OutgoingText2Brush") : UiHelpers.Brush("Text2Brush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        if (_group && !outgoing && !string.IsNullOrWhiteSpace(m.AuthorName))
+        {
+            metaText.FontWeight = FontWeights.SemiBold;
+            metaText.Foreground = UiHelpers.ReadableOn(
+                UiHelpers.AvatarColor(m.AuthorName), UiHelpers.Brush("CardBrush"));
+            metaText.Opacity = 1;
+        }
+        Grid.SetColumn(metaText, 0);
+        head.Children.Add(metaText);
+
+        var copyBtn = UiHelpers.Button("⧉", "IconButton", (_, _) => CopyText(CopyTextOf(m)));
+        UiHelpers.A11y(copyBtn, "Kopírovat zprávu");
+        copyBtn.FontSize = 13;
+        copyBtn.MinWidth = 26;
+        copyBtn.MinHeight = 24;
+        copyBtn.Padding = new Thickness(3);
+        copyBtn.Foreground = outgoing
+            ? UiHelpers.Brush("OutgoingText2Brush") : UiHelpers.Brush("Text2Brush");
+        copyBtn.Opacity = outgoing ? 1 : 0.75;
+        Grid.SetColumn(copyBtn, 1);
+        head.Children.Add(copyBtn);
+        content.Children.Add(head);
+
+        // citace
+        if (!string.IsNullOrWhiteSpace(m.ReplyTo))
+        {
+            DataMessage? q = _db.GetMessage(m.ReplyTo!);
+            string quoteText;
+            if (q == null)
+            {
+                quoteText = "↪ Odpovědět";
+            }
+            else
+            {
+                string qa = string.IsNullOrWhiteSpace(q.AuthorName) ? "" : q.AuthorName + ": ";
+                quoteText = "↪ " + qa + Db.Preview(q);
+            }
+            var quote = new Border
+            {
+                Background = outgoing ? UiHelpers.Hex("#33FFFFFF") : UiHelpers.Brush("InputBgBrush"),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(0, 5, 0, 0),
+                Child = new TextBlock
+                {
+                    Text = quoteText,
+                    FontSize = 12,
+                    Foreground = outgoing
+                        ? UiHelpers.Brush("OutgoingText2Brush") : UiHelpers.Brush("Text2Brush"),
+                    TextTrimming = TextTrimming.CharacterEllipsis,
+                    TextWrapping = TextWrapping.NoWrap
+                }
+            };
+            if (q != null)
+            {
+                quote.Cursor = Cursors.Hand;
+                string qid = q.Id;
+                quote.MouseLeftButtonUp += (_, _) => ScrollToMessage(qid);
+            }
+            content.Children.Add(quote);
+        }
+
+        // příloha
+        if (m.HasAttachment())
+            content.Children.Add(BuildAttachment(m, outgoing));
+
+        // text
+        if (!string.IsNullOrEmpty(m.Text))
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = m.Text,
+                FontSize = 16,
+                Foreground = outgoing ? Brushes.White : UiHelpers.Brush("TextBrush"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
+        }
+
+        // štítky
+        if (tags != null && tags.Count > 0)
+        {
+            var wrap = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
+            foreach (string tag in tags)
+            {
+                wrap.Children.Add(new Border
+                {
+                    Background = outgoing ? UiHelpers.Hex("#33FFFFFF") : UiHelpers.Brush("AccentLightBrush"),
+                    CornerRadius = new CornerRadius(10),
+                    Padding = new Thickness(8, 2, 8, 2),
+                    Margin = new Thickness(0, 0, 4, 4),
+                    Child = new TextBlock
+                    {
+                        Text = tag,
+                        FontSize = 12,
+                        Foreground = outgoing ? Brushes.White : UiHelpers.Brush("AccentDarkBrush")
+                    }
+                });
+            }
+            content.Children.Add(wrap);
+        }
+
+        // průběh přenosu
+        Engine.TransferProgress? progress = _engine.TransferProgressFor(m.Id);
+        if (progress != null)
+        {
+            var prow = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+            prow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            prow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var pb = new ProgressBar
+            {
+                Maximum = 1000,
+                Value = Math.Max(0, Math.Min(1000, 1000.0 * progress.Done / Math.Max(1, progress.Total))),
+                Height = 7,
+                Margin = new Thickness(0, 0, 8, 0),
+                Foreground = outgoing ? Brushes.White : UiHelpers.Brush("AccentBrush"),
+                Background = outgoing ? UiHelpers.Hex("#33FFFFFF") : UiHelpers.Brush("DividerBrush"),
+                BorderThickness = new Thickness(0)
+            };
+            prow.Children.Add(pb);
+            string label = string.Format(progress.Incoming ? "Stahování {0} %" : "Přenos {0} %", progress.Percent());
+            if (!string.IsNullOrEmpty(progress.Transport))
+                label += " · " + TransportLabel(progress.Transport);
+            var pl = new TextBlock
+            {
+                Text = label,
+                FontSize = 11,
+                Foreground = outgoing
+                    ? UiHelpers.Brush("OutgoingText2Brush") : UiHelpers.Brush("Text2Brush")
+            };
+            Grid.SetColumn(pl, 1);
+            prow.Children.Add(pl);
+            content.Children.Add(prow);
+        }
+
+        // stav doručení
+        if (outgoing)
+        {
+            bool delivered = m.State == Protocol.StateDelivered || m.State == Protocol.StateDeliveredBt;
+            int ticks = delivered ? 2 : m.State == Protocol.StateSent ? 1 : 0;
+            string state;
+            if (m.State == Protocol.StateDeliveredBt) state = "Doručeno přes Bluetooth";
+            else if (m.State == Protocol.StateDelivered) state = _group ? "Doručeno všem" : "Doručeno";
+            else if (m.State == Protocol.StateSent) state = "Odesláno";
+            else if (m.State == Protocol.StateQueued) state = "Ve frontě";
+            else if (m.State == Protocol.StateFailed) state = "Odeslání se nezdařilo. Zpráva zůstane ve frontě.";
+            else state = "";
+            if (!_group && m.State == Protocol.StateSent)
+            {
+                var conn = _engine.ConnectionFor(_convId);
+                if (conn != null && !string.IsNullOrEmpty(conn.Transport))
+                    state += " · " + TransportLabel(conn.Transport);
+            }
+            if (!string.IsNullOrEmpty(state) || ticks > 0)
+            {
+                var srow = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Right,
+                    Margin = new Thickness(0, 3, 0, 0)
+                };
+                if (ticks > 0)
+                {
+                    srow.Children.Add(new TextBlock
+                    {
+                        Text = ticks == 2 ? "✓✓" : "✓",
+                        FontSize = 12,
+                        FontWeight = FontWeights.Bold,
+                        Foreground = delivered
+                            ? Brushes.White : UiHelpers.Brush("OutgoingText2Brush"),
+                        Margin = new Thickness(0, 0, 4, 0),
+                        VerticalAlignment = VerticalAlignment.Center
+                    });
+                }
+                srow.Children.Add(new TextBlock
+                {
+                    Text = state,
+                    FontSize = 11,
+                    Foreground = UiHelpers.Brush("OutgoingText2Brush"),
+                    TextWrapping = TextWrapping.NoWrap
+                });
+                content.Children.Add(srow);
+            }
+        }
+
+        var bubble = new Border
+        {
+            Background = outgoing ? UiHelpers.Brush("SentBrush") : UiHelpers.Brush("CardBrush"),
+            BorderBrush = UiHelpers.Brush("DividerBrush"),
+            BorderThickness = outgoing ? new Thickness(0) : new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(12, 8, 10, 8),
+            Margin = outgoing ? new Thickness(60, 3, 0, 3) : new Thickness(0, 3, 60, 3),
+            MaxWidth = 680,
+            HorizontalAlignment = outgoing ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            Child = content,
+            ContextMenu = BuildMessageMenu(m)
+        };
+        return bubble;
+    }
+
+    private UIElement BuildAttachment(DataMessage m, bool outgoing)
+    {
+        string? path = null;
+        try
+        {
+            if (!string.IsNullOrEmpty(m.AttachmentId) && AttachmentStore.Exists(m.AttachmentId))
+                path = AttachmentStore.FileFor(m.AttachmentId);
+        }
+        catch
+        {
+            path = null;
+        }
+        bool available = path != null && File.Exists(path);
+
+        if (m.IsImage() && available)
+        {
+            BitmapImage? bmp = LoadBitmap(path!, 700);
+            if (bmp != null)
+            {
+                var image = new Image
+                {
+                    Source = bmp,
+                    MaxWidth = 340,
+                    MaxHeight = 280,
+                    Stretch = Stretch.Uniform,
+                    Cursor = Cursors.Hand
+                };
+                var frame = new Border
+                {
+                    Background = UiHelpers.Brush("InputBgBrush"),
+                    CornerRadius = new CornerRadius(9),
+                    Margin = new Thickness(0, 4, 0, 0),
+                    ClipToBounds = true,
+                    Child = image,
+                    ContextMenu = BuildImageMenu(path!, m.AttachmentName ?? Path.GetFileName(path!))
+                };
+                image.MouseLeftButtonUp += (_, _) => OpenImageViewer(path!, m.AttachmentName);
+                return frame;
+            }
+        }
+
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(new TextBlock
+        {
+            Text = available ? "📄" : "⬇",
+            FontSize = 20,
+            Foreground = outgoing ? Brushes.White : UiHelpers.Brush("Text2Brush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(2, 0, 8, 0)
+        });
+        var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        col.Children.Add(new TextBlock
+        {
+            Text = string.IsNullOrEmpty(m.AttachmentName) ? "Soubor" : m.AttachmentName,
+            FontSize = 14,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = outgoing ? Brushes.White : UiHelpers.Brush("TextBrush"),
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            TextWrapping = TextWrapping.NoWrap,
+            MaxWidth = 240
+        });
+        string sub = available
+            ? "Otevřít přílohu"
+            : AttachmentStore.HumanSize(m.AttachmentSize) + " · Stáhnout přílohu";
+        col.Children.Add(new TextBlock
+        {
+            Text = sub,
+            FontSize = 11,
+            Foreground = outgoing
+                ? UiHelpers.Brush("OutgoingText2Brush") : UiHelpers.Brush("Text2Brush")
+        });
+        Grid.SetColumn(col, 1);
+        row.Children.Add(col);
+
+        var frame2 = new Border
+        {
+            Background = outgoing ? UiHelpers.Hex("#22FFFFFF") : UiHelpers.Brush("InputBgBrush"),
+            CornerRadius = new CornerRadius(9),
+            Padding = new Thickness(8),
+            Margin = new Thickness(0, 4, 0, 0),
+            Cursor = Cursors.Hand,
+            Child = row
+        };
+        frame2.ContextMenu = BuildAttachmentMenu(m, available ? path : null);
+        frame2.MouseLeftButtonUp += (_, _) =>
+        {
+            if (available && path != null)
+                OpenAttachmentFile(path);
+            else
+                _engine.DownloadAttachment(m);
+        };
+        return frame2;
+    }
+
+    private ContextMenu BuildImageMenu(string path, string name)
+    {
+        var menu = new ContextMenu();
+        var open = new MenuItem { Header = "Otevřít" };
+        open.Click += (_, _) => OpenImageViewer(path, name);
+        var save = new MenuItem { Header = "Uložit jako…" };
+        save.Click += (_, _) => SaveFileAs(path, name);
+        var copy = new MenuItem { Header = "Kopírovat" };
+        copy.Click += (_, _) => CopyImage(path);
+        menu.Items.Add(open);
+        menu.Items.Add(save);
+        menu.Items.Add(copy);
+        return menu;
+    }
+
+    private ContextMenu BuildAttachmentMenu(DataMessage m, string? path)
+    {
+        var menu = new ContextMenu();
+        if (path != null)
+        {
+            var open = new MenuItem { Header = "Otevřít přílohu" };
+            open.Click += (_, _) => OpenAttachmentFile(path);
+            var save = new MenuItem { Header = "Uložit jako…" };
+            save.Click += (_, _) => SaveFileAs(path, m.AttachmentName ?? Path.GetFileName(path));
+            var copy = new MenuItem { Header = "Kopírovat" };
+            copy.Click += (_, _) =>
+            {
+                if (m.IsImage()) CopyImage(path);
+                else CopyText(m.AttachmentName ?? Path.GetFileName(path));
+            };
+            menu.Items.Add(open);
+            menu.Items.Add(save);
+            menu.Items.Add(copy);
+        }
+        else
+        {
+            var download = new MenuItem { Header = "Stáhnout přílohu" };
+            download.Click += (_, _) => _engine.DownloadAttachment(m);
+            menu.Items.Add(download);
+        }
+        return menu;
+    }
+
+    private ContextMenu BuildMessageMenu(DataMessage m)
+    {
+        var menu = new ContextMenu();
+        if (!string.IsNullOrEmpty(m.Text))
+        {
+            var copy = new MenuItem { Header = "Kopírovat" };
+            copy.Click += (_, _) => CopyText(CopyTextOf(m));
+            menu.Items.Add(copy);
+        }
+        var reply = new MenuItem { Header = "Odpovědět" };
+        reply.Click += (_, _) => SetReply(m);
+        menu.Items.Add(reply);
+
+        if (m.HasAttachment())
+        {
+            bool available = !string.IsNullOrEmpty(m.AttachmentId) && AttachmentStore.Exists(m.AttachmentId);
+            if (available)
+            {
+                string path = AttachmentStore.FileFor(m.AttachmentId!);
+                var open = new MenuItem { Header = "Otevřít přílohu" };
+                open.Click += (_, _) =>
+                {
+                    if (m.IsImage()) OpenImageViewer(path, m.AttachmentName);
+                    else OpenAttachmentFile(path);
+                };
+                var save = new MenuItem { Header = "Uložit jako…" };
+                save.Click += (_, _) => SaveFileAs(path, m.AttachmentName ?? Path.GetFileName(path));
+                var copy = new MenuItem { Header = m.IsImage() ? "Kopírovat obrázek" : "Kopírovat název" };
+                copy.Click += (_, _) =>
+                {
+                    if (m.IsImage()) CopyImage(path);
+                    else CopyText(m.AttachmentName ?? Path.GetFileName(path));
+                };
+                menu.Items.Add(open);
+                menu.Items.Add(save);
+                menu.Items.Add(copy);
+            }
+            else
+            {
+                var dl = new MenuItem { Header = "Stáhnout přílohu" };
+                dl.Click += (_, _) => _engine.DownloadAttachment(m);
+                menu.Items.Add(dl);
+            }
+        }
+
+        var info = new MenuItem { Header = "Informace o zprávě" };
+        info.Click += (_, _) => ShowMessageInfo(m);
+        menu.Items.Add(info);
+
+        var delete = new MenuItem { Header = "Smazat zprávu" };
+        delete.Click += (_, _) =>
+        {
+            if (Dialogs.Confirm(Window.GetWindow(this), "Smazat zprávu",
+                "Smazat zprávu jen na tomto zařízení?", "Smazat"))
+            {
+                _engine.DeleteMessages(new List<DataMessage> { m }, false);
+                RefreshMessages(false);
+            }
+        };
+        menu.Items.Add(delete);
+        return menu;
+    }
+
+    private ContextMenu BuildChatMenu()
+    {
+        var menu = new ContextMenu();
+        if (_group)
+        {
+            var members = new MenuItem { Header = "Členové" };
+            members.Click += (_, _) => ShowMembersInfo();
+            var invite = new MenuItem { Header = "Pozvat člena" };
+            invite.Click += (_, _) => InviteMember();
+            var clear = new MenuItem { Header = "Vyčistit chat" };
+            clear.Click += (_, _) => ClearChat();
+            var rename = new MenuItem { Header = "Přejmenovat skupinu" };
+            rename.Click += (_, _) => RenameGroup();
+            var leave = new MenuItem { Header = "Opustit skupinu" };
+            leave.Click += (_, _) =>
+            {
+                string name = _groupObj?.Name ?? "skupinu";
+                if (Dialogs.Confirm(Window.GetWindow(this), "Opustit skupinu",
+                    $"Opustit skupinu {name}? Místní historie bude smazána.", "Opustit"))
+                {
+                    _engine.LeaveGroup(_convId);
+                    BackRequested?.Invoke();
+                }
+            };
+            menu.Items.Add(members);
+            menu.Items.Add(invite);
+            menu.Items.Add(clear);
+            menu.Items.Add(rename);
+            menu.Items.Add(leave);
+        }
+        else
+        {
+            var info = new MenuItem { Header = "Zařízení" };
+            info.Click += (_, _) => ShowDeviceInfo();
+            var access = new MenuItem { Header = "Přístupy" };
+            access.Click += (_, _) => AccessDialog.Show(Window.GetWindow(this), _engine, _convId);
+            var clear = new MenuItem { Header = "Vyčistit chat" };
+            clear.Click += (_, _) => ClearChat();
+            menu.Items.Add(info);
+            menu.Items.Add(access);
+            menu.Items.Add(clear);
+        }
+        return menu;
+    }
+
+    private void RenameGroup()
+    {
+        string name = _groupObj?.Name ?? _db.GetGroup(_convId)?.Name ?? "Skupina";
+        string? text = Dialogs.Prompt(Window.GetWindow(this), "Přejmenovat skupinu",
+            "Název skupiny", name);
+        if (text == null) return;
+        try
+        {
+            _engine.RenameGroup(_convId, text);
+            Bus.Toast("Skupina přejmenována");
+            RefreshContactState();
+            UpdateHeaderAndState();
+        }
+        catch (Exception ex)
+        {
+            Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? "Chyba" : ex.Message);
+        }
+    }
+
+    private void ShowDeviceInfo()
+    {
+        _contact ??= _db.GetContact(_convId);
+        if (_contact == null) return;
+        string fp = _contact.Pub == null ? "—" : Crypto.Fingerprint(_contact.Pub);
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Název zařízení: " + _contact.Name);
+        sb.AppendLine("ID: " + _contact.Id);
+        sb.AppendLine("Otisk klíče:");
+        sb.AppendLine(fp);
+        Dialogs.Info(Window.GetWindow(this), "Zařízení", sb.ToString());
+    }
+
+    private void InviteMember()
+    {
+        var members = _db.GetActiveMembers(_convId);
+        var candidates = new List<DataContact>();
+        foreach (DataContact c in _db.GetContacts())
+        {
+            if (!members.Any(m => m.PeerId == c.Id))
+                candidates.Add(c);
+        }
+        if (candidates.Count == 0)
+        {
+            Dialogs.Info(Window.GetWindow(this), "Pozvat člena", "Všechna zařízení už jsou ve skupině.");
+            return;
+        }
+        var win = new Window
+        {
+            Title = "Pozvat člena",
+            Width = 400,
+            SizeToContent = SizeToContent.Height,
+            ResizeMode = ResizeMode.NoResize,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Owner = Window.GetWindow(this),
+            ShowInTaskbar = false,
+            Background = UiHelpers.Brush("BgBrush")
+        };
+        var root = new StackPanel { Margin = new Thickness(20) };
+        root.Children.Add(new TextBlock { Text = "Pozvat člena", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        var list = new StackPanel();
+        foreach (DataContact c in candidates)
+        {
+            var b = UiHelpers.Button(c.Name, "SecondaryButton", (_, _) =>
+            {
+                _engine.InviteToGroup(_convId, c.Id);
+                _owner.ShowToast("Pozvánka odeslána");
+                win.DialogResult = true;
+            });
+            b.Margin = new Thickness(0, 0, 0, 6);
+            b.HorizontalAlignment = HorizontalAlignment.Stretch;
+            list.Children.Add(b);
+        }
+        root.Children.Add(list);
+        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.DialogResult = false);
+        cancel.HorizontalAlignment = HorizontalAlignment.Right;
+        root.Children.Add(cancel);
+        win.Content = root;
+        win.ShowDialog();
+    }
+
+    private void ClearChat()
+    {
+        if (Dialogs.Confirm(Window.GetWindow(this), "Vyčistit chat",
+            "Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit.",
+            "Vyčistit"))
+        {
+            _engine.ClearConversation(_group, _convId);
+            RefreshMessages(true);
+        }
+    }
+
+    private void ShowMessageInfo(DataMessage m)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("Autor: " + (m.AuthorName ?? NetInfo.ShortId(m.AuthorId)));
+        sb.AppendLine("Čas: " + UiHelpers.DateTimeText(m.Timestamp));
+        sb.AppendLine("ID zprávy: " + m.Id);
+        if (m.HasAttachment())
+            sb.AppendLine("Příloha: " + m.AttachmentName + " (" + AttachmentStore.HumanSize(m.AttachmentSize) + ")");
+        sb.AppendLine();
+        string state = m.State switch
+        {
+            Protocol.StateDeliveredBt => "Doručeno přes Bluetooth",
+            Protocol.StateDelivered => _group ? "Doručeno všem" : "Doručeno",
+            Protocol.StateSent => "Odesláno",
+            Protocol.StateQueued => "Ve frontě",
+            Protocol.StateFailed => "Odeslání se nezdařilo. Zpráva zůstane ve frontě.",
+            _ => "Přijato"
+        };
+        sb.AppendLine(state);
+        Dialogs.Info(Window.GetWindow(this), "Informace o zprávě", sb.ToString());
+    }
+
+    // ------------------------------------------------------------------ odesílání a přílohy
+
+    private void Send()
+    {
+        if (!_group && _contact?.Removed() == true) return;
+        string text = _input.Text;
+        if (string.IsNullOrWhiteSpace(text) && _pendingAttachment == null) return;
+        if (text.Length > Protocol.MaxText)
+        {
+            _owner.ShowToast("Zpráva je příliš dlouhá (max. 8 000 znaků).");
+            return;
+        }
+        try
+        {
+            if (_group)
+                _engine.SendGroupPost(_convId, text, _replyTo, _pendingAttachment);
+            else
+                _engine.SendText(_convId, text, _replyTo, _pendingAttachment);
+            _pendingAttachment = null;
+            _input.Text = "";
+            _attachBar.Visibility = Visibility.Collapsed;
+            CancelReply();
+            UpdatePlaceholder();
+            RefreshMessages(true);
+        }
+        catch (Exception ex)
+        {
+            _owner.ShowToast(string.IsNullOrWhiteSpace(ex.Message) ? "Odeslání se nezdařilo. Zpráva zůstane ve frontě." : ex.Message);
+        }
+    }
+
+    private async void PickAttachment()
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Přiložit soubor",
+            Filter = "Všechny soubory (*.*)|*.*|Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp"
+        };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            string source = dlg.FileName;
+            string name = Path.GetFileName(source);
+            var info = new FileInfo(source);
+            bool isImage = AttachmentStore.IsImage(AttachmentStore.MimeFromName(name), name);
+            long limit = isImage ? _prefs.ImageLimit() : _prefs.FileLimit();
+            if (info.Length > Protocol.MaxAttachment)
+            {
+                _owner.ShowToast("Příloha je příliš velká.");
+                return;
+            }
+            if (info.Length > limit
+                && !Dialogs.Confirm(Window.GetWindow(this), "Příloha je větší než limit",
+                    $"Soubor má {AttachmentStore.HumanSize(info.Length)}, limit v Nastavení je "
+                    + $"{AttachmentStore.HumanSize(limit)}.\n\nVelký soubor se může přenášet dlouho "
+                    + "(přes Bluetooth i desítky minut) a příjemci zabere místo. Odeslat i tak?",
+                    "Odeslat i tak"))
+                return;
+            string tempDir = Path.Combine(Path.GetTempPath(), "NotesOtuTom-attach");
+            Directory.CreateDirectory(tempDir);
+            string temp = Path.Combine(tempDir, Guid.NewGuid().ToString("N") + Path.GetExtension(name));
+            _attachLabel.Text = $"{name} · {AttachmentStore.HumanSize(info.Length)} · Načítání…";
+            _attachBar.Visibility = Visibility.Visible;
+            // Velký soubor kopírovat mimo UI vlákno, okno nesmí zamrznout.
+            await System.Threading.Tasks.Task.Run(() => File.Copy(source, temp, overwrite: true));
+            CleanupPendingAttachment();
+            _pendingAttachment = new PreparedAttachment(temp, name, AttachmentStore.MimeFromName(name), info.Length);
+            _attachLabel.Text = $"{name} · {AttachmentStore.HumanSize(info.Length)} · Příloha připravena k odeslání";
+            _attachBar.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            _owner.ShowToast("Přílohu se nepodařilo připravit: " + ex.Message);
+        }
+    }
+
+    private void ClearAttachment()
+    {
+        CleanupPendingAttachment();
+        _attachBar.Visibility = Visibility.Collapsed;
+    }
+
+    private void SetReply(DataMessage m)
+    {
+        _replyTo = m.Id;
+        string author = m.AuthorId == _selfId ? "Vy" : (m.AuthorName ?? "");
+        string preview = Db.Preview(m);
+        _replyLabel.Text = $"Odpovídáte {author}: {preview}";
+        _replyBar.Visibility = Visibility.Visible;
+        _input.Focus();
+    }
+
+    private void CancelReply()
+    {
+        _replyTo = null;
+        _replyBar.Visibility = Visibility.Collapsed;
+    }
+
+    private void ScrollToMessage(string id)
+    {
+        if (_elementsById.TryGetValue(id, out FrameworkElement? el))
+            el.BringIntoView();
+        else
+            _owner.ShowToast("Původní zpráva už není v chatu.");
+    }
+
+    private static string CopyTextOf(DataMessage m)
+    {
+        if (!string.IsNullOrWhiteSpace(m.Text)) return m.Text!;
+        if (!string.IsNullOrEmpty(m.AttachmentName)) return m.AttachmentName!;
+        return "";
+    }
+
+    private void CopyText(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text ?? "");
+            _owner.ShowToast("Zkopírováno do schránky");
+        }
+        catch (Exception ex)
+        {
+            _owner.ShowToast("Chyba: " + ex.Message);
+        }
+    }
+
+    private void CopyImage(string path)
+    {
+        try
+        {
+            BitmapImage? bmp = LoadBitmap(path, 0);
+            if (bmp != null)
+            {
+                Clipboard.SetImage(bmp);
+                _owner.ShowToast("Zkopírováno do schránky");
+                return;
+            }
+        }
+        catch
+        {
+            // zkusit alespoň cestu
+        }
+        CopyText(path);
+    }
+
+    private void SaveFileAs(string path, string name)
+    {
+        var dlg = new SaveFileDialog
+        {
+            Title = "Uložit jako…",
+            FileName = string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name,
+            Filter = "Všechny soubory|*.*"
+        };
+        if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
+        try
+        {
+            File.Copy(path, dlg.FileName, overwrite: true);
+            _owner.ShowToast("Uloženo");
+        }
+        catch (Exception ex)
+        {
+            Dialogs.Info(Window.GetWindow(this), "Chyba", "Uložení se nepovedlo.\n" + ex.Message);
+        }
+    }
+
+    private void OpenImageViewer(string path, string? name)
+    {
+        var viewer = new ImageViewerWindow(path, name) { Owner = Window.GetWindow(this) };
+        viewer.Show();
+    }
+
+    private void OpenAttachmentFile(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _owner.ShowToast("Pro tento soubor není nainstalovaná aplikace. " + ex.Message);
+        }
+    }
+
+    private static BitmapImage? LoadBitmap(string path, int decodeWidth)
+    {
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            if (decodeWidth > 0)
+                bmp.DecodePixelWidth = decodeWidth;
+            bmp.UriSource = new Uri(Path.GetFullPath(path));
+            bmp.EndInit();
+            bmp.Freeze();
+            return bmp;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string TransportLabel(string? transport)
+    {
+        if (transport == null) return "";
+        if (transport == "Bluetooth" || transport == "BLE") return "BT";
+        if (transport == "Tailscale") return "Tailscale";
+        if (transport == "LAN") return "LAN";
+        return transport;
+    }
+}

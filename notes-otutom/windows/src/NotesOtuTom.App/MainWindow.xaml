@@ -1,0 +1,77 @@
+<Window x:Class="NotesOtuTom.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Notes OtuTom"
+        Width="1120"
+        Height="760"
+        MinWidth="820"
+        MinHeight="540"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Levá navigace -->
+        <Border Grid.Column="0" Background="{DynamicResource NavBrush}"
+                BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Margin="16,20,16,14">
+                    <TextBlock Text="Notes OtuTom" FontSize="24" FontWeight="Bold"
+                               Foreground="{DynamicResource AccentDarkBrush}" />
+                    <TextBlock Text="Lokální messenger bez serveru" FontSize="12"
+                               Foreground="{DynamicResource Text2Brush}" Margin="0,2,0,0" />
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom" Margin="16,10,16,16">
+                    <TextBlock x:Name="VersionLabel" FontSize="12"
+                               Foreground="{DynamicResource Text2Brush}" />
+                    <TextBlock x:Name="NetLabel" FontSize="12"
+                               Foreground="{DynamicResource Text2Brush}" Margin="0,3,0,0" />
+                </StackPanel>
+                <StackPanel x:Name="NavPanel" Margin="10,4,10,4" />
+            </DockPanel>
+        </Border>
+
+        <!-- Pravá část -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border x:Name="HeaderBorder" Grid.Row="0" Background="{DynamicResource CardBrush}"
+                    BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,0,1"
+                    Padding="22,14,22,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock x:Name="HeaderTitle" Text="Zařízení" FontSize="22"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="HeaderInfo" Text="ⓘ" FontSize="16"
+                                   Foreground="{DynamicResource Text2Brush}" Margin="8,0,0,0"
+                                   VerticalAlignment="Center" Cursor="Help" />
+                    </StackPanel>
+                    <StackPanel x:Name="HeaderActions" Grid.Column="2" Orientation="Horizontal"
+                                VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Grid x:Name="ContentHost" Grid.Row="1" Background="{DynamicResource BgBrush}" />
+
+            <!-- Jednoduchý toast -->
+            <Border x:Name="ToastBorder" Grid.Row="1" Visibility="Collapsed"
+                    Background="#EE263238" CornerRadius="10" Padding="16,10"
+                    HorizontalAlignment="Center" VerticalAlignment="Bottom"
+                    Margin="0,0,0,22" IsHitTestVisible="False">
+                <TextBlock x:Name="ToastText" Foreground="White" FontSize="15"
+                           TextWrapping="Wrap" MaxWidth="620" />
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

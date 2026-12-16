@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Desktopová aplikace WPF; BLE přes WinRT (Windows 10 2004+ / Windows 11). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>NotesOtuTom</AssemblyName>
+    <RootNamespace>NotesOtuTom.App</RootNamespace>
+    <Version>0.9.3</Version>
+    <ApplicationIcon>Assets\notesotutom.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <Resource Include="Assets\notesotutom.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NotesOtuTom.Core\NotesOtuTom.Core.csproj" />
+    <ProjectReference Include="..\NotesOtuTom.Ble\NotesOtuTom.Ble.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+</Project>

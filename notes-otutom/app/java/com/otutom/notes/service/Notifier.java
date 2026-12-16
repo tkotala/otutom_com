@@ -1,0 +1,134 @@
+package com.otutom.notes.service;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Color;
+import android.os.Build;
+
+import com.otutom.notes.Bus;
+import com.otutom.notes.MainActivity;
+import com.otutom.notes.R;
+
+public final class Notifier {
+    public static final String CH_SERVICE = "service";
+    public static final String CH_MESSAGES = "messages";
+    public static final String CH_REQUESTS = "requests";
+    public static final int SERVICE_ID = 1001;
+
+    private Notifier() {}
+
+    public static void init(Context ctx) {
+        if (Build.VERSION.SDK_INT < 26) return;
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        NotificationChannel service = new NotificationChannel(CH_SERVICE,
+                ctx.getString(R.string.service_channel), NotificationManager.IMPORTANCE_LOW);
+        service.setShowBadge(false);
+        service.setSound(null, null);
+        nm.createNotificationChannel(service);
+
+        NotificationChannel messages = new NotificationChannel(CH_MESSAGES,
+                ctx.getString(R.string.messages_channel), NotificationManager.IMPORTANCE_HIGH);
+        messages.enableVibration(true);
+        messages.setShowBadge(true);
+        nm.createNotificationChannel(messages);
+
+        NotificationChannel requests = new NotificationChannel(CH_REQUESTS,
+                ctx.getString(R.string.requests_channel), NotificationManager.IMPORTANCE_HIGH);
+        requests.enableVibration(true);
+        nm.createNotificationChannel(requests);
+    }
+
+    public static Notification foreground(Context ctx, int connections) {
+        String text = connections > 0
+                ? ctx.getString(R.string.service_text_connections, connections)
+                : ctx.getString(R.string.service_text_idle);
+        Intent open = new Intent(ctx, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 0, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Intent stop = new Intent(ctx, NetService.class).setAction(NetService.ACTION_STOP);
+        PendingIntent stopPi = PendingIntent.getService(ctx, 1, stop,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(ctx, CH_SERVICE)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(ctx.getString(R.string.service_running))
+                .setContentText(text)
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .setColor(Color.rgb(124, 179, 66))
+                .addAction(0, "Zastavit", stopPi);
+        return b.build();
+    }
+
+    public static void message(Context ctx, String key, boolean group, String title, String text) {
+        if (Bus.isConversationOpen(key)) return;
+        Intent open = new Intent(ctx, MainActivity.class)
+                .putExtra("conv_key", key)
+                .putExtra("conv_group", group);
+        PendingIntent pi = PendingIntent.getActivity(ctx, key.hashCode(), open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(ctx, CH_MESSAGES)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_MESSAGE)
+                .setColor(Color.rgb(124, 179, 66))
+                .setGroup(key);
+        notify(ctx, key.hashCode(), b.build());
+    }
+
+    public static void request(Context ctx, String peerId, String name) {
+        Intent open = new Intent(ctx, MainActivity.class).putExtra("requests", true);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 7, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(ctx, CH_REQUESTS)
+                .setSmallIcon(R.drawable.ic_person_add)
+                .setContentTitle(ctx.getString(R.string.contact_requests))
+                .setContentText(ctx.getString(R.string.contact_request_incoming, name))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_SOCIAL)
+                .setColor(Color.rgb(124, 179, 66));
+        notify(ctx, ("req:" + peerId).hashCode(), b.build());
+    }
+
+    /** Druhé zařízení chce spárovat – otevře průvodce s kódem. */
+    public static void pairing(Context ctx, String peerId, String name) {
+        Intent open = new Intent(ctx, com.otutom.notes.AddContactActivity.class)
+                .putExtra(com.otutom.notes.AddContactActivity.EXTRA_PAIR, peerId);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 8, open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        Notification.Builder b = new Notification.Builder(ctx, CH_REQUESTS)
+                .setSmallIcon(R.drawable.ic_person_add)
+                .setContentTitle(ctx.getString(R.string.pair_incoming_title))
+                .setContentText(name == null ? "" : name)
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setTimeoutAfter(10 * 60_000L)
+                .setCategory(Notification.CATEGORY_SOCIAL)
+                .setColor(Color.rgb(124, 179, 66));
+        notify(ctx, ("pair:" + peerId).hashCode(), b.build());
+    }
+
+    public static void cancel(Context ctx, String key) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null && key != null) nm.cancel(key.hashCode());
+    }
+
+    private static void notify(Context ctx, int id, Notification n) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(id, n);
+        } catch (Throwable ignored) {
+        }
+    }
+}

@@ -1,0 +1,7 @@
+build/
+out/
+bin/
+obj/
+*.jks
+*.keystore
+keypass

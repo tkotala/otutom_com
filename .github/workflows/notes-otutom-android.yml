@@ -1,0 +1,127 @@
+name: Notes OtuTom – Android
+
+# Build bez Gradle (build.sh: aapt2 + javac + R8 + apksigner).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'notes-otutom/app/**'
+      - 'notes-otutom/libs/**'
+      - 'notes-otutom/tests/**'
+      - 'notes-otutom/build.sh'
+      - 'notes-otutom/proguard-rules.pro'
+      - '.github/workflows/notes-otutom-android.yml'
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: notes-otutom
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK (platform 35, build-tools 35.0.0)
+        run: |
+          SDK="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$SDK" \
+            "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+
+      - name: Testy jádra
+        run: |
+          mkdir -p build/test
+          javac -encoding UTF-8 -d build/test \
+            $(find app/java/com/otutom/notes/core -name '*.java') \
+            app/java/com/otutom/notes/data/Group.java \
+            app/java/com/otutom/notes/data/Member.java \
+            app/java/com/otutom/notes/data/Message.java \
+            app/java/com/otutom/notes/data/SearchResult.java \
+            app/java/com/otutom/notes/data/Note.java \
+            app/java/com/otutom/notes/net/Codec.java \
+            tests/CodecTest.java tests/CoreTest.java
+          java -cp build/test CodecTest
+          java -cp build/test CoreTest
+
+      # Podpisový klíč „Vatra“ (CN=Vatra, OU=Local, O=Tkotala; SHA-256
+      # 0d:98:6a:4a…0d:ef:e1). Jiným klíčem podepsané APK by se přes
+      # nainstalovanou aplikaci nedalo nainstalovat (nutná odinstalace
+      # = ztráta identity, kontaktů i zpráv), proto bez klíče build selže.
+      - name: Podpisový klíč
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_RELEASE_KEYSTORE }}
+          HESLO: ${{ secrets.ANDROID_RELEASE_PASSWORD }}
+          ALIAS: ${{ secrets.ANDROID_RELEASE_ALIAS }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$HESLO" ]; then
+            # Bez klíče se jen ověří překlad i R8; APK ani vydání nevznikne.
+            echo "::warning::Chybí secrets ANDROID_RELEASE_KEYSTORE / ANDROID_RELEASE_PASSWORD (klíč Vatra) – jen kontrola překladu."
+            echo "BEZ_KLICE=1" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/vatra.jks"
+          printf '%s' "$HESLO" > "$RUNNER_TEMP/keypass"
+          {
+            echo "VATRA_KEYSTORE=$RUNNER_TEMP/vatra.jks"
+            echo "VATRA_PASSFILE=$RUNNER_TEMP/keypass"
+            echo "VATRA_ALIAS=${ALIAS:-vatra}"
+          } >> "$GITHUB_ENV"
+
+      - name: Sestavení
+        run: |
+          if [ "${BEZ_KLICE:-}" = 1 ]; then
+            # build.sh skončí u podpisu; podstatné je, že překlad a R8 prošly.
+            ./build.sh || [ -f build/aligned.apk ]
+          else
+            ./build.sh
+          fi
+
+      - name: Název podle verze a času
+        id: apk
+        if: env.BEZ_KLICE != '1'
+        run: |
+          verze=$(sed -n 's/^VERSION_NAME="\${VERSION_NAME:-\(.*\)}"$/\1/p' build.sh)
+          stamp=$(TZ=Europe/Prague date +'%Y-%m-%d %H.%M')
+          name="Notes OtuTom ($stamp v$verze).apk"
+          cp "build/NotesOtuTom-$verze.apk" "build/$name"
+          echo "verze=$verze" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "path=build/$name" >> "$GITHUB_OUTPUT"
+
+      # Z main řádné vydání, z ostatních větví (ručně) předběžné.
+      - name: Vydání
+        if: env.BEZ_KLICE != '1'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERZE: ${{ steps.apk.outputs.verze }}
+          APK: ${{ steps.apk.outputs.path }}
+          HLAVNI: ${{ github.ref == 'refs/heads/main' }}
+        run: |
+          tag="notes-otutom-v$VERZE"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            # Starší APK téže verze pryč, ať je ve vydání jen poslední build.
+            gh release view "$tag" --json assets --jq '.assets[].name' | while read -r a; do
+              gh release delete-asset "$tag" "$a" -y
+            done
+            gh release upload "$tag" "$APK"
+            if [ "$HLAVNI" = true ]; then
+              gh release edit "$tag" --prerelease=false --latest
+            fi
+          else
+            pre=""
+            [ "$HLAVNI" = true ] || pre="--prerelease"
+            gh release create "$tag" --title "Notes OtuTom $VERZE" $pre \
+              --notes "Build #${{ github.run_number }}, commit ${GITHUB_SHA::7}, větev ${GITHUB_REF_NAME}." \
+              --target "$GITHUB_SHA" "$APK"
+          fi

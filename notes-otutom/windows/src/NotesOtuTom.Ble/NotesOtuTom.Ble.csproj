@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- WinRT BLE transport (centrální i periferní role) pro NotesOtuTom na Windows. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <RootNamespace>NotesOtuTom.Ble</RootNamespace>
+    <AssemblyName>NotesOtuTom.Ble</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\NotesOtuTom.Core\NotesOtuTom.Core.csproj" />
+  </ItemGroup>
+</Project>
