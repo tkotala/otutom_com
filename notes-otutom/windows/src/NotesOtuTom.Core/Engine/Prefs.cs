@@ -125,6 +125,12 @@ public sealed class Prefs
     public bool ServiceEnabled() => GetBool(KService, true);
     public void SetServiceEnabled(bool value) => SetBool(KService, value);
 
+    /// <summary>Zda už uživatel Běh na pozadí někdy nastavil (jinak platí volba z instalátoru).</summary>
+    public bool HasServiceSetting()
+    {
+        lock (Gate) return _values.ContainsKey(KService);
+    }
+
     /// <summary>
     /// Vlastní adresy tohoto zařízení (Tailscale hostname, IP, případně host:port).
     /// Posílají se v pozvánkách a při spojení se zkoušejí přednostně.

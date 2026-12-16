@@ -11,6 +11,7 @@ using NotesOtuTom.Core.Data;
 using NotesOtuTom.Core.Engine;
 using NotesOtuTom.Core.Net;
 using NotesOtuTom.App.Views.Chat;
+using NotesOtuTom.App.Views.Notes;
 using Microsoft.Win32;
 using DataContact = NotesOtuTom.Core.Data.Contact;
 using DataGroup = NotesOtuTom.Core.Data.Group;
@@ -54,8 +55,23 @@ public sealed class ChatView : UserControl
     private string? _replyTo;
     private string _lastRevision = "";
     private bool _atBottom = true;
+    // Okno zpráv jako Android (ChatActivity): stránky po PAGE, nejvýš MAX_WINDOW.
+    private const int Page = 150;
+    private const int MaxWindow = 1200;
+    private readonly List<DataMessage> _window = new();
+    private bool _atNewest = true;
+    private bool _hasOlder;
+    private bool _paging;
+    private string? _anchorId;
+    private string? _scrollTo;
+    private Button? _jumpNewest;
     private bool _disposed;
     private readonly Dictionary<string, FrameworkElement> _elementsById = new();
+    // Výběr více zpráv (jako Android): lišta ✕ · Vybráno: N · 🗑 místo psaní.
+    private bool _selecting;
+    private readonly Dictionary<string, DataMessage> _selected = new();
+    private readonly Border _selectBar;
+    private readonly TextBlock _selectLabel = new() { FontSize = 16, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
 
     public string ConvKey { get; }
     public event Action? BackRequested;
@@ -118,9 +134,12 @@ public sealed class ChatView : UserControl
         Grid.SetColumn(titleCol, 2);
         headerGrid.Children.Add(titleCol);
 
-        var menuBtn = UiHelpers.Button("⋯", "IconButton");
-        UiHelpers.A11y(menuBtn, "Další možnosti");
-        menuBtn.FontSize = 22;
+        // Lišta jako Android: 🏷 Štítky, 🔍 Hledat v chatu/skupině, ⋮ menu.
+        var tagsBtn = MainWindow.HeaderIcon("\uE8EC", "Štítky", () => _owner.OpenTags(_group, _convId));
+        var searchBtn = MainWindow.HeaderIcon("\uE721", _group ? "Hledat ve skupině" : "Hledat v chatu",
+            () => _owner.OpenSearch(_group, _convId));
+        Button menuBtn = null!;
+        menuBtn = MainWindow.HeaderIcon("\uE712", "Další možnosti", () => { });
         menuBtn.ContextMenu = BuildChatMenu();
         menuBtn.Click += (_, _) =>
         {
@@ -132,7 +151,8 @@ public sealed class ChatView : UserControl
         };
 
         var menuHolder = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        menuHolder.Children.Add(UiHelpers.InfoIcon(_group ? "Skupinový chat. Zprávy jsou šifrované." : "Přímý chat. Zprávy jsou šifrované end-to-end."));
+        menuHolder.Children.Add(tagsBtn);
+        menuHolder.Children.Add(searchBtn);
         menuHolder.Children.Add(menuBtn);
         Grid.SetColumn(menuHolder, 3);
         headerGrid.Children.Add(menuHolder);
@@ -141,14 +161,30 @@ public sealed class ChatView : UserControl
         root.Children.Add(header);
 
         // ---------- odpověď
+        // Jako Android: ikona ↩, klik na text posune chat na zprávu, na kterou se odpovídá.
         var replyGrid = new Grid();
+        replyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         replyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         replyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        _replyLabel.Margin = new Thickness(12, 7, 6, 7);
+        var replyIcon = new TextBlock
+        {
+            Text = "\uE97A",
+            FontFamily = UiHelpers.IconFont,
+            FontSize = 16,
+            Foreground = UiHelpers.Brush("SentDarkBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        replyGrid.Children.Add(replyIcon);
+        _replyLabel.Margin = new Thickness(8, 7, 6, 7);
+        _replyLabel.Cursor = Cursors.Hand;
+        _replyLabel.ToolTip = "Přejít na zprávu";
+        _replyLabel.MouseLeftButtonUp += (_, _) => { if (_replyTo != null) ScrollToMessage(_replyTo); };
+        Grid.SetColumn(_replyLabel, 1);
         replyGrid.Children.Add(_replyLabel);
         var cancelReply = UiHelpers.Button("✕", "IconButton", (_, _) => CancelReply());
         UiHelpers.A11y(cancelReply, "Zrušit odpověď");
-        Grid.SetColumn(cancelReply, 1);
+        Grid.SetColumn(cancelReply, 2);
         replyGrid.Children.Add(cancelReply);
         _replyBar = new Border
         {
@@ -181,12 +217,36 @@ public sealed class ChatView : UserControl
             Content = _messagesPanel,
             Background = UiHelpers.Brush("BgBrush")
         };
-        _scroll.ScrollChanged += (_, _) =>
+        _scroll.ScrollChanged += (_, e) =>
         {
             _atBottom = _scroll.VerticalOffset >= _scroll.ScrollableHeight - 30;
+            if (_paging || e.VerticalChange == 0 && e.ExtentHeightChange != 0) { UpdateJumpButton(); return; }
+            if (_scroll.ScrollableHeight > 0 && _scroll.VerticalOffset < 60 && _hasOlder)
+                Dispatcher.BeginInvoke(new Action(LoadOlder), DispatcherPriority.Background);
+            else if (_atBottom && !_atNewest)
+                Dispatcher.BeginInvoke(new Action(LoadNewer), DispatcherPriority.Background);
+            UpdateJumpButton();
         };
-        Grid.SetRow(_scroll, 3);
-        root.Children.Add(_scroll);
+        // Tlačítko ↓ „Na nejnovější“ (Android jumpNewest).
+        _jumpNewest = new Button
+        {
+            Content = new TextBlock { Text = "\uE74B", FontFamily = UiHelpers.IconFont, FontSize = 18, Foreground = Brushes.White },
+            ToolTip = "Na nejnovější",
+            Width = 44,
+            Height = 44,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 14, 14),
+            Visibility = Visibility.Collapsed,
+            Style = (Style)Application.Current.FindResource("FabButton")
+        };
+        System.Windows.Automation.AutomationProperties.SetName(_jumpNewest, "Na nejnovější");
+        _jumpNewest.Click += (_, _) => JumpToNewest();
+        var scrollHost = new Grid();
+        scrollHost.Children.Add(_scroll);
+        scrollHost.Children.Add(_jumpNewest);
+        Grid.SetRow(scrollHost, 3);
+        root.Children.Add(scrollHost);
 
         // ---------- odebrané zařízení
         var removedGrid = new Grid();
@@ -249,7 +309,22 @@ public sealed class ChatView : UserControl
         composerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         composerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         composerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var attachBtn = UiHelpers.Button("📎", "IconButton", (_, _) => PickAttachment());
+        var attachBtn = UiHelpers.Button("📎", "IconButton");
+        // Jako Android pickAttachment: nabídka Fotografie / Soubor.
+        var attachMenu = new ContextMenu();
+        var attachImage = new MenuItem { Header = "Fotografie" };
+        attachImage.Click += (_, _) => PickAttachment(true);
+        var attachFile = new MenuItem { Header = "Soubor" };
+        attachFile.Click += (_, _) => PickAttachment(false);
+        attachMenu.Items.Add(attachImage);
+        attachMenu.Items.Add(attachFile);
+        attachBtn.ContextMenu = attachMenu;
+        attachBtn.Click += (_, _) =>
+        {
+            attachMenu.PlacementTarget = attachBtn;
+            attachMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
+            attachMenu.IsOpen = true;
+        };
         UiHelpers.A11y(attachBtn, "Přiložit soubor");
         attachBtn.FontSize = 20;
         Grid.SetColumn(attachBtn, 0);
@@ -277,10 +352,53 @@ public sealed class ChatView : UserControl
         Grid.SetColumn(inputBox, 1);
         composerGrid.Children.Add(inputBox);
 
-        _sendButton = UiHelpers.Button("Odeslat", "PrimaryButton", (_, _) => Send());
-        _sendButton.MinHeight = 44;
+        // Jako Android: kulaté zelené tlačítko s ikonou ➤.
+        _sendButton = UiHelpers.Button("", "FabButton", (_, _) => Send());
+        _sendButton.Content = new TextBlock
+        {
+            Text = "\uE724",
+            FontFamily = UiHelpers.IconFont,
+            FontSize = 18,
+            Foreground = Brushes.White,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        _sendButton.Width = 44;
+        _sendButton.Height = 44;
+        _sendButton.Margin = new Thickness(6, 0, 0, 0);
+        _sendButton.VerticalAlignment = VerticalAlignment.Bottom;
+        UiHelpers.A11y(_sendButton, "Odeslat");
+        _sendButton.ToolTip = "Odeslat";
         Grid.SetColumn(_sendButton, 2);
         composerGrid.Children.Add(_sendButton);
+
+        var selectGrid = new Grid();
+        selectGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        selectGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        selectGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var selCancel = MainWindow.HeaderIcon("\uE711", "Zrušit výběr", ExitSelection);
+        selectGrid.Children.Add(selCancel);
+        Grid.SetColumn(_selectLabel, 1);
+        selectGrid.Children.Add(_selectLabel);
+        var selDelete = MainWindow.HeaderIcon("\uE74D", "Smazat vybrané", DeleteSelected);
+        selDelete.Foreground = UiHelpers.Brush("DangerBrush");
+        Grid.SetColumn(selDelete, 2);
+        selectGrid.Children.Add(selDelete);
+        _selectBar = new Border
+        {
+            Background = UiHelpers.Brush("CardBrush"),
+            BorderBrush = UiHelpers.Brush("DividerBrush"),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(6, 6, 10, 6),
+            Child = selectGrid,
+            Visibility = Visibility.Collapsed
+        };
+        Grid.SetRow(_selectBar, 6);
+        root.Children.Add(_selectBar);
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _selecting) { ExitSelection(); e.Handled = true; }
+        };
 
         _composer = new Border
         {
@@ -473,20 +591,9 @@ public sealed class ChatView : UserControl
     private void ShowMembersInfo()
     {
         if (!_group) return;
-        var sb = new System.Text.StringBuilder();
-        List<Member> members = _db.GetActiveMembers(_convId);
-        foreach (Member m in members)
-        {
-            string name = string.IsNullOrWhiteSpace(m.Name) ? NetInfo.ShortId(m.PeerId) : m.Name!;
-            if (m.PeerId == _selfId) name += " (Vy)";
-            string status = m.Status == Protocol.MemberInvited ? "pozváno – čeká na připojení"
-                : _engine.IsOnline(m.PeerId) ? "online" : "offline";
-            sb.AppendLine($"• {name} – {status}");
-        }
-        sb.AppendLine();
-        sb.AppendLine("Novému členovi se automaticky nahraje celá historie skupiny.");
-        sb.AppendLine("Klepnutím na člena ho můžete odebrat ze skupiny.");
-        Dialogs.Info(Window.GetWindow(this), "Členové a pozvánky", sb.ToString());
+        // Jako Android: plný dialog členů (stav, pozvánky, odebrání).
+        MembersDialogWindow.Show(Window.GetWindow(this), _engine, _convId);
+        UpdateHeaderAndState();
     }
 
     // ------------------------------------------------------------------ zprávy
@@ -494,10 +601,77 @@ public sealed class ChatView : UserControl
     private void RefreshMessages(bool scrollBottom)
     {
         bool wasBottom = scrollBottom || _atBottom || _messagesPanel.Children.Count == 0;
+        // Pozice, kterou má obnova zachovat (nová zpráva, změna stavu).
+        string? keepId = null;
+        double keepTop = 0;
+        if (!scrollBottom && !wasBottom && _window.Count > 0)
+            (keepId, keepTop) = FirstVisible();
+        List<DataMessage>? loaded = null;
+        if (_anchorId != null)
+        {
+            // Skok na konkrétní zprávu (hledání, citace) – okno kolem ní.
+            loaded = _db.GetMessagesAround(_group, _convId, _anchorId, 2 * Page);
+            _anchorId = null;
+            if (loaded != null && loaded.Count > 0)
+            {
+                DataMessage last = loaded[^1];
+                _atNewest = _db.GetMessagesBeside(_group, _convId, last.Timestamp, last.Id, false, 1).Count == 0;
+                _hasOlder = true;
+                keepId = null;
+                wasBottom = false;
+            }
+        }
+        if ((loaded == null || loaded.Count == 0) && !scrollBottom && _window.Count > 0)
+        {
+            // Obnova právě zobrazeného okna.
+            DataMessage first = _window[0];
+            DataMessage last = _window[^1];
+            loaded = _atNewest
+                ? _db.GetMessagesRange(_group, _convId, first.Timestamp, first.Id, 0, null, MaxWindow + Page)
+                : _db.GetMessagesRange(_group, _convId, first.Timestamp, first.Id, last.Timestamp, last.Id, MaxWindow + Page);
+        }
+        if (loaded == null || loaded.Count == 0)
+        {
+            loaded = _db.GetMessages(_group, _convId, Page);
+            _atNewest = true;
+            _hasOlder = loaded.Count >= Page;
+        }
+        _window.Clear();
+        _window.AddRange(loaded);
+        RenderWindow();
+
+        _lastRevision = _db.ConversationRevision(_group, _convId);
+        _db.MarkConversationRead(_group, _convId);
+
+        string? jump = _scrollTo;
+        _scrollTo = null;
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _scroll.UpdateLayout();
+            if (jump != null && _elementsById.TryGetValue(jump, out FrameworkElement? target))
+            {
+                ScrollElementToTop(target, 40);
+                Highlight(target);
+            }
+            else if (wasBottom && _atNewest)
+            {
+                _scroll.ScrollToEnd();
+                _atBottom = true;
+            }
+            else if (keepId != null && _elementsById.TryGetValue(keepId, out FrameworkElement? keep))
+            {
+                ScrollElementToTop(keep, keepTop);
+            }
+            UpdateJumpButton();
+        }), DispatcherPriority.Background);
+    }
+
+    /// <summary>Vykreslí zprávy v okně _window.</summary>
+    private void RenderWindow()
+    {
         _messagesPanel.Children.Clear();
         _elementsById.Clear();
-
-        List<DataMessage> messages = _db.GetMessages(_group, _convId, 250);
+        List<DataMessage> messages = _window;
         Dictionary<string, GroupInvite> invites = _group
             ? new Dictionary<string, GroupInvite>()
             : _db.GetGroupInvitesFor(_convId);
@@ -531,19 +705,142 @@ public sealed class ChatView : UserControl
                 _elementsById[m.Id] = bubble;
             }
         }
+    }
 
-        _lastRevision = _db.ConversationRevision(_group, _convId);
-        _db.MarkConversationRead(_group, _convId);
+    /// <summary>První viditelná zpráva a její odstup od horního okraje.</summary>
+    private (string? id, double top) FirstVisible()
+    {
+        foreach (DataMessage m in _window)
+        {
+            if (!_elementsById.TryGetValue(m.Id, out FrameworkElement? el) || !el.IsVisible) continue;
+            double y = el.TransformToAncestor(_scroll).Transform(new Point(0, 0)).Y;
+            if (y + el.ActualHeight > 0) return (m.Id, y);
+        }
+        return (null, 0);
+    }
 
-        if (wasBottom)
+    private void ScrollElementToTop(FrameworkElement el, double offsetFromTop)
+    {
+        if (!el.IsVisible) return;
+        double y = el.TransformToAncestor(_scroll).Transform(new Point(0, 0)).Y;
+        _scroll.ScrollToVerticalOffset(Math.Max(0, _scroll.VerticalOffset + y - offsetFromTop));
+    }
+
+    /// <summary>Krátké zvýraznění zprávy po skoku (hledání, citace).</summary>
+    private static void Highlight(FrameworkElement el)
+    {
+        if (el is not Border b) return;
+        Brush? old = b.Background;
+        b.Background = UiHelpers.Brush("AccentLightBrush");
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+        t.Tick += (_, _) => { t.Stop(); b.Background = old; };
+        t.Start();
+    }
+
+    /// <summary>Doroloval nahoru: přidat starší stránku a nechat obsah na místě.</summary>
+    private void LoadOlder()
+    {
+        if (_paging || !_hasOlder || _window.Count == 0) return;
+        _paging = true;
+        try
+        {
+            DataMessage first = _window[0];
+            List<DataMessage> older = _db.GetMessagesBeside(_group, _convId, first.Timestamp, first.Id, true, Page);
+            if (older.Count < Page) _hasOlder = false;
+            if (older.Count == 0) return;
+            (string? keepId, double keepTop) = FirstVisible();
+            _window.InsertRange(0, older);
+            while (_window.Count > MaxWindow)
+            {
+                _window.RemoveAt(_window.Count - 1);
+                _atNewest = false;
+            }
+            RenderWindow();
+            _scroll.UpdateLayout();
+            if (keepId != null && _elementsById.TryGetValue(keepId, out FrameworkElement? keep))
+                ScrollElementToTop(keep, keepTop);
+        }
+        finally
+        {
+            _paging = false;
+            UpdateJumpButton();
+        }
+    }
+
+    /// <summary>V okně ze starší historie doroloval dolů: přidat novější stránku.</summary>
+    private void LoadNewer()
+    {
+        if (_paging || _atNewest || _window.Count == 0) return;
+        _paging = true;
+        try
+        {
+            DataMessage last = _window[^1];
+            List<DataMessage> newer = _db.GetMessagesBeside(_group, _convId, last.Timestamp, last.Id, false, Page);
+            if (newer.Count < Page) _atNewest = true;
+            if (newer.Count == 0) return;
+            (string? keepId, double keepTop) = FirstVisible();
+            _window.AddRange(newer);
+            while (_window.Count > MaxWindow)
+            {
+                _window.RemoveAt(0);
+                _hasOlder = true;
+            }
+            RenderWindow();
+            _scroll.UpdateLayout();
+            if (keepId != null && _elementsById.TryGetValue(keepId, out FrameworkElement? keep))
+                ScrollElementToTop(keep, keepTop);
+        }
+        finally
+        {
+            _paging = false;
+            UpdateJumpButton();
+        }
+    }
+
+    /// <summary>Tlačítko ↓: okno nesahá k nejnovějším, nebo je konec daleko.</summary>
+    private void UpdateJumpButton()
+    {
+        if (_jumpNewest == null) return;
+        bool show = _window.Count > 0
+            && (!_atNewest || _scroll.ScrollableHeight - _scroll.VerticalOffset > Math.Max(400, _scroll.ViewportHeight));
+        _jumpNewest.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void JumpToNewest()
+    {
+        if (!_atNewest)
+        {
+            _window.Clear();
+            RefreshMessages(true);
+        }
+        else
+        {
+            _scroll.ScrollToEnd();
+        }
+        _jumpNewest!.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Skok na zprávu (z hledání, citace): v okně odroluje, jinak načte okno kolem ní.</summary>
+    public bool JumpTo(string id)
+    {
+        if (_elementsById.TryGetValue(id, out FrameworkElement? el))
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _scroll.UpdateLayout();
-                _scroll.ScrollToEnd();
-                _atBottom = true;
+                ScrollElementToTop(el, 40);
+                Highlight(el);
+                UpdateJumpButton();
             }), DispatcherPriority.Background);
+            return true;
         }
+        DataMessage? m = _db.GetMessage(id);
+        if (m == null || (_group ? !m.Group || m.GroupId != _convId : m.Group || m.PeerId != _convId))
+            return false;
+        _anchorId = id;
+        _scrollTo = id;
+        RefreshMessages(false);
+        return true;
     }
 
     private Border BuildInviteCard(DataMessage m, GroupInvite inv)
@@ -833,6 +1130,31 @@ public sealed class ChatView : UserControl
             Child = content,
             ContextMenu = BuildMessageMenu(m)
         };
+        if (_selecting && _selected.ContainsKey(m.Id))
+        {
+            bubble.BorderBrush = UiHelpers.Brush("AccentDarkBrush");
+            bubble.BorderThickness = new Thickness(3);
+        }
+        // Zpráva s otevřeným kontextovým menu se zvýrazní (jako Android menuFor).
+        bubble.ContextMenuOpening += (_, _) =>
+        {
+            if (_selecting) return;
+            bubble.BorderBrush = UiHelpers.Brush("AccentBrush");
+            bubble.BorderThickness = new Thickness(2);
+        };
+        bubble.ContextMenuClosing += (_, _) =>
+        {
+            if (_selecting) return;
+            bubble.BorderBrush = UiHelpers.Brush("DividerBrush");
+            bubble.BorderThickness = outgoing ? new Thickness(0) : new Thickness(1);
+        };
+        // Ve výběru klik zprávu označí/odznačí (neotevírá přílohu ani obrázek).
+        bubble.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            if (!_selecting) return;
+            e.Handled = true;
+            ToggleSelected(m);
+        };
         return bubble;
     }
 
@@ -987,6 +1309,9 @@ public sealed class ChatView : UserControl
         var reply = new MenuItem { Header = "Odpovědět" };
         reply.Click += (_, _) => SetReply(m);
         menu.Items.Add(reply);
+        var editTags = new MenuItem { Header = "Upravit štítky" };
+        editTags.Click += (_, _) => EditTags(m);
+        menu.Items.Add(editTags);
 
         if (m.HasAttachment())
         {
@@ -1024,16 +1349,12 @@ public sealed class ChatView : UserControl
         info.Click += (_, _) => ShowMessageInfo(m);
         menu.Items.Add(info);
 
+        var select = new MenuItem { Header = "Označit více zpráv" };
+        select.Click += (_, _) => StartSelection(m);
+        menu.Items.Add(select);
+
         var delete = new MenuItem { Header = "Smazat zprávu" };
-        delete.Click += (_, _) =>
-        {
-            if (Dialogs.Confirm(Window.GetWindow(this), "Smazat zprávu",
-                "Smazat zprávu jen na tomto zařízení?", "Smazat"))
-            {
-                _engine.DeleteMessages(new List<DataMessage> { m }, false);
-                RefreshMessages(false);
-            }
-        };
+        delete.Click += (_, _) => ConfirmDelete(new List<DataMessage> { m });
         menu.Items.Add(delete);
         return menu;
     }
@@ -1056,14 +1377,17 @@ public sealed class ChatView : UserControl
             {
                 string name = _groupObj?.Name ?? "skupinu";
                 if (Dialogs.Confirm(Window.GetWindow(this), "Opustit skupinu",
-                    $"Opustit skupinu {name}? Místní historie bude smazána.", "Opustit"))
+                    $"Opustit skupinu {name}? Místní historie bude smazána.", "Opustit skupinu"))
                 {
                     _engine.LeaveGroup(_convId);
                     BackRequested?.Invoke();
                 }
             };
+            var selectG = new MenuItem { Header = "Označit více zpráv" };
+            selectG.Click += (_, _) => StartSelection(null);
             menu.Items.Add(members);
             menu.Items.Add(invite);
+            menu.Items.Add(selectG);
             menu.Items.Add(clear);
             menu.Items.Add(rename);
             menu.Items.Add(leave);
@@ -1076,8 +1400,11 @@ public sealed class ChatView : UserControl
             access.Click += (_, _) => AccessDialog.Show(Window.GetWindow(this), _engine, _convId);
             var clear = new MenuItem { Header = "Vyčistit chat" };
             clear.Click += (_, _) => ClearChat();
+            var selectC = new MenuItem { Header = "Označit více zpráv" };
+            selectC.Click += (_, _) => StartSelection(null);
             menu.Items.Add(info);
             menu.Items.Add(access);
+            menu.Items.Add(selectC);
             menu.Items.Add(clear);
         }
         return menu;
@@ -1104,15 +1431,10 @@ public sealed class ChatView : UserControl
 
     private void ShowDeviceInfo()
     {
-        _contact ??= _db.GetContact(_convId);
-        if (_contact == null) return;
-        string fp = _contact.Pub == null ? "—" : Crypto.Fingerprint(_contact.Pub);
-        var sb = new System.Text.StringBuilder();
-        sb.AppendLine("Název zařízení: " + _contact.Name);
-        sb.AppendLine("ID: " + _contact.Id);
-        sb.AppendLine("Otisk klíče:");
-        sb.AppendLine(fp);
-        Dialogs.Info(Window.GetWindow(this), "Zařízení", sb.ToString());
+        // Jako Android: dialog zařízení (název, ID, otisk, přejmenování, přístupy).
+        DeviceDialog.Show(Window.GetWindow(this), _engine, _convId);
+        _contact = _db.GetContact(_convId);
+        UpdateHeaderAndState();
     }
 
     private void InviteMember()
@@ -1148,7 +1470,7 @@ public sealed class ChatView : UserControl
             var b = UiHelpers.Button(c.Name, "SecondaryButton", (_, _) =>
             {
                 _engine.InviteToGroup(_convId, c.Id);
-                _owner.ShowToast("Pozvánka odeslána");
+                _owner.ShowToast("Novému členovi se automaticky nahraje celá historie skupiny.");
                 win.DialogResult = true;
             });
             b.Margin = new Thickness(0, 0, 0, 6);
@@ -1163,11 +1485,98 @@ public sealed class ChatView : UserControl
         win.ShowDialog();
     }
 
+    // ------------------------------------------------------------------ výběr více zpráv
+
+    private void StartSelection(DataMessage? first)
+    {
+        _selecting = true;
+        _selected.Clear();
+        if (first != null) _selected[first.Id] = first;
+        if (_replyBar.Visibility == Visibility.Visible) CancelReply();
+        _composer.Visibility = Visibility.Collapsed;
+        _attachBar.Visibility = Visibility.Collapsed;
+        _selectBar.Visibility = Visibility.Visible;
+        UpdateSelectBar();
+        if (first == null) Bus.Toast("Kliknutím na zprávy je označte.");
+    }
+
+    private void ToggleSelected(DataMessage m)
+    {
+        if (!_selected.Remove(m.Id)) _selected[m.Id] = m;
+        UpdateSelectBar();
+    }
+
+    private void ExitSelection()
+    {
+        if (!_selecting) return;
+        _selecting = false;
+        _selected.Clear();
+        _selectBar.Visibility = Visibility.Collapsed;
+        _composer.Visibility = Visibility.Visible;
+        if (_pendingAttachment != null) _attachBar.Visibility = Visibility.Visible;
+        RefreshMessages(false);
+    }
+
+    private void UpdateSelectBar()
+    {
+        _selectLabel.Text = "Vybráno: " + _selected.Count;
+        RefreshMessages(false);
+    }
+
+    private void DeleteSelected()
+    {
+        if (_selected.Count == 0)
+        {
+            Bus.Toast("Kliknutím na zprávy je označte.");
+            return;
+        }
+        ConfirmDelete(_selected.Values.ToList());
+    }
+
+    /// <summary>Smazání jedné i více zpráv: jen tady, nebo u všech v konverzaci (jako Android).</summary>
+    private void ConfirmDelete(List<DataMessage> list)
+    {
+        if (list.Count == 0) return;
+        bool one = list.Count == 1;
+        int r = Dialogs.Choice(Window.GetWindow(this),
+            one ? "Smazat zprávu" : $"Smazat zprávy ({list.Count})",
+            one ? "Smazat zprávu jen na tomto zařízení, nebo i u ostatních v konverzaci?"
+                : "Smazat vybrané zprávy jen na tomto zařízení, nebo i u ostatních v konverzaci?",
+            "U všech", "Jen tady");
+        if (r < 0) return;
+        _selecting = false;
+        _selected.Clear();
+        _selectBar.Visibility = Visibility.Collapsed;
+        _composer.Visibility = Visibility.Visible;
+        _engine.DeleteMessages(list, r == 1);
+        RefreshMessages(false);
+    }
+
+    /// <summary>Štítky jedné zprávy – existující nahradí (jako Android showTagDialog).</summary>
+    private void EditTags(DataMessage m)
+    {
+        List<string> current = _db.GetTags(m.Id);
+        List<string> known = _db.GetConversationTags(_group, _convId);
+        string? text = Dialogs.Prompt(Window.GetWindow(this), "Upravit štítky", "štítky oddělené čárkou",
+            string.Join(", ", current), chips: known);
+        if (text == null) return;
+        var tags = new List<string>();
+        foreach (string part in text.Split(','))
+        {
+            string t = part.Trim();
+            if (t.Length > 0 && !tags.Contains(t, StringComparer.OrdinalIgnoreCase)) tags.Add(t);
+        }
+        _db.SetTags(m.Id, tags);
+        Bus.Post(Bus.REFRESH, null);
+        RefreshMessages(false);
+        Bus.Toast("Štítky uloženy");
+    }
+
     private void ClearChat()
     {
         if (Dialogs.Confirm(Window.GetWindow(this), "Vyčistit chat",
             "Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit.",
-            "Vyčistit"))
+            "Vyčistit chat"))
         {
             _engine.ClearConversation(_group, _convId);
             RefreshMessages(true);
@@ -1227,12 +1636,14 @@ public sealed class ChatView : UserControl
         }
     }
 
-    private async void PickAttachment()
+    private async void PickAttachment(bool image = false)
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Přiložit soubor",
-            Filter = "Všechny soubory (*.*)|*.*|Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp"
+            Title = image ? "Přiložit fotografii" : "Přiložit soubor",
+            Filter = image
+                ? "Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic|Všechny soubory (*.*)|*.*"
+                : "Všechny soubory (*.*)|*.*|Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp"
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try
@@ -1296,9 +1707,7 @@ public sealed class ChatView : UserControl
 
     private void ScrollToMessage(string id)
     {
-        if (_elementsById.TryGetValue(id, out FrameworkElement? el))
-            el.BringIntoView();
-        else
+        if (!JumpTo(id))
             _owner.ShowToast("Původní zpráva už není v chatu.");
     }
 

@@ -25,7 +25,7 @@ public sealed class SearchView : UserControl
     /// Uživatel klikl na výsledek. Právě jeden parametr je ne-null:
     /// peerId (přímý chat), groupId (skupina/poznámkový sešit), noteId (poznámka).
     /// </summary>
-    public event Action<string?, string?, string?>? OpenRequested;
+    public event Action<string?, string?, string?, string?>? OpenRequested;
 
     private sealed class SearchHit
     {
@@ -111,6 +111,7 @@ public sealed class SearchView : UserControl
         _queryBox.FontSize = 16;
         _queryBox.Margin = new Thickness(0, 0, 8, 0);
         _queryBox.ToolTip = HintText();
+        _queryBox.Tag = HintText();
         _queryBox.TextChanged += (_, _) => Schedule();
         _queryBox.KeyDown += (_, e) =>
         {
@@ -622,13 +623,13 @@ public sealed class SearchView : UserControl
         {
             DataMessage m = hit.Message;
             if (m.Group)
-                OpenRequested?.Invoke(null, m.GroupId, null);
+                OpenRequested?.Invoke(null, m.GroupId, null, m.Id);
             else
-                OpenRequested?.Invoke(m.PeerId, null, null);
+                OpenRequested?.Invoke(m.PeerId, null, null, m.Id);
         }
         else if (hit.Note is not null)
         {
-            OpenRequested?.Invoke(null, null, hit.Note.Id);
+            OpenRequested?.Invoke(null, null, hit.Note.Id, null);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 using NotesOtuTom.App.Views;
@@ -29,6 +30,9 @@ public sealed class QueueView : UserControl
     private string _lastSignature = "";
     private bool _subscribed;
     private bool _started;
+
+    /// <summary>Klik na řádek otevře konverzaci (jako Android setOnItemClickListener): id, skupina.</summary>
+    public Action<string, bool>? OpenConversation { get; set; }
 
     public QueueView(Engine engine)
     {
@@ -111,7 +115,8 @@ public sealed class QueueView : UserControl
         try
         {
             messages = _db.GetOutgoingQueueAll(300);
-            pending = _db.GetPendingContacts();
+            // Čekající žádosti o přidání jsou jako v Androidu jen v seznamu Zařízení (dřív tu byly podruhé).
+            pending = new List<DataContact>();
             // Odeslané zprávy, jejichž příloha si příjemce právě stahuje, patří do fronty taky.
             var known = new HashSet<string>(messages.Select(m => m.Id));
             var sending = new List<DataMessage>();
@@ -370,8 +375,16 @@ public sealed class QueueView : UserControl
         grid.Children.Add(retry);
         grid.Children.Add(delete);
 
-        return OtherUi.Card(grid, margin: new Thickness(0, 0, 0, 8),
+        var card = OtherUi.Card(grid, margin: new Thickness(0, 0, 0, 8),
             padding: new Thickness(14, 10, 4, 10));
+        card.Cursor = Cursors.Hand;
+        card.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.Handled) return;
+            if (m.Group && m.GroupId != null) OpenConversation?.Invoke(m.GroupId, true);
+            else if (m.PeerId != null) OpenConversation?.Invoke(m.PeerId, false);
+        };
+        return card;
     }
 
     private Border BuildPendingCard(DataContact c)
@@ -450,9 +463,9 @@ public sealed class QueueView : UserControl
         if (m.Group)
         {
             DataGroup? g = m.GroupId is null ? null : _db.GetGroup(m.GroupId);
-            if (g is null || m.GroupId is null) return "";
+            if (m.GroupId is null) return "";
             int others = Math.Max(0, _db.GetMembers(m.GroupId).Count(x => x.Status == Protocol.MemberJoined) - 1);
-            return $"{g.Name} ({others} členů)";
+            return $"{g?.Name ?? "Skupiny"} ({others} členů)";
         }
         DataContact? c = m.PeerId is null ? null : _db.GetContact(m.PeerId);
         return c?.Name ?? "";

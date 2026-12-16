@@ -93,7 +93,8 @@ public sealed class OnboardingWindow : Window
         var nameBox = new TextBox
         {
             Text = IdentityStore.DefaultName(),
-            Style = (Style)Application.Current.FindResource("InputBox")
+            Style = (Style)Application.Current.FindResource("InputBox"),
+            Tag = "Jak vás uvidí ostatní"
         };
         box.Children.Add(nameBox);
 

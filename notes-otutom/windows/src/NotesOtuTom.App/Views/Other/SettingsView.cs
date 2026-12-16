@@ -39,10 +39,14 @@ public sealed class SettingsView : UserControl
         var panel = new StackPanel { Margin = new Thickness(20, 12, 20, 28) };
         BuildProfile(panel);
         BuildAppearance(panel);
+        BuildStartScreen(panel);
         BuildIdentity(panel);
         BuildNetwork(panel);
-        BuildCustomAddresses(panel);
+        // Jako Android: adresy patří k zařízením; zde jen staré vlastní adresy, dokud je uživatel nesmaže.
+        if (_prefs.CustomAddresses().Count > 0)
+            BuildCustomAddresses(panel);
         BuildAttachments(panel);
+        BuildNotesSettings(panel);
         BuildDiagnostics(panel);
         BuildAbout(panel);
 
@@ -116,43 +120,126 @@ public sealed class SettingsView : UserControl
     private void BuildAppearance(StackPanel panel)
     {
         panel.Children.Add(OtherUi.Section("Vzhled"));
-        string current = _prefs.Theme();
         var box = new StackPanel();
-        box.Children.Add(new TextBlock
+        box.Children.Add(HintRow("Barevné téma a velikost textů pro celou aplikaci."));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Barevné téma", ThemeLabel(), ShowThemeDialog));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Velikost písma", _prefs.FontPercent() + " %", ShowFontDialog));
+        panel.Children.Add(OtherUi.Card(box));
+    }
+
+    private static TextBlock HintRow(string text) => new()
+    {
+        Text = text,
+        FontSize = 12,
+        Foreground = UiHelpers.Brush("Text2Brush"),
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 10, 0, 8)
+    };
+
+    private static readonly (string Key, string Label)[] ThemeOptions =
+    {
+        (Prefs.ThemeLight, "Světlý"),
+        (Prefs.ThemeDark, "Tmavý"),
+        (Prefs.ThemeSystem, "Podle systému")
+    };
+
+    private string ThemeLabel()
+    {
+        foreach ((string key, string label) in ThemeOptions)
+            if (key == _prefs.Theme()) return label;
+        return "Podle systému";
+    }
+
+    private void ShowThemeDialog()
+    {
+        int selected = Array.FindIndex(ThemeOptions, o => o.Key == _prefs.Theme());
+        int pick = Dialogs.Pick(Window.GetWindow(this), "Barevné téma",
+            ThemeOptions.Select(o => o.Label).ToList(), selected);
+        if (pick < 0 || pick == selected) return;
+        _prefs.SetTheme(ThemeOptions[pick].Key);
+        Theme.Apply(_prefs);
+        (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.ReloadTheme();
+        Bus.Toast("Vzhled změněn");
+    }
+
+    private void ShowFontDialog()
+    {
+        var values = Enumerable.Range(0, 13).Select(i => 80 + i * 10).ToList();
+        int selected = values.IndexOf(_prefs.FontPercent());
+        int pick = Dialogs.Pick(Window.GetWindow(this), "Velikost písma",
+            values.Select(v => v + " %").ToList(), selected);
+        if (pick < 0 || pick == selected) return;
+        _prefs.SetFontPercent(values[pick]);
+        foreach (Window w in Application.Current.Windows)
+            App.ApplyFontScale(w);
+        Bus.Toast("Velikost písma změněna");
+        Reopen();
+    }
+
+    /// <summary>Znovu sestaví Nastavení (nové hodnoty v řádcích) – jako switchTab(TAB_SETTINGS).</summary>
+    private void Reopen()
+    {
+        (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.ReopenTab();
+    }
+
+    // ------------------------------------------------------------------ výchozí obrazovka
+
+    private static readonly string[] StartLabels = { "Zařízení", "Skupiny", "Poslední" };
+
+    private void BuildStartScreen(StackPanel panel)
+    {
+        panel.Children.Add(OtherUi.Section("Výchozí obrazovka"));
+        var box = new StackPanel();
+        box.Children.Add(HintRow("Obrazovka, která se otevře po spuštění NotesOtuTom."));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Výchozí obrazovka", StartLabels[_prefs.StartScreen()], () =>
         {
-            Text = "Barevné téma",
-            FontSize = 16,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = UiHelpers.Brush("TextBrush")
-        });
-        box.Children.Add(UiHelpers.Hint("Tmavý vzhled používá barvy s kontrastem WCAG AA."));
-        var row = new StackPanel
+            int pick = Dialogs.Pick(Window.GetWindow(this), "Výchozí obrazovka", StartLabels, _prefs.StartScreen());
+            if (pick < 0) return;
+            _prefs.SetStartScreen(pick);
+            Reopen();
+        }));
+        panel.Children.Add(OtherUi.Card(box));
+    }
+
+    // ------------------------------------------------------------------ poznámky
+
+    private void BuildNotesSettings(StackPanel panel)
+    {
+        panel.Children.Add(OtherUi.Section("Poznámky"));
+        var box = new StackPanel();
+        box.Children.Add(HintRow("Vzhled editoru poznámek. Poslední nadpis (H4) má stejnou velikost jako běžný text, "
+            + "H3, H2 a H1 jsou postupně větší."));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Velikost písma poznámky", _prefs.NoteFontSp() + " sp", () =>
         {
-            Orientation = Orientation.Horizontal,
-            Margin = new Thickness(0, 10, 0, 8)
-        };
-        (string Key, string Label)[] options =
-        {
-            (Prefs.ThemeLight, "Světlý"),
-            (Prefs.ThemeDark, "Tmavý"),
-            (Prefs.ThemeSystem, "Podle systému")
-        };
-        foreach ((string key, string label) in options)
-        {
-            string value = key;
-            bool selected = current == key;
-            var b = UiHelpers.Button(label, selected ? "PrimaryButton" : "SecondaryButton", (_, _) =>
-            {
-                _prefs.SetTheme(value);
-                Theme.Apply(_prefs);
-                (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.ReloadTheme();
-                Bus.Toast("Vzhled změněn");
-            });
-            b.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(b);
-        }
-        box.Children.Add(row);
-        panel.Children.Add(OtherUi.Card(box, padding: new Thickness(16, 12, 16, 12)));
+            int[] values = { 12, 14, 16, 18, 20, 22, 24, 26, 28 };
+            int pick = Dialogs.Pick(Window.GetWindow(this), "Velikost písma poznámky",
+                values.Select(v => v + " sp").ToList(), Array.IndexOf(values, _prefs.NoteFontSp()));
+            if (pick < 0) return;
+            _prefs.SetNoteFontSp(values[pick]);
+            Reopen();
+        }));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Krok nadpisů", _prefs.NoteHeadingStep() + " sp",
+            () => NoteSlider("Krok nadpisů", _prefs.NoteHeadingStep(), 1, 16, "sp", _prefs.SetNoteHeadingStep)));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Mezera nad nadpisy", _prefs.NoteHeadingSpace() + " px",
+            () => NoteSlider("Mezera nad nadpisy", _prefs.NoteHeadingSpace(), 0, 50, "px", _prefs.SetNoteHeadingSpace)));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Mezera pod bloky", _prefs.NoteBlockSpace() + " px",
+            () => NoteSlider("Mezera pod bloky", _prefs.NoteBlockSpace(), 0, 50, "px", _prefs.SetNoteBlockSpace)));
+        panel.Children.Add(OtherUi.Card(box));
+    }
+
+    private void NoteSlider(string title, int value, int min, int max, string unit, Action<int> save)
+    {
+        int? v = Dialogs.Slider(Window.GetWindow(this), title, value, min, max, unit);
+        if (v == null || v == value) return;
+        save(v.Value);
+        Reopen();
     }
 
     // ------------------------------------------------------------------ identita
@@ -191,6 +278,31 @@ public sealed class SettingsView : UserControl
             });
         }
         box.Children.Add(UiHelpers.Hint("Porovnejte otisk při osobním setkání. Stejný otisk = stejné zařízení."));
+        // Jako Android: Zobrazit QR a Sdílet pozvánku (na PC = zkopírovat do schránky).
+        var buttons = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var qr = UiHelpers.Button("Zobrazit QR", "PrimaryButton", (_, _) =>
+            (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.OpenMyQr());
+        qr.Margin = new Thickness(0, 0, 4, 0);
+        var share = UiHelpers.Button("Sdílet pozvánku", "SecondaryButton", (_, _) =>
+        {
+            try
+            {
+                Clipboard.SetText(_engine.CreateInvite());
+                Bus.Toast("Pozvánka zkopírována do schránky");
+            }
+            catch (Exception ex)
+            {
+                Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? "Chyba" : ex.Message);
+            }
+        });
+        share.ToolTip = "Zkopíruje pozvánku notesotutom://… do schránky.";
+        share.Margin = new Thickness(4, 0, 0, 0);
+        Grid.SetColumn(share, 1);
+        buttons.Children.Add(qr);
+        buttons.Children.Add(share);
+        box.Children.Add(buttons);
         panel.Children.Add(OtherUi.Card(box, padding: new Thickness(16, 12, 16, 12)));
     }
 
@@ -247,7 +359,11 @@ public sealed class SettingsView : UserControl
             "Přijímat zprávy i při zavřené aplikaci",
             _prefs.ServiceEnabled(), on =>
             {
+                // Windows: zapnuto = zavření okna jen schová do oznamovací oblasti a aplikace
+                // se spouští po přihlášení; vypnuto = zavřením okna aplikace skončí.
                 _prefs.SetServiceEnabled(on);
+                try { NotesOtuTom.App.Services.AutoStart.Set(on); }
+                catch (Exception ex) { LogStore.Warn("Settings", "autostart", ex); }
                 Bus.Toast(on ? "Běh na pozadí zapnut" : "Běh na pozadí vypnut");
             }));
         box.Children.Add(OtherUi.Divider());
@@ -573,7 +689,48 @@ public sealed class SettingsView : UserControl
         box.Children.Add(OtherUi.Divider());
         box.Children.Add(OtherUi.ActionRow("Exportovat log",
             "Uložit poslední diagnostický log do souboru", ExportLog));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Složka diagnostických logů", LogStore.LocationLabel(), () =>
+        {
+            string? text = Dialogs.Prompt(Window.GetWindow(this), "Složka diagnostických logů",
+                "Relativní cesta v Dokumentech nebo úplná cesta, např. NotesOtuTom/Logy", _prefs.LogDir());
+            if (text == null) return;
+            _prefs.SetLogDir(text);
+            LogStore.ResetTarget();
+            LogStore.Log("Settings", "log dir = " + _prefs.LogDir());
+            Bus.Toast("Složka diagnostických logů změněna");
+            Reopen();
+        }));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Smazat všechna data",
+            "Odstranit zařízení, skupiny, zprávy a identitu", ConfirmDeleteAll));
         panel.Children.Add(OtherUi.Card(box));
+    }
+
+    /// <summary>Jako Android confirmDeleteAll: zastavit síť, smazat DB, přílohy, nastavení a identitu, začít znovu.</summary>
+    private void ConfirmDeleteAll()
+    {
+        if (!Dialogs.Confirm(Window.GetWindow(this), "Smazat všechna data",
+                "Opravdu smazat všechna data? Tuto akci nelze vrátit.", "Smazat vše"))
+            return;
+        try
+        {
+            _engine.Stop();
+            _db.ClearAll();
+            string dir = AttachmentStore.AttachmentsDir();
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            _prefs.Reset();
+            IdentityStore.ResetCache();
+            // Nové spuštění = úvodní průvodce jako po instalaci.
+            string? exe = Environment.ProcessPath;
+            if (!string.IsNullOrEmpty(exe))
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--restart") { UseShellExecute = true });
+            ((App)Application.Current).ExitApplication();
+        }
+        catch (Exception ex)
+        {
+            Bus.Toast("Chyba: " + ex.Message);
+        }
     }
 
     private void UpdateStorage()

@@ -29,6 +29,24 @@ namespace NotesOtuTom.App.Views.Notes;
 /// </summary>
 public sealed class NoteEditor : UserControl
 {
+    /// <summary>Popisky vedle ikon (Zpět, Přílohy, Obrázky, Obrázek, Příloha) – pod 760 px jen ikony jako na mobilu.</summary>
+    private readonly List<FrameworkElement> _iconLabels = new();
+
+    private FrameworkElement Labeled(string glyph, string label)
+    {
+        var el = NoteUi.IconLabel(glyph, label);
+        _iconLabels.Add(el);
+        return el;
+    }
+
+    private void UpdateIconLabels()
+    {
+        bool narrow = ActualWidth > 0 && ActualWidth < 760;
+        foreach (FrameworkElement el in _iconLabels)
+            if (el is Panel p && p.Children.Count > 1)
+                p.Children[1].Visibility = narrow ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     private readonly Engine _engine;
     private readonly string _notebookId;
     private readonly NoteStyle _style;
@@ -50,6 +68,7 @@ public sealed class NoteEditor : UserControl
     private TextBlock _bodyHint = null!;
     private TextBlock _status = null!;
     private TextBlock _headerSubtitle = null!;
+    private TextBlock _headerNotebook = null!;
     private Border _conflictBanner = null!;
 
     private enum UnsavedChoice { Cancel, Save, Discard }
@@ -69,6 +88,7 @@ public sealed class NoteEditor : UserControl
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _notebookId = notebookId ?? throw new ArgumentNullException(nameof(notebookId));
         _noteId = noteId;
+        SizeChanged += (_, _) => UpdateIconLabels();
         _style = NoteStyle.FromPrefs(engine.Prefs);
         _note = noteId != null ? engine.Db.GetNote(noteId) : null;
 
@@ -104,7 +124,8 @@ public sealed class NoteEditor : UserControl
         };
         var headerRow = new DockPanel { LastChildFill = true };
         var back = NoteUi.Button("Zpět");
-        back.Content = NoteUi.IconLabel("\uE72B", "Zpět");
+        back.Content = Labeled("\uE72B", "Zpět");
+        back.ToolTip = "Zpět";
         back.Click += (_, _) => RequestClose();
         DockPanel.SetDock(back, Dock.Left);
         headerRow.Children.Add(back);
@@ -115,18 +136,20 @@ public sealed class NoteEditor : UserControl
             VerticalAlignment = VerticalAlignment.Center
         };
         var tags = NoteUi.Button("🏷");
-        UiHelpers.A11y(tags, "Štítky");
+        UiHelpers.A11y(tags, "Štítky poznámky");
+        tags.ToolTip = "Štítky poznámky";
         tags.Click += (_, _) => EditTags();
         headerActions.Children.Add(tags);
         var allAttachments = NoteUi.Button("Přílohy");
-        allAttachments.Content = NoteUi.IconLabel("\uE723", "Přílohy");
+        allAttachments.Content = Labeled("\uE723", "Přílohy");
         allAttachments.ToolTip = "Všechny přílohy";
         allAttachments.Click += (_, _) => ShowObjects(false);
         var allImages = NoteUi.Button("Obrázky");
-        allImages.Content = NoteUi.IconLabel("\uEB9F", "Obrázky");
+        allImages.Content = Labeled("\uEB9F", "Obrázky");
         allImages.ToolTip = "Všechny obrázky";
         allImages.Click += (_, _) => ShowObjects(true);
         var save = NoteUi.Button("Uložit", true);
+        save.Content = Labeled("\uE74E", "Uložit");
         save.ToolTip = "Uložit poznámku";
         save.Click += (_, _) => SaveCore(false, true);
         headerActions.Children.Add(allAttachments);
@@ -142,10 +165,20 @@ public sealed class NoteEditor : UserControl
             Foreground = NoteUi.Text,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Margin = new Thickness(10, 0, 10, 0)
+            TextTrimming = TextTrimming.CharacterEllipsis
         };
-        headerRow.Children.Add(_headerSubtitle);
+        // Jako Android appBar: nahoře název poznámky, pod ním sešit.
+        _headerNotebook = new Emoji.Wpf.TextBlock
+        {
+            FontSize = 12,
+            Foreground = NoteUi.Text2,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        var headerTitles = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 10, 0) };
+        headerTitles.Children.Add(_headerSubtitle);
+        headerTitles.Children.Add(_headerNotebook);
+        headerRow.Children.Add(headerTitles);
         header.Child = headerRow;
         Grid.SetRow(header, 0);
         grid.Children.Add(header);
@@ -174,6 +207,7 @@ public sealed class NoteEditor : UserControl
         {
             UpdateTitleHint();
             UpdateConflictBanner();
+            UpdateHeader();
             if (!_loading) MarkDirty();
         };
         _titleBox.PreviewKeyDown += (_, e) =>
@@ -228,8 +262,8 @@ public sealed class NoteEditor : UserControl
         toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("1.", FontWeights.SemiBold), "Číslovaný seznam", () => ApplyList(2)));
         toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE73A"), "Úkoly (zaškrtávací seznam)", () => ApplyList(3)));
         toolbar.Children.Add(new Border { Margin = new Thickness(6, 8, 6, 8), Width = 1, Background = NoteUi.Divider });
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uEB9F", "Obrázek"), "Vložit obrázek", () => PickFile(true)));
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE723", "Příloha"), "Vložit přílohu", () => PickFile(false)));
+        toolbar.Children.Add(NoteUi.ToolButton(Labeled("\uEB9F", "Obrázek"), "Vložit obrázek", () => PickFile(true)));
+        toolbar.Children.Add(NoteUi.ToolButton(Labeled("\uE723", "Příloha"), "Vložit přílohu", () => PickFile(false)));
         toolbarScroll.Content = toolbar;
         toolbarBorder.Child = toolbarScroll;
         Grid.SetRow(toolbarBorder, 2);
@@ -533,7 +567,9 @@ public sealed class NoteEditor : UserControl
     {
         if (_headerSubtitle == null) return;
         DataGroup? g = _engine.Db.GetGroup(_notebookId);
-        _headerSubtitle.Text = g?.Name ?? "Sešit";
+        string t = _titleBox?.Text.Trim() ?? "";
+        _headerSubtitle.Text = t.Length > 0 ? t : (_noteId == null ? "Nová poznámka" : "Bez názvu");
+        if (_headerNotebook != null) _headerNotebook.Text = g?.Name ?? "Sešit";
     }
 
     private void UpdateConflictBanner()

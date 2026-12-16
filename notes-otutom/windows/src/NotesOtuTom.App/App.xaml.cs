@@ -37,9 +37,16 @@ public partial class App : Application
             {
                 if (s is Window w && w.ReadLocalValue(Window.ForegroundProperty) == DependencyProperty.UnsetValue)
                     w.SetResourceReference(Window.ForegroundProperty, "TextBrush");
+                if (s is Window win) ApplyFontScale(win);
             }));
 
         _instanceMutex = new Mutex(true, MutexName, out bool createdNew);
+        if (!createdNew && Array.IndexOf(e.Args, "--restart") >= 0)
+        {
+            // Restart po „Smazat všechna data“: počkat, až původní instance skončí.
+            try { createdNew = _instanceMutex.WaitOne(TimeSpan.FromSeconds(10)); }
+            catch (AbandonedMutexException) { createdNew = true; }
+        }
         if (!createdNew)
         {
             try
@@ -107,7 +114,11 @@ public partial class App : Application
         _notifier.Foreground(Engine.ConnectionCount());
 
         MainWin = new MainWindow(this, Engine, Prefs);
-        MainWin.Show();
+        NotesOtuTom.App.Services.AutoStart.Sync(Prefs);
+        // Po přihlášení (--background) jen ikona v oznamovací oblasti, okno až na kliknutí.
+        bool background = Array.IndexOf(e.Args, NotesOtuTom.App.Services.AutoStart.BackgroundArg) >= 0
+            && Prefs.ServiceEnabled();
+        if (!background) MainWin.Show();
         StartShowWaiter();
     }
 
@@ -233,6 +244,17 @@ public partial class App : Application
             MainWin?.ShowToast(text);
         else
             Dispatcher.BeginInvoke(() => MainWin?.ShowToast(text));
+    }
+
+    /// <summary>Velikost písma z Nastavení (80–200 %) – zvětší obsah okna jako Android fontPercent.</summary>
+    public static void ApplyFontScale(Window w)
+    {
+        if (Current is not App app || app.Prefs is null) return;
+        if (w.Content is not FrameworkElement root) return;
+        double scale = app.Prefs.FontPercent() / 100.0;
+        root.LayoutTransform = Math.Abs(scale - 1) < 0.01
+            ? System.Windows.Media.Transform.Identity
+            : new System.Windows.Media.ScaleTransform(scale, scale);
     }
 
     public void ExitApplication()

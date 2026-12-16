@@ -37,6 +37,12 @@ public partial class MainWindow : Window
     private readonly Button[] _navButtons = new Button[5];
     private int _tab = TabDevices;
     private ChatView? _chat;
+    private NotesView? _notes;
+    private Action? _fabAction;
+    private Action<FrameworkElement>? _titleAction;
+    private bool _narrow;
+    /// <summary>Pod touto šířkou okna je menu vysouvací jako na mobilu (☰).</summary>
+    private const double NarrowWidth = 760;
     private AddDeviceWindow? _addWindow;
     private string _lastUiRevision = "";
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(3) };
@@ -55,7 +61,7 @@ public partial class MainWindow : Window
                 BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         }
         catch { }
-        VersionLabel.Text = AppInfo.VersionLabel;
+        VersionLabel.Text = AppInfo.VersionLabel + "\nGPLv3";
         Bus.Event += OnBus;
         AttachmentStore.OpenRequested += OnAttachmentOpen;
         AttachmentStore.ShareRequested += OnAttachmentShare;
@@ -70,6 +76,18 @@ public partial class MainWindow : Window
         _tickTimer.Start();
 
         BuildNav();
+        Fab.Content = new TextBlock { Text = "\uE710", FontFamily = IconFont, FontSize = 22, Foreground = Brushes.White };
+        Fab.Click += (_, _) => _fabAction?.Invoke();
+        MenuButton.Click += (_, _) => OpenDrawer();
+        DrawerScrim.MouseLeftButtonUp += (_, _) => CloseDrawer();
+        HeaderTitleBox.MouseLeftButtonUp += (_, _) => _titleAction?.Invoke(HeaderTitleBox);
+        SizeChanged += (_, _) => ApplyResponsiveLayout();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Escape) return;
+            if (DrawerOverlay.Visibility == Visibility.Visible) { CloseDrawer(); e.Handled = true; }
+            else if (SubPageHost.Children.Count > 0) { CloseSubPage(); e.Handled = true; }
+        };
         int start = _prefs.EffectiveStartScreen();
         SwitchTab(start is 0 or 1 ? start : TabDevices);
 
@@ -77,6 +95,13 @@ public partial class MainWindow : Window
         {
             if (!_app.IsExiting)
             {
+                if (!_prefs.ServiceEnabled())
+                {
+                    // Běh na pozadí vypnutý: zavřením okna aplikace skončí (jako zastavená služba v Androidu).
+                    e.Cancel = true;
+                    _app.ExitApplication();
+                    return;
+                }
                 e.Cancel = true;
                 Hide();
                 Bus.SetAppVisible(false);
@@ -106,6 +131,7 @@ public partial class MainWindow : Window
         // stejné kódy: Devices, People, QuickNote, Switch, Setting.
         string[] icons = { "\uE772", "\uE716", "\uE70B", "\uE8AB", "\uE713" };
         NavPanel.Children.Clear();
+        NavPanelBottom.Children.Clear();
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
@@ -114,35 +140,47 @@ public partial class MainWindow : Window
             {
                 Text = icons[i],
                 FontFamily = IconFont,
-                FontSize = 18,
-                Width = 30,
+                FontSize = 20,
+                Width = 24,
+                Margin = new Thickness(0, 0, 18, 0),
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap
             });
-            var label = new TextBlock
+            content.Children.Add(new TextBlock
             {
                 Text = labels[i],
                 FontSize = 16,
+                Foreground = Brushes.White,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.NoWrap
-            };
-            content.Children.Add(label);
+            });
             var b = new Button
             {
                 Content = content,
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 FocusVisualStyle = null,
-                Style = (Style)FindResource("BaseButton"),
-                Background = Brushes.Transparent,
-                Foreground = UiHelpers.Brush("TextBrush"),
-                FontWeight = FontWeights.Normal,
-                Padding = new Thickness(14, 10, 12, 10),
-                Margin = new Thickness(0, 2, 0, 2)
+                Style = (Style)FindResource("NavItemButton"),
+                Padding = new Thickness(20, 14, 20, 14)
             };
+            System.Windows.Automation.AutomationProperties.SetName(b, labels[i]);
             b.Click += (_, _) => SwitchTab(index);
             _navButtons[i] = b;
-            NavPanel.Children.Add(b);
+            // Jako Android: Fronta a Nastavení dole za oddělovačem.
+            (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
         }
+        UpdateNavStatus();
+    }
+
+    private static readonly Brush NavSelectedBg = Frozen(Color.FromArgb(0x44, 0x7C, 0xB3, 0x42));
+    private static readonly Brush NavIconSelected = Frozen(Color.FromRgb(0xC5, 0xE1, 0xA5));
+    private static readonly Brush NavIcon = Frozen(Color.FromRgb(0xB8, 0xC4, 0xCF));
+    private static readonly Brush NavOff = Frozen(Color.FromRgb(0x8F, 0xA3, 0xB5));
+
+    private static Brush Frozen(Color c)
+    {
+        var b = new SolidColorBrush(c);
+        b.Freeze();
+        return b;
     }
 
     private void UpdateNavStyle()
@@ -150,20 +188,47 @@ public partial class MainWindow : Window
         for (int i = 0; i < _navButtons.Length; i++)
         {
             bool sel = i == _tab;
-            _navButtons[i].Background = sel ? UiHelpers.Brush("AccentLightBrush") : Brushes.Transparent;
-            _navButtons[i].Foreground = sel ? UiHelpers.Brush("AccentDarkBrush") : UiHelpers.Brush("TextBrush");
-            _navButtons[i].FontWeight = sel ? FontWeights.SemiBold : FontWeights.Normal;
+            // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
+            _navButtons[i].Background = sel ? NavSelectedBg : Brushes.Transparent;
+            if (_navButtons[i].Content is StackPanel sp && sp.Children.Count == 2
+                && sp.Children[0] is TextBlock icon && sp.Children[1] is TextBlock label)
+            {
+                icon.Foreground = sel ? NavIconSelected : NavIcon;
+                label.FontWeight = sel ? FontWeights.Bold : FontWeights.Normal;
+            }
         }
+    }
+
+    /// <summary>Hlavička menu (avatar, jméno, ID · spojení) a semafor LAN/BT – jako updateDrawerStatus.</summary>
+    private void UpdateNavStatus()
+    {
+        string name = _prefs.Name();
+        NavName.Text = name;
+        NavAvatarHost.Child = UiHelpers.Avatar(name, 56);
+        int n = _engine.ConnectionCount();
+        NavStatus.Text = "ID " + NetInfo.ShortId(IdentityStore.Get(_prefs).Id)
+            + (n > 0 ? $" · spojení: {n}" : "");
+        Brush green = UiHelpers.Brush("AccentBrush");
+        LanIcon.Foreground = _engine.LanConnected() ? green : NavOff;
+        BtIcon.Foreground = _engine.BtConnected() ? green : NavOff;
     }
 
     private void SwitchTab(int tab)
     {
         CloseChat();
+        CloseAllSubPages();
+        CloseDrawer();
         _tab = tab;
         if (tab == TabDevices || tab == TabGroups)
             _prefs.SetLastTab(tab);
         HeaderBorder.Visibility = Visibility.Visible;
         ContentHost.Children.Clear();
+        _notes = null;
+        _titleAction = null;
+        HeaderTitleBox.Cursor = null;
+        HeaderSubtitle.Visibility = Visibility.Collapsed;
+        HeaderInfo.Visibility = Visibility.Visible;
+        SetFab(null, null);
         UpdateNavStyle();
         switch (tab)
         {
@@ -174,16 +239,27 @@ public partial class MainWindow : Window
                 BuildGroupsPage();
                 break;
             case TabNotes:
-                HeaderTitle.Text = "Poznámky";
                 HeaderInfo.ToolTip = "Poznámky a sešity se synchronizují přímo mezi zařízeními.";
-                HeaderActions.Children.Clear();
-                ContentHost.Children.Add(new NotesOtuTom.App.Views.Notes.NotesView(_engine));
+                _notes = new NotesView(_engine);
+                _notes.HeaderChanged += ApplyNotesHeader;
+                _notes.EditorVisibleChanged += open =>
+                {
+                    // Editor má vlastní lištu (← Zpět) jako NoteActivity v Androidu.
+                    HeaderBorder.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+                    Fab.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+                };
+                _titleAction = anchor => _notes?.ShowNotebookChooser(anchor);
+                HeaderTitleBox.Cursor = Cursors.Hand;
+                ContentHost.Children.Add(_notes);
+                ApplyNotesHeader();
+                SetFab("Nová poznámka", () => _notes?.NewNote());
                 break;
             case TabQueue:
-                HeaderTitle.Text = "Fronta";
+                HeaderTitle.Text = "Fronta zpráv";
                 HeaderInfo.ToolTip = "Zprávy čekající na doručení.";
                 HeaderActions.Children.Clear();
-                ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.QueueView(_engine));
+                ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.QueueView(_engine)
+                    { OpenConversation = (id, g) => OpenChat(id, g) });
                 break;
             default:
                 HeaderTitle.Text = "Nastavení";
@@ -192,6 +268,174 @@ public partial class MainWindow : Window
                 ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.SettingsView(_engine));
                 break;
         }
+    }
+
+    /// <summary>Lišta Poznámek z NotesView: „Sešit ▾“, počet a ikony jako Android.</summary>
+    private void ApplyNotesHeader()
+    {
+        if (_notes is null || _tab != TabNotes) return;
+        HeaderTitle.Text = _notes.HeaderTitle;
+        HeaderSubtitle.Text = _notes.HeaderSubtitle;
+        HeaderSubtitle.Visibility = Visibility.Visible;
+        HeaderInfo.Visibility = Visibility.Collapsed;
+        HeaderTitleBox.ToolTip = "Vybrat sešit";
+        HeaderActions.Children.Clear();
+        foreach (var (glyph, tip, run) in _notes.HeaderActions())
+        {
+            Button? b = null;
+            b = HeaderIcon(glyph, tip, () => run(b!));
+            HeaderActions.Children.Add(b);
+        }
+    }
+
+    /// <summary>Ikonové tlačítko lišty (Segoe Fluent Icons / MDL2) s popiskem.</summary>
+    public static Button HeaderIcon(string glyph, string tooltip, Action action)
+    {
+        var b = new Button
+        {
+            Style = (Style)Application.Current.FindResource("IconButton"),
+            Content = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 18, VerticalAlignment = VerticalAlignment.Center },
+            ToolTip = tooltip,
+            MinWidth = 40,
+            MinHeight = 40,
+            Margin = new Thickness(2, 0, 0, 0),
+            Foreground = UiHelpers.Brush("TextBrush")
+        };
+        UiHelpers.A11y(b, tooltip);
+        b.Click += (_, _) => action();
+        return b;
+    }
+
+    private void SetFab(string? tooltip, Action? action)
+    {
+        _fabAction = action;
+        Fab.Visibility = action == null ? Visibility.Collapsed : Visibility.Visible;
+        Fab.ToolTip = tooltip;
+        if (tooltip != null) UiHelpers.A11y(Fab, tooltip);
+    }
+
+    // ------------------------------------------------------------------ úzké okno: vysouvací menu
+
+    private void ApplyResponsiveLayout()
+    {
+        bool narrow = ActualWidth > 0 && ActualWidth < NarrowWidth;
+        if (narrow == _narrow) return;
+        _narrow = narrow;
+        if (narrow)
+        {
+            RootGrid.Children.Remove(NavBorder);
+            NavColumn.Width = new GridLength(0);
+            DrawerHost.Child = NavBorder;
+            MenuButton.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            CloseDrawer();
+            DrawerHost.Child = null;
+            Grid.SetColumn(NavBorder, 0);
+            RootGrid.Children.Insert(0, NavBorder);
+            NavColumn.Width = new GridLength(260);
+            MenuButton.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void OpenDrawer()
+    {
+        if (!_narrow) return;
+        DrawerOverlay.Visibility = Visibility.Visible;
+        var slide = new TranslateTransform(-300, 0);
+        DrawerHost.RenderTransform = slide;
+        slide.BeginAnimation(TranslateTransform.XProperty,
+            new System.Windows.Media.Animation.DoubleAnimation(-300, 0, TimeSpan.FromMilliseconds(180)));
+    }
+
+    private void CloseDrawer()
+    {
+        DrawerOverlay.Visibility = Visibility.Collapsed;
+    }
+
+    // ------------------------------------------------------------------ podstránky Hledání a Štítky
+
+    /// <summary>Podstránka přes lištu i obsah (obdoba samostatné aktivity v Androidu) s ← Zpět.</summary>
+    private void OpenSubPage(string title, string? subtitle, UIElement view)
+    {
+        CloseDrawer();
+        var page = new Grid { Background = UiHelpers.Brush("BgBrush") };
+        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        var header = new Border
+        {
+            Background = UiHelpers.Brush("CardBrush"),
+            BorderBrush = UiHelpers.Brush("DividerBrush"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(10, 10, 12, 10)
+        };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var back = HeaderIcon("\uE72B", "Zpět", CloseSubPage);
+        back.Margin = new Thickness(0, 0, 8, 0);
+        row.Children.Add(back);
+        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        titles.Children.Add(new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.NoWrap });
+        if (!string.IsNullOrWhiteSpace(subtitle))
+            titles.Children.Add(new Emoji.Wpf.TextBlock { Text = subtitle, FontSize = 13, Foreground = UiHelpers.Brush("Text2Brush"), TextWrapping = TextWrapping.NoWrap });
+        row.Children.Add(titles);
+        header.Child = row;
+        page.Children.Add(header);
+        Grid.SetRow(view, 1);
+        page.Children.Add(view);
+        SubPageHost.Children.Add(page);
+        SubPageHost.Visibility = Visibility.Visible;
+    }
+
+    private void CloseSubPage()
+    {
+        int n = SubPageHost.Children.Count;
+        if (n > 0) SubPageHost.Children.RemoveAt(n - 1);
+        if (SubPageHost.Children.Count == 0) SubPageHost.Visibility = Visibility.Collapsed;
+    }
+
+    private void CloseAllSubPages()
+    {
+        SubPageHost.Children.Clear();
+        SubPageHost.Visibility = Visibility.Collapsed;
+    }
+
+    private string? ConvName(bool? group, string? convId)
+    {
+        if (string.IsNullOrEmpty(convId)) return null;
+        return group == true ? _db.GetGroup(convId)?.Name : _db.GetContact(convId)?.Name;
+    }
+
+    /// <summary>Hledání (globální z lišty Skupin, nebo v chatu/skupině) – jako SearchActivity.</summary>
+    public void OpenSearch(bool? group, string? convId, string? tag = null)
+    {
+        var view = new NotesOtuTom.App.Views.Other.SearchView(_engine, group, convId, tag);
+        view.OpenRequested += (peerId, groupId, noteId, msgId) =>
+        {
+            CloseAllSubPages();
+            if (!string.IsNullOrEmpty(noteId))
+            {
+                SwitchTab(TabNotes);
+                _notes?.OpenNoteById(noteId!);
+            }
+            else if (!string.IsNullOrEmpty(peerId))
+            {
+                OpenChat(peerId!, false, msgId);
+            }
+            else if (!string.IsNullOrEmpty(groupId))
+            {
+                OpenChat(groupId!, true, msgId);
+            }
+        };
+        OpenSubPage("Hledat", ConvName(group, convId), view);
+    }
+
+    /// <summary>Štítky konverzace – jako TagsActivity; klik na štítek otevře hledání se štítkem.</summary>
+    public void OpenTags(bool? group, string? convId)
+    {
+        var view = new NotesOtuTom.App.Views.Other.TagsView(_engine, group, convId);
+        view.SearchRequested += (tag, g, c) => OpenSearch(g, c, tag);
+        OpenSubPage("Štítky", ConvName(group, convId), view);
     }
 
     private void BuildPlaceholder(string title, string tooltip)
@@ -230,14 +474,14 @@ public partial class MainWindow : Window
         HeaderTitle.Text = "Zařízení";
         HeaderInfo.ToolTip = "Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.";
         HeaderActions.Children.Clear();
-        HeaderActions.Children.Add(UiHelpers.Button("+ Přidat zařízení", "PrimaryButton", (_, _) => OpenAddDeviceWindow()));
+        SetFab("Přidat zařízení", () => OpenAddDeviceWindow());
 
         var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-        var list = new StackPanel { Margin = new Thickness(20, 16, 20, 24) };
+        var list = new StackPanel { Margin = new Thickness(20, 16, 20, 92) };
         scroll.Content = list;
         ContentHost.Children.Add(scroll);
         RefreshDevices(list);
@@ -262,7 +506,7 @@ public partial class MainWindow : Window
         List<DataContact> devices = _db.GetDeviceList();
         if (devices.Count == 0)
         {
-            list.Children.Add(BuildEmptyState("▤", "Zatím žádná zařízení",
+            list.Children.Add(BuildEmptyState("\uE8EA", "Zatím žádná zařízení",
                 "Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.",
                 "Přidat zařízení", () => OpenAddDeviceWindow()));
             return;
@@ -303,10 +547,10 @@ public partial class MainWindow : Window
             col.Children.Add(new Emoji.Wpf.TextBlock { Text = name, FontWeight = FontWeights.SemiBold });
             col.Children.Add(new TextBlock
             {
-                Text = check == null
-                    ? $"Zařízení {name} chce přidat toto zařízení."
-                    : $"Kontrolní kód: {UiHelpers.GroupCode(check)}. "
-                        + $"Musí souhlasit s kódem na zařízení {name}.",
+                // Jako Android: „X chce přidat toto zařízení. · kód 123 456“.
+                Text = $"{name} chce přidat toto zařízení."
+                    + (check == null ? "" : $" · kód {check.Substring(0, 3)} {check.Substring(3)}"),
+                TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Foreground = UiHelpers.Brush("Text2Brush")
             });
@@ -321,20 +565,15 @@ public partial class MainWindow : Window
             decline.FontSize = 14;
             var accept = UiHelpers.Button("Přijmout", "SecondaryButton", (_, _) =>
             {
-                string? check = Engine.QrCheckCode(IdentityStore.Get(_prefs).Pub, r.Pub);
-                string message = check == null
-                    ? "Druhé zařízení přidání jen potvrdí."
-                    : $"Kontrolní kód: {UiHelpers.GroupCode(check)}\nMusí souhlasit s kódem na zařízení {name}.";
-                if (!Dialogs.Confirm(this, $"Přidat {name}?", message, "Přidat", "Odmítnout"))
-                    return;
+                // Jako Android: přijetí bez dalšího dotazu – kontrolní kód je vidět přímo v řádku.
                 _engine.AcceptRequest(r.PeerId);
                 RefreshCurrent();
             });
             accept.FontSize = 14;
             accept.Padding = new Thickness(12, 6, 12, 6);
             accept.MinHeight = 34;
-            actions.Children.Add(decline);
             actions.Children.Add(accept);
+            actions.Children.Add(decline);
             Grid.SetColumn(actions, 2);
             row.Children.Add(actions);
             box.Children.Add(row);
@@ -480,6 +719,7 @@ public partial class MainWindow : Window
         };
         row.MouseLeftButtonUp += (_, _) => OpenChat(c.Id, false);
         row.ContextMenu = BuildDeviceMenu(c);
+        row.ToolTip = "Pravým tlačítkem další možnosti";
         return row;
     }
 
@@ -505,7 +745,7 @@ public partial class MainWindow : Window
         {
             if (Dialogs.Confirm(this, "Odebrat zařízení",
                 $"Odebrat zařízení {c.Name}? Historie zpráv bude smazána a zařízení ztratí přístup do společných skupin a sešitů.",
-                "Odebrat"))
+                "Smazat"))
             {
                 _engine.DeleteContact(c.Id);
                 RefreshCurrent();
@@ -533,8 +773,9 @@ public partial class MainWindow : Window
         box.Children.Add(new TextBlock
         {
             Text = icon,
+            FontFamily = UiHelpers.IconFont,
             FontSize = 56,
-            Foreground = UiHelpers.Brush("DividerBrush"),
+            Foreground = UiHelpers.Brush("Text2Brush"),
             HorizontalAlignment = HorizontalAlignment.Center
         });
         box.Children.Add(new TextBlock
@@ -576,14 +817,15 @@ public partial class MainWindow : Window
         HeaderTitle.Text = "Skupiny";
         HeaderInfo.ToolTip = "Vytvořte skupinu a pozvěte do ní zařízení.";
         HeaderActions.Children.Clear();
-        HeaderActions.Children.Add(UiHelpers.Button("+ Nová skupina", "PrimaryButton", (_, _) => CreateGroupDialog()));
+        HeaderActions.Children.Add(HeaderIcon("\uE721", "Hledat", () => OpenSearch(null, null)));
+        SetFab("Nová skupina", CreateGroupDialog);
 
         var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled
         };
-        var list = new StackPanel { Margin = new Thickness(20, 16, 20, 24) };
+        var list = new StackPanel { Margin = new Thickness(20, 16, 20, 92) };
         scroll.Content = list;
         ContentHost.Children.Add(scroll);
         RefreshGroups(list);
@@ -602,7 +844,7 @@ public partial class MainWindow : Window
         List<DataGroup> groups = _db.GetGroups(0);
         if (groups.Count == 0)
         {
-            list.Children.Add(BuildEmptyState("◉", "Zatím žádné skupiny",
+            list.Children.Add(BuildEmptyState("\uE716", "Zatím žádné skupiny",
                 "Vytvořte skupinu a pozvěte do ní zařízení.",
                 "Nová skupina", () => CreateGroupDialog()));
             return;
@@ -720,7 +962,7 @@ public partial class MainWindow : Window
         leave.Click += (_, _) =>
         {
             if (Dialogs.Confirm(this, "Opustit skupinu",
-                $"Opustit skupinu {g.Name}? Místní historie bude smazána.", "Opustit"))
+                $"Opustit skupinu {g.Name}? Místní historie bude smazána.", "Opustit skupinu"))
             {
                 _engine.LeaveGroup(g.Id);
                 RefreshCurrent();
@@ -730,6 +972,7 @@ public partial class MainWindow : Window
         menu.Items.Add(rename);
         menu.Items.Add(leave);
         row.ContextMenu = menu;
+        row.ToolTip = "Pravým tlačítkem další možnosti";
         return row;
     }
 
@@ -769,14 +1012,16 @@ public partial class MainWindow : Window
         };
         var root = new StackPanel { Margin = new Thickness(20) };
         root.Children.Add(new TextBlock { Text = "Nová skupina", FontSize = 18, FontWeight = FontWeights.SemiBold });
-        root.Children.Add(UiHelpers.Hint("Např. Sousedé, Práce, Tým"));
         var nameBox = new TextBox
         {
             Style = (Style)FindResource("InputBox"),
+            Tag = "Např. Sousedé, Práce, Tým",
             Margin = new Thickness(0, 4, 0, 12)
         };
+        root.Children.Add(new TextBlock { Text = "Název skupiny", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
         root.Children.Add(nameBox);
-        root.Children.Add(new TextBlock { Text = "Vyberte zařízení", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        root.Children.Add(UiHelpers.Hint("Vytvořte skupinu a pozvěte do ní zařízení."));
+        root.Children.Add(new TextBlock { Text = "Členové", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
         var contacts = _db.GetContacts();
         var boxes = new List<(string Id, CheckBox Box)>();
         if (contacts.Count == 0)
@@ -793,7 +1038,17 @@ public partial class MainWindow : Window
         root.Children.Add(UiHelpers.Hint("Novému členovi se automaticky nahraje celá historie skupiny."));
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
         var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.DialogResult = false);
-        var create = UiHelpers.Button("Vytvořit skupinu", "PrimaryButton", (_, _) => win.DialogResult = true);
+        // Jako Android: bez názvu dialog nezavírat (výběr členů zůstane).
+        var create = UiHelpers.Button("Vytvořit skupinu", "PrimaryButton", (_, _) =>
+        {
+            if (nameBox.Text.Trim().Length == 0)
+            {
+                ShowToast("Název skupiny");
+                nameBox.Focus();
+                return;
+            }
+            win.DialogResult = true;
+        });
         create.Margin = new Thickness(8, 0, 0, 0);
         row.Children.Add(cancel);
         row.Children.Add(create);
@@ -810,9 +1065,9 @@ public partial class MainWindow : Window
         try
         {
             var selected = boxes.Where(x => x.Box.IsChecked == true).Select(x => x.Id).ToList();
-            _engine.CreateGroup(name, selected);
-            ShowToast("Skupina vytvořena");
+            DataGroup g = _engine.CreateGroup(name, selected);
             RefreshCurrent();
+            OpenChat(g.Id, true);
         }
         catch (Exception ex)
         {
@@ -822,10 +1077,14 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ chat
 
-    private void OpenChat(string id, bool group)
+    private void OpenChat(string id, bool group, string? jumpToMessage = null)
     {
         CloseChat();
+        CloseAllSubPages();
+        CloseDrawer();
         HeaderBorder.Visibility = Visibility.Collapsed;
+        SetFab(null, null);
+        _notes = null;
         ContentHost.Children.Clear();
         _chat = new ChatView(this, _engine, _prefs, _db, group, id);
         _chat.BackRequested += () =>
@@ -834,6 +1093,7 @@ public partial class MainWindow : Window
             SwitchTab(_tab);
         };
         ContentHost.Children.Add(_chat);
+        if (!string.IsNullOrEmpty(jumpToMessage)) _chat.JumpTo(jumpToMessage!);
     }
 
     private void CloseChat()
@@ -842,6 +1102,13 @@ public partial class MainWindow : Window
         _chat.Deactivate();
         _chat = null;
         HeaderBorder.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Můj QR kód (pozvánka) – jako InviteDialogs.show v Androidu.</summary>
+    public void OpenMyQr()
+    {
+        OpenAddDeviceWindow();
+        _addWindow?.ShowMyQr();
     }
 
     public void OpenAddDeviceWindow(Engine.Pairing? initialPairing = null, string? peerId = null)
@@ -1030,15 +1297,22 @@ public partial class MainWindow : Window
 
     private void UpdateNetLabel()
     {
-        int count = _engine.ConnectionCount();
-        NetLabel.Text = count > 0 ? $"Spojení: {count}" : "Běží · připraveno";
+        UpdateNavStatus();
     }
 
     public void RefreshCurrent()
     {
-        if (_chat != null) return;
+        // Otevřená podstránka (Hledání/Štítky) se sama obnovuje; přestavba sekce by ji zavřela.
+        if (_chat != null || SubPageHost.Children.Count > 0) return;
         if (_tab == TabDevices || _tab == TabGroups)
             SwitchTab(_tab);
+    }
+
+    /// <summary>Znovu sestaví právě otevřenou sekci (Nastavení po změně hodnoty).</summary>
+    public void ReopenTab()
+    {
+        if (_chat != null || SubPageHost.Children.Count > 0) return;
+        SwitchTab(_tab);
     }
 
     /// <summary>Po změně světlého/tmavého vzhledu znovu sestaví aktuální obrazovku.</summary>

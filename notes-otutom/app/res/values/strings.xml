@@ -487,6 +487,7 @@
     <string name="note_insert_attachment">Vložit přílohu</string>
     <string name="note_insert_link">Vložit odkaz</string>
     <string name="notes_empty">Zatím žádné poznámky</string>
+    <string name="notes_no_tags">Zatím žádné poznámky se štítkem</string>
     <string name="notes_empty_hint">Vytvořte sešit a začněte psát. Poznámky se synchronizují stejně jako skupiny.</string>
     <string name="notes_search_hint">Hledat v poznámkách…</string>
     <string name="notes_sort">Řazení</string>

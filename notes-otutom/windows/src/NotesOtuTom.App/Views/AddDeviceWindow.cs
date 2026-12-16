@@ -200,6 +200,9 @@ public sealed class AddDeviceWindow : Window
         base.OnKeyDown(e);
     }
 
+    /// <summary>Otevře rovnou „Můj QR“ (Nastavení → Moje identita → Zobrazit QR).</summary>
+    public void ShowMyQr() => ShowMode(ModeQr);
+
     private void ShowMode(int next)
     {
         _mode = next;
@@ -500,9 +503,10 @@ public sealed class AddDeviceWindow : Window
         Engine.Pairing? p = _pairing;
         if (p == null || _pairStatus is null) return;
 
-        if (p.Initiator && p.CodeOk)
+        if (p.CodeOk || p.LocalConfirmed)
         {
-            _pairStatus.Text = "✓ Kód sedí – dokončuji…";
+            // Jako Android updatePairStatus: po potvrzení u sebe čekáme na druhé zařízení.
+            _pairStatus.Text = p.LocalConfirmed ? "✓ Potvrzeno – čeká se na druhé zařízení" : "✓ Kód sedí – dokončuji…";
             _pairStatus.Foreground = UiHelpers.Brush("GreenDarkBrush");
         }
         else if (p.Wrong > 0)

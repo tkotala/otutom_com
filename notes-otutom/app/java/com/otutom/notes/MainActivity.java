@@ -73,6 +73,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private static int pendingTab = -1;
 
     private FrameLayout drawerOverlay;
+    /** Sloupec pro trvalé menu na širokém displeji. */
+    private FrameLayout dockHost;
+    private boolean wide;
     private LinearLayout drawerPanel;
     private TextView drawerName;
     private TextView drawerStatus;
@@ -326,6 +329,13 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         root = new FrameLayout(this);
         root.setBackgroundColor(Ui.BG);
 
+        // Řada: [trvalé menu na širokém displeji] + [lišta a obsah].
+        LinearLayout shellRow = Ui.linear(this, LinearLayout.HORIZONTAL);
+        dockHost = new FrameLayout(this);
+        dockHost.setVisibility(View.GONE);
+        shellRow.addView(dockHost, new LinearLayout.LayoutParams(
+                Ui.dp(this, 280), ViewGroup.LayoutParams.MATCH_PARENT));
+
         LinearLayout main = Ui.linear(this, LinearLayout.VERTICAL);
         bar = Ui.appBar(this, R.drawable.ic_menu, this::openDrawer,
                 getString(R.string.app_name), null);
@@ -335,7 +345,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
         main.addView(content, clp);
-        root.addView(main, new FrameLayout.LayoutParams(
+        shellRow.addView(main, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        root.addView(shellRow, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         // Plovoucí „+“ dole vpravo: přidání kontaktu nebo skupiny.
@@ -355,6 +367,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         root.addView(fab);
 
         buildDrawer();
+        applyWideLayout();
         setContentView(root);
         switchTab(prefs.effectiveStartScreen());
         if (pendingTab >= 0) {
@@ -710,7 +723,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         Group nb = notesNotebookId == null ? null : app.db.getGroup(notesNotebookId);
         if (nb != null && !nb.notebook()) nb = null;
         if (nb == null) selectNotebook(null);
-        String title = nb == null ? getString(R.string.notes) : nb.name + " ▾";
+        String title = (nb == null ? getString(R.string.notes) : nb.name) + " ▾";
         bar.setTitle(title, getString(R.string.note_count, app.db.countNotes(notesNotebookId)));
         bar.titleBox.setClickable(true);
         bar.titleBox.setBackground(Ui.selectable(this));
@@ -1096,7 +1109,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private void showNotesTags() {
         List<String> tags = app.db.getAllNoteTags();
         if (tags.isEmpty()) {
-            Ui.toast(this, getString(R.string.notes_empty));
+            Ui.toast(this, getString(R.string.notes_no_tags));
             return;
         }
         String[] items = new String[tags.size() + 1];
@@ -2345,8 +2358,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private void updateDrawerSelection() {
         for (DrawerItem item : drawerItems) {
             boolean selected = item.index == tab;
-            item.icon.setColorFilter(selected ? Ui.GREEN : 0xFFB8C4CF);
-            item.label.setTextColor(selected ? Ui.GREEN : Ui.WHITE);
+            // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona (5,6:1) na zeleném
+            // podkladu; dřív zelená na zelené (1,7:1) nebyla čitelná.
+            item.icon.setColorFilter(selected ? 0xFFC5E1A5 : 0xFFB8C4CF);
+            item.label.setTextColor(Ui.WHITE);
             item.label.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
             item.row.setBackground(selected
                     ? Ui.round(0x447CB342, 0)
@@ -2397,8 +2412,48 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         return 1f + drawerPanel.getTranslationX() / drawerPanelWidth();
     }
 
+    /** Tablet nebo telefon na šířku: od 720 dp je menu trvale vedle obsahu. */
+    private boolean isWide() {
+        return getResources().getConfiguration().screenWidthDp >= 720;
+    }
+
+    /** Přesune panel menu do trvalého sloupce vlevo (široký displej), nebo zpět do vysouvací vrstvy. */
+    private void applyWideLayout() {
+        if (drawerPanel == null || dockHost == null) return;
+        boolean w = isWide();
+        if (w == wide && drawerPanel.getParent() != null) return;
+        wide = w;
+        if (drawerPanel.getParent() instanceof ViewGroup) {
+            ((ViewGroup) drawerPanel.getParent()).removeView(drawerPanel);
+        }
+        drawerPanel.animate().cancel();
+        if (wide) {
+            drawerOpen = false;
+            drawerOverlay.setVisibility(View.GONE);
+            drawerPanel.setTranslationX(0f);
+            dockHost.addView(drawerPanel, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            dockHost.setVisibility(View.VISIBLE);
+        } else {
+            dockHost.setVisibility(View.GONE);
+            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(drawerWidth,
+                    ViewGroup.LayoutParams.MATCH_PARENT);
+            plp.gravity = Gravity.START;
+            drawerOverlay.addView(drawerPanel, plp);
+            drawerPanel.setTranslationX(-drawerWidth);
+        }
+        if (bar != null) bar.setNavVisible(this, !wide);
+        updateDrawerStatus();
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        applyWideLayout();
+    }
+
     private void openDrawer() {
-        if (drawerOverlay == null) return;
+        if (drawerOverlay == null || wide) return;
         showDrawerLayer();
         drawerOpen = true;
         long d = (long) (220 * (1f - drawerProgress())) + 60;
@@ -2428,7 +2483,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
      */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (onboarding || drawerOverlay == null) return super.dispatchTouchEvent(ev);
+        if (onboarding || drawerOverlay == null || wide) return super.dispatchTouchEvent(ev);
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 drawerDrag = 0;

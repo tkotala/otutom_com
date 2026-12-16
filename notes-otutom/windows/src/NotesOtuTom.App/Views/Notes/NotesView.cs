@@ -17,42 +17,39 @@ namespace NotesOtuTom.App.Views.Notes;
 /// <summary>Seznam poznámek a sešitů (obdoba sekce Poznámky v MainActivity.java).</summary>
 public sealed class NotesView : UserControl
 {
-    private sealed class NotebookChoice
-    {
-        public string? Id { get; }
-        public string Name { get; }
-
-        public NotebookChoice(string? id, string name)
-        {
-            Id = id;
-            Name = name;
-        }
-
-        public override string ToString() => Name;
-    }
-
     private readonly Engine _engine;
-    private readonly ComboBox _notebookCombo = new();
-    private readonly TextBlock _countLabel = new();
-    private readonly Button _renameNotebookButton;
-    private readonly Button _membersButton;
     private readonly StackPanel _notesPanel = new();
+    private readonly ScrollViewer _scroll;
     private readonly Grid _listRoot = new();
     private readonly Grid _editorLayer = new();
+    private readonly TextBox _searchBox = new();
+    private readonly Border _searchRow;
+    private readonly StackPanel _tagRow = new() { Orientation = Orientation.Horizontal };
     private NoteEditor? _currentEditor;
     private List<DataGroup> _notebooks = new();
     private string? _selectedNotebookId;
-    private bool _loadingNotebooks;
     private bool _subscribed;
+    private bool _searchOpen;
+    private string _query = "";
+    private string? _tagFilter;
+    private int _noteCount;
+    private int _gridColumns;
 
     /// <summary>Žádost o otevření poznámky v samostatném editoru (pokud je odebrána).</summary>
     public event Action<string, string?>? OpenNoteRequested;
+
+    /// <summary>Titulek, počet nebo ikony lišty se změnily – hlavní okno lištu překreslí.</summary>
+    public event Action? HeaderChanged;
+
+    /// <summary>Editor poznámky se otevřel (true) nebo zavřel (false) – má vlastní lištu, hlavní lišta a + se skryjí.</summary>
+    public event Action<bool>? EditorVisibleChanged;
 
     /// <summary>Když není nikdo přihlášený k OpenNoteRequested, otevře editor přímo v této view.</summary>
     public bool OpenEditorInline { get; set; } = true;
 
     public NoteEditor? CurrentEditor => _currentEditor;
     public string? SelectedNotebookId => _selectedNotebookId;
+    public bool EditorOpen => _editorLayer.Visibility == Visibility.Visible;
 
     public NotesView(Engine engine)
     {
@@ -61,8 +58,14 @@ public sealed class NotesView : UserControl
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 16;
 
-        _renameNotebookButton = NoteUi.Button("Přejmenovat sešit");
-        _membersButton = NoteUi.Button("Členové sešitu");
+        _scroll = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            // Dole místo pro plovoucí tlačítko +, ať nezakrývá poslední poznámku.
+            Padding = new Thickness(12, 10, 12, 92)
+        };
+        _searchRow = new Border { Padding = new Thickness(12, 10, 12, 0), Visibility = Visibility.Collapsed };
         BuildUi();
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -76,87 +79,270 @@ public sealed class NotesView : UserControl
         var root = new Grid();
         _listRoot.Background = NoteUi.Bg;
         _listRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _listRoot.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _listRoot.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
-        // Horní lišta.
-        var header = new Border
+        // Hledání v poznámkách (lupa v liště), jako Android.
+        _searchBox.Style = (Style)Application.Current.FindResource("InputBox");
+        _searchBox.ToolTip = "Hledat v poznámkách…";
+        _searchBox.Tag = "Hledat v poznámkách…";
+        System.Windows.Automation.AutomationProperties.SetName(_searchBox, "Hledat v poznámkách");
+        _searchBox.TextChanged += (_, _) =>
         {
-            Background = NoteUi.Card,
-            BorderBrush = NoteUi.Divider,
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(12, 8, 12, 8)
+            _query = _searchBox.Text.Trim();
+            RefreshNotes();
         };
-        // WrapPanel: v úzkém okně se tlačítka zalomí na další řádek, nepřetékají.
-        var headerGrid = new WrapPanel { Orientation = Orientation.Horizontal };
-
-        var left = new StackPanel
+        _searchBox.KeyDown += (_, e) =>
         {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
+            if (e.Key == Key.Escape) { e.Handled = true; ToggleSearch(); }
         };
-        left.Children.Add(new TextBlock
-        {
-            Text = "Sešity",
-            FontSize = 13,
-            Foreground = NoteUi.Text2,
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(0, 0, 6, 0)
-        });
-        _notebookCombo.Width = 220;
-        _notebookCombo.FontSize = 15;
-        _notebookCombo.VerticalAlignment = VerticalAlignment.Center;
-        _notebookCombo.SelectionChanged += OnNotebookSelectionChanged;
-        left.Children.Add(_notebookCombo);
-        left.Margin = new Thickness(0, 4, 12, 4);
-        headerGrid.Children.Add(left);
+        _searchRow.Child = _searchBox;
+        Grid.SetRow(_searchRow, 0);
+        _listRoot.Children.Add(_searchRow);
 
-        _countLabel.FontSize = 13;
-        _countLabel.Foreground = NoteUi.Text2;
-        _countLabel.VerticalAlignment = VerticalAlignment.Center;
+        // Aktivní filtr štítku: čip s ✕.
+        _tagRow.Margin = new Thickness(14, 10, 14, 0);
+        _tagRow.Visibility = Visibility.Collapsed;
+        Grid.SetRow(_tagRow, 1);
+        _listRoot.Children.Add(_tagRow);
 
-        var actions = new WrapPanel
-        {
-            Orientation = Orientation.Horizontal,
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        var newNotebook = NoteUi.Button("Nový sešit");
-        newNotebook.Click += (_, _) => CreateNotebookFlow();
-        var newNote = NoteUi.Button("Nová poznámka", true);
-        newNote.Click += (_, _) => NewNoteFlow();
-        _renameNotebookButton.ToolTip = "Přejmenovat sešit";
-        _renameNotebookButton.Click += (_, _) => RenameNotebookFlow();
-        _membersButton.ToolTip = "Členové sešitu";
-        _membersButton.Click += (_, _) => OpenMembersDialog();
-        actions.Children.Add(newNotebook);
-        actions.Children.Add(newNote);
-        actions.Children.Add(_renameNotebookButton);
-        actions.Children.Add(_membersButton);
-        foreach (UIElement child in actions.Children)
-            if (child is FrameworkElement fe) fe.Margin = new Thickness(0, 4, 6, 4);
-        headerGrid.Children.Add(actions);
-        _countLabel.Margin = new Thickness(6, 4, 6, 4);
-        headerGrid.Children.Add(_countLabel);
-        header.Child = headerGrid;
-        Grid.SetRow(header, 0);
-        _listRoot.Children.Add(header);
-
-        // Seznam poznámek.
-        var scroll = new ScrollViewer
-        {
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Padding = new Thickness(12, 10, 12, 24)
-        };
         _notesPanel.Margin = new Thickness(0);
-        scroll.Content = _notesPanel;
-        Grid.SetRow(scroll, 1);
-        _listRoot.Children.Add(scroll);
+        _scroll.Content = _notesPanel;
+        _scroll.SizeChanged += (_, _) =>
+        {
+            if (_engine.Prefs.NotesGrid() && GridColumns() != _gridColumns) RefreshNotes();
+        };
+        Grid.SetRow(_scroll, 2);
+        _listRoot.Children.Add(_scroll);
 
         _editorLayer.Visibility = Visibility.Collapsed;
         _editorLayer.Background = NoteUi.Bg;
         root.Children.Add(_listRoot);
         root.Children.Add(_editorLayer);
         Content = root;
+    }
+
+    // ------------------------------------------------------------------ lišta (vykresluje hlavní okno)
+
+    /// <summary>„Sešit ▾“ nebo „Poznámky ▾“ – klik otevře výběr sešitu.</summary>
+    public string HeaderTitle
+    {
+        get
+        {
+            DataGroup? nb = CurrentNotebook();
+            return (nb == null ? "Poznámky" : nb.Name) + " ▾";
+        }
+    }
+
+    public string HeaderSubtitle => _noteCount + " poznámek";
+
+    /// <summary>Ikony lišty v pořadí Androidu: řazení, mřížka/seznam, štítek, lupa, ⋮.</summary>
+    public List<(string Glyph, string Tip, Action<FrameworkElement> Run)> HeaderActions()
+    {
+        bool grid = _engine.Prefs.NotesGrid();
+        return new()
+        {
+            ("\uE8CB", "Řazení", ShowSortMenu),
+            (grid ? "\uE8FD" : "\uF0E2", grid ? "Rozvržení: seznam" : "Rozvržení: mřížka", _ => ToggleLayout()),
+            ("\uE8EC", "Filtr štítku", ShowTagMenu),
+            ("\uE721", "Hledat", _ => ToggleSearch()),
+            ("\uE712", "Další možnosti", ShowNotebookMenu)
+        };
+    }
+
+    /// <summary>Výběr sešitu jako Android: — všechny sešity —, sešity, — přidat sešit —, — upravit sešit —.</summary>
+    public void ShowNotebookChooser(FrameworkElement anchor)
+    {
+        var menu = new ContextMenu();
+        AddItem(menu, "— všechny sešity —", () => SelectNotebook(null), _selectedNotebookId == null);
+        foreach (DataGroup g in _notebooks)
+        {
+            string id = g.Id;
+            AddItem(menu, g.Name, () => SelectNotebook(id), _selectedNotebookId == id);
+        }
+        menu.Items.Add(new Separator());
+        AddItem(menu, "— přidat sešit —", CreateNotebookFlow);
+        AddItem(menu, "— upravit sešit —", EditNotebookFlow);
+        Open(menu, anchor);
+    }
+
+    public void NewNote() => NewNoteFlow();
+
+    private static void AddItem(ItemsControl menu, string header, Action action, bool check = false)
+    {
+        var item = new MenuItem { Header = new Emoji.Wpf.TextBlock { Text = header } };
+        if (check)
+        {
+            // Zvolená možnost: zelená fajfka (šablona MenuItem IsChecked nekreslí).
+            item.Icon = new TextBlock
+            {
+                Text = "\uE73E",
+                FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+                FontSize = 14,
+                Foreground = UiHelpers.Brush("AccentDarkBrush")
+            };
+            item.FontWeight = FontWeights.SemiBold;
+        }
+        item.Click += (_, _) => action();
+        menu.Items.Add(item);
+    }
+
+    private static void Open(ContextMenu menu, FrameworkElement anchor)
+    {
+        menu.PlacementTarget = anchor;
+        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void SelectNotebook(string? id)
+    {
+        _selectedNotebookId = id;
+        _engine.Prefs.SetLastNotebook(id);
+        RefreshNotes();
+    }
+
+    private void ShowSortMenu(FrameworkElement anchor)
+    {
+        bool alpha = _engine.Prefs.NotesAlphabetical();
+        var menu = new ContextMenu();
+        AddItem(menu, "Poslední upravené", () => { _engine.Prefs.SetNotesAlphabetical(false); RefreshNotes(); }, !alpha);
+        AddItem(menu, "Abecedně", () => { _engine.Prefs.SetNotesAlphabetical(true); RefreshNotes(); }, alpha);
+        Open(menu, anchor);
+    }
+
+    private void ToggleLayout()
+    {
+        _engine.Prefs.SetNotesGrid(!_engine.Prefs.NotesGrid());
+        RefreshNotes();
+    }
+
+    private void ShowTagMenu(FrameworkElement anchor)
+    {
+        List<string> tags = _engine.Db.GetAllNoteTags();
+        if (tags.Count == 0)
+        {
+            Bus.Toast("Zatím žádné poznámky se štítkem");
+            return;
+        }
+        var menu = new ContextMenu();
+        AddItem(menu, "Všechny štítky", () => SetTagFilter(null), _tagFilter == null);
+        foreach (string t in tags)
+        {
+            string tag = t;
+            AddItem(menu, tag, () => SetTagFilter(tag), tag == _tagFilter);
+        }
+        Open(menu, anchor);
+    }
+
+    private void SetTagFilter(string? tag)
+    {
+        _tagFilter = string.IsNullOrWhiteSpace(tag) ? null : tag;
+        _tagRow.Children.Clear();
+        if (_tagFilter != null)
+        {
+            _tagRow.Children.Add(new Border
+            {
+                Background = UiHelpers.Brush("AccentLightBrush"),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(10, 3, 10, 3),
+                Child = new TextBlock { Text = "🏷 " + _tagFilter, FontSize = 14, Foreground = UiHelpers.Brush("AccentDarkBrush") }
+            });
+            var clear = UiHelpers.Button("✕", "IconButton", (_, _) => SetTagFilter(null));
+            UiHelpers.A11y(clear, "Zrušit filtr štítku");
+            clear.FontSize = 14;
+            _tagRow.Children.Add(clear);
+        }
+        _tagRow.Visibility = _tagFilter == null ? Visibility.Collapsed : Visibility.Visible;
+        RefreshNotes();
+    }
+
+    private void ToggleSearch()
+    {
+        _searchOpen = !_searchOpen;
+        _searchRow.Visibility = _searchOpen ? Visibility.Visible : Visibility.Collapsed;
+        if (_searchOpen)
+        {
+            Dispatcher.BeginInvoke(new Action(() => _searchBox.Focus()), System.Windows.Threading.DispatcherPriority.Input);
+        }
+        else
+        {
+            _searchBox.Text = "";
+            _query = "";
+            RefreshNotes();
+        }
+    }
+
+    /// <summary>⋮ jako Android: Členové sešitu, Pozvat člena, Opustit sešit.</summary>
+    private void ShowNotebookMenu(FrameworkElement anchor)
+    {
+        var menu = new ContextMenu();
+        AddItem(menu, "Členové sešitu", OpenMembersDialog);
+        AddItem(menu, "Pozvat člena", InviteMemberFlow);
+        AddItem(menu, "Opustit sešit", LeaveNotebookFlow);
+        Open(menu, anchor);
+    }
+
+    private DataGroup? RequireNotebook()
+    {
+        DataGroup? nb = CurrentNotebook();
+        if (nb == null) Bus.Toast(_notebooks.Count == 0 ? "Nejprve vytvořte sešit." : "Nejprve vyberte sešit v nabídce názvu.");
+        return nb;
+    }
+
+    private void InviteMemberFlow()
+    {
+        DataGroup? nb = RequireNotebook();
+        if (nb == null) return;
+        var present = new HashSet<string>(_engine.Db.GetActiveMembers(nb.Id).Select(m => m.PeerId));
+        List<Contact> candidates = _engine.Db.GetContacts().Where(c => !present.Contains(c.Id)).ToList();
+        if (candidates.Count == 0)
+        {
+            Dialogs.Info(Window.GetWindow(this), "Pozvat člena", "Všechna zařízení už jsou ve skupině.");
+            return;
+        }
+        int idx = NoteDialogs.Choose(Window.GetWindow(this), "Pozvat člena", candidates.Select(c => c.Name).ToArray());
+        if (idx < 0 || idx >= candidates.Count) return;
+        _engine.InviteToGroup(nb.Id, candidates[idx].Id);
+        Bus.Toast("Pozvánka odeslána");
+    }
+
+    private void LeaveNotebookFlow()
+    {
+        DataGroup? nb = RequireNotebook();
+        if (nb == null) return;
+        if (!Dialogs.Confirm(Window.GetWindow(this), "Opustit sešit",
+                $"Opustit sešit {nb.Name}? Poznámky z něj zmizí z tohoto zařízení.", "Opustit sešit"))
+            return;
+        _engine.LeaveGroup(nb.Id);
+        _selectedNotebookId = null;
+        _engine.Prefs.SetLastNotebook(null);
+        ReloadNotebooks(null);
+        RefreshNotes();
+    }
+
+    /// <summary>— upravit sešit —: Přejmenovat sešit, Smazat sešit (jako Android).</summary>
+    private void EditNotebookFlow()
+    {
+        DataGroup? nb = RequireNotebook();
+        if (nb == null) return;
+        int idx = NoteDialogs.Choose(Window.GetWindow(this), nb.Name, new[] { "Přejmenovat sešit", "Smazat sešit" });
+        if (idx == 0) RenameNotebookFlow();
+        else if (idx == 1 && Dialogs.Confirm(Window.GetWindow(this), "Smazat sešit",
+                     $"Smazat sešit {nb.Name} i s poznámkami z tohoto zařízení?", "Smazat"))
+        {
+            _engine.LeaveGroup(nb.Id);
+            _selectedNotebookId = null;
+            _engine.Prefs.SetLastNotebook(null);
+            ReloadNotebooks(null);
+            RefreshNotes();
+        }
+    }
+
+    /// <summary>Otevře poznámku (např. z výsledků hledání).</summary>
+    public void OpenNoteById(string noteId)
+    {
+        DataNote? n = _engine.Db.GetNote(noteId);
+        if (n != null) OpenEditor(n.NotebookId, n.Id);
     }
 
     // ------------------------------------------------------------------ Bus a životní cyklus
@@ -205,54 +391,14 @@ public sealed class NotesView : UserControl
 
     private void ReloadNotebooks(string? preferId)
     {
-        _loadingNotebooks = true;
-        try
-        {
-            _notebooks = _engine.Db.GetGroups(1);
-            string? current = _selectedNotebookId;
-            if (_notebooks.All(g => g.Id != current)) current = null;
-            if (preferId != null && _notebooks.Any(g => g.Id == preferId))
-                current = preferId;
-
-            var choices = new List<NotebookChoice>
-            {
-                new(null, "— všechny sešity —")
-            };
-            foreach (DataGroup g in _notebooks)
-                choices.Add(new NotebookChoice(g.Id, g.Name));
-
-            _notebookCombo.ItemsSource = choices;
-            NotebookChoice selectedChoice = choices.FirstOrDefault(c => c.Id == current)
-                ?? choices[0];
-            _notebookCombo.SelectedItem = selectedChoice;
-            _selectedNotebookId = selectedChoice.Id;
-            if (preferId == null && current == null && _selectedNotebookId == null)
-            {
-                string? stored = _engine.Prefs.LastNotebook();
-                if (stored != null) _engine.Prefs.SetLastNotebook(null);
-            }
-        }
-        finally
-        {
-            _loadingNotebooks = false;
-        }
-        UpdateMembersButton();
-    }
-
-    private void OnNotebookSelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loadingNotebooks) return;
-        var choice = _notebookCombo.SelectedItem as NotebookChoice;
-        _selectedNotebookId = choice?.Id;
-        _engine.Prefs.SetLastNotebook(_selectedNotebookId);
-        UpdateMembersButton();
-        RefreshNotes();
-    }
-
-    private void UpdateMembersButton()
-    {
-        _membersButton.IsEnabled = _selectedNotebookId != null;
-        _renameNotebookButton.IsEnabled = _selectedNotebookId != null;
+        _notebooks = _engine.Db.GetGroups(1);
+        string? current = _selectedNotebookId;
+        if (_notebooks.All(g => g.Id != current)) current = null;
+        if (preferId != null && _notebooks.Any(g => g.Id == preferId))
+            current = preferId;
+        _selectedNotebookId = current;
+        if (current == null && _engine.Prefs.LastNotebook() != null)
+            _engine.Prefs.SetLastNotebook(null);
     }
 
     private DataGroup? CurrentNotebook()
@@ -264,13 +410,18 @@ public sealed class NotesView : UserControl
 
     // ------------------------------------------------------------------ seznam poznámek
 
+    private int GridColumns() => Math.Max(2, (int)((_scroll.ActualWidth - 24) / 260));
+
     private void RefreshNotes()
     {
         _notesPanel.Children.Clear();
         string? notebookId = _selectedNotebookId;
-        List<DataNote> notes = _engine.Db.GetNotes(notebookId, null, null,
+        List<DataNote> notes = _engine.Db.GetNotes(notebookId,
+            string.IsNullOrEmpty(_query) ? null : _query, _tagFilter,
             _engine.Prefs.NotesAlphabetical(), 400);
-        _countLabel.Text = notes.Count + " poznámek";
+        // Jako Android: podtitul = celkový počet poznámek sešitu (ne jen výsledek hledání/filtru).
+        _noteCount = _engine.Db.CountNotes(notebookId);
+        HeaderChanged?.Invoke();
 
         if (notes.Count == 0)
         {
@@ -281,6 +432,20 @@ public sealed class NotesView : UserControl
         var notebookNames = new Dictionary<string, string>();
         foreach (DataGroup g in _notebooks) notebookNames[g.Id] = g.Name;
 
+        if (_engine.Prefs.NotesGrid())
+        {
+            // Mřížka jako Android: karty vedle sebe, počet sloupců podle šířky.
+            _gridColumns = GridColumns();
+            var grid = new System.Windows.Controls.Primitives.UniformGrid { Columns = _gridColumns };
+            foreach (DataNote n in notes)
+            {
+                Border card = BuildNoteCard(n, notebookId == null, notebookNames);
+                card.Margin = new Thickness(0, 0, 8, 8);
+                grid.Children.Add(card);
+            }
+            _notesPanel.Children.Add(grid);
+            return;
+        }
         foreach (DataNote n in notes)
         {
             _notesPanel.Children.Add(BuildNoteCard(n, notebookId == null, notebookNames));
@@ -296,6 +461,16 @@ public sealed class NotesView : UserControl
             Margin = new Thickness(20, 50, 20, 20),
             MaxWidth = 460
         };
+        // Jako Android: ikona sešitu nad nadpisem.
+        panel.Children.Add(new TextBlock
+        {
+            Text = "\uE70B",
+            FontFamily = UiHelpers.IconFont,
+            FontSize = 56,
+            Foreground = NoteUi.Text2,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 0, 0, 12)
+        });
         var title = NoteUi.Label("Zatím žádné poznámky", 18, true);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.Add(title);
@@ -315,6 +490,16 @@ public sealed class NotesView : UserControl
         };
         panel.Children.Add(action);
         _notesPanel.Children.Add(panel);
+    }
+
+    /// <summary>Omezí TextBlock na daný počet řádků se třemi tečkami (obdoba setMaxLines).</summary>
+    private static void MaxLines(TextBlock t, int lines, double lineHeight)
+    {
+        t.TextWrapping = TextWrapping.Wrap;
+        t.TextTrimming = TextTrimming.CharacterEllipsis;
+        t.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+        t.LineHeight = lineHeight;
+        t.MaxHeight = lines * lineHeight + 0.5;
     }
 
     private Border BuildNoteCard(DataNote n, bool showNotebook, Dictionary<string, string> names)
@@ -344,7 +529,9 @@ public sealed class NotesView : UserControl
         string titleText = string.IsNullOrWhiteSpace(n.Title) ? "Bez názvu" : n.Title;
         var titleBlock = NoteUi.Label(titleText, 16, true,
             conflict ? NoteUi.Warn : NoteUi.Text);
-        titleBlock.TextTrimming = TextTrimming.CharacterEllipsis;
+        bool grid = _engine.Prefs.NotesGrid();
+        // Jako Android: titulek 1 řádek (mřížka 2), náhled 2 řádky (mřížka 3).
+        MaxLines(titleBlock, grid ? 2 : 1, 22);
         titleRow.Children.Add(titleBlock);
         stack.Children.Add(titleRow);
 
@@ -353,7 +540,7 @@ public sealed class NotesView : UserControl
         {
             if (preview.Length > 220) preview = preview.Substring(0, 220) + "…";
             var p = NoteUi.Label(preview, 13, false, NoteUi.Text2);
-            p.TextTrimming = TextTrimming.CharacterEllipsis;
+            MaxLines(p, grid ? 3 : 2, 18);
             p.Margin = new Thickness(0, 5, 0, 0);
             stack.Children.Add(p);
         }
@@ -399,6 +586,7 @@ public sealed class NotesView : UserControl
         menu.Items.Add(editTags);
         menu.Items.Add(delete);
         card.ContextMenu = menu;
+        card.ToolTip = "Pravým tlačítkem další možnosti";
 
         // Pravé tlačítko nesmí otevřít editor.
         card.PreviewMouseRightButtonUp += (_, e) => e.Handled = false;
@@ -441,6 +629,7 @@ public sealed class NotesView : UserControl
         {
             DataGroup g = _engine.CreateNotebook(result.Value.Name, result.Value.ContactIds);
             ReloadNotebooks(g?.Id);
+            if (g != null) _engine.Prefs.SetLastNotebook(g.Id);
             RefreshNotes();
             Bus.Toast("Sešit vytvořen");
         }
@@ -524,6 +713,7 @@ public sealed class NotesView : UserControl
         _editorLayer.Children.Add(editor);
         _listRoot.Visibility = Visibility.Collapsed;
         _editorLayer.Visibility = Visibility.Visible;
+        EditorVisibleChanged?.Invoke(true);
     }
 
     private void CloseInlineEditor()
@@ -533,6 +723,7 @@ public sealed class NotesView : UserControl
         _editorLayer.Children.Clear();
         _editorLayer.Visibility = Visibility.Collapsed;
         _listRoot.Visibility = Visibility.Visible;
+        EditorVisibleChanged?.Invoke(false);
         if (editor != null)
         {
             // Uvolnění odběru Bus událostí a timeru.

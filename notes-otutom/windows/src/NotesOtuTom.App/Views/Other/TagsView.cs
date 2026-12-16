@@ -57,7 +57,7 @@ public sealed class TagsView : UserControl
         scroll.Content = _listPanel;
 
         _empty = OtherUi.EmptyState("🏷", "Zatím žádné štítky",
-            "Podržte zprávu v chatu a označte ji štítkem.");
+            "Klikněte pravým tlačítkem na zprávu v chatu a zvolte Upravit štítky.");
         _empty.Visibility = Visibility.Collapsed;
 
         var root = new Grid();

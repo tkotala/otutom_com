@@ -402,6 +402,12 @@ public final class Ui {
             root.addView(actions);
         }
 
+        /** Široký displej: menu je trvale vlevo, tlačítko ☰ se skryje a titulek dostane okraj. */
+        public void setNavVisible(Context c, boolean visible) {
+            navButton.setVisibility(visible ? View.VISIBLE : View.GONE);
+            titleBox.setPadding(visible ? 0 : dp(c, 20), 0, dp(c, 4), 0);
+        }
+
         public ImageButton addAction(Context c, int icon, String desc, Runnable r) {
             ImageButton b = iconButton(c, icon, desc, WHITE, 48, v -> {
                 if (r != null) r.run();

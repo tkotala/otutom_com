@@ -43,8 +43,9 @@ public static class Theme
             Set("DangerLightBrush", "#3A2225");
             Set("WarnBrush", "#E0A64B");
             Set("InputBgBrush", "#25313B");
+            Set("InputBorderBrush", "#5A6B78");
             Set("ReplyBgBrush", "#243022");
-            Set("NavBrush", "#141F29");
+            Set("NavBrush", "#1E2B38");
             Set("PillOffBrush", "#2B3945");
             Set("LinkBrush", "#82C8FF");
             Set("OutgoingText2Brush", "#F2FFFFFF");
@@ -69,8 +70,9 @@ public static class Theme
             Set("DangerLightBrush", "#FDECEC");
             Set("WarnBrush", "#9A5B00");
             Set("InputBgBrush", "#F1F4F6");
+            Set("InputBorderBrush", "#8A96A0");
             Set("ReplyBgBrush", "#EEF4FB");
-            Set("NavBrush", "#FFFFFF");
+            Set("NavBrush", "#243447");
             Set("PillOffBrush", "#E1E5E8");
             Set("LinkBrush", "#1565C0");
             Set("OutgoingText2Brush", "#F2FFFFFF");

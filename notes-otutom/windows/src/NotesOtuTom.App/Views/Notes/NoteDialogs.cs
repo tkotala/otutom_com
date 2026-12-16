@@ -20,10 +20,9 @@ internal static class NoteDialogs
         var input = new TextBox
         {
             Text = initial ?? "",
-            FontSize = 16,
-            Padding = new Thickness(8, 6, 8, 6),
+            Style = (Style)Application.Current.FindResource("InputBox"),
             Margin = new Thickness(0, 0, 0, 4),
-            ToolTip = hint
+            Tag = hint
         };
         root.Children.Add(NoteUi.Label(hint, 13, false, NoteUi.Text2));
         root.Children.Add(input);
@@ -146,9 +145,8 @@ internal static class NoteDialogs
         root.Children.Add(NoteUi.Label("Název sešitu", 13, false, NoteUi.Text2));
         var input = new TextBox
         {
-            FontSize = 16,
-            Padding = new Thickness(8, 6, 8, 6),
-            ToolTip = "Např. Nápady, Práce, Deník",
+            Style = (Style)Application.Current.FindResource("InputBox"),
+            Tag = "Např. Nápady, Práce, Deník",
             Margin = new Thickness(0, 0, 0, 4)
         };
         root.Children.Add(input);
