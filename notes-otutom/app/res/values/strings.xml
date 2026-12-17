@@ -686,6 +686,16 @@
     <string name="plugin_install_title">Nainstalovat doplněk „%1$s“?</string>
     <string name="plugin_install_msg">Od autora aplikace.\n\nVerze: %1$s</string>
     <string name="plugin_install_yes">Nainstalovat</string>
+    <string name="plugin_already">Verze %1$s už je nainstalovaná.</string>
+    <string name="plugin_install_attachment">Nainstalovat doplněk</string>
+    <string name="plugin_sent_message">Doplněk %1$s %2$s ke sdíleným datům. Nainstalujete ho klepnutím na přílohu.</string>
+    <string name="plugin_devices">Sdíleno se zařízeními</string>
+    <string name="plugin_add_device">Přidat zařízení</string>
+    <string name="plugin_share_title">Sdílet %1$s se zařízením %2$s?</string>
+    <string name="plugin_share_msg">Pokud na zařízení %1$s doplněk chybí nebo je starší, pošle se mu po přijetí pozvánky do chatu i doplněk. Nainstaluje se odtud.</string>
+    <string name="plugin_share_yes">Ano, pokračovat</string>
+    <string name="access_accepted">přijato</string>
+    <string name="access_resend">Odeslat pozvánku znovu</string>
     <string name="plugin_installed">Doplněk %1$s nainstalován</string>
     <string name="plugin_turn_on">Zapnout</string>
     <string name="plugin_turn_off">Vypnout</string>

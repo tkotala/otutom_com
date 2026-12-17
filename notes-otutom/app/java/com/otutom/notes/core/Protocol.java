@@ -62,6 +62,10 @@ public final class Protocol {
     public static final int PLUGIN_DATA = 64;
     /** Známé verze záznamů doplňku v jednom úseku klíčů. */
     public static final int PLUGIN_SYNC_REQUEST = 65;
+    /** Které doplňky sdíleného prostoru tu jsou a v jaké verzi. */
+    public static final int PLUGIN_VERSIONS = 66;
+    /** Doplněk tu chybí nebo je starší, prosba o jeho balíček. */
+    public static final int PLUGIN_WANT = 67;
 
     public static final int MAX_PLUGIN_ID = 64;
     public static final int MAX_PLUGIN_COLLECTION = 32;

@@ -9,7 +9,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>NotesOtuTomLite</AssemblyName>
     <RootNamespace>NotesOtuTom.Lite</RootNamespace>
-    <Version>0.9.13</Version>
+    <Version>0.9.14</Version>
     <Product>Notes OtuTom Lite</Product>
     <ApplicationIcon>..\NotesOtuTom.App\Assets\notesotutom.ico</ApplicationIcon>
     <SatelliteResourceLanguages>cs</SatelliteResourceLanguages>

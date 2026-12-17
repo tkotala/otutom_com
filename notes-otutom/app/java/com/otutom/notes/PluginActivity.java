@@ -59,7 +59,9 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             finish();
             return;
         }
+        if (adoptShared()) plugin = App.get(this).plugins.get(plugin.pkg.id);
         buildUi();
+        offerShared();
         Map<String, Object> loading = new HashMap<>();
         loading.put("typ", "prazdno");
         loading.put("text", getString(R.string.loading));
@@ -172,6 +174,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
 
     private void refreshNow() {
         if (runtime == null || screenNo < 0) return;
+        if (adoptShared()) {
+            recreate();
+            return;
+        }
         sent++;
         runtime.render();
     }
@@ -237,7 +243,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         String share = getString(R.string.plugin_share);
         Map<String, Object> shareItem = Collections.singletonMap("text", share);
         if (!canGoBack && plugin.pkg.permissions.contains("data")) {
-            if (bar.actions.getChildCount() < MAX_ICONS) bar.addAction(this, R.drawable.ic_group_add, share, this::share);
+            if (bar.actions.getChildCount() < MAX_ICONS) bar.addAction(this, R.drawable.ic_device_add, share, this::share);
             else more.add(shareItem);
         }
         if (more.isEmpty()) return;
@@ -245,6 +251,40 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             if (more.get(i) == shareItem) share();
             else fire(PluginScreen.fn(more.get(i), "onClick"), null);
         }));
+    }
+
+    /** Bez vlastních dat doplněk rovnou ukáže data, která s námi někdo sdílí. true = přešel na ně. */
+    private boolean adoptShared() {
+        App app = App.get(this);
+        if (app.db.hasPluginData(plugin.spaceId, plugin.pkg.id)) return false;
+        com.otutom.notes.data.Group g = app.engine.otherPluginSpace(plugin.spaceId, plugin.pkg.id);
+        if (g == null) return false;
+        try {
+            app.plugins.setSpace(plugin.pkg.id, g.id);
+            return true;
+        } catch (java.io.IOException e) {
+            LogStore.warn("Doplněk", "přechod na sdílená data", e);
+            return false;
+        }
+    }
+
+    /** Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení. */
+    private void offerShared() {
+        App app = App.get(this);
+        com.otutom.notes.data.Group g = app.engine.otherPluginSpace(plugin.spaceId, plugin.pkg.id);
+        if (g == null) return;
+        String asked = "plugin_space:" + plugin.pkg.id + ":" + g.id;
+        if (app.prefs.flag(asked)) return;
+        app.prefs.setFlag(asked);
+        Dialogs.confirm(this, getString(R.string.plugin_use_shared, g.name), getString(R.string.plugin_use_shared_msg),
+                getString(R.string.plugin_use), () -> {
+                    try {
+                        app.plugins.setSpace(plugin.pkg.id, g.id);
+                        recreate();
+                    } catch (java.io.IOException e) {
+                        Dialogs.info(this, plugin.pkg.name, String.valueOf(e.getMessage()));
+                    }
+                });
     }
 
     private void share() {

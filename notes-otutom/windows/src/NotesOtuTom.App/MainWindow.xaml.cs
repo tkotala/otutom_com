@@ -354,12 +354,23 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Ikonové tlačítko lišty (Segoe Fluent Icons / MDL2) s popiskem.</summary>
+    /// <summary>Zařízení s plusem (ic_device_add z Androidu); písmo ikon takový znak nemá.</summary>
+    public const string DeviceAddIcon = "M15,1H5C3.9,1 3,1.9 3,3V21C3,22.1 3.9,23 5,23H12V21H5V19H12V17H5V5H15V10H17V3C17,1.9 16.1,1 15,1Z"
+        + "M18,12H16V16H12V18H16V22H18V18H22V16H18Z";
+
+    /// <summary>glyph = znak písma ikon, nebo tvar (začíná „M“ a má víc znaků).</summary>
     public static Button HeaderIcon(string glyph, string tooltip, Action action)
     {
         var b = new Button
         {
             Style = (Style)Application.Current.FindResource("IconButton"),
-            Content = new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 18, VerticalAlignment = VerticalAlignment.Center },
+            Content = glyph.Length > 1
+                ? new System.Windows.Shapes.Path
+                {
+                    Data = Geometry.Parse(glyph), Fill = UiHelpers.Brush("TextBrush"), Width = 18, Height = 20,
+                    Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center
+                }
+                : new TextBlock { Text = glyph, FontFamily = IconFont, FontSize = 18, VerticalAlignment = VerticalAlignment.Center },
             ToolTip = tooltip,
             MinWidth = 40,
             MinHeight = 40,
@@ -1375,6 +1386,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Znovu sestaví právě otevřenou sekci (Nastavení po změně hodnoty).</summary>
+    /// <summary>Doplněk přibyl z chatu; otevřený chat zůstane.</summary>
+    public void PluginsChanged() => BuildNav();
+
     public void ReopenTab()
     {
         if (_chat != null || SubPageHost.Children.Count > 0) return;

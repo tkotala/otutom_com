@@ -51,16 +51,7 @@ public sealed partial class SettingsView
             if (new FileInfo(dlg.FileName).Length > PluginPackage.MaxPackage)
                 throw new IOException("Balíček doplňku je příliš velký");
             byte[] zip = File.ReadAllBytes(dlg.FileName);
-            PluginPackage p = _engine.Plugins.Inspect(zip);
-            bool yes = p.ByAuthor
-                ? Dialogs.Confirm(win, $"Nainstalovat doplněk „{p.Name}“?",
-                    $"Od autora aplikace.\n\nVerze: {p.Version}", "Nainstalovat")
-                : Dialogs.Confirm(win, $"Důvěřujete doplňku „{p.Name}“?",
-                    $"Není od autora aplikace.\n\nUvedený autor: {p.Author}\nVerze: {p.Version}", "Důvěřuji, nainstalovat");
-            if (!yes) return;
-            _engine.Plugins.Install(zip);
-            Bus.Toast($"Doplněk {p.Name} nainstalován");
-            Reopen();
+            if (PluginSharing.ConfirmInstall(win, _engine, zip)) Reopen();
         });
     }
 

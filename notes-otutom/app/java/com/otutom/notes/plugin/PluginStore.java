@@ -81,6 +81,12 @@ public final class PluginStore {
         }
     }
 
+    /** Balíček nainstalovaného doplňku tak, jak přišel (i s podpisem autora). */
+    public synchronized byte[] packageBytes(String id) throws IOException {
+        require(id);
+        return Files.readAllBytes(packageFile(id).toPath());
+    }
+
     public synchronized List<Installed> list() {
         List<Installed> out = new ArrayList<>();
         String[] names = dir.list();

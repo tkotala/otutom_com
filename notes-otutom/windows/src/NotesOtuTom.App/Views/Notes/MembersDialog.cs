@@ -28,7 +28,7 @@ internal sealed class MembersDialogWindow : Window
         _selfId = IdentityStore.Get(engine.Prefs).Id;
 
         DataGroup? g = engine.Db.GetGroup(groupId);
-        Title = g != null && g.Notebook() ? "Členové sešitu" : "Členové";
+        Title = TitleOf(g);
         Width = 460;
         SizeToContent = SizeToContent.Height;
         MaxHeight = 680;
@@ -51,6 +51,9 @@ internal sealed class MembersDialogWindow : Window
         win.ShowDialog();
     }
 
+    private static string TitleOf(DataGroup? g) => g == null ? "Členové"
+        : g.PluginSpace() ? "Sdíleno se zařízeními" : g.Notebook() ? "Členové sešitu" : "Členové";
+
     private void Rebuild()
     {
         DataGroup? g = _engine.Db.GetGroup(_groupId);
@@ -59,7 +62,7 @@ internal sealed class MembersDialogWindow : Window
             Close();
             return;
         }
-        Title = g.Notebook() ? "Členové sešitu" : "Členové";
+        Title = TitleOf(g);
 
         var root = new DockPanel { Margin = new Thickness(18, 12, 18, 14) };
 
@@ -83,14 +86,16 @@ internal sealed class MembersDialogWindow : Window
         List<Contact> candidates = Candidates(members);
         if (candidates.Count > 0)
         {
-            var add = UiHelpers.Button("Přidat člena", "TextButton", (_, _) =>
+            string addLabel = g.PluginSpace() ? "Přidat zařízení" : "Přidat člena";
+            var add = UiHelpers.Button(addLabel, "TextButton", (_, _) =>
             {
                 string[] names = new string[candidates.Count];
                 for (int i = 0; i < candidates.Count; i++)
                     names[i] = string.IsNullOrWhiteSpace(candidates[i].Name)
                         ? NetInfo.ShortId(candidates[i].Id) : candidates[i].Name;
-                int idx = NoteDialogs.Choose(this, "Přidat člena", names);
-                if (idx >= 0 && idx < candidates.Count)
+                int idx = NoteDialogs.Choose(this, addLabel, names);
+                if (idx >= 0 && idx < candidates.Count
+                    && (!g.PluginSpace() || Plugins.PluginSharing.ConfirmShare(this, g.Name, names[idx])))
                 {
                     _engine.InviteToGroup(_groupId, candidates[idx].Id);
                     Rebuild();

@@ -27,6 +27,7 @@ internal sealed class PluginView : UserControl
     private const int MaxIcons = 2;
 
     private readonly Engine _engine;
+    private readonly Prefs _prefs;
     private readonly InstalledPlugin _plugin;
     private readonly PluginScreen _screen;
     private readonly ScrollViewer _scroll;
@@ -43,7 +44,7 @@ internal sealed class PluginView : UserControl
 
     public PluginView(Engine engine, Prefs prefs, InstalledPlugin plugin)
     {
-        (_engine, _plugin) = (engine, plugin);
+        (_engine, _prefs, _plugin) = (engine, prefs, plugin);
         // Dole místo, aby plovoucí tlačítko nezakrylo poslední řádek.
         var content = new StackPanel { MaxWidth = 760, Margin = new Thickness(16, 16, 16, 88) };
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
@@ -53,12 +54,53 @@ internal sealed class PluginView : UserControl
         _refresh.Tick += (_, _) =>
         {
             _refresh.Stop();
-            if (_screenNo >= 0) Run(r => r.Render());
+            if (_screenNo < 0) return;
+            if (AdoptShared()) SpaceChanged?.Invoke();
+            else Run(r => r.Render());
         };
         using (JsonDocument loading = JsonDocument.Parse("""[{"typ":"prazdno","text":"Načítání…"}]"""))
             _screen.Show(loading.RootElement.Clone(), 0, true);
         Bus.Event += OnBus;
         Run(r => r.Render());
+        Loaded += OnFirstLoaded;
+    }
+
+    private void OnFirstLoaded(object sender, RoutedEventArgs e)
+    {
+        Loaded -= OnFirstLoaded;
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!_closed && (AdoptShared() || OfferShared())) SpaceChanged?.Invoke();
+        });
+    }
+
+    /// <summary>Bez vlastních dat doplněk rovnou ukáže data, která s námi někdo sdílí. true = přešel na ně.</summary>
+    private bool AdoptShared() => !_engine.Db.HasPluginData(_plugin.SpaceId, _plugin.Package.Id)
+        && _engine.OtherPluginSpace(_plugin.SpaceId, _plugin.Package.Id) is { } g && UseSpace(g.Id);
+
+    /// <summary>Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení.</summary>
+    private bool OfferShared()
+    {
+        if (_engine.OtherPluginSpace(_plugin.SpaceId, _plugin.Package.Id) is not { } g) return false;
+        string asked = "plugin_space:" + _plugin.Package.Id + ":" + g.Id;
+        if (_prefs.Flag(asked)) return false;
+        _prefs.SetFlag(asked);
+        return Dialogs.Confirm(Window.GetWindow(this), $"Použít sdílená data „{g.Name}“", PluginSharing.UseSharedText, "Použít")
+            && UseSpace(g.Id);
+    }
+
+    private bool UseSpace(string spaceId)
+    {
+        try
+        {
+            _engine.Plugins.SetSpace(_plugin.Package.Id, spaceId);
+            return true;
+        }
+        catch (System.IO.IOException e)
+        {
+            LogStore.Warn("Doplněk", "přechod na sdílená data", e);
+            return false;
+        }
     }
 
     public string HeaderTitle => PluginScreen.Str(_shown, "nazev") is { Length: > 0 } t ? t : _plugin.Package.Section ?? _plugin.Package.Name;
@@ -80,7 +122,7 @@ internal sealed class PluginView : UserControl
         List<(string Label, Action Run)> more = Items(all.Where(x => PluginScreen.Str(x, "ikona").Length == 0));
         if (!CanGoBack && _plugin.Package.Permissions.Contains("data"))
         {
-            if (icons.Count < MaxIcons) yield return ("\uE8FA", "Sdílet se zařízeními", Share);
+            if (icons.Count < MaxIcons) yield return (MainWindow.DeviceAddIcon, "Sdílet se zařízeními", Share);
             else more.Add(("Sdílet se zařízeními", Share));
         }
         if (more.Count > 0) yield return ("\uE712", "Další volby", () => Menu(_plugin.Package.Name, more));

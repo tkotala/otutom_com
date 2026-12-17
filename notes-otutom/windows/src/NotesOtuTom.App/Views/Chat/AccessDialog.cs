@@ -12,7 +12,7 @@ namespace NotesOtuTom.App.Views.Chat;
 
 /// <summary>
 /// „Přístupy“ zařízení (obdoba Android AccessDialog.java): na jednom místě všechny
-/// skupiny a sešity se zaškrtávátky. Zaškrtnout = pozvat, odškrtnout = odebrat.
+/// skupiny, sešity a doplňky se zaškrtávátky. Zaškrtnout = pozvat, odškrtnout = odebrat.
 /// </summary>
 public static class AccessDialog
 {
@@ -43,6 +43,7 @@ internal sealed class AccessDialogWindow : Window
 
     private readonly Engine _engine;
     private readonly string _peerId;
+    private readonly string _peerName;
     private readonly string _selfId;
     private readonly List<Item> _items = new();
 
@@ -50,6 +51,7 @@ internal sealed class AccessDialogWindow : Window
     {
         _engine = engine;
         _peerId = peerId;
+        _peerName = contact.Name;
         _selfId = IdentityStore.Get(engine.Prefs).Id;
 
         Title = $"Přístupy – {contact.Name}";
@@ -94,9 +96,9 @@ internal sealed class AccessDialogWindow : Window
         root.Children.Add(bottom);
 
         var content = new StackPanel();
-        for (int kind = 0; kind <= 1; kind++)
+        for (int kind = 0; kind <= 2; kind++)
         {
-            string heading = kind == 0 ? "Skupiny" : "Sešity poznámek";
+            string heading = kind == 0 ? "Skupiny" : kind == 1 ? "Sešity poznámek" : "Doplňky";
             var rows = new List<(DataGroup Group, DataMember? Member, bool IsMember)>();
             foreach (DataGroup g in _engine.Db.GetGroups(kind))
             {
@@ -106,6 +108,15 @@ internal sealed class AccessDialogWindow : Window
                 bool member = m != null
                     && (m.Status == Protocol.MemberJoined || m.Status == Protocol.MemberInvited);
                 rows.Add((g, m, member));
+            }
+            if (kind == 2)
+            {
+                // Doplněk, který se zatím s nikým nesdílí: skupina vznikne až zaškrtnutím.
+                foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
+                {
+                    if (p.Package.Permissions.Contains("data") && _engine.Db.GetGroup(p.SpaceId) == null)
+                        rows.Add((new DataGroup(p.SpaceId, p.Package.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
+                }
             }
             if (rows.Count == 0) continue;
 
@@ -127,13 +138,14 @@ internal sealed class AccessDialogWindow : Window
                     Foreground = UiHelpers.Brush("TextBrush"),
                     TextWrapping = TextWrapping.Wrap
                 });
-                if (m != null && m.Status == Protocol.MemberInvited)
+                bool invited = m != null && m.Status == Protocol.MemberInvited;
+                if (member)
                 {
                     col.Children.Add(new TextBlock
                     {
-                        Text = "pozváno – čeká na připojení",
+                        Text = invited ? "pozváno – čeká na připojení" : "přijato",
                         FontSize = 13,
-                        Foreground = UiHelpers.Brush("WarnBrush"),
+                        Foreground = UiHelpers.Brush(invited ? "WarnBrush" : "AccentDarkBrush"),
                         TextWrapping = TextWrapping.Wrap
                     });
                 }
@@ -147,7 +159,16 @@ internal sealed class AccessDialogWindow : Window
                     Margin = new Thickness(0, 4, 0, 4),
                     VerticalContentAlignment = VerticalAlignment.Center
                 };
-                content.Children.Add(box);
+                var line = new DockPanel();
+                if (invited && canEdit)
+                {
+                    Button resend = NotesOtuTom.App.MainWindow.HeaderIcon("\uE724", "Odeslat pozvánku znovu",
+                        () => _engine.ResendInvite(g.Id, _peerId));
+                    DockPanel.SetDock(resend, Dock.Right);
+                    line.Children.Add(resend);
+                }
+                line.Children.Add(box);
+                content.Children.Add(line);
                 _items.Add(new Item(g, member, box));
             }
         }
@@ -156,7 +177,7 @@ internal sealed class AccessDialogWindow : Window
         {
             content.Children.Add(new TextBlock
             {
-                Text = "Zatím žádné skupiny ani sešity.",
+                Text = "Zatím žádné skupiny, sešity ani doplňky.",
                 FontSize = 16,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 Margin = new Thickness(0, 8, 0, 8)
@@ -174,12 +195,20 @@ internal sealed class AccessDialogWindow : Window
 
     private void SaveChanges()
     {
+        string plugins = string.Join(", ", _items.Where(i => i.Group.PluginSpace() && !i.Was && i.Box.IsChecked == true)
+            .Select(i => i.Group.Name));
+        if (plugins.Length > 0 && !Plugins.PluginSharing.ConfirmShare(this, plugins, _peerName)) return;
         int changed = 0;
         foreach (Item it in _items)
         {
             bool now = it.Box.IsChecked == true;
             if (now == it.Was) continue;
-            if (now) _engine.InviteToGroup(it.Group.Id, _peerId);
+            if (now)
+            {
+                if (it.Group.PluginSpace() && _engine.Db.GetGroup(it.Group.Id) == null)
+                    _engine.SharePluginSpace(it.Group.Id, it.Group.Name, null);
+                _engine.InviteToGroup(it.Group.Id, _peerId);
+            }
             else _engine.KickFromGroup(it.Group.Id, _peerId);
             changed++;
         }

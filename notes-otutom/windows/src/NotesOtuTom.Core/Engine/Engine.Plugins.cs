@@ -1,5 +1,6 @@
 using System.IO;
 using NotesOtuTom.Core.Net;
+using NotesOtuTom.Core.Plugins;
 using DataContact = NotesOtuTom.Core.Data.Contact;
 using DataDb = NotesOtuTom.Core.Data.Db;
 using DataGroup = NotesOtuTom.Core.Data.Group;
@@ -177,9 +178,105 @@ public sealed partial class Engine
     {
         foreach (DataGroup g in _db.GetGroups(2))
         {
-            if (PluginPeerAllowed(g.Id, c.PeerId))
-                SyncPluginSpace(c, g.Id);
+            if (!PluginPeerAllowed(g.Id, c.PeerId)) continue;
+            SyncPluginSpace(c, g.Id);
+            SendPluginVersions(c, g.Id);
         }
+    }
+
+    // ---------------- stejná verze doplňku na obou stranách ----------------
+
+    private const int MaxPluginVersions = 50;
+
+    /// <summary>Týká se doplněk prostoru? Cizí doplňky se protistraně neprozrazují.</summary>
+    private bool PluginInSpace(InstalledPlugin p, string spaceId)
+        => p.SpaceId == spaceId || _db.GetPluginIds(spaceId).Contains(p.Package.Id);
+
+    private void SendPluginVersions(Connection c, string spaceId)
+    {
+        try
+        {
+            List<InstalledPlugin> here = Plugins.List().Where(p => PluginInSpace(p, spaceId)).Take(MaxPluginVersions).ToList();
+            if (here.Count == 0) return;
+            BufOut b = new BufOut(0).U8(1).Str(spaceId, 64).U16(here.Count);
+            foreach (InstalledPlugin p in here)
+                b.Str(p.Package.Id, Protocol.MaxPluginId).Str(p.Package.Version, 32);
+            c.Send(Protocol.PluginVersions, CodecUtil.DropType(b.Finish()));
+        }
+        catch (Exception t)
+        {
+            LogStore.Warn(TAG, "verze doplňků", t);
+        }
+    }
+
+    /// <summary>Po instalaci nebo aktualizaci doplňku: ať si o novější verzi řeknou i ostatní.</summary>
+    public void AnnouncePlugins() => _ = Task.Run(() =>
+    {
+        foreach (DataGroup g in _db.GetGroups(2))
+        {
+            foreach (DataMember m in _db.GetMembers(g.Id))
+            {
+                if (PluginPeerAllowed(g.Id, m.PeerId) && AnyConnection(m.PeerId) is { } c)
+                    SendPluginVersions(c, g.Id);
+            }
+        }
+    });
+
+    private void HandlePluginVersions(Connection c, byte[] payload)
+    {
+        var input = new BufIn(payload);
+        if (input.U8() != 1) return;
+        string spaceId = input.Str(64);
+        int n = input.U16();
+        if (n > MaxPluginVersions || !PluginPeerAllowed(spaceId, c.PeerId)) return;
+        for (int i = 0; i < n; i++)
+        {
+            string id = input.Str(Protocol.MaxPluginId), version = input.Str(32);
+            InstalledPlugin? mine = Plugins.Get(id);
+            if (mine != null && PluginPackage.CompareVersions(mine.Package.Version, version) >= 0) continue;
+            c.Send(Protocol.PluginWant, CodecUtil.DropType(new BufOut(0).U8(1).Str(spaceId, 64)
+                .Str(id, Protocol.MaxPluginId).Str(mine?.Package.Version ?? "", 32).Finish()));
+        }
+    }
+
+    private void HandlePluginWant(Connection c, byte[] payload)
+    {
+        var input = new BufIn(payload);
+        if (input.U8() != 1) return;
+        string spaceId = input.Str(64), id = input.Str(Protocol.MaxPluginId), theirs = input.Str(32);
+        input.RequireEnd();
+        string? peerId = c.PeerId;
+        if (peerId == null || !PluginPeerAllowed(spaceId, peerId)) return;
+        InstalledPlugin? p = Plugins.Get(id);
+        if (p == null || !PluginInSpace(p, spaceId)) return;
+        string version = p.Package.Version, name = p.Package.Name;
+        if (theirs.Length > 0 && PluginPackage.CompareVersions(theirs, version) >= 0) return;
+        // Jednou pro každou verzi: kdo doplněk nechce, nedostává ho při každém spojení znovu.
+        lock (_pluginLock)
+        {
+            string key = "plugin_sent:" + peerId + ":" + id + ":" + version;
+            if (_prefs.Flag(key)) return;
+            _prefs.SetFlag(key);
+        }
+        LogStore.Log(TAG, "doplněk " + id + ": " + NetInfo.ShortId(peerId) + " má "
+            + (theirs.Length == 0 ? "nic" : theirs) + ", posílám " + version);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                string tmp = TempFilePath("notesotutom-plugin-");
+                byte[] zip = Plugins.PackageBytes(id);
+                File.WriteAllBytes(tmp, zip);
+                string file = string.Concat(name.Select(ch => "\\/:*?\"<>|".Contains(ch) ? '_' : ch))
+                    + " " + version + PluginPackage.Extension;
+                SendText(peerId, $"Doplněk {name} {version} ke sdíleným datům. Nainstalujete ho klepnutím na přílohu.", null,
+                    new PreparedAttachment(tmp, file, "application/octet-stream", zip.Length));
+            }
+            catch (Exception t)
+            {
+                LogStore.Warn(TAG, "odeslání doplňku", t);
+            }
+        });
     }
 
     /// <summary>Pošle přehled známých verzí; protistrana doplní novější a o chybějící si řekne.</summary>
@@ -261,6 +358,21 @@ public sealed partial class Engine
             if (!whole)
                 SyncPluginSpace(c, s.SpaceId);
         }
+    }
+
+    /// <summary>
+    /// Sdílený prostor s daty doplňku, když doplněk ukazuje jiný a ten s nikým nesdílí (nebo je prázdný).
+    /// Přijetím pozvánky data dorazí, ale doplněk by dál ukazoval svůj dosavadní prostor. null = nic.
+    /// </summary>
+    public DataGroup? OtherPluginSpace(string spaceId, string pluginId)
+    {
+        string selfId = EnsureIdentity().Id;
+        if (_db.HasPluginData(spaceId, pluginId) && _db.GetGroup(spaceId) != null
+            && _db.GetMembers(spaceId).Any(m => m.PeerId != selfId && m.Status == Protocol.MemberJoined))
+            return null;
+        return _db.GetGroups(2).FirstOrDefault(g => g.Id != spaceId
+            && _db.GetMember(g.Id, selfId)?.Status == Protocol.MemberJoined
+            && _db.HasPluginData(g.Id, pluginId));
     }
 
     private void HandlePluginData(Connection c, byte[] payload)

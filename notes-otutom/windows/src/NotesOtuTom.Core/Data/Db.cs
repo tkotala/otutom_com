@@ -2342,6 +2342,18 @@ public sealed class Db : IDisposable
             ("$space", spaceId), ("$plugin", pluginId), ("$after", after));
 
     /// <summary>Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované).</summary>
+    /// <summary>Má doplněk v prostoru aspoň jeden platný (nesmazaný) záznam?</summary>
+    public bool HasPluginData(string spaceId, string pluginId)
+    {
+        lock (_sync)
+        {
+            using SqliteCommand cmd = NewCommand(
+                "SELECT 1 FROM plugin_data WHERE space_id=$space AND plugin_id=$plugin AND deleted=0 LIMIT 1",
+                null, ("$space", spaceId), ("$plugin", pluginId));
+            return cmd.ExecuteScalar() != null;
+        }
+    }
+
     public List<string> GetPluginIds(string spaceId)
     {
         lock (_sync)

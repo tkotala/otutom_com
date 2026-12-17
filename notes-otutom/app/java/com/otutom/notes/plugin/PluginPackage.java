@@ -28,6 +28,7 @@ public final class PluginPackage {
     public static final String AUTHOR_PREFIX = "otutom.";
     static final String AUTHOR_KEY = "0421a9b382a8b2d7dcaa7254ab34a48b0a243b22dff6acc2a1455b302e7688537d"
             + "3b583218b379d22ef30325f360f94bf05cb74a118c1a98c21395c58c8f358514";
+    public static final String EXTENSION = ".notesplugin";
     public static final int MAX_PACKAGE = 5_000_000;
     public static final int MAX_UNPACKED = 10_000_000;
     public static final int MAX_FILES = 200;

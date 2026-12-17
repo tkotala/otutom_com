@@ -21,6 +21,7 @@ public sealed class PluginPackage
     public const string AuthorPrefix = "otutom.";
     internal const string AuthorKey = "0421a9b382a8b2d7dcaa7254ab34a48b0a243b22dff6acc2a1455b302e7688537d"
         + "3b583218b379d22ef30325f360f94bf05cb74a118c1a98c21395c58c8f358514";
+    public const string Extension = ".notesplugin";
     public const int MaxPackage = 5_000_000;
     public const int MaxUnpacked = 10_000_000;
     public const int MaxFiles = 200;

@@ -1035,6 +1035,12 @@ public sealed partial class Engine
                 case Protocol.PluginSyncRequest:
                     HandlePluginSync(c, payload);
                     break;
+                case Protocol.PluginVersions:
+                    HandlePluginVersions(c, payload);
+                    break;
+                case Protocol.PluginWant:
+                    HandlePluginWant(c, payload);
+                    break;
                 default:
                     LogStore.Log(TAG, "Neznámý rámec " + type);
                     break;

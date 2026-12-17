@@ -312,6 +312,81 @@ public class EngineIntegrationTests
         Assert.Equal(4, h.A.Db.GetPluginCollection(space, Plugin, "osoby").Count);
     }
 
+    [Fact]
+    public void Plugin_Finds_Shared_Space_After_Accepted_Invite()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('7', 32), own = new('8', 32);
+        h.A.SavePluginRecord(space, Plugin, "osoby", "a", "1");
+        h.A.SharePluginSpace(space, "Lidé", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        Assert.Null(h.B.OtherPluginSpace(own, Plugin));
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+        WaitFor(() => h.B.OtherPluginSpace(own, Plugin)?.Id == space, "B nenašel sdílená data");
+        Assert.Null(h.B.OtherPluginSpace(own, "jiny.doplnek"));
+        Assert.Null(h.B.OtherPluginSpace(space, Plugin));
+        // Vlastní místní data nabídku neruší, o přechodu rozhodne uživatel.
+        h.B.SavePluginRecord(own, Plugin, "osoby", "b", "1");
+        Assert.Equal(space, h.B.OtherPluginSpace(own, Plugin)?.Id);
+        // A svůj prostor sdílí dál, nemá kam přecházet.
+        Assert.Null(h.A.OtherPluginSpace(space, Plugin));
+    }
+
+    [Fact]
+    public void Plugin_Package_Goes_To_Missing_Or_Older_Side_Once()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('9', 32);
+        string[] Sent(EngineType to, string from) => to.Db.GetMessages(false, from, 50)
+            .Where(m => m.AuthorId == from && m.AttachmentName?.EndsWith(".notesplugin") == true)
+            .Select(m => m.AttachmentName!).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+
+        h.A.Plugins.Install(PluginStoreTests.Pkg("1.0"));
+        h.A.Plugins.SetSpace("con", space);
+        h.A.SharePluginSpace(space, "Test", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        Assert.Empty(Sent(h.B, h.IdA)); // před přijetím se nic neposílá
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+        WaitFor(() => Sent(h.B, h.IdA).SequenceEqual(new[] { "Test 1.0.notesplugin" }), "B nedostal chybějící doplněk");
+
+        // B má novější: pošle ji A, sám nic nedostane.
+        h.B.Plugins.Install(PluginStoreTests.Pkg("1.2"));
+        h.B.Plugins.SetSpace("con", space);
+        h.B.AnnouncePlugins();
+        WaitFor(() => Sent(h.A, h.IdB).SequenceEqual(new[] { "Test 1.2.notesplugin" }), "A nedostal novější doplněk");
+        h.B.AnnouncePlugins();
+        h.A.AnnouncePlugins();
+        Thread.Sleep(1500);
+        Assert.Single(Sent(h.A, h.IdB));
+        Assert.Single(Sent(h.B, h.IdA));
+    }
+
+    [Fact]
+    public void Declined_Invite_Returns_Only_After_Resend()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('a', 32);
+        h.A.SharePluginSpace(space, "Test", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        string first = h.B.Db.GetGroupInvite(space)!.MsgId;
+        h.B.AnswerGroupInvite(space, false);
+
+        // Samovolné opakování při spojení odmítnutou pozvánku nevrátí.
+        typeof(EngineType).GetMethod("SendGroupInvite", System.Reflection.BindingFlags.Instance
+            | System.Reflection.BindingFlags.NonPublic)!.Invoke(h.A, new object[] { space, h.IdB });
+        var after = h.A.SendText(h.IdB, "po pozvánce");
+        WaitFor(() => h.B.Db.GetMessages(false, h.IdA, 20).Any(m => m.Id == after!.Id), "B nedostal zprávu");
+        Assert.Equal(first, h.B.Db.GetGroupInvite(space)!.MsgId);
+
+        h.A.ResendInvite(space, h.IdB);
+        WaitFor(() => h.B.Db.GetGroupInvite(space)!.MsgId != first, "nová pozvánka nedorazila");
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+        WaitFor(() => h.A.Db.GetMember(space, h.IdB)?.Status == Protocol.MemberJoined, "B se nepřipojil");
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -53,20 +53,37 @@ final class PluginSettings {
     }
 
     static void install(MainActivity a, Uri uri) {
+        attempt(a, () -> confirmInstall(a, read(a, uri, PluginPackage.MAX_PACKAGE), a::refreshSettings));
+    }
+
+    /** Doplněk z přílohy v chatu. */
+    static void installFromChat(Activity a, java.io.File file) {
         attempt(a, () -> {
-            byte[] zip = read(a, uri, PluginPackage.MAX_PACKAGE);
+            if (file.length() > PluginPackage.MAX_PACKAGE) throw new IOException("Balíček doplňku je příliš velký");
+            byte[] zip = java.nio.file.Files.readAllBytes(file.toPath());
             PluginPackage p = App.get(a).plugins.inspect(zip);
-            Dialogs.confirm(a,
-                    a.getString(p.byAuthor ? R.string.plugin_install_title : R.string.plugin_trust_title, p.name),
-                    p.byAuthor ? a.getString(R.string.plugin_install_msg, p.version)
-                            : a.getString(R.string.plugin_trust_msg, p.author, p.version),
-                    a.getString(p.byAuthor ? R.string.plugin_install_yes : R.string.plugin_trust_yes),
-                    () -> attempt(a, () -> {
-                        App.get(a).plugins.install(zip);
-                        Ui.toast(a, a.getString(R.string.plugin_installed, p.name));
-                        a.refreshSettings();
-                    }));
+            PluginStore.Installed old = App.get(a).plugins.get(p.id);
+            if (old != null && old.pkg.version.equals(p.version)) {
+                Dialogs.info(a, p.name, a.getString(R.string.plugin_already, p.version));
+                return;
+            }
+            confirmInstall(a, zip, () -> {});
         });
+    }
+
+    private static void confirmInstall(Activity a, byte[] zip, Runnable done) throws IOException {
+        PluginPackage p = App.get(a).plugins.inspect(zip);
+        Dialogs.confirm(a,
+                a.getString(p.byAuthor ? R.string.plugin_install_title : R.string.plugin_trust_title, p.name),
+                p.byAuthor ? a.getString(R.string.plugin_install_msg, p.version)
+                        : a.getString(R.string.plugin_trust_msg, p.author, p.version),
+                a.getString(p.byAuthor ? R.string.plugin_install_yes : R.string.plugin_trust_yes),
+                () -> attempt(a, () -> {
+                    App.get(a).plugins.install(zip);
+                    App.get(a).engine.announcePlugins();
+                    Ui.toast(a, a.getString(R.string.plugin_installed, p.name));
+                    done.run();
+                }));
     }
 
     private static byte[] read(MainActivity a, Uri uri, int max) throws IOException {

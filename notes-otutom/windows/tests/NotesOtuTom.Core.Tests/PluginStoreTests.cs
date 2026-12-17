@@ -13,7 +13,7 @@ public sealed class PluginStoreTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, true);
 
-    private static byte[] Zip(params (string Name, string Text)[] files)
+    internal static byte[] Zip(params (string Name, string Text)[] files)
     {
         var o = new MemoryStream();
         using (var z = new ZipArchive(o, ZipArchiveMode.Create))
@@ -28,7 +28,7 @@ public sealed class PluginStoreTests : IDisposable
     private static string Manifest(string version, string min = "0.9.10", string platform = "windows")
         => $$"""{"id":"con","nazev":"Test","verze":"{{version}}","autor":"A","minAplikace":"{{min}}","platformy":["{{platform}}"],"vstup":"main.js"}""";
 
-    private static byte[] Pkg(string version, string min = "0.9.10", string platform = "windows")
+    internal static byte[] Pkg(string version, string min = "0.9.10", string platform = "windows")
         => Zip(("doplnek.json", Manifest(version, min, platform)), ("main.js", "// " + version));
 
     private static void Fails(string part, Action a) => Assert.Contains(part, Assert.ThrowsAny<IOException>(a).Message);

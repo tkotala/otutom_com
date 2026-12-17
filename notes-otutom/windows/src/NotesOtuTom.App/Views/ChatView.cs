@@ -1222,8 +1222,9 @@ public sealed class ChatView : UserControl
             TextWrapping = TextWrapping.NoWrap,
             MaxWidth = 240
         });
+        bool pluginFile = Plugins.PluginSharing.IsPluginFile(m.AttachmentName);
         string sub = available
-            ? "Otevřít přílohu"
+            ? pluginFile ? "Nainstalovat doplněk" : "Otevřít přílohu"
             : AttachmentStore.HumanSize(m.AttachmentSize) + " · Stáhnout přílohu";
         col.Children.Add(new TextBlock
         {
@@ -1247,7 +1248,9 @@ public sealed class ChatView : UserControl
         frame2.ContextMenu = BuildAttachmentMenu(m, available ? path : null);
         frame2.MouseLeftButtonUp += (_, _) =>
         {
-            if (available && path != null)
+            if (available && path != null && pluginFile)
+                Plugins.PluginSharing.InstallFromChat(Window.GetWindow(this), _engine, path);
+            else if (available && path != null)
                 OpenAttachmentFile(path);
             else
                 _engine.DownloadAttachment(m);

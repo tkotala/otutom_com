@@ -2109,6 +2109,15 @@ public final class Db extends SQLiteOpenHelper {
     }
 
     /** Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované). */
+    /** Má doplněk v prostoru aspoň jeden platný (nesmazaný) záznam? */
+    public synchronized boolean hasPluginData(String spaceId, String pluginId) {
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM plugin_data WHERE space_id=? AND plugin_id=? AND deleted=0 LIMIT 1",
+                new String[]{spaceId, pluginId})) {
+            return c.moveToFirst();
+        }
+    }
+
     public synchronized List<String> getPluginIds(String spaceId) {
         List<String> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(

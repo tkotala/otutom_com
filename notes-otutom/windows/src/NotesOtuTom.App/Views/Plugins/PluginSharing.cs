@@ -10,6 +10,54 @@ namespace NotesOtuTom.App.Views.Plugins;
 /// <summary>Sdílení dat doplňku (PluginSettings.share): z Nastavení i přímo ze sekce doplňku.</summary>
 internal static class PluginSharing
 {
+    public const string UseSharedText = "Doplněk začne pracovat s těmito sdílenými daty. Jeho dosavadní data "
+        + "zůstanou uložená, ale přestanou se zobrazovat.";
+
+    /// <summary>Ověří balíček, zeptá se a nainstaluje. Stejně z Nastavení i z chatu.</summary>
+    public static bool ConfirmInstall(Window? win, Engine engine, byte[] zip)
+    {
+        PluginPackage p = engine.Plugins.Inspect(zip);
+        bool yes = p.ByAuthor
+            ? Dialogs.Confirm(win, $"Nainstalovat doplněk „{p.Name}“?",
+                $"Od autora aplikace.\n\nVerze: {p.Version}", "Nainstalovat")
+            : Dialogs.Confirm(win, $"Důvěřujete doplňku „{p.Name}“?",
+                $"Není od autora aplikace.\n\nUvedený autor: {p.Author}\nVerze: {p.Version}", "Důvěřuji, nainstalovat");
+        if (!yes) return false;
+        engine.Plugins.Install(zip);
+        engine.AnnouncePlugins();
+        Bus.Toast($"Doplněk {p.Name} nainstalován");
+        return true;
+    }
+
+    public static bool IsPluginFile(string? name)
+        => name != null && name.EndsWith(PluginPackage.Extension, StringComparison.Ordinal);
+
+    /// <summary>Doplněk z přílohy v chatu.</summary>
+    public static void InstallFromChat(Window? win, Engine engine, string path)
+    {
+        try
+        {
+            if (new FileInfo(path).Length > PluginPackage.MaxPackage)
+                throw new IOException("Balíček doplňku je příliš velký");
+            byte[] zip = File.ReadAllBytes(path);
+            PluginPackage p = engine.Plugins.Inspect(zip);
+            if (engine.Plugins.Get(p.Id)?.Package.Version == p.Version)
+                Dialogs.Info(win, p.Name, $"Verze {p.Version} už je nainstalovaná.");
+            else if (ConfirmInstall(win, engine, zip))
+                (win as MainWindow)?.PluginsChanged();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
+        {
+            Dialogs.Info(win, "Doplňky", e.Message);
+        }
+    }
+
+    /// <summary>Se sdílenými daty se podle potřeby pošle i doplněk.</summary>
+    public static bool ConfirmShare(Window? win, string plugin, string device)
+        => Dialogs.Confirm(win, $"Sdílet {plugin} se zařízením {device}?",
+            $"Pokud na zařízení {device} doplněk chybí nebo je starší, pošle se mu po přijetí pozvánky do chatu i doplněk. "
+            + "Nainstaluje se odtud.", "Ano, pokračovat");
+
     /// <summary>changed = doplněk přešel na jiná data.</summary>
     public static void Show(Window? win, Engine engine, InstalledPlugin p, Action changed)
     {
@@ -47,8 +95,7 @@ internal static class PluginSharing
             string label = $"Použít sdílená data „{g.Name}“";
             items.Add((label, () =>
             {
-                if (!Dialogs.Confirm(win, label, "Doplněk začne pracovat s těmito sdílenými daty. Jeho dosavadní data "
-                        + "zůstanou uložená, ale přestanou se zobrazovat.", "Použít")) return;
+                if (!Dialogs.Confirm(win, label, UseSharedText, "Použít")) return;
                 engine.Plugins.SetSpace(p.Package.Id, g.Id);
                 changed();
             }));

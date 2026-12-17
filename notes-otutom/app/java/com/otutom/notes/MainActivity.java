@@ -188,6 +188,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             if (prefs.serviceEnabled()) NetService.start(this);
             // Po návratu z nastavení Bluetooth obnovíme trvalé kanály.
             engine.applySettings();
+            updatePluginSections(); // doplněk mohl přibýt z chatu
             updateDrawerStatus();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
             // čekající žádosti i kontakty.

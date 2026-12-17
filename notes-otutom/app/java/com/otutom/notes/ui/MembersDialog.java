@@ -74,7 +74,8 @@ public final class MembersDialog {
         }
         List<Contact> candidates = candidates(app, groupId);
         if (!candidates.isEmpty()) {
-            Button add = Ui.button(a, a.getString(R.string.add_member), false);
+            int addLabel = g.pluginSpace() ? R.string.plugin_add_device : R.string.add_member;
+            Button add = Ui.button(a, a.getString(addLabel), false);
             LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             alp.topMargin = Ui.dp(a, 10);
@@ -84,10 +85,15 @@ public final class MembersDialog {
                 String[] names = new String[candidates.size()];
                 for (int i = 0; i < candidates.size(); i++) names[i] = candidates.get(i).name;
                 new Dialogs.Builder(a)
-                        .setTitle(R.string.add_member)
+                        .setTitle(addLabel)
                         .setItems(names, (d, which) -> {
-                            engine.inviteToGroup(groupId, candidates.get(which).id);
-                            show(a, groupId);
+                            Contact c = candidates.get(which);
+                            Runnable invite = () -> {
+                                engine.inviteToGroup(groupId, c.id);
+                                show(a, groupId);
+                            };
+                            if (g.pluginSpace()) confirmPluginShare(a, g.name, c.name, invite);
+                            else invite.run();
                         })
                         .setNegativeButton(R.string.cancel, null)
                         .show();
@@ -96,10 +102,17 @@ public final class MembersDialog {
         ScrollView scroll = new ScrollView(a);
         scroll.addView(box);
         holder[0] = new Dialogs.Builder(a)
-                .setTitle(g.notebook() ? R.string.notebook_members : R.string.group_members)
+                .setTitle(g.pluginSpace() ? R.string.plugin_devices
+                        : g.notebook() ? R.string.notebook_members : R.string.group_members)
                 .setView(scroll)
                 .setPositiveButton(R.string.close, null)
                 .show();
+    }
+
+    /** Se sdílenými daty se podle potřeby pošle i doplněk. */
+    static void confirmPluginShare(Activity a, String plugin, String device, Runnable yes) {
+        Dialogs.confirm(a, a.getString(R.string.plugin_share_title, plugin, device),
+                a.getString(R.string.plugin_share_msg, device), a.getString(R.string.plugin_share_yes), yes::run);
     }
 
     private static List<Contact> candidates(App app, String groupId) {

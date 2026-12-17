@@ -6,7 +6,7 @@ Vektory: `pluginRecords`, `pluginSyncs`, `pluginBad` v `windows/vectors/codec-ve
 ## Prostor
 - Data doplňku leží v prostoru (32 hex). Prostor bez skupiny je jen místní.
 - Sdílením vznikne skupina `kind = 2` se stejným id, takže dřívější podpisy platí dál. Pozvánky, členové, odchod
-  a odebrání jsou stejné jako u skupin a sešitů.
+  a odebrání jsou stejné jako u skupin a sešitů. Spravují se i v Zařízení → Přístupy, kde jde čekající pozvánku poslat znovu.
 - Sdílení se otevírá z Nastavení → Doplňky i ikonou na úvodní obrazovce sekce (od 0.9.11); tu přidává aplikace každému
   doplňku s oprávněním `data`. Má-li už obrazovka dvě ikony, je pod ⋮.
 - Pozvánka se pošle jen zařízení, které se v APP_INFO ohlásilo verzí 0.9.10 nebo novější; jinak počká.
@@ -26,6 +26,19 @@ str authorName · bytes podpis`. Podepisuje se `str "vatra/plugin/1"` a stejná 
 - Příjemce pošle své novější nebo chybějící záznamy z úseku. Má-li protistrana něco novějšího, odpoví svou žádostí
   o tentýž úsek, takže data doputují i k tomu, kdo zatím nemá nic.
 - Posílá se po spojení a po přijetí pozvánky (obě strany).
+
+## PLUGIN_VERSIONS = 66 (od 0.9.14)
+`u8 1 · str space · u16 počet · (str plugin · str verze)*`, nejvýš 50. Jen doplňky, které prostor používají.
+- Posílá se členům po spojení, po přijetí pozvánky a po instalaci doplňku.
+
+## PLUGIN_WANT = 67 (od 0.9.14)
+`u8 1 · str space · str plugin · str mojeVerze` (prázdná = nemám). Posílá ten, komu doplněk chybí nebo ho má starší.
+- Protistrana pošle balíček jako přílohu `.notesplugin` zprávou do chatu, jednou na zařízení, doplněk a verzi.
+- Příloha se instaluje klepnutím, vždy se stejným ověřením a dotazem jako z Nastavení. Sama se nic neinstaluje.
+
+## Sdílená data na přijímající straně (od 0.9.14)
+- Nemá-li doplněk ve svém prostoru žádná platná data, přejde na sdílený prostor, kde jeho data jsou, sám.
+- Má-li vlastní data a s nikým je nesdílí, aplikace se jednou zeptá. Sdílí-li je už s někým, nic se nemění.
 
 ## Balíček .notesplugin
 Vzor: `plugin/PluginPackage.java`, `plugin/PluginStore.java`; Windows `Plugins/`. Společné případy: `windows/vectors/plugin-manifests.json`.

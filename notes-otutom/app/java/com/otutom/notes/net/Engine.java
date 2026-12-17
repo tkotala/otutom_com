@@ -841,6 +841,12 @@ public final class Engine implements Connection.Host {
                 case Protocol.PLUGIN_SYNC_REQUEST:
                     handlePluginSync(c, payload);
                     break;
+                case Protocol.PLUGIN_VERSIONS:
+                    handlePluginVersions(c, payload);
+                    break;
+                case Protocol.PLUGIN_WANT:
+                    handlePluginWant(c, payload);
+                    break;
                 default:
                     Log.w(TAG, "Neznámý rámec " + type);
             }
@@ -2574,10 +2580,25 @@ public final class Engine implements Connection.Host {
         app.db.setGroupMembersUpdated(groupId, now);
         sendGroupInvite(groupId, peerId);
         broadcastMembers(groupId);
-        boolean sent = anyConnection(peerId) != null && (!g.pluginSpace() || supportsPlugins(peerId));
+        toastInvite(g, ct);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Pošle čekající pozvánku znovu; kdo ji odmítl nebo smazal, dostane ji do chatu jako novou. */
+    public void resendInvite(String groupId, String peerId) {
+        Group g = app.db.getGroup(groupId);
+        Contact ct = app.db.getContact(peerId);
+        Member m = app.db.getMember(groupId, peerId);
+        if (g == null || ct == null || m == null || m.status != Protocol.MEMBER_INVITED) return;
+        app.db.setGroupMembersUpdated(groupId, Math.max(System.currentTimeMillis(), g.membersUpdated + 1));
+        sendGroupInvite(groupId, peerId);
+        toastInvite(g, ct);
+    }
+
+    private void toastInvite(Group g, Contact ct) {
+        boolean sent = anyConnection(ct.id) != null && (!g.pluginSpace() || supportsPlugins(ct.id));
         Bus.toast(sent ? ctx.getString(R.string.group_invite_sent)
                 : ctx.getString(R.string.group_invite_waiting, ct.name));
-        Bus.post(Bus.REFRESH, null);
     }
 
     private void sendGroupInvitesFor(Connection c) {
@@ -2604,7 +2625,8 @@ public final class Engine implements Connection.Host {
         }
         try {
             List<Member> all = new ArrayList<>(members);
-            long updated = Math.max(g.membersUpdated, System.currentTimeMillis());
+            // Verze se samovolným opakováním nemění, jinak by se odmítnutá pozvánka vracela při každém spojení.
+            long updated = g.membersUpdated > 0 ? g.membersUpdated : System.currentTimeMillis();
             Group signed = new Group(g.id, g.name, g.key, g.creatorId, g.creatorName,
                     g.created, g.lastMessage, g.lastMessageTime, g.unread,
                     all.size(), updated, g.kind);
@@ -2665,7 +2687,8 @@ public final class Engine implements Connection.Host {
         com.otutom.notes.data.Db.GroupInvite old = app.db.getGroupInvite(data.group.id);
         // Odvolené nebo vyřízené pozvánky se opakovaně posílají při každém spojení;
         // znovu se nabídne jen novější pozvánka (např. po odebrání a novém pozvání).
-        if (old != null && (old.state == INVITE_PENDING || data.updated <= old.updated)) {
+        boolean shown = old != null && old.state == INVITE_PENDING && app.db.getMessage(old.msgId) != null;
+        if (old != null && (shown || data.updated <= old.updated)) {
             if (old.state == INVITE_PENDING && data.updated > old.updated) {
                 app.db.putGroupInvite(data.group.id, inviterId, old.msgId, data.group.name,
                         data.group.kind, payload, data.updated);
@@ -2745,7 +2768,10 @@ public final class Engine implements Connection.Host {
         if (!replaced) members.add(selfJoined);
         app.db.replaceMembers(data.group.id, members, data.updated);
         sendGroupAccept(data.group.id, c);
-        if (isNew && c != null && data.group.pluginSpace()) syncPluginSpace(c, data.group.id);
+        if (isNew && c != null && data.group.pluginSpace()) {
+            syncPluginSpace(c, data.group.id);
+            sendPluginVersions(c, data.group.id);
+        }
         if (isNew) {
             String joined = ctx.getString(data.group.pluginSpace() ? R.string.plugin_joined
                     : R.string.group_joined, data.group.name);
@@ -2785,7 +2811,10 @@ public final class Engine implements Connection.Host {
         app.db.setGroupMembersUpdated(d.groupId, now);
         broadcastMembers(d.groupId);
         if (g.notebook()) pushNotesTo(d.groupId, c.peerId);
-        else if (g.pluginSpace()) syncPluginSpace(c, d.groupId);
+        else if (g.pluginSpace()) {
+            syncPluginSpace(c, d.groupId);
+            sendPluginVersions(c, d.groupId);
+        }
         else backfillHistory(d.groupId, c.peerId);
         Bus.toast(ctx.getString(R.string.group_member_joined,
                 m.name == null ? c.peerName : m.name));
@@ -2829,7 +2858,8 @@ public final class Engine implements Connection.Host {
     private static boolean needsContact(int type) {
         return type == Protocol.TEXT || type == Protocol.RECEIPT || type == Protocol.SYNC_REQUEST
                 || type == Protocol.NOTE_SYNC_REQUEST || type == Protocol.APP_INFO
-                || type == Protocol.PLUGIN_SYNC_REQUEST
+                || type == Protocol.PLUGIN_SYNC_REQUEST || type == Protocol.PLUGIN_VERSIONS
+                || type == Protocol.PLUGIN_WANT
                 || type == Protocol.FILE_REQUEST;
     }
 
@@ -3776,6 +3806,25 @@ public final class Engine implements Connection.Host {
         return r;
     }
 
+    /**
+     * Sdílený prostor s daty doplňku, když doplněk ukazuje jiný a ten s nikým nesdílí (nebo je prázdný).
+     * Přijetím pozvánky data dorazí, ale doplněk by dál ukazoval svůj dosavadní prostor. null = nic.
+     */
+    public Group otherPluginSpace(String spaceId, String pluginId) {
+        String selfId = IdentityStore.get(ctx).id;
+        if (app.db.hasPluginData(spaceId, pluginId) && app.db.getGroup(spaceId) != null) {
+            for (Member m : app.db.getMembers(spaceId)) {
+                if (!m.peerId.equals(selfId) && m.status == Protocol.MEMBER_JOINED) return null;
+            }
+        }
+        for (Group g : app.db.getGroups(2)) {
+            if (g.id.equals(spaceId)) continue;
+            Member me = app.db.getMember(g.id, selfId);
+            if (me != null && me.status == Protocol.MEMBER_JOINED && app.db.hasPluginData(g.id, pluginId)) return g;
+        }
+        return null;
+    }
+
     /** Smaže data doplňku v tomto zařízení; ze sdíleného prostoru zároveň odejde, ostatním data zůstanou. */
     public void deletePluginSpace(String spaceId) {
         if (app.db.getGroup(spaceId) != null) leaveGroup(spaceId);
@@ -3793,8 +3842,97 @@ public final class Engine implements Connection.Host {
 
     private void syncPlugins(Connection c) {
         for (Group g : app.db.getGroups(2)) {
-            if (pluginPeerAllowed(g.id, c.peerId)) syncPluginSpace(c, g.id);
+            if (!pluginPeerAllowed(g.id, c.peerId)) continue;
+            syncPluginSpace(c, g.id);
+            sendPluginVersions(c, g.id);
         }
+    }
+
+    // ---------------- stejná verze doplňku na obou stranách ----------------
+
+    private static final int MAX_PLUGIN_VERSIONS = 50;
+
+    /** Týká se doplněk prostoru? Cizí doplňky se protistraně neprozrazují. */
+    private boolean pluginInSpace(com.otutom.notes.plugin.PluginStore.Installed p, String spaceId) {
+        return p.spaceId.equals(spaceId) || app.db.getPluginIds(spaceId).contains(p.pkg.id);
+    }
+
+    private void sendPluginVersions(Connection c, String spaceId) {
+        try {
+            List<com.otutom.notes.plugin.PluginStore.Installed> here = new ArrayList<>();
+            for (com.otutom.notes.plugin.PluginStore.Installed p : app.plugins.list()) {
+                if (here.size() < MAX_PLUGIN_VERSIONS && pluginInSpace(p, spaceId)) here.add(p);
+            }
+            if (here.isEmpty()) return;
+            Wire.BufOut b = new Wire.BufOut(0).u8(1).str(spaceId, 64).u16(here.size());
+            for (com.otutom.notes.plugin.PluginStore.Installed p : here) {
+                b.str(p.pkg.id, Protocol.MAX_PLUGIN_ID).str(p.pkg.version, 32);
+            }
+            c.send(Protocol.PLUGIN_VERSIONS, dropType(b.finish()));
+        } catch (Throwable t) {
+            LogStore.warn(TAG, "verze doplňků", t);
+        }
+    }
+
+    /** Po instalaci nebo aktualizaci doplňku: ať si o novější verzi řeknou i ostatní. */
+    public void announcePlugins() {
+        pool.execute(() -> {
+            for (Group g : app.db.getGroups(2)) {
+                for (Member m : app.db.getMembers(g.id)) {
+                    if (!pluginPeerAllowed(g.id, m.peerId)) continue;
+                    Connection c = anyConnection(m.peerId);
+                    if (c != null) sendPluginVersions(c, g.id);
+                }
+            }
+        });
+    }
+
+    private void handlePluginVersions(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        if (in.u8() != 1) return;
+        String spaceId = in.str(64);
+        int n = in.u16();
+        if (n > MAX_PLUGIN_VERSIONS || !pluginPeerAllowed(spaceId, c.peerId)) return;
+        for (int i = 0; i < n; i++) {
+            String id = in.str(Protocol.MAX_PLUGIN_ID), version = in.str(32);
+            com.otutom.notes.plugin.PluginStore.Installed mine = app.plugins.get(id);
+            if (mine != null && com.otutom.notes.plugin.PluginPackage.compareVersions(mine.pkg.version, version) >= 0) continue;
+            c.send(Protocol.PLUGIN_WANT, dropType(new Wire.BufOut(0).u8(1).str(spaceId, 64)
+                    .str(id, Protocol.MAX_PLUGIN_ID).str(mine == null ? "" : mine.pkg.version, 32).finish()));
+        }
+    }
+
+    private void handlePluginWant(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        if (in.u8() != 1) return;
+        String spaceId = in.str(64), id = in.str(Protocol.MAX_PLUGIN_ID), theirs = in.str(32);
+        in.requireEnd();
+        if (!pluginPeerAllowed(spaceId, c.peerId)) return;
+        com.otutom.notes.plugin.PluginStore.Installed p = app.plugins.get(id);
+        if (p == null || !pluginInSpace(p, spaceId)) return;
+        if (!theirs.isEmpty() && com.otutom.notes.plugin.PluginPackage.compareVersions(theirs, p.pkg.version) >= 0) return;
+        String peerId = c.peerId;
+        // Jednou pro každou verzi: kdo doplněk nechce, nedostává ho při každém spojení znovu.
+        synchronized (pluginLock) {
+            String key = "plugin_sent:" + peerId + ":" + id + ":" + p.pkg.version;
+            if (app.prefs.flag(key)) return;
+            app.prefs.setFlag(key);
+        }
+        LogStore.log(TAG, "doplněk " + id + ": " + NetInfo.shortId(peerId) + " má "
+                + (theirs.isEmpty() ? "nic" : theirs) + ", posílám " + p.pkg.version);
+        pool.execute(() -> {
+            try {
+                File tmp = File.createTempFile("notesotutom-plugin-", ".tmp", ctx.getCacheDir());
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    out.write(app.plugins.packageBytes(id));
+                }
+                sendText(peerId, ctx.getString(R.string.plugin_sent_message, p.pkg.name, p.pkg.version), null,
+                        new PreparedAttachment(tmp, p.pkg.name.replaceAll("[\\\\/:*?\"<>|]", "_") + " " + p.pkg.version
+                                + com.otutom.notes.plugin.PluginPackage.EXTENSION, "application/octet-stream", tmp.length()));
+            } catch (Throwable t) {
+                LogStore.warn(TAG, "odeslání doplňku", t);
+            }
+        });
     }
 
     /** Pošle přehled známých verzí; protistrana doplní novější a o chybějící si řekne. */

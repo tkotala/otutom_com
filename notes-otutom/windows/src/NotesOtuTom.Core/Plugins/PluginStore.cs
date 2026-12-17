@@ -68,6 +68,16 @@ public sealed class PluginStore
         }
     }
 
+    /// <summary>Balíček nainstalovaného doplňku tak, jak přišel (i s podpisem autora).</summary>
+    public byte[] PackageBytes(string id)
+    {
+        lock (_lock)
+        {
+            if (!PluginPackage.ValidId(id)) throw new IOException("Neplatný doplněk");
+            return File.ReadAllBytes(PackageFile(id));
+        }
+    }
+
     public List<InstalledPlugin> List()
     {
         lock (_lock)

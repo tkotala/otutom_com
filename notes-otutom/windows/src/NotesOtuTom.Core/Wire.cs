@@ -58,6 +58,10 @@ public static class Protocol
     public const int PluginData = 64;
     /// <summary>Známé verze záznamů doplňku v jednom úseku klíčů.</summary>
     public const int PluginSyncRequest = 65;
+    /// <summary>Které doplňky sdíleného prostoru tu jsou a v jaké verzi.</summary>
+    public const int PluginVersions = 66;
+    /// <summary>Doplněk tu chybí nebo je starší, prosba o jeho balíček.</summary>
+    public const int PluginWant = 67;
 
     public const int MaxPluginId = 64;
     public const int MaxPluginCollection = 32;

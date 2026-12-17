@@ -1603,7 +1603,9 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
             name.setEllipsize(TextUtils.TruncateAt.END);
             name.setMaxWidth(Ui.dp(ChatActivity.this, 220));
             col.addView(name);
-            String sub = available ? getString(R.string.open_attachment)
+            boolean pluginFile = m.attachmentName != null
+                    && m.attachmentName.endsWith(com.otutom.notes.plugin.PluginPackage.EXTENSION);
+            String sub = available ? getString(pluginFile ? R.string.plugin_install_attachment : R.string.open_attachment)
                     : AttachmentStore.humanSize(m.attachmentSize) + " · " + getString(R.string.download_attachment);
             col.addView(Ui.text(ChatActivity.this, sub, 11,
                     outgoing ? 0xF2FFFFFF : Ui.TEXT2, false));
@@ -1612,7 +1614,9 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
             clp.leftMargin = Ui.dp(ChatActivity.this, 8);
             row.addView(col, clp);
             row.setOnClickListener(v -> {
-                if (available) AttachmentStore.open(ChatActivity.this, m);
+                if (available && pluginFile) PluginSettings.installFromChat(ChatActivity.this,
+                        AttachmentStore.fileFor(ChatActivity.this, m.attachmentId));
+                else if (available) AttachmentStore.open(ChatActivity.this, m);
                 else engine.downloadAttachment(m);
             });
             row.setOnLongClickListener(v -> {

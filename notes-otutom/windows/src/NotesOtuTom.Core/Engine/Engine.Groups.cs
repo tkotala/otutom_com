@@ -168,9 +168,26 @@ public sealed partial class Engine
         _db.SetGroupMembersUpdated(groupId, now);
         SendGroupInvite(groupId, peerId);
         BroadcastMembers(groupId);
-        bool sent = AnyConnection(peerId) != null && (!g.PluginSpace() || SupportsPlugins(peerId));
-        Bus.Toast(sent ? "Pozvánka odeslána" : ct.Name + " teď není připojeno. Pozvánka se odešle, až se spojí.");
+        ToastInvite(g, ct);
         Bus.Post(Bus.REFRESH, null);
+    }
+
+    /// <summary>Pošle čekající pozvánku znovu; kdo ji odmítl nebo smazal, dostane ji do chatu jako novou.</summary>
+    public void ResendInvite(string groupId, string peerId)
+    {
+        DataGroup? g = _db.GetGroup(groupId);
+        DataContact? ct = _db.GetContact(peerId);
+        if (g == null || ct == null || _db.GetMember(groupId, peerId)?.Status != Protocol.MemberInvited)
+            return;
+        _db.SetGroupMembersUpdated(groupId, Math.Max(NowMillis(), g.MembersUpdated + 1));
+        SendGroupInvite(groupId, peerId);
+        ToastInvite(g, ct);
+    }
+
+    private void ToastInvite(DataGroup g, DataContact ct)
+    {
+        bool sent = AnyConnection(ct.Id) != null && (!g.PluginSpace() || SupportsPlugins(ct.Id));
+        Bus.Toast(sent ? "Pozvánka odeslána" : ct.Name + " teď není připojeno. Pozvánka se odešle, až se spojí.");
     }
 
     private void SendGroupInvitesFor(Connection c)
@@ -207,7 +224,8 @@ public sealed partial class Engine
         try
         {
             var all = new List<DataMember>(members);
-            long updated = Math.Max(g.MembersUpdated, NowMillis());
+            // Verze se samovolným opakováním nemění, jinak by se odmítnutá pozvánka vracela při každém spojení.
+            long updated = g.MembersUpdated > 0 ? g.MembersUpdated : NowMillis();
             var signed = new CodecGroup(g.Id, g.Name, g.Key, g.CreatorId, g.CreatorName,
                 g.Created, g.LastMessage, g.LastMessageTime, g.Unread,
                 all.Count, updated, g.Kind);
@@ -286,7 +304,8 @@ public sealed partial class Engine
         NotesOtuTom.Core.Data.GroupInvite? old = _db.GetGroupInvite(data.Group.Id);
         // Odvolané nebo vyřízené pozvánky se opakovaně posílají při každém spojení;
         // znovu se nabídne jen novější pozvánka (např. po odebrání a novém pozvání).
-        if (old != null && (old.State == InvitePending || data.Updated <= old.Updated))
+        bool shown = old != null && old.State == InvitePending && _db.GetMessage(old.MsgId) != null;
+        if (old != null && (shown || data.Updated <= old.Updated))
         {
             if (old.State == InvitePending && data.Updated > old.Updated)
             {
@@ -400,7 +419,10 @@ public sealed partial class Engine
         _db.ReplaceMembers(data.Group.Id, members, data.Updated);
         sendGroupAccept(data.Group.Id, c);
         if (isNew && c != null && data.Group.Kind == 2)
+        {
             SyncPluginSpace(c, data.Group.Id);
+            SendPluginVersions(c, data.Group.Id);
+        }
         if (isNew)
         {
             string joinedText = (data.Group.Kind == 2 ? "Sdílíte doplněk " : "Byli jste přidáni do skupiny ") + data.Group.Name;
@@ -457,7 +479,10 @@ public sealed partial class Engine
         if (g.Notebook())
             PushNotesTo(d.GroupId, c.PeerId);
         else if (g.PluginSpace())
+        {
             SyncPluginSpace(c, d.GroupId);
+            SendPluginVersions(c, d.GroupId);
+        }
         else
             BackfillHistory(d.GroupId, c.PeerId);
         Bus.Toast((m.Name ?? c.PeerName ?? "") + " se přidal(a) do skupiny");
@@ -509,7 +534,8 @@ public sealed partial class Engine
         type == Protocol.Text || type == Protocol.Receipt
         || type == Protocol.SyncRequest || type == Protocol.NoteSyncRequest
         || type == Protocol.AppInfo || type == Protocol.FileRequest
-        || type == Protocol.PluginSyncRequest;
+        || type == Protocol.PluginSyncRequest || type == Protocol.PluginVersions
+        || type == Protocol.PluginWant;
 
     /// <summary>
     /// Ozvalo se zařízení, které tu není přidané (odebrali jsme ho, nebo mu
