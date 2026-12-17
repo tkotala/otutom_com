@@ -12,7 +12,7 @@ internal static class TaskUi
         + "M12,4c-4.97,0 -9,4.03 -9,9s4.02,9 9,9c4.97,0 9,-4.03 9,-9s-4.03,-9 -9,-9zM12,20c-3.87,0 -7,-3.13 -7,-7s3.13,-7 7,-7 7,3.13 7,7 -3.13,7 -7,7z";
     public const string Unfold = "M12,5.83L15.17,9l1.41,-1.41L12,3 7.41,7.59 8.83,9 12,5.83zM12,18.17L8.83,15l-1.41,1.41L12,21l4.59,-4.59L15.17,15 12,18.17z";
     public const string Check = "\uE73E", Calendar = "\uE787", Trash = "\uE74D", Add = "\uE710", Edit = "\uE70F", Folder = "\uE8B7", More = "\uE712", Close = "\uE711",
-        Up = "\uE74A", Down = "\uE74B", Left = "\uE72B", Right = "\uE72A", Nav = "\uE9D5";
+        Up = "\uE74A", Down = "\uE74B", Left = "\uE72B", Right = "\uE72A", Nav = "\uE9D5", Expand = "\uE70D";
 
     private static readonly string[] DayNames = { "ne", "po", "út", "st", "čt", "pá", "so" };
 

@@ -109,6 +109,9 @@ public final class Prefs {
     /** Otevřený projekt úkolů, "" = Agenda. */
     public String tasksProject() { return sp.getString("tasks_project", ""); }
     public void setTasksProject(String space) { sp.edit().putString("tasks_project", space).apply(); }
+    /** Projekt v pilulce vedle Agendy. */
+    public String tasksLastProject() { return sp.getString("tasks_last_project", tasksProject()); }
+    public void setTasksLastProject(String space) { sp.edit().putString("tasks_last_project", space).apply(); }
     public java.util.Set<String> tasksFolded() { return sp.getStringSet("tasks_folded", java.util.Collections.emptySet()); }
     public void setTasksFolded(java.util.Set<String> ids) { sp.edit().putStringSet("tasks_folded", new java.util.HashSet<>(ids)).apply(); }
     /** Do kdy už se na úkoly upozornilo. */

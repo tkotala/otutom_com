@@ -17,6 +17,7 @@ Společné případy: `windows/vectors/tasks.json` (`tests/TasksTest.java`, `Tas
 - Upozorňuje jen `up`: v daný čas, celodenní v 9:00. Ručně zadaný minulý čas neupozorní, zmeškaný při vypnutém zařízení ano.
   Android drží v systému jen nejbližší budík, Windows kontroluje každých 15 s.
 - Sbalení a otevřený projekt jsou jen místní.
+- Nahoře jsou dvě pilulky: Agenda a projekt (otevřený, v Agendě naposledy otevřený). Od dvou projektů má pilulka projektu šipku, která otevře okno se seznamem; nový projekt se pak zakládá tam (od 0.9.16).
 
 ## Soubor doplňku zvenku
 - Android přijme `.notesplugin` přes Sdílet a Otevřít v jiné aplikaci, Windows poklepáním, argumentem nebo přetažením do okna. Vždy stejné ověření a dotaz.

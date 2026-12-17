@@ -147,6 +147,9 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     }
 
     @Override
+    protected String menuPlugin() { return plugin.pkg.id; }
+
+    @Override
     public void onBackPressed() {
         if (canGoBack && runtime != null) fire(0, null);
         else super.onBackPressed();

@@ -210,6 +210,9 @@ public final class NoteActivity extends BaseActivity implements Bus.Listener {
         closeWithPrompt();
     }
 
+    @Override
+    protected void leave(Runnable go) { closeWithPrompt(go); }
+
     // ------------------------------------------------------------------ UI
 
     private void buildUi() {
@@ -406,20 +409,27 @@ public final class NoteActivity extends BaseActivity implements Bus.Listener {
         }
     }
 
-    private void closeWithPrompt() {
+    private void closeWithPrompt() { closeWithPrompt(null); }
+
+    /** go = kam pokračovat místo pouhého zavření. */
+    private void closeWithPrompt(Runnable go) {
         if (dirty && title.getText().toString().trim().equals(initialTitle.trim())
                 && NoteMarkup.serialize(body.getText()).equals(initialContent)) {
             dirty = false; // změněno a vráceno zpět – není co ukládat
         }
+        Runnable end = go == null ? this::finish : go;
         if (!dirty) {
-            finish();
+            end.run();
             return;
         }
         new Dialogs.Builder(this)
                 .setTitle(R.string.note_unsaved_title)
                 .setMessage(R.string.note_unsaved_q)
-                .setPositiveButton(R.string.save, (d, w) -> save(true))
-                .setNegativeButton(R.string.note_discard, (d, w) -> finish())
+                .setPositiveButton(R.string.save, (d, w) -> {
+                    save(false);
+                    if (!dirty) end.run();
+                })
+                .setNegativeButton(R.string.note_discard, (d, w) -> end.run())
                 .setNeutralButton(R.string.cancel, null)
                 .show();
     }

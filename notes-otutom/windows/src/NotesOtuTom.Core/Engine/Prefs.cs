@@ -173,6 +173,9 @@ public sealed class Prefs
     /// <summary>Otevřený projekt úkolů, "" = Agenda.</summary>
     public string TasksProject() => GetString("tasks_project", "") ?? "";
     public void SetTasksProject(string space) => SetString("tasks_project", space);
+    /// <summary>Projekt v pilulce vedle Agendy.</summary>
+    public string TasksLastProject() => GetString("tasks_last_project", null) ?? TasksProject();
+    public void SetTasksLastProject(string space) => SetString("tasks_last_project", space);
     public HashSet<string> TasksFolded() => new((GetString("tasks_folded", "") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
     public void SetTasksFolded(IEnumerable<string> ids) => SetString("tasks_folded", string.Join(' ', ids));
     /// <summary>Do kdy už se na úkoly upozornilo (místní čas).</summary>

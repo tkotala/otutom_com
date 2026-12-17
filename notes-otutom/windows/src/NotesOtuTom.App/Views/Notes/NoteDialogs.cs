@@ -85,7 +85,7 @@ internal static class NoteDialogs
     }
 
     /// <summary>Výběr jedné položky ze seznamu; vrací index nebo -1.</summary>
-    public static int Choose(Window? owner, string title, string[] items)
+    public static int Choose(Window? owner, string title, string[] items, int selected = -1)
     {
         int chosen = -1;
         var win = CreateWindow(owner, title, 440, true);
@@ -113,7 +113,8 @@ internal static class NoteDialogs
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Padding = new Thickness(12, 9, 12, 9),
                 Margin = new Thickness(0, 0, 0, 4),
-                Background = NoteUi.Card,
+                Background = index == selected ? UiHelpers.Brush("GreenLightBrush") : NoteUi.Card,
+                FontWeight = index == selected ? FontWeights.SemiBold : FontWeights.Normal,
                 BorderBrush = NoteUi.Divider,
                 BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand

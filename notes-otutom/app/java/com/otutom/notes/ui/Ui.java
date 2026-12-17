@@ -186,6 +186,12 @@ public final class Ui {
         return v;
     }
 
+    public static void hideKeyboard(android.app.Activity a) {
+        View f = a.getCurrentFocus();
+        android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) a.getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (f != null && imm != null) imm.hideSoftInputFromWindow(f.getWindowToken(), 0);
+    }
+
     public static GradientDrawable round(int color, float radiusPx) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);

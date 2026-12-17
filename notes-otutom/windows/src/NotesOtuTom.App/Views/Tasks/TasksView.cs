@@ -132,6 +132,7 @@ internal sealed class TasksView : UserControl
     {
         _space = space;
         _engine.Prefs.SetTasksProject(space);
+        if (space.Length > 0) _engine.Prefs.SetTasksLastProject(space);
         _selected.Clear();
         Refresh();
         _scroll.ScrollToTop();
@@ -152,9 +153,17 @@ internal sealed class TasksView : UserControl
         if (_projects.All(p => p.Space != _space)) _space = "";
         _tabs.Children.Clear();
         Tab("Agenda", InAgenda, () => Open(""));
-        foreach (TaskProject p in _projects)
-            Tab(p.Name, p.Space == _space, () => Open(p.Space)).MouseRightButtonUp += (_, _) => ProjectMenu(p);
-        _tabs.Children.Add(TaskUi.IconButton(TaskUi.Add, "Nový projekt", () => NewProject(), "AccentDarkBrush"));
+        if (ShownProject() is { } p)
+        {
+            bool more = _projects.Count > 1;
+            Button pill = Tab(p.Name, !InAgenda, () =>
+            {
+                if (more && !InAgenda) ChooseProject();
+                else Open(p.Space);
+            }, more);
+            pill.MouseRightButtonUp += (_, _) => ProjectMenu(p);
+        }
+        if (_projects.Count < 2) _tabs.Children.Add(TaskUi.IconButton(TaskUi.Add, "Nový projekt", () => NewProject(), "AccentDarkBrush"));
         _list.Children.Clear();
         if (InAgenda) DrawAgenda();
         else DrawProject();
@@ -164,10 +173,40 @@ internal sealed class TasksView : UserControl
         HeaderChanged?.Invoke();
     }
 
-    private Button Tab(string name, bool on, Action run)
+    /// <summary>Projekt v pilulce vedle Agendy: otevřený, v Agendě naposledy otevřený.</summary>
+    private TaskProject? ShownProject()
     {
-        Button b = UiHelpers.Button(name, on ? "PrimaryButton" : "SecondaryButton", (_, _) => run());
-        b.Content = new TextBlock { Text = name, FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 260 };
+        string want = InAgenda ? _engine.Prefs.TasksLastProject() : _space;
+        return _projects.FirstOrDefault(p => p.Space == want) ?? _projects.FirstOrDefault();
+    }
+
+    /// <summary>Okno se seznamem projektů, poslední řádek založí nový.</summary>
+    private void ChooseProject()
+    {
+        List<TaskProject> all = _projects;
+        int now = all.FindIndex(p => p.Space == ShownProject()?.Space);
+        int i = NoteDialogs.Choose(Window.GetWindow(this), "Projekty", all.Select(p => p.Name).Append("+ Nový projekt").ToArray(), now);
+        if (i == all.Count) NewProject();
+        else if (i >= 0) Open(all[i].Space);
+    }
+
+    /// <summary>choose = v pilulce je vpravo šipka pro výběr jiného projektu.</summary>
+    private Button Tab(string name, bool on, Action run, bool choose = false)
+    {
+        Button b = UiHelpers.Button(name, on ? "PrimaryButton" : "OutlineButton", (_, _) => run());
+        var text = new TextBlock { Text = name, FontSize = 16, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 260, VerticalAlignment = VerticalAlignment.Center };
+        b.Content = text;
+        if (choose)
+        {
+            Button arrow = TaskUi.IconButton(TaskUi.Expand, "Vybrat jiný projekt", ChooseProject);
+            arrow.Content = TaskUi.Icon(TaskUi.Expand, 12, on ? System.Windows.Media.Brushes.White : UiHelpers.Brush("TextBrush"));
+            arrow.MinWidth = 30;
+            arrow.MinHeight = 24;
+            arrow.Padding = new Thickness(4, 0, 4, 0);
+            arrow.Margin = new Thickness(4, 0, -8, 0);
+            arrow.VerticalAlignment = VerticalAlignment.Center;
+            b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { text, arrow } };
+        }
         b.Padding = new Thickness(14, 7, 14, 7);
         b.Margin = new Thickness(0, 2, 6, 2);
         System.Windows.Automation.AutomationProperties.SetName(b, name);

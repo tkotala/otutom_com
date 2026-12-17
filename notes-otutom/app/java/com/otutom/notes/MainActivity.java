@@ -51,17 +51,18 @@ import com.otutom.notes.service.Notifier;
 import com.otutom.notes.ui.CastPanel;
 import com.otutom.notes.ui.Dialogs;
 import com.otutom.notes.ui.InviteDialogs;
+import com.otutom.notes.ui.SideMenu;
 import com.otutom.notes.ui.Ui;
 
 /** Hlavní obrazovka: zařízení, skupiny, poznámky, fronta a nastavení. */
-public final class MainActivity extends BaseActivity implements Bus.Listener {
-    private static final int TAB_DEVICES = 0;
-    private static final int TAB_GROUPS = 1;
-    private static final int TAB_NOTES = 2;
-    private static final int TAB_QUEUE = 3;
-    private static final int TAB_SETTINGS = 4;
-    private static final int TAB_CAST = 5;
-    private static final int TAB_TASKS = 6;
+public final class MainActivity extends BaseActivity implements Bus.Listener, SideMenu.Host {
+    public static final int TAB_DEVICES = 0;
+    public static final int TAB_GROUPS = 1;
+    public static final int TAB_NOTES = 2;
+    public static final int TAB_QUEUE = 3;
+    public static final int TAB_SETTINGS = 4;
+    public static final int TAB_CAST = 5;
+    public static final int TAB_TASKS = 6;
     /** Klepnutí na upozornění úkolu. */
     public static final String ACTION_TASK = "com.otutom.notes.TASK";
     private static final int REQ_CAST_FILE = 51;
@@ -71,6 +72,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     /** Doplněk, pro který se právě vybírá soubor s daty. */
     String pluginDataFor;
     public static final String EXTRA_CAST = "cast";
+    /** Sekce vybraná v menu jiné obrazovky. */
+    public static final String EXTRA_TAB = "tab";
     private CastPanel castPanel;
     private com.otutom.notes.ui.TasksPanel tasksPanel;
 
@@ -87,30 +90,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     /** Po recreate (téma, písmo) se vrátíme na stejnou obrazovku. */
     private static int pendingTab = -1;
 
-    private FrameLayout drawerOverlay;
+    private SideMenu menu;
     /** Sloupec pro trvalé menu na širokém displeji. */
     private FrameLayout dockHost;
     private boolean wide;
-    private LinearLayout drawerPanel;
-    private LinearLayout pluginSections;
-    private TextView drawerName;
-    private TextView drawerStatus;
-    private ImageView lanIcon;
-    private ImageView btIcon;
-    private boolean netStateKnown;
-    private boolean lastLanOn;
-    private boolean lastBtOn;
-    private boolean drawerOpen;
-    private View drawerScrim;
-    private int drawerWidth;
-    /** Tažení menu prstem: 0 = nic, 1 = vysouvání, 2 = zasouvání, -1 = gesto patří obsahu. */
-    private int drawerDrag;
-    private boolean drawerCandidate;
-    private float dragStartX;
-    private float dragStartY;
-    private float dragStartProgress;
-    private VelocityTracker dragVelocity;
-    private final List<DrawerItem> drawerItems = new ArrayList<>();
 
     private ListView contactsList;
     private List<Contact> contacts = new ArrayList<>();
@@ -192,8 +175,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             if (prefs.serviceEnabled()) NetService.start(this);
             // Po návratu z nastavení Bluetooth obnovíme trvalé kanály.
             engine.applySettings();
-            updatePluginSections(); // doplněk mohl přibýt z chatu
-            updateDrawerStatus();
+            menu.updatePlugins(); // doplněk mohl přibýt z chatu
+            menu.update();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
             // čekající žádosti i kontakty.
             if (tab == 0) refreshTab();
@@ -210,7 +193,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     @Override
     protected void onTick() {
         if (onboarding || !prefs.onboarded()) return;
-        updateNetIndicators();
+        menu.updateNet();
         if (tab == TAB_CAST && castPanel != null) castPanel.refresh();
         if (tab == TAB_TASKS && tasksPanel != null) tasksPanel.tick();
         if (tab == TAB_QUEUE) {
@@ -231,14 +214,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         String rev = app.db.uiRevision();
         if (rev.equals(lastUiRevision)) return;
         lastUiRevision = rev;
-        if (drawerOpen) return;
+        if (menu.isOpen()) return;
         if (tab == TAB_DEVICES || tab == TAB_GROUPS) refreshTab();
     }
 
     @Override
     public void onBackPressed() {
-        if (drawerOpen) {
-            closeDrawer();
+        if (menu != null && menu.isOpen()) {
+            menu.close();
         } else if (tab == TAB_TASKS && tasksPanel.back()) {
             return;
         } else if (tab != 0) {
@@ -389,7 +372,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         fab.setLayoutParams(flp);
         root.addView(fab);
 
-        buildDrawer();
+        menu = new SideMenu(this, root, this);
         applyWideLayout();
         setContentView(root);
         switchTab(prefs.effectiveStartScreen());
@@ -448,7 +431,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         // Nadpis je ve výchozím stavu neklikatelný; poznámky si ho zpřístupní.
         bar.titleBox.setOnClickListener(null);
         bar.titleBox.setClickable(false);
-        closeDrawer();
+        menu.close();
         if (t == TAB_DEVICES) {
             bar.setTitle(getString(R.string.contacts), null);
             fab.setVisibility(View.VISIBLE);
@@ -499,13 +482,12 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             fab.setVisibility(View.GONE);
             content.addView(buildSettings());
         }
-        updateDrawerSelection();
-        updateDrawerStatus();
+        menu.update();
     }
 
     /** Znovu postaví Nastavení, pokud je otevřené (změnil se seznam doplňků). */
     void refreshSettings() {
-        updatePluginSections();
+        menu.updatePlugins();
         if (tab == TAB_SETTINGS) switchTab(TAB_SETTINGS);
     }
 
@@ -1455,7 +1437,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             if (n.isEmpty()) return;
             engine.renameSelf(n);
             Ui.toast(this, getString(R.string.name_saved));
-            updateDrawerStatus();
+            menu.update();
         });
         box.addView(profile);
 
@@ -2356,211 +2338,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         void onChanged(boolean value);
     }
 
-    // ------------------------------------------------------------------ drawer
-
-    private void buildDrawer() {
-        drawerOverlay = new FrameLayout(this);
-        drawerOverlay.setVisibility(View.GONE);
-        View scrim = new View(this);
-        scrim.setBackgroundColor(0x99000000);
-        scrim.setOnClickListener(v -> closeDrawer());
-        drawerScrim = scrim;
-        drawerOverlay.addView(scrim, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        int width = Math.min(Ui.dp(this, 300),
-                (int) (getResources().getDisplayMetrics().widthPixels * 0.84f));
-        drawerWidth = width;
-        drawerPanel = Ui.linear(this, LinearLayout.VERTICAL);
-        drawerPanel.setBackgroundColor(Ui.NAVY);
-        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(width,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        plp.gravity = Gravity.START;
-        drawerOverlay.addView(drawerPanel, plp);
-
-        LinearLayout header = Ui.linear(this, LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(Ui.dp(this, 20), Ui.dp(this, 30), Ui.dp(this, 16), Ui.dp(this, 22));
-        IdentityStore.Identity id = IdentityStore.get(this);
-        header.addView(Ui.avatar(this, prefs.name(), 56));
-        LinearLayout hcol = Ui.linear(this, LinearLayout.VERTICAL);
-        drawerName = Ui.text(this, prefs.name(), 18, Ui.WHITE, true);
-        drawerName.setSingleLine(true);
-        drawerName.setEllipsize(TextUtils.TruncateAt.END);
-        drawerStatus = Ui.text(this, "ID " + NetInfo.shortId(id.id), 12, 0xFFB8C4CF, false);
-        drawerStatus.setSingleLine(true);
-        hcol.addView(drawerName);
-        hcol.addView(drawerStatus);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        hlp.leftMargin = Ui.dp(this, 12);
-        header.addView(hcol, hlp);
-        drawerPanel.addView(header);
-        drawerPanel.addView(Ui.divider(this, 0xFF33475C, 1));
-
-        drawerPanel.addView(drawerItem(R.drawable.ic_contacts, getString(R.string.nav_contacts), TAB_DEVICES));
-        drawerPanel.addView(drawerItem(R.drawable.ic_groups, getString(R.string.nav_groups), TAB_GROUPS));
-        drawerPanel.addView(drawerItem(R.drawable.ic_notes, getString(R.string.nav_notes), TAB_NOTES));
-        drawerPanel.addView(drawerItem(R.drawable.ic_list_check, getString(R.string.nav_tasks), TAB_TASKS));
-        drawerPanel.addView(drawerItem(R.drawable.ic_cast, getString(R.string.nav_cast), TAB_CAST));
-        pluginSections = Ui.linear(this, LinearLayout.VERTICAL);
-        drawerPanel.addView(pluginSections);
-        updatePluginSections();
-        View spacer = new View(this);
-        drawerPanel.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
-        // Fronta a Nastavení dole, těsně nad semaforem LAN/BT.
-        drawerPanel.addView(Ui.divider(this, 0xFF33475C, 1));
-        drawerPanel.addView(drawerItem(R.drawable.ic_queue, getString(R.string.nav_queue), TAB_QUEUE));
-        drawerPanel.addView(drawerItem(R.drawable.ic_settings, getString(R.string.nav_settings), TAB_SETTINGS));
-        updateDrawerSelection();
-
-        // Semafor spojení: dvě jednobarevné ikony. Neaktivní šedá,
-        // navázané spojení zelená. LAN je primární, BLE běží trvale.
-        LinearLayout status = Ui.linear(this, LinearLayout.HORIZONTAL);
-        status.setGravity(Gravity.CENTER_VERTICAL);
-        status.setPadding(Ui.dp(this, 20), Ui.dp(this, 12), Ui.dp(this, 20), Ui.dp(this, 4));
-        lanIcon = new ImageView(this);
-        lanIcon.setImageResource(R.drawable.ic_wifi);
-        lanIcon.setContentDescription(getString(R.string.net_lan));
-        status.addView(lanIcon, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
-        TextView lanLabel = Ui.text(this, getString(R.string.net_lan), 13, 0xFFB8C4CF, false);
-        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        llp.leftMargin = Ui.dp(this, 7);
-        status.addView(lanLabel, llp);
-        btIcon = new ImageView(this);
-        btIcon.setImageResource(R.drawable.ic_bluetooth);
-        btIcon.setContentDescription(getString(R.string.net_ble));
-        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
-                Ui.dp(this, 22), Ui.dp(this, 22));
-        blp.leftMargin = Ui.dp(this, 26);
-        status.addView(btIcon, blp);
-        TextView btLabel = Ui.text(this, getString(R.string.net_ble), 13, 0xFFB8C4CF, false);
-        LinearLayout.LayoutParams btlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        btlp.leftMargin = Ui.dp(this, 7);
-        status.addView(btLabel, btlp);
-        drawerPanel.addView(status);
-
-        TextView footer = Ui.text(this, App.versionLabel(this) + "\nGPLv3",
-                11, 0xFF8FA3B5, false);
-        footer.setPadding(Ui.dp(this, 20), Ui.dp(this, 4), Ui.dp(this, 20), Ui.dp(this, 24));
-        footer.setLineSpacing(Ui.dp(this, 2), 1f);
-        drawerPanel.addView(footer);
-
-        root.addView(drawerOverlay, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-
-        // Systémové gesto Zpět bere tažení od levého okraje. Pás uprostřed
-        // výšky (Android dovolí nejvýš 200 dp) necháme aplikaci, aby šlo
-        // menu vytáhnout i přímo od kraje.
-        if (Build.VERSION.SDK_INT >= 29) {
-            root.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-                int h = b - t;
-                int band = Math.min(Ui.dp(this, 200), h);
-                int top = Math.max(0, (h - band) / 2);
-                v.setSystemGestureExclusionRects(Collections.singletonList(
-                        new Rect(0, top, Ui.dp(this, 32), top + band)));
-            });
-        }
-    }
-
-    /** Sekce zapnutých doplňků; otevírají se jako samostatná obrazovka. */
-    private void updatePluginSections() {
-        if (pluginSections == null) return;
-        pluginSections.removeAllViews();
-        for (PluginStore.Installed p : app.plugins.list()) {
-            if (!p.enabled || p.pkg.section == null) continue;
-            LinearLayout row = drawerRow(R.drawable.ic_grid, p.pkg.section);
-            ((ImageView) row.getChildAt(0)).setColorFilter(0xFFB8C4CF);
-            row.setOnClickListener(v -> {
-                closeDrawer();
-                startActivity(new Intent(this, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, p.pkg.id));
-            });
-            pluginSections.addView(row);
-        }
-    }
-
-    private LinearLayout drawerItem(int icon, String label, int index) {
-        LinearLayout row = drawerRow(icon, label);
-        row.setOnClickListener(v -> switchTab(index));
-        drawerItems.add(new DrawerItem(row, (ImageView) row.getChildAt(0), (TextView) row.getChildAt(1), index));
-        return row;
-    }
-
-    private LinearLayout drawerRow(int icon, String label) {
-        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
-        row.setBackground(Ui.selectableRow(this));
-        ImageView img = new ImageView(this);
-        img.setImageResource(icon);
-        row.addView(img, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
-        TextView t = Ui.text(this, label, 16, Ui.WHITE, false);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        tlp.leftMargin = Ui.dp(this, 18);
-        row.addView(t, tlp);
-        return row;
-    }
-
-    /** Zvýrazní v draweru sekci odpovídající právě otevřené obrazovce. */
-    private void updateDrawerSelection() {
-        for (DrawerItem item : drawerItems) {
-            boolean selected = item.index == tab;
-            // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona (5,6:1) na zeleném
-            // podkladu; dřív zelená na zelené (1,7:1) nebyla čitelná.
-            item.icon.setColorFilter(selected ? 0xFFC5E1A5 : 0xFFB8C4CF);
-            item.label.setTextColor(Ui.WHITE);
-            item.label.setTypeface(Typeface.DEFAULT, selected ? Typeface.BOLD : Typeface.NORMAL);
-            item.row.setBackground(selected
-                    ? Ui.round(0x447CB342, 0)
-                    : Ui.selectableRow(this));
-        }
-    }
-
-    private static final class DrawerItem {
-        final LinearLayout row;
-        final ImageView icon;
-        final TextView label;
-        final int index;
-
-        DrawerItem(LinearLayout row, ImageView icon, TextView label, int index) {
-            this.row = row;
-            this.icon = icon;
-            this.label = label;
-            this.index = index;
-        }
-    }
-
-    /** Šířka panelu: před prvním rozvržením je getWidth() 0. */
-    private int drawerPanelWidth() {
-        int w = drawerPanel.getWidth();
-        return w > 0 ? w : drawerWidth;
-    }
-
-    /** Zobrazí vrstvu menu zasunutou (pro animaci nebo tažení prstem). */
-    private void showDrawerLayer() {
-        if (drawerOverlay.getVisibility() == View.VISIBLE) return;
-        updateDrawerStatus();
-        drawerPanel.animate().cancel();
-        drawerScrim.animate().cancel();
-        drawerOverlay.setAlpha(1f);
-        setDrawerProgress(0f);
-        drawerOverlay.setVisibility(View.VISIBLE);
-    }
-
-    /** 0 = zasunuté, 1 = vysunuté; panel jede za prstem, ztmavení roste. */
-    private void setDrawerProgress(float p) {
-        p = Math.max(0f, Math.min(1f, p));
-        drawerPanel.setTranslationX(-drawerPanelWidth() * (1f - p));
-        drawerScrim.setAlpha(p);
-    }
-
-    private float drawerProgress() {
-        if (drawerOverlay == null || drawerOverlay.getVisibility() != View.VISIBLE) return 0f;
-        return 1f + drawerPanel.getTranslationX() / drawerPanelWidth();
-    }
+    // ------------------------------------------------------------------ menu
 
     /** Tablet nebo telefon na šířku: od 720 dp je menu trvale vedle obsahu. */
     private boolean isWide() {
@@ -2569,31 +2347,29 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
 
     /** Přesune panel menu do trvalého sloupce vlevo (široký displej), nebo zpět do vysouvací vrstvy. */
     private void applyWideLayout() {
-        if (drawerPanel == null || dockHost == null) return;
+        if (menu == null) return;
         boolean w = isWide();
-        if (w == wide && drawerPanel.getParent() != null) return;
+        if (w == wide && menu.panel.getParent() != null) return;
         wide = w;
-        if (drawerPanel.getParent() instanceof ViewGroup) {
-            ((ViewGroup) drawerPanel.getParent()).removeView(drawerPanel);
+        if (menu.panel.getParent() instanceof ViewGroup) {
+            ((ViewGroup) menu.panel.getParent()).removeView(menu.panel);
         }
-        drawerPanel.animate().cancel();
+        menu.panel.animate().cancel();
         if (wide) {
-            drawerOpen = false;
-            drawerOverlay.setVisibility(View.GONE);
-            drawerPanel.setTranslationX(0f);
-            dockHost.addView(drawerPanel, new FrameLayout.LayoutParams(
+            menu.dock();
+            dockHost.addView(menu.panel, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             dockHost.setVisibility(View.VISIBLE);
         } else {
             dockHost.setVisibility(View.GONE);
-            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(drawerWidth,
+            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(menu.width,
                     ViewGroup.LayoutParams.MATCH_PARENT);
             plp.gravity = Gravity.START;
-            drawerOverlay.addView(drawerPanel, plp);
-            drawerPanel.setTranslationX(-drawerWidth);
+            menu.overlay.addView(menu.panel, plp);
+            menu.panel.setTranslationX(-menu.width);
         }
         if (bar != null) bar.setNavVisible(this, !wide);
-        updateDrawerStatus();
+        menu.update();
     }
 
     @Override
@@ -2603,138 +2379,33 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     }
 
     private void openDrawer() {
-        if (drawerOverlay == null || wide) return;
-        showDrawerLayer();
-        drawerOpen = true;
-        long d = (long) (220 * (1f - drawerProgress())) + 60;
-        drawerPanel.animate().cancel();
-        drawerScrim.animate().cancel();
-        drawerPanel.animate().translationX(0f).setDuration(d).start();
-        drawerScrim.animate().alpha(1f).setDuration(d).start();
+        if (!wide) menu.open();
     }
 
-    private void closeDrawer() {
-        if (drawerOverlay == null || drawerOverlay.getVisibility() != View.VISIBLE) return;
-        drawerOpen = false;
-        long d = (long) (200 * drawerProgress()) + 60;
-        drawerPanel.animate().cancel();
-        drawerScrim.animate().cancel();
-        drawerPanel.animate().translationX(-drawerPanelWidth()).setDuration(d)
-                .withEndAction(() -> {
-                    if (!drawerOpen) drawerOverlay.setVisibility(View.GONE);
-                }).start();
-        drawerScrim.animate().alpha(0f).setDuration(d).start();
-    }
-
-    /**
-     * Gesto menu: tažení doprava z levé části obrazovky menu vysune, tažení
-     * doleva otevřené menu zasune; panel jede za prstem a o konci rozhodne
-     * vzdálenost nebo rychlost švihnutí. Svislé posouvání seznamů zůstává.
-     */
     @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
-        if (onboarding || drawerOverlay == null || wide) return super.dispatchTouchEvent(ev);
-        switch (ev.getActionMasked()) {
-            case MotionEvent.ACTION_DOWN: {
-                drawerDrag = 0;
-                dragStartX = ev.getX();
-                dragStartY = ev.getY();
-                int w = root.getWidth();
-                // Vysunout jde tažením z levé třetiny (v Úkolech jen od kraje, kvůli přejetí řádku), zasunout odkudkoli.
-                drawerCandidate = drawerOpen || dragStartX <= (tab == TAB_TASKS ? Ui.dp(this, 32) : Math.max(Ui.dp(this, 48), w / 3f));
-                if (dragVelocity != null) dragVelocity.recycle();
-                dragVelocity = VelocityTracker.obtain();
-                dragVelocity.addMovement(ev);
-                break;
-            }
-            case MotionEvent.ACTION_MOVE: {
-                if (dragVelocity != null) dragVelocity.addMovement(ev);
-                float dx = ev.getX() - dragStartX;
-                float dy = ev.getY() - dragStartY;
-                if (drawerDrag == 0 && drawerCandidate) {
-                    int slop = ViewConfiguration.get(this).getScaledTouchSlop();
-                    boolean horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.5f;
-                    if (Math.abs(dy) > slop && !horizontal) {
-                        drawerCandidate = false;
-                    } else if (horizontal && ((!drawerOpen && dx > 0) || (drawerOpen && dx < 0))) {
-                        drawerDrag = drawerOpen ? 2 : 1;
-                        dragStartX = ev.getX();
-                        showDrawerLayer();
-                        drawerPanel.animate().cancel();
-                        drawerScrim.animate().cancel();
-                        dragStartProgress = drawerProgress();
-                        // Obsah pod prstem (seznam, tlačítko) gesto pustí.
-                        MotionEvent cancel = MotionEvent.obtain(ev);
-                        cancel.setAction(MotionEvent.ACTION_CANCEL);
-                        super.dispatchTouchEvent(cancel);
-                        cancel.recycle();
-                        return true;
-                    }
-                }
-                if (drawerDrag > 0) {
-                    setDrawerProgress(dragStartProgress + (ev.getX() - dragStartX) / drawerPanelWidth());
-                    return true;
-                }
-                break;
-            }
-            case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL: {
-                if (drawerDrag > 0) {
-                    float vx = 0f;
-                    if (dragVelocity != null) {
-                        dragVelocity.addMovement(ev);
-                        dragVelocity.computeCurrentVelocity(1000);
-                        vx = dragVelocity.getXVelocity();
-                    }
-                    float fling = ViewConfiguration.get(this).getScaledMinimumFlingVelocity() * 4f;
-                    boolean open;
-                    if (ev.getActionMasked() == MotionEvent.ACTION_CANCEL) open = drawerOpen;
-                    else if (vx > fling) open = true;
-                    else if (vx < -fling) open = false;
-                    else open = drawerProgress() > 0.5f;
-                    drawerDrag = 0;
-                    drawerCandidate = false;
-                    if (open) openDrawer();
-                    else {
-                        drawerOpen = true; // closeDrawer zasune i rozpracované vysouvání
-                        closeDrawer();
-                    }
-                    return true;
-                }
-                drawerCandidate = false;
-                break;
-            }
-            default:
-                if (drawerDrag > 0) return true;
-        }
-        return super.dispatchTouchEvent(ev);
+        if (menu == null || wide) return super.dispatchTouchEvent(ev);
+        return menu.touch(ev, super::dispatchTouchEvent);
     }
 
-    private void updateDrawerStatus() {
-        if (drawerName == null) return;
-        updateDrawerSelection();
-        updateNetIndicators();
-        drawerName.setText(prefs.name());
-        int n = engine.connectionCount();
-        drawerStatus.setText("ID " + NetInfo.shortId(IdentityStore.get(this).id)
-                + (n > 0 ? " · " + getString(R.string.net_connections, n) : ""));
+    @Override
+    public void openTab(int t) {
+        switchTab(t);
     }
 
-    /** Ikony v menu: zelená = kanál je zde zapnutý a připravený. Navázaná spojení ukazují řádky zařízení. */
-    private void updateNetIndicators() {
-        if (lanIcon == null || btIcon == null) return;
-        boolean lan = engine.lanReady();
-        boolean blet = engine.btReady();
-        lanIcon.setColorFilter(lan ? Ui.GREEN : 0xFF8FA3B5);
-        btIcon.setColorFilter(blet ? Ui.GREEN : 0xFF8FA3B5);
-        if (!netStateKnown || lan != lastLanOn || blet != lastBtOn) {
-            netStateKnown = true;
-            lastLanOn = lan;
-            lastBtOn = blet;
-            LogStore.log("Net", "připraveno na tomto zařízení: LAN=" + (lan ? "ano" : "ne")
-                    + " BT=" + (blet ? "ano" : "ne") + " | " + engine.networkSummary());
-        }
+    @Override
+    public void openPlugin(String id) {
+        startActivity(new Intent(this, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, id));
     }
+
+    @Override
+    public int tab() { return tab; }
+
+    @Override
+    public String plugin() { return null; }
+
+    @Override
+    protected boolean ownMenu() { return true; }
 
     // ------------------------------------------------------------------ navigace a události
 
@@ -2748,6 +2419,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private void handleIntent() {
         Intent it = getIntent();
         if (it == null) return;
+        if (it.hasExtra(EXTRA_TAB) && prefs.onboarded()) {
+            int t = it.getIntExtra(EXTRA_TAB, 0);
+            it.removeExtra(EXTRA_TAB);
+            switchTab(t);
+        }
         boolean requests = it.getBooleanExtra("requests", false);
         if (requests) switchTab(0);
         if (it.getBooleanExtra(EXTRA_CAST, false) && prefs.onboarded()) {
@@ -2782,7 +2458,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         if (Bus.REFRESH.equals(event)) {
             refreshTab();
         } else if (Bus.CONNECTION.equals(event)) {
-            updateDrawerStatus();
+            menu.update();
             // Semafor spojení u zařízení.
             if (tab == 0 && contactAdapter != null) contactAdapter.notifyDataSetChanged();
         } else if (Bus.TOAST.equals(event) && data instanceof String) {

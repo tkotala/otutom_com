@@ -62,6 +62,7 @@ public partial class MainWindow : Window
         _prefs = prefs;
         _db = engine.Db;
         InitializeComponent();
+        _main = this;
         try
         {
             Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/notesotutom.ico"),
@@ -471,6 +472,18 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Platí už při stavbě okna, kdy App.MainWin ještě není.</summary>
+    private static MainWindow _main = null!;
+
+    /// <summary>☰ pro chat, editor a podstránky s vlastní hlavičkou; vidět je jako hlavní ☰ jen v úzkém okně.</summary>
+    public static Button MenuIcon()
+    {
+        Button b = HeaderIcon("\uE700", "Menu", _main.OpenDrawer);
+        b.Margin = new Thickness(0, 0, 6, 0);
+        b.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(Visibility)) { Source = _main.MenuButton });
+        return b;
+    }
+
     private void OpenDrawer()
     {
         if (!_narrow) return;
@@ -506,6 +519,7 @@ public partial class MainWindow : Window
         var back = HeaderIcon("\uE72B", "Zpět", CloseSubPage);
         back.Margin = new Thickness(0, 0, 8, 0);
         row.Children.Add(back);
+        row.Children.Add(MenuIcon());
         var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.NoWrap });
         if (!string.IsNullOrWhiteSpace(subtitle))

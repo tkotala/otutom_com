@@ -101,6 +101,10 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     private boolean hasOlder = true;
     private boolean paging;
     private boolean userScrolled;
+    /** Rozepsané zprávy podle konverzace, do ukončení aplikace. */
+    private static final java.util.Map<String, String> DRAFTS = new java.util.HashMap<>();
+    /** Chat drží u nejnovější zprávy, dokud uživatel neodroluje nahoru nebo neskočí na jinou zprávu. */
+    private boolean stick = true;
     private ImageButton jumpNewest;
     /** Citované zprávy mimo načtené okno. */
     private final Map<String, Message> quoteCache = new HashMap<>();
@@ -152,6 +156,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
 
     @Override
     protected void onStop() {
+        if (input != null) DRAFTS.put(convId, input.getText().toString());
         Bus.unregister(this);
         Bus.clearOpenConversation(convKey);
         Bus.activityStopped();
@@ -249,11 +254,16 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
             @Override
             public void onScrollStateChanged(android.widget.AbsListView v, int state) {
                 if (state != SCROLL_STATE_IDLE) userScrolled = true;
+                moving = state != SCROLL_STATE_IDLE;
+                stick = atEnd();
             }
+
+            private boolean moving;
 
             @Override
             public void onScroll(android.widget.AbsListView v, int first, int visible, int total) {
                 updateJumpButton(first, visible, total);
+                if (moving) stick = atEnd();
                 if (!userScrolled || paging || total == 0 || messages.isEmpty()) return;
                 if (first == 0 && hasOlder) {
                     list.post(ChatActivity.this::loadOlder);
@@ -268,6 +278,10 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                 else messageMenu(messages.get(position));
             }
             return true;
+        });
+        // Klávesnice nebo lišta zmenší seznam: nejnovější zpráva zůstane vidět.
+        list.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot && stick) list.post(this::toEnd);
         });
         // Seznam s plovoucím tlačítkem „↓ na nejnovější“ (při čtení starší historie).
         android.widget.FrameLayout listBox = new android.widget.FrameLayout(this);
@@ -345,6 +359,8 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
         input.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10));
         input.setMaxLines(5);
         input.setSingleLine(false);
+        String draft = DRAFTS.get(convId);
+        if (draft != null) input.append(draft);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         ilp.leftMargin = Ui.dp(this, 4);
@@ -424,14 +440,11 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
 
     private void reload(boolean scrollBottom) {
         if (!group) invites = app.db.getGroupInvitesFor(convId);
-        boolean wasBottom = scrollBottom;
-        if (!wasBottom && list != null && atNewest) {
-            wasBottom = messages.isEmpty() || list.getLastVisiblePosition() >= messages.size() - 2;
-        }
+        if (scrollBottom) stick = true;
         // Pozice, kterou má obnova okna zachovat (nová zpráva, změna stavu).
         String keepId = null;
         int keepTop = 0;
-        if (list != null && !messages.isEmpty() && !scrollBottom) {
+        if (list != null && list.getChildCount() > 0 && !messages.isEmpty() && !stick) {
             int first = list.getFirstVisiblePosition();
             if (first >= 0 && first < messages.size()) {
                 keepId = messages.get(first).id;
@@ -450,7 +463,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                         false, 1).isEmpty();
                 hasOlder = true;
                 keepId = null;
-                wasBottom = false;
+                stick = false;
             }
         }
         if ((loaded == null || loaded.isEmpty()) && !scrollBottom && !messages.isEmpty()) {
@@ -479,7 +492,6 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
         String jump = scrollTo;
         scrollTo = null;
         if (list != null) {
-            final boolean bottom = wasBottom;
             final String keep = keepId;
             final int keepOffset = keepTop;
             list.post(() -> {
@@ -490,8 +502,8 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                         return;
                     }
                 }
-                if (bottom && !messages.isEmpty()) {
-                    list.setSelection(messages.size() - 1);
+                if (stick) {
+                    toEnd();
                 } else if (keep != null) {
                     int i = indexOf(keep);
                     if (i >= 0) list.setSelectionFromTop(i, keepOffset);
@@ -500,6 +512,17 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
         }
         updateSubtitle();
         lastRevision = app.db.conversationRevision(group, convId);
+    }
+
+    /** Na úplný konec poslední zprávy, i když je delší než obrazovka (seznam si posun nad rámec sám srovná). */
+    private void toEnd() {
+        if (stick && atNewest && !messages.isEmpty()) list.setSelectionFromTop(messages.size() - 1, -1000000);
+    }
+
+    private boolean atEnd() {
+        int n = list.getChildCount();
+        return atNewest && n > 0 && list.getLastVisiblePosition() >= messages.size() - 1
+                && list.getChildAt(n - 1).getBottom() <= list.getHeight() - list.getPaddingBottom() + Ui.dp(this, 48);
     }
 
     /** Tlačítko dolů: když okno nesahá k nejnovějším, nebo je konec daleko. */
@@ -513,8 +536,9 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     private void jumpToNewest() {
         if (!atNewest) {
             reload(true); // načte poslední stránku a odroluje na konec
-        } else if (!messages.isEmpty()) {
-            list.setSelection(messages.size() - 1);
+        } else {
+            stick = true;
+            toEnd();
         }
         jumpNewest.setVisibility(View.GONE);
     }
@@ -608,6 +632,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
         if (id == null) return false;
         int i = indexOf(id);
         if (i >= 0) {
+            stick = false;
             list.setSelection(Math.max(0, i - 2));
             return true;
         }

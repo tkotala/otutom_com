@@ -55,6 +55,8 @@ public sealed class ChatView : UserControl
     private string? _replyTo;
     private string _lastRevision = "";
     private bool _atBottom = true;
+    /// <summary>Chat drží u nejnovější zprávy, dokud uživatel neodroluje nahoru nebo neskočí na jinou zprávu.</summary>
+    private bool _stick = true;
     // Okno zpráv jako Android (ChatActivity): stránky po PAGE, nejvýš MAX_WINDOW.
     private const int Page = 150;
     private const int MaxWindow = 1200;
@@ -123,8 +125,9 @@ public sealed class ChatView : UserControl
         var back = UiHelpers.Button("←", "IconButton", (_, _) => BackRequested?.Invoke());
         UiHelpers.A11y(back, "Zpět");
         back.FontSize = 20;
-        Grid.SetColumn(back, 0);
-        headerGrid.Children.Add(back);
+        var nav = new StackPanel { Orientation = Orientation.Horizontal, Children = { back, MainWindow.MenuIcon() } };
+        Grid.SetColumn(nav, 0);
+        headerGrid.Children.Add(nav);
         Grid.SetColumn(_avatarHost, 1);
         headerGrid.Children.Add(_avatarHost);
 
@@ -220,6 +223,9 @@ public sealed class ChatView : UserControl
         _scroll.ScrollChanged += (_, e) =>
         {
             _atBottom = _scroll.VerticalOffset >= _scroll.ScrollableHeight - 30;
+            bool resized = e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0;
+            if (!resized && e.VerticalChange != 0) _stick = _atBottom && _atNewest;
+            else if (resized && _stick && !_paging) _scroll.ScrollToEnd();
             if (_paging || e.VerticalChange == 0 && e.ExtentHeightChange != 0) { UpdateJumpButton(); return; }
             if (_scroll.ScrollableHeight > 0 && _scroll.VerticalOffset < 60 && _hasOlder)
                 Dispatcher.BeginInvoke(new Action(LoadOlder), DispatcherPriority.Background);
@@ -600,11 +606,11 @@ public sealed class ChatView : UserControl
 
     private void RefreshMessages(bool scrollBottom)
     {
-        bool wasBottom = scrollBottom || _atBottom || _messagesPanel.Children.Count == 0;
+        if (scrollBottom) _stick = true;
         // Pozice, kterou má obnova zachovat (nová zpráva, změna stavu).
         string? keepId = null;
         double keepTop = 0;
-        if (!scrollBottom && !wasBottom && _window.Count > 0)
+        if (!_stick && _window.Count > 0)
             (keepId, keepTop) = FirstVisible();
         List<DataMessage>? loaded = null;
         if (_anchorId != null)
@@ -618,7 +624,7 @@ public sealed class ChatView : UserControl
                 _atNewest = _db.GetMessagesBeside(_group, _convId, last.Timestamp, last.Id, false, 1).Count == 0;
                 _hasOlder = true;
                 keepId = null;
-                wasBottom = false;
+                _stick = false;
             }
         }
         if ((loaded == null || loaded.Count == 0) && !scrollBottom && _window.Count > 0)
@@ -653,7 +659,7 @@ public sealed class ChatView : UserControl
                 ScrollElementToTop(target, 40);
                 Highlight(target);
             }
-            else if (wasBottom && _atNewest)
+            else if (_stick && _atNewest)
             {
                 _scroll.ScrollToEnd();
                 _atBottom = true;
@@ -815,6 +821,7 @@ public sealed class ChatView : UserControl
         }
         else
         {
+            _stick = true;
             _scroll.ScrollToEnd();
         }
         _jumpNewest!.Visibility = Visibility.Collapsed;
@@ -825,6 +832,7 @@ public sealed class ChatView : UserControl
     {
         if (_elementsById.TryGetValue(id, out FrameworkElement? el))
         {
+            _stick = false;
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 _scroll.UpdateLayout();

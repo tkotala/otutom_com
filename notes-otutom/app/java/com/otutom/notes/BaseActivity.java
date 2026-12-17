@@ -6,7 +6,12 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
 
+import com.otutom.notes.ui.SideMenu;
 import com.otutom.notes.ui.Ui;
 
 /**
@@ -75,6 +80,38 @@ public abstract class BaseActivity extends Activity {
     protected void onDestroy() {
         ticker.removeCallbacks(tick);
         super.onDestroy();
+    }
+
+    private SideMenu sideMenu;
+
+    /** Hlavní obrazovka má menu vlastní (umí ho ukotvit vedle obsahu). */
+    protected boolean ownMenu() { return false; }
+
+    /** Otevřený doplněk, v menu se zvýrazní. */
+    protected String menuPlugin() { return null; }
+
+    /** Odchod do sekce vybrané v menu; obrazovka s neuloženým obsahem se nejdřív zeptá. */
+    protected void leave(Runnable go) { go.run(); }
+
+    @Override
+    public void setContentView(View v) {
+        if (ownMenu() || !App.get(this).prefs.onboarded()) {
+            super.setContentView(v);
+            return;
+        }
+        FrameLayout box = new FrameLayout(this);
+        sideMenu = SideMenu.wrap(this, box, v, menuPlugin(), this::leave);
+        super.setContentView(box);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        return sideMenu == null ? super.dispatchTouchEvent(ev) : sideMenu.touch(ev, super::dispatchTouchEvent);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        return sideMenu != null && sideMenu.key(e) || super.dispatchKeyEvent(e);
     }
 
     /** Volá se každou sekundu, dokud je obrazovka viditelná. */

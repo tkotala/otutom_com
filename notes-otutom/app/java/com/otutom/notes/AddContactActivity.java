@@ -198,6 +198,12 @@ public final class AddContactActivity extends BaseActivity implements Bus.Listen
     }
 
     @Override
+    protected void leave(Runnable go) {
+        if (mode == MODE_PAIR && pairing != null && pairing.active()) engine.cancelPairing(pairing);
+        go.run();
+    }
+
+    @Override
     public void onBackPressed() {
         goBack();
     }

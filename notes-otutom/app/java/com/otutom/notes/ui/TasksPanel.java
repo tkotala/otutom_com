@@ -139,6 +139,7 @@ public final class TasksPanel {
     private void open(String to) {
         space = to;
         app.prefs.setTasksProject(to);
+        if (!to.isEmpty()) app.prefs.setTasksLastProject(to);
         selected.clear();
         openRow = "";
         refresh();
@@ -167,8 +168,9 @@ public final class TasksPanel {
         if (!there) space = "";
         tabs.removeAllViews();
         tab(a.getString(R.string.task_agenda), space.isEmpty(), () -> open(""), null);
-        for (TaskStore.Project p : projects) tab(p.name, p.space.equals(space), () -> open(p.space), () -> projectMenu(p));
-        tabs.addView(Ui.iconButton(a, R.drawable.ic_add, a.getString(R.string.task_project_new), Ui.GREEN_DARK, 44, v -> newProject(null)));
+        TaskStore.Project shown = shownProject();
+        if (shown != null) tab(shown.name, !space.isEmpty(), () -> open(shown.space), () -> projectMenu(shown));
+        if (projects.size() < 2) tabs.addView(Ui.iconButton(a, R.drawable.ic_add, a.getString(R.string.task_project_new), Ui.GREEN_DARK, 44, v -> newProject(null)));
 
         int y = scroll.getScrollY();
         list.removeAllViews();
@@ -179,16 +181,39 @@ public final class TasksPanel {
         chrome.run();
     }
 
+    /** Projekt v pilulce vedle Agendy: otevřený, v Agendě naposledy otevřený. */
+    private TaskStore.Project shownProject() {
+        String want = space.isEmpty() ? app.prefs.tasksLastProject() : space;
+        for (TaskStore.Project p : projects) if (p.space.equals(want)) return p;
+        return projects.isEmpty() ? null : projects.get(0);
+    }
+
+    /** Okno se seznamem projektů, poslední řádek založí nový. */
+    private void chooseProject() {
+        List<TaskStore.Project> all = projects;
+        TaskStore.Project shown = shownProject();
+        String[] names = new String[all.size()];
+        for (int i = 0; i < names.length; i++) names[i] = all.get(i).name;
+        new Dialogs.Builder(a).setTitle(R.string.task_projects).setSingleChoiceItems(names, all.indexOf(shown), (d, i) -> {
+            d.dismiss();
+            open(all.get(i).space);
+        }).setNeutralButton(R.string.task_project_new, (d, w) -> newProject(null)).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    /** hold != null = pilulka projektu; je-li projektů víc, má vpravo šipku pro výběr jiného. */
     private void tab(String name, boolean on, Runnable run, Runnable hold) {
+        boolean more = hold != null && projects.size() > 1;
         TextView t = Ui.text(a, name, 16, on ? Ui.WHITE : Ui.TEXT, on);
         t.setSingleLine(true);
         t.setMaxWidth(Ui.dp(a, 220));
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setMinHeight(Ui.dp(a, 40));
-        t.setPadding(Ui.dp(a, 14), 0, Ui.dp(a, 14), 0);
-        t.setBackground(Ui.round(on ? Ui.GREEN : Ui.INPUT_BG, Ui.dp(a, 20)));
-        t.setOnClickListener(v -> run.run());
+        t.setPadding(Ui.dp(a, 14), 0, Ui.dp(a, more ? 4 : 14), 0);
+        t.setOnClickListener(v -> {
+            if (more && on) chooseProject();
+            else run.run();
+        });
         if (hold != null) t.setOnLongClickListener(v -> {
             hold.run();
             return true;
@@ -196,8 +221,12 @@ public final class TasksPanel {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = Ui.dp(a, 6);
         lp.gravity = Gravity.CENTER_VERTICAL;
-        tabs.addView(t, lp);
-        if (on) tabScroll.post(() -> tabScroll.requestChildRectangleOnScreen(tabs, new android.graphics.Rect(t.getLeft(), 0, t.getRight(), t.getBottom()), false));
+        LinearLayout pill = Ui.linear(a, LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER_VERTICAL);
+        pill.setBackground(Ui.round(on ? Ui.GREEN : Ui.INPUT_BG, Ui.dp(a, 20)));
+        pill.addView(t);
+        if (more) pill.addView(Ui.iconButton(a, R.drawable.ic_expand, a.getString(R.string.task_project_choose), on ? Ui.WHITE : Ui.TEXT, 40, v -> chooseProject()));
+        tabs.addView(pill, lp);
     }
 
     private void drawAgenda() {
@@ -644,7 +673,7 @@ public final class TasksPanel {
     }
 
     /** Řádek s čarami úrovní, který pozná vodorovné přejetí. */
-    private final class SwipeRow extends FrameLayout {
+    private final class SwipeRow extends FrameLayout implements SideMenu.Swipeable {
         private final Item it;
         private final Paint guide = new Paint();
         private final int slop = ViewConfiguration.get(a).getScaledTouchSlop();

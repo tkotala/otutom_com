@@ -26,6 +26,7 @@ import android.os.Vibrator;
 import android.util.DisplayMetrics;
 import android.util.Size;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.ViewGroup;
@@ -40,6 +41,7 @@ import com.google.zxing.MultiFormatReader;
 import com.google.zxing.PlanarYUVLuminanceSource;
 import com.google.zxing.Result;
 import com.google.zxing.common.HybridBinarizer;
+import com.otutom.notes.ui.SideMenu;
 import com.otutom.notes.ui.Ui;
 
 import java.nio.ByteBuffer;
@@ -55,6 +57,18 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Bez AndroidX a ML Kit – jen Camera2 + ImageReader (YUV) + zxing-core.
  */
 public final class QrScanActivity extends Activity {
+    private SideMenu sideMenu;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        return sideMenu == null ? super.dispatchTouchEvent(ev) : sideMenu.touch(ev, super::dispatchTouchEvent);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        return sideMenu != null && sideMenu.key(e) || super.dispatchKeyEvent(e);
+    }
+
     public static final String EXTRA_QR = "qr";
     private static final int REQ_PERMISSION = 4101;
 
@@ -115,7 +129,9 @@ public final class QrScanActivity extends Activity {
         clp.topMargin = Ui.dp(this, 36);
         clp.leftMargin = Ui.dp(this, 12);
         root.addView(close, clp);
-        setContentView(root);
+        FrameLayout box = new FrameLayout(this);
+        sideMenu = SideMenu.wrap(this, box, root, null, Runnable::run);
+        setContentView(box);
     }
 
     @Override

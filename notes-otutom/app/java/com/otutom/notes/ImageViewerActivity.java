@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.otutom.notes.media.AttachmentStore;
+import com.otutom.notes.ui.SideMenu;
 import com.otutom.notes.ui.Ui;
 
 /**
@@ -29,6 +30,18 @@ import com.otutom.notes.ui.Ui;
  * klepnutím, posun, přejetí / šipky na předchozí a další, Sdílet a Stáhnout.
  */
 public final class ImageViewerActivity extends Activity {
+    private SideMenu sideMenu;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        return sideMenu == null ? super.dispatchTouchEvent(ev) : sideMenu.touch(ev, super::dispatchTouchEvent);
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        return sideMenu != null && sideMenu.key(e) || super.dispatchKeyEvent(e);
+    }
+
     private static final String EXTRA_IDS = "ids";
     private static final String EXTRA_NAMES = "names";
     private static final String EXTRA_MIMES = "mimes";
@@ -105,7 +118,9 @@ public final class ImageViewerActivity extends Activity {
                 Gravity.START | Gravity.CENTER_VERTICAL));
         root.addView(next, new FrameLayout.LayoutParams(Ui.dp(this, 52), Ui.dp(this, 52),
                 Gravity.END | Gravity.CENTER_VERTICAL));
-        setContentView(root);
+        FrameLayout box = new FrameLayout(this);
+        sideMenu = SideMenu.wrap(this, box, root, null, Runnable::run);
+        setContentView(box);
         show();
     }
 
@@ -139,7 +154,7 @@ public final class ImageViewerActivity extends Activity {
     }
 
     /** Obrázek s přiblížením (1×–5×), posunem a přejetím na další/předchozí. */
-    private final class ZoomView extends ImageView {
+    private final class ZoomView extends ImageView implements SideMenu.Swipeable {
         private final Matrix base = new Matrix();
         private final Matrix m = new Matrix();
         private float scale = 1f;

@@ -129,6 +129,9 @@ public sealed class NoteEditor : UserControl
         back.Click += (_, _) => RequestClose();
         DockPanel.SetDock(back, Dock.Left);
         headerRow.Children.Add(back);
+        Button menu = MainWindow.MenuIcon();
+        DockPanel.SetDock(menu, Dock.Left);
+        headerRow.Children.Add(menu);
 
         var headerActions = new StackPanel
         {

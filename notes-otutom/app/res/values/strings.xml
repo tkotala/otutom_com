@@ -740,6 +740,8 @@
     <string name="task_empty">Vytvořte projekt tlačítkem + a přidejte do něj úkoly.</string>
     <string name="task_project_empty">Projekt je prázdný. Úkol přidáte tlačítkem +.</string>
     <string name="task_choose_project">Do kterého projektu?</string>
+    <string name="task_projects">Projekty</string>
+    <string name="task_project_choose">Vybrat jiný projekt</string>
     <string name="task_project_new">Nový projekt</string>
     <string name="task_project_hint">Název projektu</string>
     <string name="task_project_menu">Možnosti projektu</string>
