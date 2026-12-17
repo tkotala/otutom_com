@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Vysílání – Notes OtuTom</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234e7d2a'/%3E%3Cpath d='M7 6h10v2H7zm0 5h10v2H7zm0 5h6v2H7z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Vysílání</h1>
+  <p id="status" role="status"></p>
+  <button id="leave" type="button" class="ghost" hidden>Odpojit</button>
+</header>
+<main>
+  <p id="problem" class="note">Tento prohlížeč je příliš starý. Aktualizujte ho, nebo použijte jiný.</p>
+  <form id="login" class="card" hidden>
+    <label for="password">Heslo nebo PIN vysílání</label>
+    <input id="password" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <label class="check"><input id="reveal" type="checkbox"> Zobrazit heslo</label>
+    <label for="name">Vaše jméno</label>
+    <input id="name" type="text" autocomplete="nickname" maxlength="40">
+    <p id="error" class="error" role="alert" hidden></p>
+    <button id="connect" type="submit">Připojit</button>
+  </form>
+  <section id="room" hidden>
+    <form id="compose" class="card">
+      <label for="text">Text nebo odkaz</label>
+      <textarea id="text" rows="3" maxlength="200000"></textarea>
+      <div class="row">
+        <button type="submit">Přidat</button>
+        <button id="pick" type="button" class="second">Soubor</button>
+        <input id="file" type="file" multiple hidden>
+      </div>
+    </form>
+    <p id="empty" class="note">Zatím tu nic není. Co přidáte, uvidí všichni se stejným heslem.</p>
+    <ul id="items"></ul>
+  </section>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="crypto.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

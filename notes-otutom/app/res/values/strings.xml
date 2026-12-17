@@ -633,4 +633,40 @@
     <string name="saved_to_pictures">Uloženo do Obrázky/Notes OtuTom</string>
     <string name="saved_to_downloads">Uloženo do Stažené/Notes OtuTom</string>
     <string name="save_failed">Uložení se nepovedlo.</string>
+
+    <!-- Vysílání -->
+    <string name="nav_cast">Vysílání</string>
+    <string name="cast_intro">Sdílejte text, odkazy a soubory s kýmkoli ve stejné síti. Stačí mu prohlížeč a heslo, nic neinstaluje.</string>
+    <string name="cast_password_hint">Heslo nebo PIN (nejméně 6 znaků)</string>
+    <string name="cast_password_short">Heslo musí mít nejméně 6 znaků.</string>
+    <string name="cast_random">Náhodný PIN</string>
+    <string name="cast_start">Spustit vysílání</string>
+    <string name="cast_starting">Spouštím…</string>
+    <string name="cast_same_password">Vysílání s tímto heslem už běží.</string>
+    <string name="cast_failed">Vysílání nejde spustit: %1$s</string>
+    <string name="cast_running">Vysílání běží</string>
+    <string name="cast_no_network">Telefon není v místní síti. Připojte Wi‑Fi nebo zapněte hotspot. Blízká zařízení s Notes OtuTom se spojí i přes Bluetooth.</string>
+    <string name="cast_open_in_browser">V prohlížeči otevřete (klepnutím QR kód):</string>
+    <string name="cast_password">Heslo: %1$s</string>
+    <string name="cast_nobody">Zatím nikdo není připojený.</string>
+    <string name="cast_connected">Připojeno: %1$s</string>
+    <string name="cast_stop">Zastavit</string>
+    <string name="cast_stop_channel">Zastavit tento kanál</string>
+    <string name="cast_stop_q">Zastavit vysílání?</string>
+    <string name="cast_stop_text">Obsah v telefonu se smaže. Soubory, které chcete zachovat, si nejdřív stáhněte.</string>
+    <string name="cast_channel">Kanál %1$d</string>
+    <string name="cast_empty">Zatím tu nic není. Přidejte text, odkaz nebo soubor tlačítkem +.</string>
+    <string name="cast_add">Přidat do vysílání</string>
+    <string name="cast_add_text">Text nebo odkaz</string>
+    <string name="cast_add_file">Soubor</string>
+    <string name="cast_add_channel">Další kanál (jiné heslo)</string>
+    <string name="cast_text_hint">Text nebo odkaz</string>
+    <string name="cast_open">Otevřít</string>
+    <string name="cast_edit">Upravit</string>
+    <string name="cast_delete_all">Položka zmizí všem připojeným.</string>
+    <string name="cast_file_waiting">čeká na stažení</string>
+    <string name="cast_file_network">čeká na stejnou síť (přes Bluetooth jen do 2 MB)</string>
+    <string name="cast_file_waiting_long">Soubor ještě není celý v telefonu. Chcete ho smazat všem?</string>
+    <string name="cast_file_progress">stahuje se %1$d %%</string>
+    <string name="cast_file_failed">Soubor nejde přidat. %1$s</string>
 </resources>

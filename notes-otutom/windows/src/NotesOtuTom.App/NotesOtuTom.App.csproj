@@ -10,7 +10,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>NotesOtuTom</AssemblyName>
     <RootNamespace>NotesOtuTom.App</RootNamespace>
-    <Version>0.9.7</Version>
+    <Version>0.9.9</Version>
     <ApplicationIcon>Assets\notesotutom.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
@@ -26,5 +26,6 @@
     <ProjectReference Include="..\NotesOtuTom.Ble\NotesOtuTom.Ble.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.9" />
   </ItemGroup>
 </Project>

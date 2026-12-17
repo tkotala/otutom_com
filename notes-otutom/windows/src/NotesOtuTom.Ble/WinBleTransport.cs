@@ -24,12 +24,17 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
 {
     private const string Tag = "VatraBLE";
 
-    public static readonly Guid ServiceUuid =
-        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d41");
-    public static readonly Guid RxUuid =
-        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d42");
-    public static readonly Guid TxUuid =
-        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d43");
+    /// <summary>Služba a její charakteristiky; liší párovaná zařízení od Vysílání.</summary>
+    public sealed record Uuids(Guid Service, Guid Rx, Guid Tx);
+
+    private static readonly Uuids Devices = new(
+        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d41"),
+        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d42"),
+        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d43"));
+    public static readonly Uuids CastService = new(
+        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d51"),
+        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d52"),
+        new("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d53"));
 
     private const ushort CompanyId = 0xFFFF;
     private const int MinMtu = 23;
@@ -50,6 +55,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
     private static readonly byte[] SessionReset = { 0x7F, 0xFF, 0xFF, 0xFF };
 
     private readonly string? _ownPeerId;
+    private readonly Uuids _uuids = Devices;
     private readonly object _gate = new();
 
     private readonly Dictionary<string, BleLink> _centralLinks =
@@ -93,9 +99,11 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
     }
 
     /// <summary>Pro testy nebo aplikaci, která předá vlastní peer ID.</summary>
-    public WinBleTransport(string? ownPeerId)
+    public WinBleTransport(string? ownPeerId, Uuids? uuids = null)
     {
         _ownPeerId = ownPeerId;
+        if (uuids is not null)
+            _uuids = uuids;
     }
 
     // ------------------------------------------------------------------ listener
@@ -131,7 +139,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
             ct = _cts.Token;
         }
 
-        LogStore.Log(Tag, "BLE (GATT) start | služba " + ServiceUuid
+        LogStore.Log(Tag, "BLE (GATT) start | služba " + _uuids.Service
             + ", advertising=zjišťuje se, vlastní tag=" + OwnTag().ToString("x"));
 
         _ = Task.Run(() => SetupServerAsync(ct));
@@ -254,7 +262,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                     ScanningMode = BluetoothLEScanningMode.Active
                 };
                 BluetoothLEAdvertisementFilter filter = new();
-                filter.Advertisement.ServiceUuids.Add(ServiceUuid);
+                filter.Advertisement.ServiceUuids.Add(_uuids.Service);
                 watcher.AdvertisementFilter = filter;
                 watcher.Received += OnAdvertisementReceived;
                 watcher.Stopped += OnWatcherStopped;
@@ -263,7 +271,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                     _watcher = watcher;
 
                 watcher.Start();
-                LogStore.Log(Tag, "BLE skenování běží (nepřetržitě) | hledám službu " + ServiceUuid);
+                LogStore.Log(Tag, "BLE skenování běží (nepřetržitě) | hledám službu " + _uuids.Service);
 
                 while (_running && !ct.IsCancellationRequested
                     && watcher.Status == BluetoothLEAdvertisementWatcherStatus.Started)
@@ -350,7 +358,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
             bool ourService = false;
             foreach (Guid uuid in adv.ServiceUuids)
             {
-                if (uuid == ServiceUuid)
+                if (uuid == _uuids.Service)
                 {
                     ourService = true;
                     break;
@@ -548,7 +556,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 return;
 
             GattDeviceServicesResult svcResult = await WithTimeoutAsync(
-                device.GetGattServicesForUuidAsync(ServiceUuid, BluetoothCacheMode.Uncached),
+                device.GetGattServicesForUuidAsync(_uuids.Service, BluetoothCacheMode.Uncached),
                 ConnectTimeoutMs, link.Token).ConfigureAwait(false);
             if (svcResult.Status != GattCommunicationStatus.Success)
                 throw new IOException("GetGattServicesForUuid status=" + svcResult.Status);
@@ -560,7 +568,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
             link.AttachService(service);
 
             GattCharacteristicsResult rxResult = await WithTimeoutAsync(
-                service.GetCharacteristicsForUuidAsync(RxUuid, BluetoothCacheMode.Uncached),
+                service.GetCharacteristicsForUuidAsync(_uuids.Rx, BluetoothCacheMode.Uncached),
                 ConnectTimeoutMs, link.Token).ConfigureAwait(false);
             if (rxResult.Status != GattCommunicationStatus.Success)
                 throw new IOException("GetCharacteristics RX status=" + rxResult.Status);
@@ -571,7 +579,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 throw new IOException("chybí RX charakteristika");
 
             GattCharacteristicsResult txResult = await WithTimeoutAsync(
-                service.GetCharacteristicsForUuidAsync(TxUuid, BluetoothCacheMode.Uncached),
+                service.GetCharacteristicsForUuidAsync(_uuids.Tx, BluetoothCacheMode.Uncached),
                 ConnectTimeoutMs, link.Token).ConfigureAwait(false);
             if (txResult.Status != GattCommunicationStatus.Success)
                 throw new IOException("GetCharacteristics TX status=" + txResult.Status);
@@ -691,7 +699,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 return;
             }
 
-            GattServiceProviderResult result = await GattServiceProvider.CreateAsync(ServiceUuid)
+            GattServiceProviderResult result = await GattServiceProvider.CreateAsync(_uuids.Service)
                 .AsTask(ct).ConfigureAwait(false);
             if (result.ServiceProvider is null || result.Error != BluetoothError.Success)
                 throw new IOException("GattServiceProvider.CreateAsync error=" + result.Error);
@@ -711,7 +719,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 WriteProtectionLevel = GattProtectionLevel.Plain
             };
             GattLocalCharacteristicResult rxResult = await service.CreateCharacteristicAsync(
-                RxUuid, rxParams).AsTask(ct).ConfigureAwait(false);
+                _uuids.Rx, rxParams).AsTask(ct).ConfigureAwait(false);
             if (rxResult.Characteristic is null || rxResult.Error != BluetoothError.Success)
                 throw new IOException("RX charakteristika se nepodařila vytvořit: " + rxResult.Error);
             GattLocalCharacteristic rx = rxResult.Characteristic;
@@ -722,7 +730,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 ReadProtectionLevel = GattProtectionLevel.Plain
             };
             GattLocalCharacteristicResult txResult = await service.CreateCharacteristicAsync(
-                TxUuid, txParams).AsTask(ct).ConfigureAwait(false);
+                _uuids.Tx, txParams).AsTask(ct).ConfigureAwait(false);
             if (txResult.Characteristic is null || txResult.Error != BluetoothError.Success)
                 throw new IOException("TX charakteristika se nepodařila vytvořit: " + txResult.Error);
             GattLocalCharacteristic tx = txResult.Characteristic;
@@ -788,7 +796,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 IsDiscoverable = true
             };
             provider.StartAdvertising(parameters);
-            LogStore.Log(Tag, "BLE advertising běží | služba=" + ServiceUuid
+            LogStore.Log(Tag, "BLE advertising běží | služba=" + _uuids.Service
                 + ", tag=" + OwnTag().ToString("x"));
         }
         catch (Exception t)

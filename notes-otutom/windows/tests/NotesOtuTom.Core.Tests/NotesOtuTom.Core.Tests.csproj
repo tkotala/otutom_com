@@ -13,6 +13,8 @@
   <ItemGroup>
     <Content Include="..\..\vectors\vectors.json" Link="vectors.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\vectors\codec-vectors.json" Link="codec-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vectors\cast-vectors.json" Link="cast-vectors.json" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\vectors\spake2-rfc9382.txt" Link="spake2-rfc9382.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\NotesOtuTom.Core\NotesOtuTom.Core.csproj" />

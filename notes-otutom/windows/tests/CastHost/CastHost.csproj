@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Hostitel Vysílání z příkazové řádky pro tests/cast.sh (protějšek CastHubTest  serve v Javě). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NotesOtuTom.Core\NotesOtuTom.Core.csproj" />
+  </ItemGroup>
+</Project>

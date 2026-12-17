@@ -67,14 +67,23 @@ import com.otutom.notes.LogStore;
  * primární, když je dostupná.</p>
  */
 public final class BleTransport {
-    private static final String TAG = "VatraBLE";
+    /** Služba a její charakteristiky; liší párovaná zařízení od Vysílání. */
+    public static final class Service {
+        final UUID service;
+        final UUID rx;
+        final UUID tx;
 
-    public static final UUID SERVICE_UUID =
-            UUID.fromString("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d41");
-    public static final UUID RX_UUID =
-            UUID.fromString("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d42");
-    public static final UUID TX_UUID =
-            UUID.fromString("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d43");
+        Service(String service, String rx, String tx) {
+            this.service = UUID.fromString(service);
+            this.rx = UUID.fromString(rx);
+            this.tx = UUID.fromString(tx);
+        }
+    }
+
+    private static final Service DEVICES = new Service("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d41",
+            "6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d42", "6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d43");
+    public static final Service CAST = new Service("6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d51",
+            "6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d52", "6b3d2f4e-8a71-4c1d-9b62-2f7e5a1c8d53");
     private static final UUID CCCD_UUID =
             UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
@@ -130,6 +139,10 @@ public final class BleTransport {
 
     private final Context ctx;
     private final Listener listener;
+    private final Service uuids;
+    private final String logTag;
+    /** null = trvalá identita aplikace. */
+    private final String ownId;
     private final ExecutorService control;
     private final Map<String, Link> centralLinks = new ConcurrentHashMap<>();
     private final Map<String, Link> peripheralLinks = new ConcurrentHashMap<>();
@@ -163,6 +176,13 @@ public final class BleTransport {
     private volatile CountDownLatch serviceAddedLatch;
 
     public BleTransport(Context ctx, Listener listener) {
+        this(ctx, listener, DEVICES, "VatraBLE", null);
+    }
+
+    public BleTransport(Context ctx, Listener listener, Service uuids, String logTag, String ownId) {
+        this.uuids = uuids;
+        this.logTag = logTag;
+        this.ownId = ownId;
         this.ctx = ctx.getApplicationContext();
         this.listener = listener;
         this.control = Executors.newCachedThreadPool(r -> {
@@ -207,19 +227,19 @@ public final class BleTransport {
     public synchronized void start() {
         if (running) return;
         if (!hasPermissions()) {
-            LogStore.log(TAG, "BLE (GATT) start přeskočen | důvod: chybí oprávnění"
+            LogStore.log(logTag, "BLE (GATT) start přeskočen | důvod: chybí oprávnění"
                     + (Build.VERSION.SDK_INT >= 31
                     ? " BLUETOOTH_SCAN/ADVERTISE/CONNECT"
                     : " BLUETOOTH + ACCESS_FINE_LOCATION"));
             return;
         }
         if (!isAvailable()) {
-            LogStore.log(TAG, "BLE (GATT) start přeskočen | důvod: adaptér vypnutý,"
+            LogStore.log(logTag, "BLE (GATT) start přeskočen | důvod: adaptér vypnutý,"
                     + " nepodporuje LE, nebo chybí oprávnění");
             return;
         }
         running = true;
-        LogStore.log(TAG, "BLE (GATT) start | služba " + SERVICE_UUID
+        LogStore.log(logTag, "BLE (GATT) start | služba " + uuids.service
                 + ", advertising=" + (adapter.isMultipleAdvertisementSupported() ? "ano" : "ne")
                 + ", vlastní tag=" + Integer.toHexString(ownTag()));
         control.execute(this::setupServer);
@@ -237,7 +257,7 @@ public final class BleTransport {
     public synchronized void stop() {
         if (!running) return;
         running = false;
-        LogStore.log(TAG, "BLE (GATT) stop | důvod: vypnuto v nastavení nebo ukončení sítě");
+        LogStore.log(logTag, "BLE (GATT) stop | důvod: vypnuto v nastavení nebo ukončení sítě");
         stopAdvertising();
         stopScan();
         synchronized (serverLock) {
@@ -287,16 +307,16 @@ public final class BleTransport {
                 }
                 serviceAddedLatch = new CountDownLatch(1);
             }
-            LogStore.log(TAG, "BLE server: přidávám GATT službu");
+            LogStore.log(logTag, "BLE server: přidávám GATT službu");
             BluetoothGattService service = new BluetoothGattService(
-                    SERVICE_UUID, BluetoothGattService.SERVICE_TYPE_PRIMARY);
+                    uuids.service, BluetoothGattService.SERVICE_TYPE_PRIMARY);
             BluetoothGattCharacteristic rx = new BluetoothGattCharacteristic(
-                    RX_UUID,
+                    uuids.rx,
                     BluetoothGattCharacteristic.PROPERTY_WRITE
                             | BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE,
                     BluetoothGattCharacteristic.PERMISSION_WRITE);
             BluetoothGattCharacteristic tx = new BluetoothGattCharacteristic(
-                    TX_UUID,
+                    uuids.tx,
                     BluetoothGattCharacteristic.PROPERTY_NOTIFY,
                     BluetoothGattCharacteristic.PERMISSION_READ);
             tx.addDescriptor(new BluetoothGattDescriptor(CCCD_UUID,
@@ -310,11 +330,11 @@ public final class BleTransport {
                 throw new IOException("addService timeout");
             }
             serverReady = true;
-            LogStore.log(TAG, "BLE server: GATT služba připravena");
+            LogStore.log(logTag, "BLE server: GATT služba připravena");
             startAdvertising();
         } catch (Throwable t) {
             serverReady = false;
-            LogStore.warn(TAG, "BLE server se nepodařilo připravit | důvod: "
+            LogStore.warn(logTag, "BLE server se nepodařilo připravit | důvod: "
                     + t.getMessage(), t);
         }
     }
@@ -324,7 +344,7 @@ public final class BleTransport {
         public void onServiceAdded(int status, BluetoothGattService service) {
             CountDownLatch latch = serviceAddedLatch;
             if (latch != null) latch.countDown();
-            LogStore.log(TAG, "BLE server: onServiceAdded status=" + status
+            LogStore.log(logTag, "BLE server: onServiceAdded status=" + status
                     + (status == BluetoothGatt.GATT_SUCCESS ? " (OK)" : " (chyba)"));
         }
 
@@ -338,13 +358,13 @@ public final class BleTransport {
                 Link stale = peripheralLinks.get(mac);
                 if (stale != null) stale.retire("nahrazeno novým BLE spojením");
                 peripheralMtu.put(mac, MIN_MTU);
-                LogStore.log(TAG, "BLE periferní spojení navázáno mac=" + mac
+                LogStore.log(logTag, "BLE periferní spojení navázáno mac=" + mac
                         + " status=" + status);
             } else if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {
                 Link l = peripheralLinks.remove(mac);
                 if (l != null) l.onDisconnected("periferní GATT odpojeno, status=" + status);
                 peripheralMtu.remove(mac);
-                LogStore.log(TAG, "BLE periferní spojení ukončeno mac=" + mac
+                LogStore.log(logTag, "BLE periferní spojení ukončeno mac=" + mac
                         + " status=" + status);
             }
         }
@@ -355,7 +375,7 @@ public final class BleTransport {
             peripheralMtu.put(mac, mtu);
             Link l = peripheralLinks.get(mac);
             if (l != null) l.setMtu(mtu);
-            LogStore.log(TAG, "BLE server: MTU=" + mtu + " mac=" + mac);
+            LogStore.log(logTag, "BLE server: MTU=" + mtu + " mac=" + mac);
         }
 
         @Override
@@ -385,7 +405,7 @@ public final class BleTransport {
             // Stav je zapsaný dřív, než protistrana dostane potvrzení
             // a začne posílat data.
             respond(device, requestId, responseNeeded);
-            LogStore.log(TAG, "BLE server: notifikace " + (enable ? "zapnuty" : "vypnuty")
+            LogStore.log(logTag, "BLE server: notifikace " + (enable ? "zapnuty" : "vypnuty")
                     + " mac=" + mac);
             if (l != null) l.startIfReady(false);
         }
@@ -396,7 +416,7 @@ public final class BleTransport {
                                                  boolean preparedWrite, boolean responseNeeded,
                                                  int offset, byte[] value) {
             respond(device, requestId, responseNeeded);
-            if (characteristic == null || !RX_UUID.equals(characteristic.getUuid())) return;
+            if (characteristic == null || !uuids.rx.equals(characteristic.getUuid())) return;
             String mac = safeAddress(device);
             Link l = peripheralLinks.get(mac);
             if (l == null || l.closed || !l.subscribed) {
@@ -428,7 +448,7 @@ public final class BleTransport {
         l.subscribed = true;
         Link prev = peripheralLinks.put(mac, l);
         if (prev != null && prev != l) prev.retire("nahrazeno novou relací");
-        LogStore.log(TAG, "BLE server: vytvářím link pro mac=" + mac
+        LogStore.log(logTag, "BLE server: vytvářím link pro mac=" + mac
                 + " MTU=" + l.mtu);
         return l;
     }
@@ -459,13 +479,13 @@ public final class BleTransport {
         try {
             if (t != null) rc = notifyRaw(s, device, t, SESSION_RESET);
         } catch (Throwable ignored) {}
-        LogStore.log(TAG, "BLE zápis od mac=" + mac + " bez odběru (stará relace"
+        LogStore.log(logTag, "BLE zápis od mac=" + mac + " bez odběru (stará relace"
                 + " protistrany) → data zahozena, posílám reset relace (kód " + rc + ")");
     }
 
     private BluetoothGattCharacteristic serverTx(BluetoothGattServer s) {
-        BluetoothGattService svc = s.getService(SERVICE_UUID);
-        return svc == null ? null : svc.getCharacteristic(TX_UUID);
+        BluetoothGattService svc = s.getService(uuids.service);
+        return svc == null ? null : svc.getCharacteristic(uuids.tx);
     }
 
     /** Notifikace s hodnotou předanou přímo; vrací kód BluetoothStatusCodes (0 = OK). */
@@ -491,13 +511,13 @@ public final class BleTransport {
             adapter = bm == null ? null : bm.getAdapter();
             if (adapter == null || !adapter.isEnabled()) return;
             if (!adapter.isMultipleAdvertisementSupported()) {
-                LogStore.log(TAG, "BLE advertising není podporován |"
+                LogStore.log(logTag, "BLE advertising není podporován |"
                         + " důvod: adaptér neumí periferní roli, zůstává jen centrální");
                 return;
             }
             advertiser = adapter.getBluetoothLeAdvertiser();
             if (advertiser == null) {
-                LogStore.log(TAG, "BLE advertising není dostupný | důvod: advertiser je null");
+                LogStore.log(logTag, "BLE advertising není dostupný | důvod: advertiser je null");
                 return;
             }
             AdvertiseSettings settings = new AdvertiseSettings.Builder()
@@ -509,7 +529,7 @@ public final class BleTransport {
             // Název zařízení záměrně neposíláme – Android setName() při
             // stejném názvu nevyšle broadcast a advertising by se zasekl.
             AdvertiseData data = new AdvertiseData.Builder()
-                    .addServiceUuid(new ParcelUuid(SERVICE_UUID))
+                    .addServiceUuid(new ParcelUuid(uuids.service))
                     .addManufacturerData(COMPANY_ID, tagBytes(ownTag()))
                     .setIncludeDeviceName(false)
                     .build();
@@ -517,7 +537,7 @@ public final class BleTransport {
             advertiser.startAdvertising(settings, data, advertiseCallback);
         } catch (Throwable t) {
             advertising = false;
-            LogStore.warn(TAG, "BLE advertising nelze spustit", t);
+            LogStore.warn(logTag, "BLE advertising nelze spustit", t);
         }
     }
 
@@ -532,14 +552,14 @@ public final class BleTransport {
     private final AdvertiseCallback advertiseCallback = new AdvertiseCallback() {
         @Override
         public void onStartSuccess(AdvertiseSettings settingsInEffect) {
-            LogStore.log(TAG, "BLE advertising běží | služba=" + SERVICE_UUID
+            LogStore.log(logTag, "BLE advertising běží | služba=" + uuids.service
                     + ", tag=" + Integer.toHexString(ownTag()));
         }
 
         @Override
         public void onStartFailure(int errorCode) {
             advertising = false;
-            LogStore.log(TAG, "BLE advertising selhal | kód=" + errorCode
+            LogStore.log(logTag, "BLE advertising selhal | kód=" + errorCode
                     + " (" + advertiseError(errorCode) + ")");
         }
     };
@@ -577,12 +597,12 @@ public final class BleTransport {
                 }
                 scanner = adapter.getBluetoothLeScanner();
                 if (scanner == null) {
-                    LogStore.log(TAG, "BLE skenování není dostupné | důvod: scanner je null");
+                    LogStore.log(logTag, "BLE skenování není dostupné | důvod: scanner je null");
                     Thread.sleep(10000);
                     continue;
                 }
                 ScanFilter filter = new ScanFilter.Builder()
-                        .setServiceUuid(new ParcelUuid(SERVICE_UUID))
+                        .setServiceUuid(new ParcelUuid(uuids.service))
                         .build();
                 ScanSettings settings = new ScanSettings.Builder()
                         .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
@@ -593,8 +613,8 @@ public final class BleTransport {
                 // Do logu jen první cyklus, po chybě a pak jednou za ~10 min
                 // (dřív dva řádky každých 20 s – tisíce řádků denně).
                 if (logNext || scanCycles % 30 == 0) {
-                    LogStore.log(TAG, "BLE skenování běží (12 s sken / 8 s pauza, cyklus "
-                            + scanCycles + ") | hledám službu " + SERVICE_UUID);
+                    LogStore.log(logTag, "BLE skenování běží (12 s sken / 8 s pauza, cyklus "
+                            + scanCycles + ") | hledám službu " + uuids.service);
                     logNext = false;
                 }
                 Thread.sleep(12_000L);
@@ -605,7 +625,7 @@ public final class BleTransport {
             } catch (Throwable t) {
                 stopScan();
                 logNext = true;
-                LogStore.warn(TAG, "BLE skenování selhalo", t);
+                LogStore.warn(logTag, "BLE skenování selhalo", t);
                 try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
             }
         }
@@ -626,7 +646,7 @@ public final class BleTransport {
             String mac = safeAddress(dev);
             int tag = tagFrom(result.getScanRecord());
             if (notedDevices.add(mac)) {
-                LogStore.log(TAG, "BLE v okolí: mac=" + mac
+                LogStore.log(logTag, "BLE v okolí: mac=" + mac
                         + " tag=" + (tag == 0 ? "?" : Integer.toHexString(tag))
                         + " rssi=" + result.getRssi()
                         + (listener.isKnownBleTag(tag) ? " (známý kontakt)" : " (neznámý)"));
@@ -642,7 +662,7 @@ public final class BleTransport {
 
         @Override
         public void onScanFailed(int errorCode) {
-            LogStore.log(TAG, "BLE skenování selhalo | kód=" + errorCode);
+            LogStore.log(logTag, "BLE skenování selhalo | kód=" + errorCode);
         }
     };
 
@@ -663,11 +683,11 @@ public final class BleTransport {
         final String key = mac == null ? null : mac.toUpperCase();
         if (key == null || key.isEmpty()) return;
         if (!running) {
-            LogStore.log(TAG, "BLE připojení " + key + " přeskočeno | důvod: BLE není spuštěno");
+            LogStore.log(logTag, "BLE připojení " + key + " přeskočeno | důvod: BLE není spuštěno");
             return;
         }
         if (!hasPermissions() || adapter == null || !adapter.isEnabled()) {
-            LogStore.log(TAG, "BLE připojení " + key + " přeskočeno | důvod: chybí oprávnění nebo adaptér");
+            LogStore.log(logTag, "BLE připojení " + key + " přeskočeno | důvod: chybí oprávnění nebo adaptér");
             return;
         }
         Link existing = centralLinks.get(key);
@@ -676,7 +696,7 @@ public final class BleTransport {
             Long logged = lastSkipLog.get(key);
             if (logged == null || t - logged >= SKIP_LOG_INTERVAL_MS) {
                 lastSkipLog.put(key, t);
-                LogStore.log(TAG, "BLE připojení " + key + " přeskočeno | důvod: link už existuje"
+                LogStore.log(logTag, "BLE připojení " + key + " přeskočeno | důvod: link už existuje"
                         + " (" + (existing.ready ? "připraven" : "navazuje se") + ")");
             }
             return;
@@ -691,7 +711,7 @@ public final class BleTransport {
             BluetoothGatt gatt = null;
             try {
                 BluetoothDevice dev = adapter.getRemoteDevice(key);
-                LogStore.log(TAG, "BLE připojuji " + key + " (centrální role)");
+                LogStore.log(logTag, "BLE připojuji " + key + " (centrální role)");
                 gatt = dev.connectGatt(ctx, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
                 if (gatt == null) throw new IOException("connectGatt vrátil null");
                 Link l = new Link(key, dev, true, gatt);
@@ -703,7 +723,7 @@ public final class BleTransport {
                 if (gatt != null) {
                     try { gatt.close(); } catch (Throwable ignored) {}
                 }
-                LogStore.log(TAG, "BLE připojení " + key + " selhalo | důvod: " + t.getMessage());
+                LogStore.log(logTag, "BLE připojení " + key + " selhalo | důvod: " + t.getMessage());
             }
         });
     }
@@ -712,7 +732,7 @@ public final class BleTransport {
         try { Thread.sleep(CONNECT_TIMEOUT_MS); } catch (InterruptedException e) { return; }
         Link l = gattLinks.get(gatt);
         if (l != null && !l.ready && !l.closed) {
-            LogStore.log(TAG, "BLE spojení " + mac + " timeout po "
+            LogStore.log(logTag, "BLE spojení " + mac + " timeout po "
                     + (CONNECT_TIMEOUT_MS / 1000) + " s | stav: GATT navázáno="
                     + l.connected + ", služby=" + l.servicesFound);
             l.closeQuietly("GATT timeout");
@@ -725,12 +745,12 @@ public final class BleTransport {
             Link l = gattLinks.get(gatt);
             if (l == null) return;
             l.connected = newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED;
-            LogStore.log(TAG, "BLE centrální stav " + l.mac + ": "
+            LogStore.log(logTag, "BLE centrální stav " + l.mac + ": "
                     + (l.connected ? "připojeno" : "odpojeno") + " status=" + status);
             if (l.connected) {
                 try { gatt.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH); } catch (Throwable ignored) {}
                 if (!gatt.requestMtu(PREFERRED_MTU)) {
-                    LogStore.log(TAG, "BLE " + l.mac + ": requestMtu odmítnut, zkouším discovery");
+                    LogStore.log(logTag, "BLE " + l.mac + ": requestMtu odmítnut, zkouším discovery");
                     l.discoverServices();
                 }
             } else {
@@ -743,7 +763,7 @@ public final class BleTransport {
             Link l = gattLinks.get(gatt);
             if (l == null) return;
             l.setMtu(mtu);
-            LogStore.log(TAG, "BLE " + l.mac + ": MTU=" + mtu + " status=" + status);
+            LogStore.log(logTag, "BLE " + l.mac + ": MTU=" + mtu + " status=" + status);
             l.discoverServices();
         }
 
@@ -756,13 +776,13 @@ public final class BleTransport {
                 l.closeQuietly("discovery status=" + status);
                 return;
             }
-            BluetoothGattService svc = gatt.getService(SERVICE_UUID);
-            BluetoothGattCharacteristic rx = svc == null ? null : svc.getCharacteristic(RX_UUID);
+            BluetoothGattService svc = gatt.getService(uuids.service);
+            BluetoothGattCharacteristic rx = svc == null ? null : svc.getCharacteristic(uuids.rx);
             if (rx == null) {
                 l.closeQuietly("chybí RX charakteristika");
                 return;
             }
-            l.tx = svc.getCharacteristic(TX_UUID);
+            l.tx = svc.getCharacteristic(uuids.tx);
             subscribe(l, gatt, 0);
         }
 
@@ -772,8 +792,8 @@ public final class BleTransport {
          */
         private void subscribe(Link l, BluetoothGatt gatt, int attempt) {
             if (l == null || l.closed || l.subscribed) return;
-            BluetoothGattService svc = gatt.getService(SERVICE_UUID);
-            BluetoothGattCharacteristic tx = svc == null ? null : svc.getCharacteristic(TX_UUID);
+            BluetoothGattService svc = gatt.getService(uuids.service);
+            BluetoothGattCharacteristic tx = svc == null ? null : svc.getCharacteristic(uuids.tx);
             if (tx == null) {
                 l.closeQuietly("chybí TX charakteristika");
                 return;
@@ -791,7 +811,7 @@ public final class BleTransport {
                 l.closeQuietly("writeDescriptor odmítnuto");
                 return;
             }
-            LogStore.log(TAG, "BLE " + l.mac + ": writeDescriptor odmítnut, opakuji ("
+            LogStore.log(logTag, "BLE " + l.mac + ": writeDescriptor odmítnut, opakuji ("
                     + (attempt + 2) + "/3)");
             final int next = attempt + 1;
             control.execute(() -> {
@@ -810,14 +830,14 @@ public final class BleTransport {
                 return;
             }
             l.subscribed = true;
-            LogStore.log(TAG, "BLE " + l.mac + ": notifikace zapnuty, link připraven");
+            LogStore.log(logTag, "BLE " + l.mac + ": notifikace zapnuty, link připraven");
             l.startIfReady(true);
         }
 
         @Override
         public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic ch, int status) {
             Link l = gattLinks.get(gatt);
-            if (l != null && ch != null && RX_UUID.equals(ch.getUuid())) {
+            if (l != null && ch != null && uuids.rx.equals(ch.getUuid())) {
                 l.onWriteComplete(status);
             }
         }
@@ -825,7 +845,7 @@ public final class BleTransport {
         @Override
         public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic ch) {
             Link l = gattLinks.get(gatt);
-            if (l != null && ch != null && TX_UUID.equals(ch.getUuid())) {
+            if (l != null && ch != null && uuids.tx.equals(ch.getUuid())) {
                 l.deliver(ch.getValue());
             }
         }
@@ -834,7 +854,7 @@ public final class BleTransport {
         public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic ch,
                                             byte[] value) {
             Link l = gattLinks.get(gatt);
-            if (l != null && ch != null && TX_UUID.equals(ch.getUuid())) {
+            if (l != null && ch != null && uuids.tx.equals(ch.getUuid())) {
                 l.deliver(value);
             }
         }
@@ -851,7 +871,7 @@ public final class BleTransport {
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
-                Log.w(TAG, "BLE connect loop", t);
+                Log.w(logTag, "BLE connect loop", t);
             }
         }
     }
@@ -866,7 +886,7 @@ public final class BleTransport {
                 if (adapter == null || !adapter.isEnabled()) {
                     if (advertising) {
                         advertising = false;
-                        LogStore.log(TAG, "BLE: adaptér vypnut, spojení se ukončují");
+                        LogStore.log(logTag, "BLE: adaptér vypnut, spojení se ukončují");
                     }
                     continue;
                 }
@@ -885,7 +905,7 @@ public final class BleTransport {
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
-                Log.w(TAG, "BLE monitor", t);
+                Log.w(logTag, "BLE monitor", t);
             }
         }
     }
@@ -938,13 +958,13 @@ public final class BleTransport {
             if (central && !centralReady) return;
             if (!started.compareAndSet(false, true)) return;
             ready = true;
-            LogStore.log(TAG, "BLE link připraven mac=" + mac
+            LogStore.log(logTag, "BLE link připraven mac=" + mac
                     + " role=" + (central ? "centrální" : "periferní")
                     + " MTU=" + mtu);
             try {
                 listener.onBleStream(this, mac, central);
             } catch (Throwable t) {
-                LogStore.warn(TAG, "BLE link " + mac + " nelze předat enginu", t);
+                LogStore.warn(logTag, "BLE link " + mac + " nelze předat enginu", t);
                 closeQuietly("engine odmítl link");
             }
         }
@@ -1045,8 +1065,8 @@ public final class BleTransport {
             try {
                 if (central) {
                     if (gatt == null) throw new IOException("GATT není dostupné");
-                    BluetoothGattService svc = gatt.getService(SERVICE_UUID);
-                    BluetoothGattCharacteristic rx = svc == null ? null : svc.getCharacteristic(RX_UUID);
+                    BluetoothGattService svc = gatt.getService(uuids.service);
+                    BluetoothGattCharacteristic rx = svc == null ? null : svc.getCharacteristic(uuids.rx);
                     if (rx == null) throw new IOException("chybí RX charakteristika");
                     if (Build.VERSION.SDK_INT >= 33) {
                         return gatt.writeCharacteristic(rx, chunk, rx.getWriteType());
@@ -1091,7 +1111,7 @@ public final class BleTransport {
             }
             centralLinks.remove(mac, this);
             peripheralLinks.remove(mac, this);
-            LogStore.log(TAG, "BLE link ukončen mac=" + mac
+            LogStore.log(logTag, "BLE link ukončen mac=" + mac
                     + (reason == null ? "" : " | důvod: " + reason));
         }
 
@@ -1121,7 +1141,7 @@ public final class BleTransport {
                     try { if (server != null) server.cancelConnection(device); } catch (Throwable ignored) {}
                 }
             }
-            LogStore.log(TAG, "BLE link uzavřen mac=" + mac
+            LogStore.log(logTag, "BLE link uzavřen mac=" + mac
                     + (reason == null ? "" : " | důvod: " + reason));
         }
 
@@ -1254,7 +1274,7 @@ public final class BleTransport {
 
     private int ownTag() {
         try {
-            return tagOf(IdentityStore.get(ctx).id);
+            return tagOf(ownId != null ? ownId : IdentityStore.get(ctx).id);
         } catch (Throwable t) {
             return 0;
         }

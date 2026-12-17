@@ -364,12 +364,15 @@ public final class AttachmentStore {
 
     /** Stáhnout: kopie do Stažené/NotesOtuTom (obrázky do Obrázky/NotesOtuTom). */
     public static void saveToDownloads(Context ctx, String attachmentId, String name, String mime) {
-        File f = fileFor(ctx, attachmentId);
+        saveToDownloads(ctx, fileFor(ctx, attachmentId), name, mime);
+    }
+
+    public static void saveToDownloads(Context ctx, File f, String name, String mime) {
         if (!f.isFile()) {
             com.otutom.notes.Bus.toast(ctx.getString(com.otutom.notes.R.string.attachment_missing));
             return;
         }
-        String file = sanitizeName(name == null || name.isEmpty() ? attachmentId : name);
+        String file = sanitizeName(name == null || name.isEmpty() ? f.getName() : name);
         String type = mime == null || mime.isEmpty() ? mimeFromName(file) : mime;
         boolean image = isImage(type, file);
         try {

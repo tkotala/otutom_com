@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Lite: jeden exe bez instalace, jen Vysílání (spec/04-vysilani.md). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>NotesOtuTomLite</AssemblyName>
+    <RootNamespace>NotesOtuTom.Lite</RootNamespace>
+    <Version>0.9.9</Version>
+    <Product>Notes OtuTom Lite</Product>
+    <ApplicationIcon>..\NotesOtuTom.App\Assets\notesotutom.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>cs</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\NotesOtuTom.App\Theme.cs" Link="Theme.cs" />
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+    <ProjectReference Include="..\NotesOtuTom.Core\NotesOtuTom.Core.csproj" />
+    <ProjectReference Include="..\NotesOtuTom.Ble\NotesOtuTom.Ble.csproj" />
+  </ItemGroup>
+</Project>

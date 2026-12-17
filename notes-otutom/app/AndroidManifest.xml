@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.otutom.notes"
-    android:versionCode="48"
-    android:versionName="0.9.7">
+    android:versionCode="50"
+    android:versionName="0.9.9">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -29,6 +29,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Vysílání drží Wi-Fi vzhůru i se zhasnutým displejem (WifiLock). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.CAMERA" />
     <!-- Místní přeinstalace: otevření systémového instalátoru s vlastním APK. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -118,6 +120,12 @@
             android:name=".service.NetService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging|connectedDevice"
+            android:stopWithTask="false" />
+
+        <service
+            android:name=".service.CastService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging"
             android:stopWithTask="false" />
 
         <receiver

@@ -17,6 +17,9 @@ public final class Bus {
     /** Změna stavu párování (data = Engine.Pairing). */
     public static final String PAIR = "pair";
 
+    /** Změna ve Vysílání (položky, uzly, začátek a konec). */
+    public static final String CAST = "cast";
+
     public interface Listener {
         void onBus(String event, Object data);
     }

@@ -47,6 +47,7 @@ import com.otutom.notes.net.Engine;
 import com.otutom.notes.net.NetInfo;
 import com.otutom.notes.service.NetService;
 import com.otutom.notes.service.Notifier;
+import com.otutom.notes.ui.CastPanel;
 import com.otutom.notes.ui.Dialogs;
 import com.otutom.notes.ui.InviteDialogs;
 import com.otutom.notes.ui.Ui;
@@ -58,6 +59,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private static final int TAB_NOTES = 2;
     private static final int TAB_QUEUE = 3;
     private static final int TAB_SETTINGS = 4;
+    private static final int TAB_CAST = 5;
+    private static final int REQ_CAST_FILE = 51;
+    public static final String EXTRA_CAST = "cast";
+    private CastPanel castPanel;
 
     private App app;
     private Prefs prefs;
@@ -192,6 +197,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     protected void onTick() {
         if (onboarding || !prefs.onboarded()) return;
         updateNetIndicators();
+        if (tab == TAB_CAST && castPanel != null) castPanel.refresh();
         if (tab == TAB_QUEUE) {
             String qrev = queueRevision();
             if (!qrev.equals(lastQueueRevision)) {
@@ -455,6 +461,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             bar.setTitle(getString(R.string.nav_queue), null);
             fab.setVisibility(View.GONE);
             content.addView(buildQueue());
+        } else if (t == TAB_CAST) {
+            bar.setTitle(getString(R.string.nav_cast), null);
+            fab.setImageResource(R.drawable.ic_add);
+            fab.setContentDescription(getString(R.string.cast_add));
+            fab.setOnClickListener(v -> castPanel.add());
+            castPanel = new CastPanel(this, this::pickCastFile, this::updateCastFab);
+            updateCastFab();
+            content.addView(castPanel.view());
         } else {
             bar.setTitle(getString(R.string.settings), null);
             fab.setVisibility(View.GONE);
@@ -462,6 +476,28 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         }
         updateDrawerSelection();
         updateDrawerStatus();
+    }
+
+    private void updateCastFab() {
+        if (tab == TAB_CAST) fab.setVisibility(castPanel.running() ? View.VISIBLE : View.GONE);
+    }
+
+    private void pickCastFile() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try {
+            startActivityForResult(i, REQ_CAST_FILE);
+        } catch (RuntimeException e) {
+            Ui.toast(this, getString(R.string.no_app_for_file));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_CAST_FILE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        // Systém mohl obrazovku mezitím zahodit a postavit znovu na jiné sekci.
+        if (castPanel == null) switchTab(TAB_CAST);
+        if (castPanel != null) castPanel.filePicked(data.getData());
     }
 
     private void refreshTab() {
@@ -2277,6 +2313,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         drawerPanel.addView(drawerItem(R.drawable.ic_contacts, getString(R.string.nav_contacts), TAB_DEVICES));
         drawerPanel.addView(drawerItem(R.drawable.ic_groups, getString(R.string.nav_groups), TAB_GROUPS));
         drawerPanel.addView(drawerItem(R.drawable.ic_notes, getString(R.string.nav_notes), TAB_NOTES));
+        drawerPanel.addView(drawerItem(R.drawable.ic_cast, getString(R.string.nav_cast), TAB_CAST));
         View spacer = new View(this);
         drawerPanel.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
         // Fronta a Nastavení dole, těsně nad semaforem LAN/BT.
@@ -2615,6 +2652,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         if (it == null) return;
         boolean requests = it.getBooleanExtra("requests", false);
         if (requests) switchTab(0);
+        if (it.getBooleanExtra(EXTRA_CAST, false) && prefs.onboarded()) {
+            it.removeExtra(EXTRA_CAST);
+            switchTab(TAB_CAST);
+        }
         String key = it.getStringExtra("conv_key");
         boolean group = it.getBooleanExtra("conv_group", false);
         if (key != null && prefs.onboarded()) {
@@ -2637,6 +2678,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             Ui.toast(this, (String) data);
         } else if (Bus.REQUEST.equals(event)) {
             if (tab != 0) switchTab(0);
+        } else if (Bus.CAST.equals(event)) {
+            if (tab == TAB_CAST && castPanel != null) castPanel.refresh();
         } else if (Bus.TRANSFER.equals(event) && tab == TAB_QUEUE && queueAdapter != null) {
             loadQueue();
         }

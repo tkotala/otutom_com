@@ -945,10 +945,20 @@ public sealed class AddDeviceWindow : Window
         paste.HorizontalAlignment = HorizontalAlignment.Stretch;
         other.Children.Add(paste);
 
-        var fromImage = UiHelpers.Button("Z obrázku", "SecondaryButton", (_, _) =>
+        var fromImage = UiHelpers.Button("Vybrat QR ze souboru", "SecondaryButton", (_, _) =>
         {
-            Dialogs.Info(this, "Z obrázku",
-                "Načítání QR kódu z obrázku není v této verzi k dispozici. Použijte „Vložit kód“ a vložte text pozvánky ze schránky.");
+            // Jako Android „Vybrat QR ze souboru“ (ZXing).
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Vybrat QR ze souboru",
+                Filter = "Obrázky|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|Všechny soubory (*.*)|*.*"
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            string? code = DecodeQrFromFile(dlg.FileName);
+            if (code == null)
+                Dialogs.Info(this, "Vybrat QR ze souboru", "Na obrázku se nepodařilo najít QR kód.");
+            else
+                AddCode(code);
         });
         fromImage.HorizontalAlignment = HorizontalAlignment.Stretch;
         fromImage.Margin = new Thickness(0, 8, 0, 0);
@@ -958,6 +968,40 @@ public sealed class AddDeviceWindow : Window
         var hint = UiHelpers.Hint("Nechte druhé zařízení naskenovat váš QR, nebo vložte jeho kód.");
         hint.Margin = new Thickness(4, 0, 4, 0);
         _content.Children.Add(hint);
+    }
+
+    /// <summary>Přečte QR kód z obrázku (ZXing, jako Android AddContactActivity); null = nenalezen.</summary>
+    internal static string? DecodeQrFromFile(string path)
+    {
+        try
+        {
+            var bmp = new BitmapImage();
+            bmp.BeginInit();
+            bmp.CacheOption = BitmapCacheOption.OnLoad;
+            bmp.UriSource = new Uri(path);
+            bmp.EndInit();
+            var src = new FormatConvertedBitmap(bmp, System.Windows.Media.PixelFormats.Bgra32, null, 0);
+            int w = src.PixelWidth, h = src.PixelHeight, stride = w * 4;
+            byte[] px = new byte[stride * h];
+            src.CopyPixels(px, stride, 0);
+            var reader = new ZXing.BarcodeReaderGeneric
+            {
+                AutoRotate = true,
+                Options = new ZXing.Common.DecodingOptions
+                {
+                    TryHarder = true,
+                    TryInverted = true,
+                    PossibleFormats = new[] { ZXing.BarcodeFormat.QR_CODE }
+                }
+            };
+            ZXing.Result? r = reader.Decode(new ZXing.RGBLuminanceSource(px, w, h, ZXing.RGBLuminanceSource.BitmapFormat.BGRA32));
+            return string.IsNullOrWhiteSpace(r?.Text) ? null : r!.Text;
+        }
+        catch (Exception ex)
+        {
+            LogStore.Warn("AddDevice", "QR z obrázku", ex);
+            return null;
+        }
     }
 
     private static Image? GenerateQr(string text, int size)

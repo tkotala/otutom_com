@@ -101,6 +101,39 @@ public class NetTests
         }
     }
 
+    /// <summary>
+    /// Odchozí spojení nesmí začít handshake dřív, než se volající přihlásí k událostem;
+    /// jinak se při zdržení vlákna OnHandshake ztratilo a párování zůstalo viset.
+    /// </summary>
+    [Fact]
+    public async Task Outgoing_Connection_Waits_For_Event_Subscription()
+    {
+        using ConnectionIdentity aliceId = ConnectionIdentity.Generate();
+        using ConnectionIdentity bobId = ConnectionIdentity.Generate();
+        var server = new LanTransport(bobId, listenPort: 0);
+        var client = new LanTransport(aliceId, listenPort: 0);
+        server.Start();
+        try
+        {
+            var handshake = new TaskCompletionSource<Hello>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            bool early = false;
+            using Connection c = await client.ConnectAsync("127.0.0.1", server.LocalPort, x =>
+            {
+                Thread.Sleep(300);
+                early = x.Handshaken;
+                x.OnHandshake += (_, h) => handshake.TrySetResult(h);
+            });
+            Hello hello = await handshake.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.False(early, "handshake proběhl před přihlášením k událostem");
+            Assert.Equal(bobId.Id, Crypto.PeerId(hello.Pub));
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
     [Fact]
     public void DiscoveryPacket_RoundTrip()
     {

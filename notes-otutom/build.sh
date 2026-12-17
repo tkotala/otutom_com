@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-VERSION_CODE="${VERSION_CODE:-48}"
-VERSION_NAME="${VERSION_NAME:-0.9.7}"
+VERSION_CODE="${VERSION_CODE:-49}"
+VERSION_NAME="${VERSION_NAME:-0.9.9}"
 OUT="build/NotesOtuTom-${VERSION_NAME}.apk"
 
 command -v java >/dev/null || { echo "Chybí Java 17"; exit 1; }
@@ -25,6 +25,7 @@ echo "== aapt2 link =="
   -o build/base.apk \
   -I "$PLATFORM" \
   --manifest app/AndroidManifest.xml \
+  -A app/assets \
   --java build/gen \
   --custom-package com.otutom.notes \
   -R build/res.zip \

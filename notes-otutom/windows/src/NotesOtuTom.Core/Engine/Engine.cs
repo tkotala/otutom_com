@@ -1433,8 +1433,7 @@ public sealed partial class Engine
         try
         {
             LanTransport lan = EnsureLan();
-            Connection c = lan.ConnectAsync(hp.Host, hp.Port).GetAwaiter().GetResult();
-            AttachConnection(c);
+            lan.ConnectAsync(hp.Host, hp.Port, AttachConnection).GetAwaiter().GetResult();
             LogStore.Log(TAG, "TCP spojení otevřeno " + hp.Host + ":" + hp.Port
                 + " za " + (NowMillis() - started) + " ms"
                 + " → čeká handshake");

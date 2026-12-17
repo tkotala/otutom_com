@@ -199,11 +199,13 @@ public sealed class LanTransport : IDisposable, IAsyncDisposable
 
     /// <summary>
     /// Otevře odchozí TCP spojení (timeout 20 s) a vrátí Connection s již
-    /// spuštěným handshake; iniciátor je true.
+    /// spuštěným handshake; iniciátor je true. K událostem se přihlásit v attach:
+    /// po návratu už mohl handshake proběhnout a OnHandshake by se ztratilo.
     /// </summary>
     public async Task<Connection> ConnectAsync(
         string host,
         int port = NetInfo.DEFAULT_PORT,
+        Action<Connection>? attach = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -241,6 +243,7 @@ public sealed class LanTransport : IDisposable, IAsyncDisposable
         string transport = NetInfo.IsTailscaleIp(host) ? "Tailscale" : "LAN";
         var link = new TcpTransportLink(socket, true, transport, host);
         var connection = new Connection(link, _identity);
+        attach?.Invoke(connection);
         _ = connection.StartWithHelloAsync(CreateHello());
         return connection;
     }

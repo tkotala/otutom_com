@@ -96,7 +96,7 @@ public static class Theme
     }
 
     /// <summary>Zjištění tmavého systému Windows (volba „Podle systému“).</summary>
-    private static bool IsSystemDark()
+    internal static bool IsSystemDark()
     {
         try
         {

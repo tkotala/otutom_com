@@ -23,6 +23,16 @@ public final class AttachmentProvider extends ContentProvider {
         return Uri.parse("content://" + AUTHORITY + "/a/" + attachmentId);
     }
 
+    /** Soubor z Vysílání; název nese adresa, protože položka může mezitím zmizet. */
+    public static Uri castUri(com.otutom.notes.core.Cast.Item i) {
+        return Uri.parse("content://" + AUTHORITY + "/cast/" + com.otutom.notes.core.Crypto.hex(i.sha256)
+                + "/" + Uri.encode(AttachmentStore.sanitizeName(i.title)));
+    }
+
+    private static File castFile(Context ctx, String[] seg) {
+        return seg.length == 3 && seg[1].matches("[0-9a-f]{64}") ? new File(new File(ctx.getCacheDir(), "cast"), seg[1]) : null;
+    }
+
     /** Sdílení instalačního APK přes systémový „Sdílet“. */
     public static Uri apkUri(Context ctx) {
         File dir = apkShareDir(ctx);
@@ -82,6 +92,13 @@ public final class AttachmentProvider extends ContentProvider {
                 if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = seg[1];
                 else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f == null ? 0 : f.length();
             }
+        } else if ("cast".equals(seg[0])) {
+            File f = castFile(getContext(), seg);
+            if (f == null) return c;
+            for (int i = 0; i < cols.length; i++) {
+                if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = seg[2];
+                else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
+            }
         } else if ("apk".equals(seg[0])) {
             File f = new File(apkShareDir(getContext()), new File(seg[1]).getName());
             for (int i = 0; i < cols.length; i++) {
@@ -102,6 +119,7 @@ public final class AttachmentProvider extends ContentProvider {
             return "application/octet-stream";
         }
         if (seg.length >= 2 && "capture".equals(seg[0])) return "image/jpeg";
+        if (seg.length == 3 && "cast".equals(seg[0])) return AttachmentStore.mimeFromName(seg[2]);
         if (seg.length >= 2 && "apk".equals(seg[0])) {
             return "application/vnd.android.package-archive";
         }
@@ -120,6 +138,8 @@ public final class AttachmentProvider extends ContentProvider {
         } else if ("capture".equals(seg[0])) {
             writable = true;
             file = captureFile(getContext(), uri);
+        } else if ("cast".equals(seg[0])) {
+            file = castFile(getContext(), seg);
         } else if ("apk".equals(seg[0])) {
             file = new File(apkShareDir(getContext()), new File(seg[1]).getName());
         } else {
