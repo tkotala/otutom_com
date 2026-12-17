@@ -2726,9 +2726,16 @@ public final class Engine implements Connection.Host {
         }
         try {
             Contact ct = app.db.getContact(inv.peerId);
-            if (ct == null || !ct.accepted()) return false;
+            if (ct == null || !ct.accepted()) {
+                LogStore.log(TAG, "přijetí pozvánky " + NetInfo.shortId(groupId) + ": kontakt není přijatý");
+                return false;
+            }
             Codec.InviteData data = Codec.decodeInvite(inv.payload);
-            if (!Codec.verifyInvite(data, Crypto.decodePublic(ct.pub))) return false;
+            if (!Codec.verifyInvite(data, Crypto.decodePublic(ct.pub))) {
+                LogStore.log(TAG, "přijetí pozvánky " + NetInfo.shortId(groupId) + ": podpis nesedí");
+                return false;
+            }
+            LogStore.log(TAG, "pozvánka " + NetInfo.shortId(groupId) + " přijata");
             app.db.setGroupInviteState(groupId, INVITE_ACCEPTED);
             Connection c = anyConnection(inv.peerId);
             applyGroupInvite(data, c);

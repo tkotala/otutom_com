@@ -98,6 +98,7 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   uživatel odejde; Enter přejde o řádek níž. Před každou jinou událostí aplikace rozepsanou buňku uloží přes `__notes.commit` (bez překreslení),
   proto `onChange` nesmí spoléhat na stav, který si zapamatoval při vykreslení.
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
+- Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.
 - Překreslení: nezměněné prvky zůstávají, jiné `cislo` = nová obrazovka (posun se při návratu obnoví). Hodnota pole z popisu platí vždy,
   jen se nepoužije odpověď starší než poslední napsaný znak. Neznámý prvek se ukáže jako upozornění na novější verzi.

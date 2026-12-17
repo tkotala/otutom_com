@@ -1988,6 +1988,14 @@ public final class Db extends SQLiteOpenHelper {
         }
     }
 
+    /** Nepotvrzená pozvánka ke sdílení doplňku s tímto názvem (sdílí se pod názvem doplňku), jinak null. */
+    public synchronized GroupInvite getPendingPluginInvite(String name) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + INVITE_COLS
+                + " FROM group_invites WHERE kind=2 AND state=0 AND name=? ORDER BY updated DESC", new String[]{name})) {
+            return c.moveToFirst() ? new GroupInvite(c) : null;
+        }
+    }
+
     /** Pozvánky zobrazené jako zprávy v přímém chatu (klíč = ID zprávy). */
     public synchronized java.util.Map<String, GroupInvite> getGroupInvitesFor(String peerId) {
         java.util.Map<String, GroupInvite> out = new java.util.HashMap<>();

@@ -2210,6 +2210,17 @@ public sealed class Db : IDisposable
         }
     }
 
+    /// <summary>Nepotvrzená pozvánka ke sdílení doplňku s tímto názvem (sdílí se pod názvem doplňku), jinak null.</summary>
+    public GroupInvite? GetPendingPluginInvite(string name)
+    {
+        lock (_sync)
+        {
+            return QueryFirst(
+                "SELECT " + INVITE_COLS + " FROM group_invites WHERE kind=2 AND state=0 AND name=$n ORDER BY updated DESC",
+                ReadGroupInvite, ("$n", name));
+        }
+    }
+
     /// <summary>Pozvánky zobrazené jako zprávy v přímém chatu (klíč = ID zprávy).</summary>
     public Dictionary<string, GroupInvite> GetGroupInvitesFor(string peerId)
     {

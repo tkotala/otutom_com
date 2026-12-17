@@ -114,6 +114,21 @@ internal sealed class PluginView : UserControl
     /// <summary>Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení.</summary>
     private bool OfferShared()
     {
+        // Pozvánka v chatu se snadno přehlédne: nepotvrzenou nabídne přímo doplněk.
+        if (_engine.Db.GetPendingPluginInvite(_plugin.Package.Name) is { } inv && _engine.Db.GetGroup(inv.GroupId) == null)
+        {
+            string who = _engine.Db.GetContact(inv.PeerId)?.Name ?? inv.PeerId[..8];
+            Window? win = Window.GetWindow(this);
+            if (!Dialogs.Confirm(win, $"Sdílet „{_plugin.Package.Name}“?",
+                    who + " vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data.", "Přijmout"))
+                return false;
+            if (!_engine.AnswerGroupInvite(inv.GroupId, true) || _engine.Db.GetGroup(inv.GroupId) == null)
+            {
+                Dialogs.Info(win, _plugin.Package.Name, "Pozvánku se nepodařilo přijmout.");
+                return false;
+            }
+            return UseSpace(inv.GroupId);
+        }
         if (_engine.OtherPluginSpace(_plugin.SpaceId, _plugin.Package.Id) is not { } g) return false;
         string asked = "plugin_space:" + _plugin.Package.Id + ":" + g.Id;
         if (_prefs.Flag(asked)) return false;

@@ -763,6 +763,9 @@
     <string name="access_accepted">přijato</string>
     <string name="access_resend">Odeslat pozvánku znovu</string>
     <string name="plugin_installed">Doplněk %1$s nainstalován</string>
+    <string name="plugin_invite_title">Sdílet „%1$s“?</string>
+    <string name="plugin_invite_msg">%1$s vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data.</string>
+    <string name="plugin_invite_later">Později</string>
     <string name="plugin_many_title">Nainstalovat doplňky (%1$d)?</string>
     <string name="plugin_many_same">už je nainstalovaný</string>
     <string name="plugin_many_foreign">není od autora aplikace (uvedený autor: %1$s)</string>

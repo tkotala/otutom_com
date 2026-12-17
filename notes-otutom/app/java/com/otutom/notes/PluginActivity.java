@@ -366,6 +366,29 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     /** Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení. */
     private void offerShared() {
         App app = App.get(this);
+        // Pozvánka v chatu se snadno přehlédne: nepotvrzenou nabídne přímo doplněk.
+        com.otutom.notes.data.Db.GroupInvite inv = app.db.getPendingPluginInvite(plugin.pkg.name);
+        if (inv != null && app.db.getGroup(inv.groupId) == null) {
+            com.otutom.notes.data.Contact from = app.db.getContact(inv.peerId);
+            String who = from == null ? com.otutom.notes.net.NetInfo.shortId(inv.peerId) : from.name;
+            new Dialogs.Builder(this).setTitle(getString(R.string.plugin_invite_title, plugin.pkg.name))
+                    .setMessage(getString(R.string.plugin_invite_msg, who))
+                    .setPositiveButton(R.string.accept, (d, w) -> {
+                        if (!app.engine.answerGroupInvite(inv.groupId, true) || app.db.getGroup(inv.groupId) == null) {
+                            Ui.toast(this, getString(R.string.invite_answer_failed));
+                            return;
+                        }
+                        try {
+                            app.plugins.setSpace(plugin.pkg.id, inv.groupId);
+                            recreate();
+                        } catch (java.io.IOException e) {
+                            Dialogs.info(this, plugin.pkg.name, String.valueOf(e.getMessage()));
+                        }
+                    })
+                    .setNeutralButton(R.string.decline, (d, w) -> app.engine.answerGroupInvite(inv.groupId, false))
+                    .setNegativeButton(R.string.plugin_invite_later, null).show();
+            return;
+        }
         com.otutom.notes.data.Group g = app.engine.otherPluginSpace(plugin.spaceId, plugin.pkg.id);
         if (g == null) return;
         String asked = "plugin_space:" + plugin.pkg.id + ":" + g.id;
