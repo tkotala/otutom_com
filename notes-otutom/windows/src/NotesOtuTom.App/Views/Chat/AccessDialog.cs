@@ -46,6 +46,7 @@ internal sealed class AccessDialogWindow : Window
     private readonly string _peerName;
     private readonly string _selfId;
     private readonly List<Item> _items = new();
+    private readonly HashSet<string> _taskSpaces;
 
     public AccessDialogWindow(Window? owner, Engine engine, string peerId, Contact contact)
     {
@@ -53,6 +54,7 @@ internal sealed class AccessDialogWindow : Window
         _peerId = peerId;
         _peerName = contact.Name;
         _selfId = IdentityStore.Get(engine.Prefs).Id;
+        _taskSpaces = new HashSet<string>(engine.Db.GetPluginSpaces(NotesOtuTom.Core.Tasks.TaskItem.Plugin));
 
         Title = $"Přístupy – {contact.Name}";
         Width = 460;
@@ -96,12 +98,13 @@ internal sealed class AccessDialogWindow : Window
         root.Children.Add(bottom);
 
         var content = new StackPanel();
-        for (int kind = 0; kind <= 2; kind++)
+        for (int kind = 0; kind <= 3; kind++)
         {
-            string heading = kind == 0 ? "Skupiny" : kind == 1 ? "Sešity poznámek" : "Doplňky";
+            string heading = kind == 0 ? "Skupiny" : kind == 1 ? "Sešity poznámek" : kind == 2 ? "Doplňky" : "Úkoly";
             var rows = new List<(DataGroup Group, DataMember? Member, bool IsMember)>();
-            foreach (DataGroup g in _engine.Db.GetGroups(kind))
+            foreach (DataGroup g in _engine.Db.GetGroups(Math.Min(kind, 2)))
             {
+                if (kind >= 2 && _taskSpaces.Contains(g.Id) != (kind == 3)) continue;
                 DataMember? me = _engine.Db.GetMember(g.Id, _selfId);
                 if (me == null || me.Status != Protocol.MemberJoined) continue;
                 DataMember? m = _engine.Db.GetMember(g.Id, _peerId);
@@ -116,6 +119,14 @@ internal sealed class AccessDialogWindow : Window
                 {
                     if (p.Package.Permissions.Contains("data") && _engine.Db.GetGroup(p.SpaceId) == null)
                         rows.Add((new DataGroup(p.SpaceId, p.Package.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
+                }
+            }
+            if (kind == 3)
+            {
+                foreach (NotesOtuTom.Core.Tasks.TaskProject p in new NotesOtuTom.Core.Tasks.TaskStore(_engine).Projects())
+                {
+                    if (_engine.Db.GetGroup(p.Space) == null)
+                        rows.Add((new DataGroup(p.Space, p.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
                 }
             }
             if (rows.Count == 0) continue;
@@ -195,7 +206,7 @@ internal sealed class AccessDialogWindow : Window
 
     private void SaveChanges()
     {
-        string plugins = string.Join(", ", _items.Where(i => i.Group.PluginSpace() && !i.Was && i.Box.IsChecked == true)
+        string plugins = string.Join(", ", _items.Where(i => i.Group.PluginSpace() && !_taskSpaces.Contains(i.Group.Id) && !i.Was && i.Box.IsChecked == true)
             .Select(i => i.Group.Name));
         if (plugins.Length > 0 && !Plugins.PluginSharing.ConfirmShare(this, plugins, _peerName)) return;
         int changed = 0;

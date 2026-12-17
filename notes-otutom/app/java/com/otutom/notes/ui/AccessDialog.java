@@ -48,10 +48,12 @@ public final class AccessDialog {
         ColorStateList tint = new ColorStateList(
                 new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.GREEN, Ui.TEXT2});
         boolean canEdit = ct.accepted() && !ct.removed();
-        int[] heads = {R.string.groups, R.string.access_notebooks, R.string.settings_plugins};
-        for (int kind = 0; kind <= 2; kind++) {
+        int[] heads = {R.string.groups, R.string.access_notebooks, R.string.settings_plugins, R.string.nav_tasks};
+        java.util.Set<String> taskSpaces = new java.util.HashSet<>(app.db.getPluginSpaces(com.otutom.notes.tasks.Task.PLUGIN));
+        for (int kind = 0; kind <= 3; kind++) {
             List<Group> groups = new ArrayList<>();
-            for (Group g : app.db.getGroups(kind)) {
+            for (Group g : app.db.getGroups(Math.min(kind, 2))) {
+                if (kind >= 2 && taskSpaces.contains(g.id) != (kind == 3)) continue;
                 Member me = app.db.getMember(g.id, selfId);
                 if (me != null && me.status == Protocol.MEMBER_JOINED) groups.add(g);
             }
@@ -62,8 +64,13 @@ public final class AccessDialog {
                         groups.add(new Group(p.spaceId, p.pkg.name, null, selfId, "", 0, null, 0, 0, 0, 0, 2));
                     }
                 }
-                if (groups.isEmpty()) continue;
             }
+            if (kind == 3) {
+                for (com.otutom.notes.tasks.TaskStore.Project p : new com.otutom.notes.tasks.TaskStore(a).projects()) {
+                    if (app.db.getGroup(p.space) == null) groups.add(new Group(p.space, p.name, null, selfId, "", 0, null, 0, 0, 0, 0, 2));
+                }
+            }
+            if (kind >= 2 && groups.isEmpty()) continue;
             TextView head = Ui.text(a, a.getString(heads[kind]), 14, Ui.GREEN_DARK, true);
             head.setPadding(0, Ui.dp(a, kind == 0 ? 4 : 16), 0, Ui.dp(a, 4));
             box.addView(head);
@@ -115,7 +122,7 @@ public final class AccessDialog {
             b.setPositiveButton(R.string.save, (d, w) -> {
                 List<String> newPlugins = new ArrayList<>();
                 for (Item it : items) {
-                    if (it.g.pluginSpace() && it.box.isChecked() && !it.was) newPlugins.add(it.g.name);
+                    if (it.g.pluginSpace() && it.box.isChecked() && !it.was && !taskSpaces.contains(it.g.id)) newPlugins.add(it.g.name);
                 }
                 if (newPlugins.isEmpty()) save(a, peerId, items);
                 else MembersDialog.confirmPluginShare(a, android.text.TextUtils.join(", ", newPlugins), ct.name,

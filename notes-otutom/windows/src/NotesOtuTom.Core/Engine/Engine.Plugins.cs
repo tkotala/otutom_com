@@ -15,6 +15,8 @@ public sealed partial class Engine
     private readonly object _pluginLock = new();
     /// <summary>Nainstalované doplňky.</summary>
     public NotesOtuTom.Core.Plugins.PluginStore Plugins { get; }
+    /// <summary>Upozornění úkolů; zapojí je okno aplikace.</summary>
+    public NotesOtuTom.Core.Tasks.TaskReminders? Reminders { get; set; }
     /// <summary>První verze, která umí data doplňků.</summary>
     private const string PluginsSince = "0.9.10";
 

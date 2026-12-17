@@ -2341,7 +2341,20 @@ public sealed class Db : IDisposable
         => PluginRows("space_id=$space AND plugin_id=$plugin AND pos>$after", limit,
             ("$space", spaceId), ("$plugin", pluginId), ("$after", after));
 
-    /// <summary>Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované).</summary>
+    /// <summary>Prostory, ve kterých má doplněk nějaká data.</summary>
+    public List<string> GetPluginSpaces(string pluginId)
+    {
+        lock (_sync)
+        {
+            var output = new List<string>();
+            using SqliteCommand cmd = NewCommand(
+                "SELECT DISTINCT space_id FROM plugin_data WHERE plugin_id=$plugin ORDER BY space_id", null, ("$plugin", pluginId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read()) output.Add(r.GetString(0));
+            return output;
+        }
+    }
+
     /// <summary>Má doplněk v prostoru aspoň jeden platný (nesmazaný) záznam?</summary>
     public bool HasPluginData(string spaceId, string pluginId)
     {
@@ -2354,6 +2367,7 @@ public sealed class Db : IDisposable
         }
     }
 
+    /// <summary>Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované).</summary>
     public List<string> GetPluginIds(string spaceId)
     {
         lock (_sync)

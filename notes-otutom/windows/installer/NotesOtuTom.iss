@@ -4,7 +4,7 @@
 ; Výsledný instalátor se zapíše jako windows\out\NotesOtuTom-Setup-<verze>.exe.
 
 #ifndef AppVersion
-  #define AppVersion "0.9.14"
+  #define AppVersion "0.9.15"
 #endif
 
 [Setup]
@@ -61,6 +61,12 @@ Type: files; Name: "{userdesktop}\BriarTK.lnk"
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "BriarTK"; Flags: deletevalue
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Notes OtuTom"; ValueData: """{app}\NotesOtuTom.exe"""; Flags: uninsdeletevalue; Tasks: autostart
+
+; Poklepání na soubor doplňku nabídne instalaci.
+Root: HKCU; Subkey: "Software\Classes\.notesplugin"; ValueType: string; ValueName: ""; ValueData: "NotesOtuTom.Plugin"; Flags: uninsdeletevalue
+Root: HKCU; Subkey: "Software\Classes\NotesOtuTom.Plugin"; ValueType: string; ValueName: ""; ValueData: "Doplněk Notes OtuTom"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\NotesOtuTom.Plugin\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\NotesOtuTom.exe,0"
+Root: HKCU; Subkey: "Software\Classes\NotesOtuTom.Plugin\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\NotesOtuTom.exe"" ""%1"""
 
 [Run]
 Filename: "{app}\NotesOtuTom.exe"; Description: "{cm:LaunchProgram,Notes OtuTom}"; Flags: nowait postinstall skipifsilent

@@ -1,0 +1,174 @@
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using NotesOtuTom.Core.Tasks;
+
+namespace NotesOtuTom.App.Views.Tasks;
+
+/// <summary>Nastavení termínu nebo upozornění: den, čas, čas ukončení, opakovač a posun (TaskTimeDialog.java).</summary>
+internal sealed class TaskTimeDialog
+{
+    private const string Units = "hdwmy";
+    private static readonly string[] UnitNames = { "h", "den", "týden", "měsíc", "rok" };
+    private static readonly string[] Repeats = { "+", "++", ".+" };
+    private static readonly string[] RepeatHints =
+    {
+        "Po splnění přičte dobu k termínu", "Po splnění přičítá dobu, dokud termín není v budoucnu", "Po splnění přičte dobu k dnešku"
+    };
+
+    private readonly Window? _owner;
+    private readonly bool _remind;
+    private DateOnly _date;
+    private TimeOnly _time, _end;
+    private string _repeat;
+    private int _every, _shift;
+    private char _everyUnit, _shiftUnit;
+    private bool _hasTime, _hasEnd, _hasRepeat, _hasShift;
+    private readonly StackPanel _body = new();
+
+    private TaskTimeDialog(Window? owner, bool remind, TaskTime? t)
+    {
+        _owner = owner;
+        _remind = remind;
+        DateTime now = DateTime.Now;
+        _date = t?.Date ?? DateOnly.FromDateTime(now);
+        _hasTime = t?.Time != null;
+        _time = t?.Time ?? new TimeOnly(now.Hour, now.Minute);
+        _hasEnd = t?.End != null;
+        _end = t?.End ?? _time;
+        _hasRepeat = t?.Repeat != null;
+        _repeat = t?.Repeat ?? ".+";
+        _every = _hasRepeat ? t!.Every : 1;
+        _everyUnit = _hasRepeat ? t!.EveryUnit : 'w';
+        _hasShift = t is { Shift: not 0 };
+        _shift = _hasShift ? t!.Shift : 1;
+        _shiftUnit = _hasShift ? t!.ShiftUnit : 'd';
+    }
+
+    /// <summary>false = zrušeno; result null = smazat čas.</summary>
+    public static bool Show(Window? owner, bool remind, TaskTime? t, out TaskTime? result)
+    {
+        var d = new TaskTimeDialog(owner, remind, t);
+        d.Render();
+        int how = Dialogs.Form(owner, remind ? "Upozornění" : "Termín", d._body, "Nastavit", t == null ? null : "Smazat");
+        result = how == 1 ? d.Value() : null;
+        return how >= 0;
+    }
+
+    private TaskTime Value() => new(_date, _hasTime ? _time : null, _hasTime && _hasEnd ? _end : null, _hasRepeat ? _repeat : null, _every, _everyUnit,
+        _hasShift ? _shift : 0, _shiftUnit);
+
+    private void Render()
+    {
+        _body.Children.Clear();
+        TextBlock sum = TaskUi.Label(TaskUi.Format(Value()), 18, "TextBrush", true);
+        sum.HorizontalAlignment = HorizontalAlignment.Center;
+        sum.Margin = new Thickness(0, 0, 0, 10);
+        _body.Children.Add(sum);
+        Button day = Pill(TaskUi.Day(_date), true, () =>
+        {
+            string? iso = Plugins.PluginScreen.PickDate(Window.GetWindow(_body), "Den", _date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            if (iso != null) _date = DateOnly.ParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        });
+        _body.Children.Add(day);
+        var quick = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 6, 0, 6) };
+        foreach ((string label, int plus) in new[] { ("Dnes", 0), ("Zítra", 1), ("Za týden", 7) })
+        {
+            DateOnly d = DateOnly.FromDateTime(DateTime.Today).AddDays(plus);
+            Button b = Pill(label, d == _date, () => _date = d);
+            b.Margin = new Thickness(plus == 0 ? 0 : 3, 0, plus == 7 ? 0 : 3, 0);
+            quick.Children.Add(b);
+        }
+        _body.Children.Add(quick);
+        Row("Čas", TaskTime.Hm(_time), _hasTime, true, () => Pick(ref _time, ref _hasTime, "Čas"), on => _hasTime = on);
+        Row("Čas ukončení", TaskTime.Hm(_end), _hasEnd, _hasTime, () => Pick(ref _end, ref _hasEnd, "Čas ukončení"), on => _hasEnd = on);
+        Row("Opakovač", _repeat + _every + _everyUnit, _hasRepeat, true, () => Interval(true), on => _hasRepeat = on);
+        Row(_remind ? "Předstih" : "Zpoždění", "-" + _shift + _shiftUnit, _hasShift, true, () => Interval(false), on => _hasShift = on);
+    }
+
+    private Button Pill(string text, bool on, Action run)
+        => UiHelpers.Button(text, on ? "PrimaryButton" : "OutlineButton", (_, _) =>
+        {
+            run();
+            Render();
+        });
+
+    private void Row(string label, string value, bool on, bool enabled, Action edit, Action<bool> set)
+    {
+        var line = new DockPanel { Margin = new Thickness(0, 6, 0, 0), IsEnabled = enabled, Opacity = enabled ? 1 : 0.45 };
+        Button b = Pill(value, on, edit);
+        b.MinWidth = 100;
+        DockPanel.SetDock(b, Dock.Right);
+        line.Children.Add(b);
+        var c = new CheckBox { IsChecked = on, MinHeight = 40, VerticalContentAlignment = VerticalAlignment.Center, Content = TaskUi.Label(label, 16, "TextBrush") };
+        c.Click += (_, _) =>
+        {
+            set(c.IsChecked == true);
+            Render();
+        };
+        line.Children.Add(c);
+        _body.Children.Add(line);
+    }
+
+    private void Pick(ref TimeOnly time, ref bool has, string title)
+    {
+        Window? win = Window.GetWindow(_body);
+        string? s = Dialogs.Prompt(win, title, "Hodiny a minuty, např. 19:30", TaskTime.Hm(time));
+        if (s == null) return;
+        if (TimeOnly.TryParseExact(s.Trim().Replace('.', ':'), new[] { "H:mm", "H" }, CultureInfo.InvariantCulture, DateTimeStyles.None, out TimeOnly t))
+        {
+            time = t;
+            has = true;
+        }
+        else Dialogs.Info(win, title, "Zadejte čas jako 19:30.");
+    }
+
+    /// <summary>Opakovač (druh, počet, jednotka) nebo posun (počet, jednotka).</summary>
+    private void Interval(bool repeater)
+    {
+        string kind = _repeat;
+        char unit = repeater ? _everyUnit : _shiftUnit;
+        var v = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        TextBlock hint = TaskUi.Label(_remind ? "O kolik dřív upozornit a ukázat v Agendě" : "O kolik později ukázat v Agendě", 14, "Text2Brush");
+        if (repeater)
+        {
+            Choice(v, Repeats, Array.IndexOf(Repeats, kind), i =>
+            {
+                kind = Repeats[i];
+                hint.Text = RepeatHints[i];
+            });
+        }
+        v.Children.Add(hint);
+        var n = new TextBox
+        {
+            Text = (repeater ? _every : _shift).ToString(CultureInfo.InvariantCulture), MaxLength = 3, Margin = new Thickness(0, 10, 0, 6),
+            Style = (Style)Application.Current.FindResource("InputBox")
+        };
+        v.Children.Add(n);
+        Choice(v, UnitNames, Units.IndexOf(unit), i => unit = Units[i]);
+        if (Dialogs.Form(Window.GetWindow(_body) ?? _owner, repeater ? "Opakovač" : _remind ? "Předstih" : "Zpoždění", v, "Nastavit") != 1) return;
+        int count = int.TryParse(n.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int x) ? Math.Max(1, x) : 1;
+        if (repeater) (_repeat, _every, _everyUnit, _hasRepeat) = (kind, count, unit, true);
+        else (_shift, _shiftUnit, _hasShift) = (count, unit, true);
+    }
+
+    private static void Choice(Panel to, string[] labels, int at, Action<int> set)
+    {
+        var g = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 4, 0, 6) };
+        void Draw(int sel)
+        {
+            set(sel);
+            g.Children.Clear();
+            for (int i = 0; i < labels.Length; i++)
+            {
+                int k = i;
+                Button b = UiHelpers.Button(labels[i], i == sel ? "PrimaryButton" : "OutlineButton", (_, _) => Draw(k));
+                b.Padding = new Thickness(4, 8, 4, 8);
+                b.Margin = new Thickness(2, 0, 2, 0);
+                g.Children.Add(b);
+            }
+        }
+        Draw(Math.Max(0, at));
+        to.Children.Add(g);
+    }
+}

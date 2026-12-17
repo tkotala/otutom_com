@@ -281,7 +281,7 @@ public class EngineIntegrationTests
         foreach (object c in connections)
             typeof(EngineType).GetMethod("SendAppInfo", priv)!.Invoke(h.B, new[] { c });
         // Zpráva se ukládá až po pozvánce.
-        WaitFor(() => h.B.Db.GetMessages(false, h.IdA, 20).Any(m => m.Text == "Pozvánka ke sdílení doplňku „Lidé“"),
+        WaitFor(() => h.B.Db.GetMessages(false, h.IdA, 20).Any(m => m.Text == "Pozvánka ke sdílení dat „Lidé“"),
             "pozvánka se po aktualizaci neodeslala");
         Assert.NotNull(h.B.Db.GetGroupInvite(space));
     }

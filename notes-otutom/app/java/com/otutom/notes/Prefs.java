@@ -106,6 +106,15 @@ public final class Prefs {
         sp.edit().putString("last_notebook", id).apply();
     }
 
+    /** Otevřený projekt úkolů, "" = Agenda. */
+    public String tasksProject() { return sp.getString("tasks_project", ""); }
+    public void setTasksProject(String space) { sp.edit().putString("tasks_project", space).apply(); }
+    public java.util.Set<String> tasksFolded() { return sp.getStringSet("tasks_folded", java.util.Collections.emptySet()); }
+    public void setTasksFolded(java.util.Set<String> ids) { sp.edit().putStringSet("tasks_folded", new java.util.HashSet<>(ids)).apply(); }
+    /** Do kdy už se na úkoly upozornilo. */
+    public long taskReminded() { return sp.getLong("task_reminded", 0); }
+    public void setTaskReminded(long at) { sp.edit().putLong("task_reminded", at).apply(); }
+
     /** Jednorázové příznaky (migrace, úklidy). */
     public boolean flag(String key) {
         return sp.getBoolean("flag_" + key, false);

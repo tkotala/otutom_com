@@ -4029,6 +4029,7 @@ public final class Engine implements Connection.Host {
         boolean changed;
         synchronized (pluginLock) {
             changed = app.db.putPluginRecord(r, PluginCodec.digest(r), d.signature);
+            if (changed && r.pluginId.equals(com.otutom.notes.tasks.Task.PLUGIN)) com.otutom.notes.service.TaskReminders.changed(ctx);
         }
         if (changed) Bus.post(Bus.REFRESH, null);
     }

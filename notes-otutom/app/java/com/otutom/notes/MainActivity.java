@@ -61,6 +61,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private static final int TAB_QUEUE = 3;
     private static final int TAB_SETTINGS = 4;
     private static final int TAB_CAST = 5;
+    private static final int TAB_TASKS = 6;
+    /** Klepnutí na upozornění úkolu. */
+    public static final String ACTION_TASK = "com.otutom.notes.TASK";
     private static final int REQ_CAST_FILE = 51;
     static final int REQ_PLUGIN_FILE = 52;
     static final int REQ_PLUGIN_DATA = 53;
@@ -69,6 +72,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     String pluginDataFor;
     public static final String EXTRA_CAST = "cast";
     private CastPanel castPanel;
+    private com.otutom.notes.ui.TasksPanel tasksPanel;
 
     private App app;
     private Prefs prefs;
@@ -208,6 +212,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         if (onboarding || !prefs.onboarded()) return;
         updateNetIndicators();
         if (tab == TAB_CAST && castPanel != null) castPanel.refresh();
+        if (tab == TAB_TASKS && tasksPanel != null) tasksPanel.tick();
         if (tab == TAB_QUEUE) {
             String qrev = queueRevision();
             if (!qrev.equals(lastQueueRevision)) {
@@ -234,6 +239,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     public void onBackPressed() {
         if (drawerOpen) {
             closeDrawer();
+        } else if (tab == TAB_TASKS && tasksPanel.back()) {
+            return;
         } else if (tab != 0) {
             switchTab(0);
         } else {
@@ -479,6 +486,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
             castPanel = new CastPanel(this, this::pickCastFile, this::updateCastFab);
             updateCastFab();
             content.addView(castPanel.view());
+        } else if (t == TAB_TASKS) {
+            fab.setImageResource(R.drawable.ic_add);
+            fab.setContentDescription(getString(R.string.task_new));
+            fab.setOnClickListener(v -> tasksPanel.addNew());
+            tasksPanel = null;
+            tasksPanel = new com.otutom.notes.ui.TasksPanel(this, this::updateTasksBar);
+            updateTasksBar();
+            content.addView(tasksPanel.view());
         } else {
             bar.setTitle(getString(R.string.settings), null);
             fab.setVisibility(View.GONE);
@@ -492,6 +507,17 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     void refreshSettings() {
         updatePluginSections();
         if (tab == TAB_SETTINGS) switchTab(TAB_SETTINGS);
+    }
+
+    private void updateTasksBar() {
+        if (tab != TAB_TASKS || tasksPanel == null) return;
+        fab.setVisibility(tasksPanel.selecting() ? View.GONE : View.VISIBLE);
+        bar.actions.removeAllViews();
+        bar.setTitle(tasksPanel.title(), null);
+        if (tasksPanel.agenda()) return;
+        bar.addAction(this, R.drawable.ic_device_add, getString(R.string.plugin_share), tasksPanel::shareProject);
+        bar.addAction(this, R.drawable.ic_unfold, getString(R.string.task_fold_all), tasksPanel::foldAll);
+        bar.addAction(this, R.drawable.ic_more, getString(R.string.task_project_menu), tasksPanel::projectMenu);
     }
 
     private void updateCastFab() {
@@ -538,6 +564,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 lastQueueRevision = rev;
                 switchTab(TAB_QUEUE);
             }
+        } else if (tab == TAB_TASKS) {
+            // Synchronizace posílá změny po jedné, překreslí se až všechny.
+            if (tasksPanel != null) tasksPanel.refreshSoon();
         } else if (tab == TAB_DEVICES || tab == TAB_GROUPS) {
             int t = tab;
             switchTab(t);
@@ -1028,30 +1057,64 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 .show();
     }
 
+    /** Výběr sešitu: nahoře všechny a přidání, u každého sešitu úprava. */
     private void showNotebookChooser() {
-        final List<Group> notebooks = app.db.getGroups(1);
-        String[] items = new String[notebooks.size() + 3];
-        items[0] = getString(R.string.all_notebooks);
-        for (int i = 0; i < notebooks.size(); i++) items[i + 1] = notebooks.get(i).name;
-        items[items.length - 2] = getString(R.string.add_notebook);
-        items[items.length - 1] = getString(R.string.edit_notebook);
-        new Dialogs.Builder(this)
-                .setTitle(R.string.notes)
-                .setItems(items, (d, which) -> {
-                    if (which == 0) {
-                        selectNotebook(null);
-                        switchTab(TAB_NOTES);
-                    } else if (which <= notebooks.size()) {
-                        selectNotebook(notebooks.get(which - 1).id);
-                        switchTab(TAB_NOTES);
-                    } else if (which == items.length - 2) {
-                        createNotebookDialog();
-                    } else {
-                        editNotebookDialog();
-                    }
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+        LinearLayout box = Ui.linear(this, LinearLayout.VERTICAL);
+        box.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 8), 0);
+        Dialogs.Box[] shown = new Dialogs.Box[1];
+        box.addView(notebookRow(shown, R.drawable.ic_book, getString(R.string.all_notebooks), notesNotebookId == null,
+                () -> openNotebook(null), R.drawable.ic_add, R.string.add_notebook, this::createNotebookDialog));
+        box.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        for (Group g : app.db.getGroups(1)) {
+            box.addView(notebookRow(shown, R.drawable.ic_notes, g.name, g.id.equals(notesNotebookId),
+                    () -> openNotebook(g.id), R.drawable.ic_edit, R.string.edit_notebook, () -> editNotebookDialog(g)));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        shown[0] = new Dialogs.Builder(this).setTitle(R.string.note_notebooks).setView(sv)
+                .setNegativeButton(R.string.close, null).show();
+    }
+
+    private void openNotebook(String id) {
+        selectNotebook(id);
+        switchTab(TAB_NOTES);
+    }
+
+    private View notebookRow(Dialogs.Box[] shown, int icon, String name, boolean on, Runnable open, int linkIcon, int link, Runnable run) {
+        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, 52));
+        row.setPadding(Ui.dp(this, 12), 0, 0, 0);
+        row.setBackground(Ui.selectableRow(this));
+        ImageView img = new ImageView(this);
+        img.setImageResource(icon);
+        img.setColorFilter(on ? Ui.GREEN_DARK : Ui.TEXT2);
+        row.addView(img, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
+        TextView t = Ui.text(this, name, 16, on ? Ui.GREEN_DARK : Ui.TEXT, on);
+        t.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 8), Ui.dp(this, 6));
+        row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout l = Ui.linear(this, LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setMinimumHeight(Ui.dp(this, 48));
+        l.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), 0);
+        l.setBackground(Ui.selectableRow(this));
+        ImageView li = new ImageView(this);
+        li.setImageResource(linkIcon);
+        li.setColorFilter(Ui.GREEN_DARK);
+        l.addView(li, new LinearLayout.LayoutParams(Ui.dp(this, 18), Ui.dp(this, 18)));
+        TextView lt = Ui.text(this, getString(link), 15, Ui.GREEN_DARK, true);
+        lt.setPadding(Ui.dp(this, 6), 0, 0, 0);
+        l.addView(lt);
+        row.addView(l);
+        row.setOnClickListener(v -> {
+            shown[0].dismiss();
+            open.run();
+        });
+        l.setOnClickListener(v -> {
+            shown[0].dismiss();
+            run.run();
+        });
+        return row;
     }
 
     private void createNotebookDialog() {
@@ -1097,9 +1160,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         }
     }
 
-    private void editNotebookDialog() {
-        Group nb = requireNotebook();
-        if (nb == null) return;
+    private void editNotebookDialog(Group nb) {
         String[] items = {getString(R.string.rename_notebook),
                 getString(R.string.delete_notebook)};
         new Dialogs.Builder(this)
@@ -1122,7 +1183,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                                 getString(R.string.delete_notebook_q, nb.name),
                                 getString(R.string.delete), () -> {
                                     engine.leaveGroup(nb.id);
-                                    selectNotebook(null);
+                                    if (nb.id.equals(notesNotebookId)) selectNotebook(null);
                                     switchTab(TAB_NOTES);
                                 });
                     }
@@ -2340,6 +2401,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         drawerPanel.addView(drawerItem(R.drawable.ic_contacts, getString(R.string.nav_contacts), TAB_DEVICES));
         drawerPanel.addView(drawerItem(R.drawable.ic_groups, getString(R.string.nav_groups), TAB_GROUPS));
         drawerPanel.addView(drawerItem(R.drawable.ic_notes, getString(R.string.nav_notes), TAB_NOTES));
+        drawerPanel.addView(drawerItem(R.drawable.ic_list_check, getString(R.string.nav_tasks), TAB_TASKS));
         drawerPanel.addView(drawerItem(R.drawable.ic_cast, getString(R.string.nav_cast), TAB_CAST));
         pluginSections = Ui.linear(this, LinearLayout.VERTICAL);
         drawerPanel.addView(pluginSections);
@@ -2578,8 +2640,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 dragStartX = ev.getX();
                 dragStartY = ev.getY();
                 int w = root.getWidth();
-                // Vysunout jde tažením z levé třetiny, zasunout odkudkoli.
-                drawerCandidate = drawerOpen || dragStartX <= Math.max(Ui.dp(this, 48), w / 3f);
+                // Vysunout jde tažením z levé třetiny (v Úkolech jen od kraje, kvůli přejetí řádku), zasunout odkudkoli.
+                drawerCandidate = drawerOpen || dragStartX <= (tab == TAB_TASKS ? Ui.dp(this, 32) : Math.max(Ui.dp(this, 48), w / 3f));
                 if (dragVelocity != null) dragVelocity.recycle();
                 dragVelocity = VelocityTracker.obtain();
                 dragVelocity.addMovement(ev);
@@ -2691,6 +2753,19 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         if (it.getBooleanExtra(EXTRA_CAST, false) && prefs.onboarded()) {
             it.removeExtra(EXTRA_CAST);
             switchTab(TAB_CAST);
+        }
+        if (ACTION_TASK.equals(it.getAction()) && it.getData() != null && prefs.onboarded()) {
+            String[] k = it.getData().getSchemeSpecificPart().split("/");
+            it.setAction(null);
+            switchTab(TAB_TASKS);
+            if (k.length == 2) tasksPanel.reveal(k[0], k[1]);
+        }
+        // Sdílený nebo otevřený soubor doplňku.
+        if ((Intent.ACTION_SEND.equals(it.getAction()) || Intent.ACTION_VIEW.equals(it.getAction())) && prefs.onboarded()
+                && (it.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            android.net.Uri file = Intent.ACTION_VIEW.equals(it.getAction()) ? it.getData() : it.getParcelableExtra(Intent.EXTRA_STREAM);
+            it.setAction(null);
+            if (file != null && "content".equals(file.getScheme())) PluginSettings.install(this, file);
         }
         String key = it.getStringExtra("conv_key");
         boolean group = it.getBooleanExtra("conv_group", false);

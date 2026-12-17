@@ -849,7 +849,7 @@ public sealed class ChatView : UserControl
         col.Children.Add(new TextBlock
         {
             Text = inv.Notebook() ? "Byli jste pozváni do sešitu"
-                : inv.PluginSpace() ? "Byli jste pozváni ke sdílení doplňku" : "Byli jste pozváni do skupiny",
+                : inv.PluginSpace() ? "Byli jste pozváni ke sdílení dat" : "Byli jste pozváni do skupiny",
             FontSize = 14,
             Foreground = UiHelpers.Brush("Text2Brush")
         });

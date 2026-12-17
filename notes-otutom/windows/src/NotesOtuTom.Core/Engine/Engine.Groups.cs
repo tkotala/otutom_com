@@ -231,7 +231,7 @@ public sealed partial class Engine
                 all.Count, updated, g.Kind);
             string intro = g.Notebook()
                 ? "Přidejte se k sešitu „" + g.Name + "“. Poznámky se synchronizují přímo mezi zařízeními."
-                : g.PluginSpace() ? "Přidejte se ke sdílení doplňku „" + g.Name + "“. Data se synchronizují přímo mezi zařízeními."
+                : g.PluginSpace() ? "Přidejte se ke sdílení dat „" + g.Name + "“. Data se synchronizují přímo mezi zařízeními."
                 : "Přidejte se do skupiny „" + g.Name + "“. Je to šifrované a jde přímo mezi zařízeními.";
             byte[] payload = Codec.EncodeInvite(signed, ToCodecMembers(all), intro, id.Priv);
             _db.SetGroupMembersUpdated(groupId, updated);
@@ -323,7 +323,7 @@ public sealed partial class Engine
             data.Group.Kind, payload, data.Updated);
         string text = data.Group.Notebook()
             ? "Pozvánka do sešitu „" + data.Group.Name + "“"
-            : data.Group.Kind == 2 ? "Pozvánka ke sdílení doplňku „" + data.Group.Name + "“"
+            : data.Group.Kind == 2 ? "Pozvánka ke sdílení dat „" + data.Group.Name + "“"
             : "Pozvánka do skupiny „" + data.Group.Name + "“";
         var m = new DataMessage(msgId, false, inviterId, null, inviterId, inviterName,
             text, null, null, 0, null, null, NowMillis(), null, null,

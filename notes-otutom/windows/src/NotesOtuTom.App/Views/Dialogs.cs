@@ -291,6 +291,53 @@ public static class Dialogs
         return win.ShowDialog() == true ? result : -1;
     }
 
+    /// <summary>Vlastní obsah s tlačítky: 1 = hlavní, 0 = červené vedlejší, -1 = zrušeno. V textu focus ukládá Ctrl + Enter.</summary>
+    public static int Form(Window? owner, string title, UIElement content, string positive, string? neutral = null, TextBox? focus = null)
+    {
+        var shell = CreateShell(owner, title, 460);
+        var win = shell.Window;
+        shell.Body.Children.Add(content);
+        int result = -1;
+        var row = ButtonRow();
+        row.Margin = new Thickness(0, 12, 0, 0);
+        if (neutral != null) row.Children.Add(UiHelpers.Button(neutral, "DangerTextButton", (_, _) => { result = 0; SetResult(win, true); }));
+        var no = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));
+        no.IsCancel = true;
+        row.Children.Add(no);
+        var yes = UiHelpers.Button(positive, "PrimaryButton", (_, _) => { result = 1; SetResult(win, true); });
+        yes.Margin = new Thickness(8, 0, 0, 0);
+        row.Children.Add(yes);
+        shell.Body.Children.Add(row);
+        WireKeys(win, () => SetResult(win, false), () => { result = 1; SetResult(win, true); });
+        if (focus != null)
+        {
+            focus.PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key != Key.Enter || Keyboard.Modifiers != ModifierKeys.Control) return;
+                e.Handled = true;
+                result = 1;
+                SetResult(win, true);
+            };
+            win.Loaded += (_, _) => { focus.Focus(); focus.CaretIndex = focus.Text.Length; };
+        }
+        return win.ShowDialog() == true ? result : -1;
+    }
+
+    /// <summary>Okno jen s tlačítkem Zavřít; build dostane způsob, jak okno zavřít z obsahu.</summary>
+    public static void Sheet(Window? owner, string title, Func<Action, UIElement> build)
+    {
+        var shell = CreateShell(owner, title, 440);
+        var win = shell.Window;
+        shell.Body.Children.Add(build(() => SetResult(win, true)));
+        var row = ButtonRow();
+        row.Margin = new Thickness(0, 12, 0, 0);
+        var close = UiHelpers.Button("Zavřít", "TextButton", (_, _) => SetResult(win, false));
+        close.IsCancel = true;
+        row.Children.Add(close);
+        shell.Body.Children.Add(row);
+        win.ShowDialog();
+    }
+
     /// <summary>Výběr jedné volby ze seznamu (Android setSingleChoiceItems): index, nebo -1 = zrušeno.</summary>
     public static int Pick(Window? owner, string title, IReadOnlyList<string> items, int selected)
     {

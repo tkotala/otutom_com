@@ -30,7 +30,7 @@ internal static class PluginSharing
     }
 
     public static bool IsPluginFile(string? name)
-        => name != null && name.EndsWith(PluginPackage.Extension, StringComparison.Ordinal);
+        => name != null && name.EndsWith(PluginPackage.Extension, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Doplněk z přílohy v chatu.</summary>
     public static void InstallFromChat(Window? win, Engine engine, string path)

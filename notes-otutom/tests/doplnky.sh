@@ -17,3 +17,7 @@ nastroje/doplnek.sh "$OUT/d" "$OUT/d.notesplugin" >/dev/null
 node tests/doplnky-runtime.js "$OUT/c" "$OUT/d.notesplugin"
 # Stejná stránka a skript jako ve WebView, ve skutečném Chromu (CSP v samotném V8 neplatí).
 node tests/doplnky-chrome.js "$OUT/c" "$OUT/d.notesplugin" "$@"
+
+# Sekce Úkoly: stejné případy jako v C#.
+javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/Json.java app/java/com/otutom/notes/tasks/{Agenda,Task,TaskTime,TaskTree}.java tests/TasksTest.java
+java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.tasks.TasksTest windows/vectors/tasks.json

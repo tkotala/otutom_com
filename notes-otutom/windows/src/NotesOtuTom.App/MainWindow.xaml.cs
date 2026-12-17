@@ -29,6 +29,7 @@ public partial class MainWindow : Window
     private const int TabQueue = 3;
     private const int TabSettings = 4;
     private const int TabPlugin = 5;
+    private const int TabTasks = 6;
 
     private readonly App _app;
     private readonly Engine _engine;
@@ -39,6 +40,8 @@ public partial class MainWindow : Window
     private int _tab = TabDevices;
     private ChatView? _chat;
     private NotesView? _notes;
+    private NotesOtuTom.App.Views.Tasks.TasksView? _tasks;
+    private Button? _tasksButton;
     private NotesOtuTom.App.Views.Plugins.PluginView? _pluginView;
     private string? _pluginId;
     private readonly List<(string Id, Button Button)> _pluginButtons = new();
@@ -78,6 +81,21 @@ public partial class MainWindow : Window
         };
         _tickTimer.Tick += (_, _) => OnTick();
         _tickTimer.Start();
+
+        AllowDrop = true;
+        PreviewDragOver += (_, e) =>
+        {
+            if (DroppedPlugin(e) == null) return;
+            e.Effects = DragDropEffects.Copy;
+            e.Handled = true;
+        };
+        PreviewDrop += (_, e) =>
+        {
+            if (DroppedPlugin(e) is not { } file) return;
+            e.Handled = true;
+            // Dotaz až po dokončení přetažení, jinak by držel okno Průzkumníka.
+            Dispatcher.BeginInvoke(() => OpenPluginFile(file));
+        };
 
         BuildNav();
         Fab.Content = new TextBlock { Text = "\uE710", FontFamily = IconFont, FontSize = 22, Foreground = Brushes.White };
@@ -146,6 +164,9 @@ public partial class MainWindow : Window
             // Jako Android: Fronta a Nastavení dole za oddělovačem.
             (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
         }
+        _tasksButton = NavButton(NotesOtuTom.App.Views.Tasks.TaskUi.Nav, "Úkoly");
+        _tasksButton.Click += (_, _) => SwitchTab(TabTasks);
+        NavPanel.Children.Add(_tasksButton);
         _pluginButtons.Clear();
         foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
         {
@@ -209,7 +230,7 @@ public partial class MainWindow : Window
 
     private void UpdateNavStyle()
     {
-        foreach ((Button b, bool sel) in _navButtons.Select((b, i) => (b, i == _tab))
+        foreach ((Button b, bool sel) in _navButtons.Select((b, i) => (b, i == _tab)).Append((_tasksButton!, _tab == TabTasks))
                      .Concat(_pluginButtons.Select(x => (x.Button, _tab == TabPlugin && x.Id == _pluginId))))
         {
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
@@ -248,6 +269,7 @@ public partial class MainWindow : Window
         HeaderBorder.Visibility = Visibility.Visible;
         ContentHost.Children.Clear();
         _notes = null;
+        _tasks = null;
         ClosePlugin();
         _titleAction = null;
         HeaderTitleBox.Cursor = null;
@@ -280,6 +302,13 @@ public partial class MainWindow : Window
                 ApplyNotesHeader();
                 SetFab("Nová poznámka", () => _notes?.NewNote());
                 break;
+            case TabTasks:
+                HeaderInfo.Visibility = Visibility.Collapsed;
+                _tasks = new NotesOtuTom.App.Views.Tasks.TasksView(_engine);
+                _tasks.HeaderChanged += ApplyTasksHeader;
+                ContentHost.Children.Add(_tasks);
+                ApplyTasksHeader();
+                break;
             case TabQueue:
                 HeaderTitle.Text = "Fronta zpráv";
                 HeaderInfo.ToolTip = "Zprávy čekající na doručení.";
@@ -310,6 +339,33 @@ public partial class MainWindow : Window
                 break;
         }
     }
+
+    private void ApplyTasksHeader()
+    {
+        if (_tasks is not { } view) return;
+        HeaderTitle.Text = view.HeaderTitle;
+        HeaderActions.Children.Clear();
+        foreach ((string glyph, string label, Action run) in view.HeaderActions())
+            HeaderActions.Children.Add(HeaderIcon(glyph, label, run));
+        SetFab("Nový úkol", view.Selecting ? null : view.AddNew);
+    }
+
+    /// <summary>Klepnutí na upozornění úkolu.</summary>
+    public void OpenTask(string space, string id)
+    {
+        SwitchTab(TabTasks);
+        _tasks?.Reveal(space, id);
+    }
+
+    /// <summary>Soubor doplňku z Průzkumníka, ze Sdílet nebo přetažený do okna.</summary>
+    public void OpenPluginFile(string path)
+    {
+        if (NotesOtuTom.App.Views.Plugins.PluginSharing.IsPluginFile(path))
+            NotesOtuTom.App.Views.Plugins.PluginSharing.InstallFromChat(this, _engine, path);
+    }
+
+    private static string? DroppedPlugin(DragEventArgs e)
+        => (e.Data.GetData(DataFormats.FileDrop) as string[])?.FirstOrDefault(NotesOtuTom.App.Views.Plugins.PluginSharing.IsPluginFile);
 
     private void ClosePlugin()
     {
@@ -1161,6 +1217,7 @@ public partial class MainWindow : Window
         HeaderBorder.Visibility = Visibility.Collapsed;
         SetFab(null, null);
         _notes = null;
+        _tasks = null;
         ClosePlugin();
         ContentHost.Children.Clear();
         _chat = new ChatView(this, _engine, _prefs, _db, group, id);
@@ -1364,6 +1421,7 @@ public partial class MainWindow : Window
             _chat.Tick();
             return;
         }
+        _tasks?.Tick();
         string rev = _db.UiRevision();
         if (rev != _lastUiRevision)
         {

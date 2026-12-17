@@ -24,6 +24,7 @@ public final class App extends Application {
         db = Db.get(this);
         engine = new Engine(this);
         plugins = new PluginStore(new java.io.File(getFilesDir(), "doplnky"), versionName(this), "android");
+        com.otutom.notes.service.TaskReminders.changed(this);
         LogStore.log("App", versionLabel(this) + " připraven");
     }
 

@@ -2108,7 +2108,16 @@ public final class Db extends SQLiteOpenHelper {
                 new String[]{spaceId, pluginId, after}, limit);
     }
 
-    /** Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované). */
+    /** Prostory, ve kterých má doplněk nějaká data. */
+    public synchronized List<String> getPluginSpaces(String pluginId) {
+        List<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT DISTINCT space_id FROM plugin_data WHERE plugin_id=? ORDER BY space_id", new String[]{pluginId})) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
     /** Má doplněk v prostoru aspoň jeden platný (nesmazaný) záznam? */
     public synchronized boolean hasPluginData(String spaceId, String pluginId) {
         try (Cursor c = getReadableDatabase().rawQuery(
@@ -2118,6 +2127,7 @@ public final class Db extends SQLiteOpenHelper {
         }
     }
 
+    /** Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované). */
     public synchronized List<String> getPluginIds(String spaceId) {
         List<String> out = new ArrayList<>();
         try (Cursor c = getReadableDatabase().rawQuery(

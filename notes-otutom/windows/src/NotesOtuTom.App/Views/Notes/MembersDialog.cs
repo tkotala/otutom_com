@@ -95,7 +95,7 @@ internal sealed class MembersDialogWindow : Window
                         ? NetInfo.ShortId(candidates[i].Id) : candidates[i].Name;
                 int idx = NoteDialogs.Choose(this, addLabel, names);
                 if (idx >= 0 && idx < candidates.Count
-                    && (!g.PluginSpace() || Plugins.PluginSharing.ConfirmShare(this, g.Name, names[idx])))
+                    && (!g.PluginSpace() || _engine.Db.GetPluginIds(_groupId).Contains(NotesOtuTom.Core.Tasks.TaskItem.Plugin) || Plugins.PluginSharing.ConfirmShare(this, g.Name, names[idx])))
                 {
                     _engine.InviteToGroup(_groupId, candidates[idx].Id);
                     Rebuild();

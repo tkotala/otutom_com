@@ -19,6 +19,7 @@ public partial class App : Application
     private WinForms.NotifyIcon? _tray;
     private System.Drawing.Icon? _appIcon;
     private Notifier? _notifier;
+    private Timer? _reminderTimer;
 
     public static new App Current => (App)Application.Current;
     public Engine Engine { get; private set; } = null!;
@@ -51,6 +52,7 @@ public partial class App : Application
         {
             try
             {
+                if (PluginArg(e.Args) is { } shared) System.IO.File.WriteAllText(OpenFile, shared);
                 using EventWaitHandle existing = EventWaitHandle.OpenExisting(ShowEventName);
                 existing.Set();
             }
@@ -120,6 +122,43 @@ public partial class App : Application
             && Prefs.ServiceEnabled();
         if (!background) MainWin.Show();
         StartShowWaiter();
+        Engine.Reminders = new NotesOtuTom.Core.Tasks.TaskReminders(Engine, (p, t) => Dispatcher.BeginInvoke(() =>
+            NotesOtuTom.App.Views.Tasks.ReminderWindow.Add(Engine, p, t, (space, id) =>
+            {
+                ShowMainWindow();
+                MainWin?.OpenTask(space, id);
+            })));
+        _reminderTimer = new Timer(_ =>
+        {
+            try { Engine.Reminders?.Check(); }
+            catch (Exception ex) { LogStore.Warn("Úkoly", "upozornění", ex); }
+        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15));
+        if (PluginArg(e.Args) is { } file)
+        {
+            ShowMainWindow();
+            Dispatcher.BeginInvoke(() => MainWin.OpenPluginFile(file));
+        }
+    }
+
+    /// <summary>Cesta k souboru doplňku, kterou běžící aplikaci předá její druhé spuštění.</summary>
+    private static string OpenFile => System.IO.Path.Combine(AppInfo.DataDir, "otevrit.txt");
+
+    private static string? PluginArg(string[] args)
+        => args.FirstOrDefault(NotesOtuTom.App.Views.Plugins.PluginSharing.IsPluginFile) is { } a ? System.IO.Path.GetFullPath(a) : null;
+
+    private void OpenPassedFile()
+    {
+        try
+        {
+            if (!System.IO.File.Exists(OpenFile)) return;
+            string path = System.IO.File.ReadAllText(OpenFile);
+            System.IO.File.Delete(OpenFile);
+            MainWin?.OpenPluginFile(path);
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            LogStore.Warn("App", "předaný soubor", e);
+        }
     }
 
     private WinForms.NotifyIcon CreateTrayIcon()
@@ -212,7 +251,14 @@ public partial class App : Application
                 {
                     if (!_showEvent.WaitOne(500)) continue;
                     if (_stopping) break;
-                    try { Dispatcher.BeginInvoke(ShowMainWindow); }
+                    try
+                    {
+                        Dispatcher.BeginInvoke(() =>
+                        {
+                            ShowMainWindow();
+                            OpenPassedFile();
+                        });
+                    }
                     catch { break; }
                 }
             }
@@ -261,6 +307,7 @@ public partial class App : Application
     {
         if (IsExiting) return;
         IsExiting = true;
+        _reminderTimer?.Dispose();
         try { _tray!.Visible = false; _tray.Dispose(); } catch { }
         try { _appIcon?.Dispose(); _appIcon = null; } catch { }
         try { Engine?.Stop(); } catch { }

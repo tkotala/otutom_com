@@ -17,6 +17,7 @@ public final class Notifier {
     public static final String CH_SERVICE = "service";
     public static final String CH_MESSAGES = "messages";
     public static final String CH_REQUESTS = "requests";
+    public static final String CH_TASKS = "tasks";
     public static final int SERVICE_ID = 1001;
 
     private Notifier() {}
@@ -41,6 +42,11 @@ public final class Notifier {
                 ctx.getString(R.string.requests_channel), NotificationManager.IMPORTANCE_HIGH);
         requests.enableVibration(true);
         nm.createNotificationChannel(requests);
+
+        NotificationChannel tasks = new NotificationChannel(CH_TASKS,
+                ctx.getString(R.string.nav_tasks), NotificationManager.IMPORTANCE_HIGH);
+        tasks.enableVibration(true);
+        nm.createNotificationChannel(tasks);
     }
 
     public static Notification foreground(Context ctx, int connections) {

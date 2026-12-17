@@ -170,6 +170,16 @@ public sealed class Prefs
     public string? LastNotebook() => GetString(KLastNotebook, null);
     public void SetLastNotebook(string? id) => SetString(KLastNotebook, id);
 
+    /// <summary>Otevřený projekt úkolů, "" = Agenda.</summary>
+    public string TasksProject() => GetString("tasks_project", "") ?? "";
+    public void SetTasksProject(string space) => SetString("tasks_project", space);
+    public HashSet<string> TasksFolded() => new((GetString("tasks_folded", "") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    public void SetTasksFolded(IEnumerable<string> ids) => SetString("tasks_folded", string.Join(' ', ids));
+    /// <summary>Do kdy už se na úkoly upozornilo (místní čas).</summary>
+    public DateTime? TaskReminded() => DateTime.TryParseExact(GetString("task_reminded", ""), "s", System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.None, out DateTime d) ? d : null;
+    public void SetTaskReminded(DateTime at) => SetString("task_reminded", at.ToString("s", System.Globalization.CultureInfo.InvariantCulture));
+
     /// <summary>Jednorázové příznaky (migrace, úklidy).</summary>
     public bool Flag(string key) => GetBool("flag_" + (key ?? ""), false);
     public void SetFlag(string key) => SetBool("flag_" + (key ?? ""), true);

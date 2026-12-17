@@ -92,7 +92,7 @@ public final class MembersDialog {
                                 engine.inviteToGroup(groupId, c.id);
                                 show(a, groupId);
                             };
-                            if (g.pluginSpace()) confirmPluginShare(a, g.name, c.name, invite);
+                            if (g.pluginSpace() && !app(a).db.getPluginIds(groupId).contains(com.otutom.notes.tasks.Task.PLUGIN)) confirmPluginShare(a, g.name, c.name, invite);
                             else invite.run();
                         })
                         .setNegativeButton(R.string.cancel, null)
@@ -108,6 +108,8 @@ public final class MembersDialog {
                 .setPositiveButton(R.string.close, null)
                 .show();
     }
+
+    private static com.otutom.notes.App app(Activity a) { return com.otutom.notes.App.get(a); }
 
     /** Se sdílenými daty se podle potřeby pošle i doplněk. */
     static void confirmPluginShare(Activity a, String plugin, String device, Runnable yes) {

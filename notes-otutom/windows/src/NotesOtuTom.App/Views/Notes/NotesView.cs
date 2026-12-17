@@ -150,20 +150,64 @@ public sealed class NotesView : UserControl
         };
     }
 
-    /// <summary>Výběr sešitu jako Android: — všechny sešity —, sešity, — přidat sešit —, — upravit sešit —.</summary>
+    /// <summary>Výběr sešitu: nahoře všechny a přidání, u každého sešitu úprava.</summary>
     public void ShowNotebookChooser(FrameworkElement anchor)
     {
-        var menu = new ContextMenu();
-        AddItem(menu, "— všechny sešity —", () => SelectNotebook(null), _selectedNotebookId == null);
-        foreach (DataGroup g in _notebooks)
+        Action? then = null;
+        Dialogs.Sheet(Window.GetWindow(this), "Sešity", close =>
         {
-            string id = g.Id;
-            AddItem(menu, g.Name, () => SelectNotebook(id), _selectedNotebookId == id);
+            void Run(Action a)
+            {
+                then = a;
+                close();
+            }
+            var list = new StackPanel();
+            list.Children.Add(NotebookRow("\uE8F1", "Všechny sešity", _selectedNotebookId == null, () => Run(() => SelectNotebook(null)),
+                "\uE710", "Přidat", () => Run(CreateNotebookFlow)));
+            list.Children.Add(new Border { Height = 1, Background = UiHelpers.Brush("DividerBrush"), Margin = new Thickness(0, 4, 0, 4) });
+            foreach (DataGroup g in _notebooks)
+            {
+                list.Children.Add(NotebookRow("\uE70B", g.Name, _selectedNotebookId == g.Id, () => Run(() => SelectNotebook(g.Id)),
+                    "\uE70F", "Upravit", () => Run(() => EditNotebookFlow(g))));
+            }
+            return new ScrollViewer { Content = list, MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        });
+        then?.Invoke();
+    }
+
+    private static UIElement NotebookRow(string icon, string name, bool on, Action open, string linkIcon, string link, Action run)
+    {
+        Button Cell(string glyph, double glyphSize, string text, bool bold, string brush, Action click)
+        {
+            var d = new DockPanel();
+            var i = new TextBlock
+            {
+                Text = glyph, FontFamily = UiHelpers.IconFont, FontSize = glyphSize, Foreground = UiHelpers.Brush(brush),
+                Margin = new Thickness(0, 0, glyphSize > 16 ? 12 : 6, 0), VerticalAlignment = VerticalAlignment.Center
+            };
+            DockPanel.SetDock(i, Dock.Left);
+            d.Children.Add(i);
+            d.Children.Add(new Emoji.Wpf.TextBlock
+            {
+                Text = text, FontSize = 16, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, Foreground = UiHelpers.Brush(brush),
+                TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center
+            });
+            var b = new Button
+            {
+                Content = d, Style = (Style)Application.Current.FindResource("NavItemButton"), HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                Padding = new Thickness(10, 10, 10, 10)
+            };
+            UiHelpers.A11y(b, text);
+            b.Click += (_, _) => click();
+            return b;
         }
-        menu.Items.Add(new Separator());
-        AddItem(menu, "— přidat sešit —", CreateNotebookFlow);
-        AddItem(menu, "— upravit sešit —", EditNotebookFlow);
-        Open(menu, anchor);
+        var row = new DockPanel();
+        Button l = Cell(linkIcon, 15, link, true, "AccentDarkBrush", run);
+        System.Windows.Automation.AutomationProperties.SetName(l, link + " – " + name);
+        DockPanel.SetDock(l, Dock.Right);
+        row.Children.Add(l);
+        row.Children.Add(Cell(icon, 19, name, on, on ? "AccentDarkBrush" : "TextBrush", open));
+        return row;
     }
 
     public void NewNote() => NewNoteFlow();
@@ -319,20 +363,16 @@ public sealed class NotesView : UserControl
         RefreshNotes();
     }
 
-    /// <summary>— upravit sešit —: Přejmenovat sešit, Smazat sešit (jako Android).</summary>
-    private void EditNotebookFlow()
+    /// <summary>Přejmenovat nebo smazat sešit (jako Android).</summary>
+    private void EditNotebookFlow(DataGroup nb)
     {
-        DataGroup? nb = RequireNotebook();
-        if (nb == null) return;
         int idx = NoteDialogs.Choose(Window.GetWindow(this), nb.Name, new[] { "Přejmenovat sešit", "Smazat sešit" });
-        if (idx == 0) RenameNotebookFlow();
+        if (idx == 0) RenameNotebookFlow(nb);
         else if (idx == 1 && Dialogs.Confirm(Window.GetWindow(this), "Smazat sešit",
                      $"Smazat sešit {nb.Name} i s poznámkami z tohoto zařízení?", "Smazat"))
         {
             _engine.LeaveGroup(nb.Id);
-            _selectedNotebookId = null;
-            _engine.Prefs.SetLastNotebook(null);
-            ReloadNotebooks(null);
+            ReloadNotebooks(_selectedNotebookId);
             RefreshNotes();
         }
     }
@@ -663,14 +703,8 @@ public sealed class NotesView : UserControl
             OpenEditor(notebooks[idx].Id, null);
     }
 
-    private void RenameNotebookFlow()
+    private void RenameNotebookFlow(DataGroup nb)
     {
-        DataGroup? nb = CurrentNotebook();
-        if (nb == null)
-        {
-            Bus.Toast(_notebooks.Count == 0 ? "Nejprve vytvořte sešit." : "Vyberte sešit.");
-            return;
-        }
         string? text = Dialogs.Prompt(Window.GetWindow(this), "Přejmenovat sešit",
             "Název sešitu", nb.Name);
         if (text == null) return;

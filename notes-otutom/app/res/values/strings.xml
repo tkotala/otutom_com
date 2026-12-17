@@ -428,9 +428,9 @@
     <!-- Poznámky a sešity -->
     <string name="notes">Poznámky</string>
     <string name="note_notebooks">Sešity</string>
-    <string name="all_notebooks">— všechny sešity —</string>
-    <string name="add_notebook">— přidat sešit —</string>
-    <string name="edit_notebook">— upravit sešit —</string>
+    <string name="all_notebooks">Všechny sešity</string>
+    <string name="add_notebook">Přidat</string>
+    <string name="edit_notebook">Upravit</string>
     <string name="notebook_name">Název sešitu</string>
     <string name="notebook_name_hint">Např. Nápady, Práce, Deník</string>
     <string name="notebook_name_empty">Zadejte název sešitu.</string>
@@ -623,9 +623,9 @@
     <string name="pair_again_device">Spárovat znovu</string>
     <string name="address_other">Jiná…</string>
     <string name="invite_msg_group">Pozvánka do skupiny „%1$s“</string>
-    <string name="invite_msg_plugin">Pozvánka ke sdílení doplňku „%1$s“</string>
-    <string name="invite_card_plugin">Byli jste pozváni ke sdílení doplňku</string>
-    <string name="plugin_invite_message">Přidejte se ke sdílení doplňku „%1$s“. Data se synchronizují přímo mezi zařízeními.</string>
+    <string name="invite_msg_plugin">Pozvánka ke sdílení dat „%1$s“</string>
+    <string name="invite_card_plugin">Byli jste pozváni ke sdílení dat</string>
+    <string name="plugin_invite_message">Přidejte se ke sdílení dat „%1$s“. Data se synchronizují přímo mezi zařízeními.</string>
     <string name="plugin_joined">Sdílíte doplněk %1$s</string>
     <string name="invite_msg_notebook">Pozvánka do sešitu „%1$s“</string>
     <string name="invite_card_group">Byli jste pozváni do skupiny</string>
@@ -686,6 +686,68 @@
     <string name="plugin_install_title">Nainstalovat doplněk „%1$s“?</string>
     <string name="plugin_install_msg">Od autora aplikace.\n\nVerze: %1$s</string>
     <string name="plugin_install_yes">Nainstalovat</string>
+    <string name="nav_tasks">Úkoly</string>
+    <string name="task_agenda">Agenda</string>
+    <string name="task_late">Po termínu</string>
+    <string name="task_due">Termín</string>
+    <string name="task_remind">Upozornění</string>
+    <string name="task_done">Splněno</string>
+    <string name="task_snooze">Odložit 5 min</string>
+    <string name="task_set">Nastavit</string>
+    <string name="task_day">Den</string>
+    <string name="task_today">Dnes</string>
+    <string name="task_tomorrow">Zítra</string>
+    <string name="task_next_week">Za týden</string>
+    <string name="task_time">Čas</string>
+    <string name="task_end">Čas ukončení</string>
+    <string name="task_repeat">Opakovač</string>
+    <string name="task_early">Předstih</string>
+    <string name="task_delay">Zpoždění</string>
+    <string name="task_early_hint">O kolik dřív upozornit a ukázat v Agendě</string>
+    <string name="task_delay_hint">O kolik později ukázat v Agendě</string>
+    <string-array name="task_repeat_hints">
+        <item>Po splnění přičte dobu k termínu</item>
+        <item>Po splnění přičítá dobu, dokud termín není v budoucnu</item>
+        <item>Po splnění přičte dobu k dnešku</item>
+    </string-array>
+    <string-array name="task_units">
+        <item>h</item>
+        <item>den</item>
+        <item>týden</item>
+        <item>měsíc</item>
+        <item>rok</item>
+    </string-array>
+    <string name="task_new">Nový úkol</string>
+    <string name="task_edit">Upravit úkol</string>
+    <string name="task_hint">Název úkolu, na dalších řádcích text</string>
+    <string name="task_syntax" formatted="false">Priorita [#A] před názvem, štítky :doma:nákup: za ním. [/] nebo [%] v názvu počítá hotové podúkoly.</string>
+    <string name="task_no_state">bez stavu</string>
+    <string name="task_no_title">Zadejte název.</string>
+    <string name="task_new_above">Nový nad</string>
+    <string name="task_new_under">Nový vnořený</string>
+    <string name="task_new_below">Nový pod</string>
+    <string name="task_show">Ukázat v projektu</string>
+    <string name="task_fold">Sbalit</string>
+    <string name="task_unfold">Rozbalit</string>
+    <string name="task_fold_all">Sbalit nebo rozbalit vše</string>
+    <string name="task_left">O úroveň výš</string>
+    <string name="task_up">Nahoru</string>
+    <string name="task_down">Dolů</string>
+    <string name="task_right">O úroveň níž</string>
+    <string name="task_delete">Smazat úkol</string>
+    <string name="task_delete_one">Smazat „%1$s“?</string>
+    <string name="task_delete_many">Smazat úkoly i s podúkoly (celkem %1$d)?</string>
+    <string name="task_empty">Vytvořte projekt tlačítkem + a přidejte do něj úkoly.</string>
+    <string name="task_project_empty">Projekt je prázdný. Úkol přidáte tlačítkem +.</string>
+    <string name="task_choose_project">Do kterého projektu?</string>
+    <string name="task_project_new">Nový projekt</string>
+    <string name="task_project_hint">Název projektu</string>
+    <string name="task_project_menu">Možnosti projektu</string>
+    <string name="task_project_rename">Přejmenovat projekt</string>
+    <string name="task_project_delete">Smazat projekt</string>
+    <string name="task_project_delete_q">Smazat projekt %1$s i se všemi úkoly?</string>
+    <string name="task_project_leave">Opustit projekt</string>
+    <string name="task_project_leave_q">Smazat projekt %1$s z tohoto zařízení? Ostatním zůstane.</string>
     <string name="plugin_already">Verze %1$s už je nainstalovaná.</string>
     <string name="plugin_install_attachment">Nainstalovat doplněk</string>
     <string name="plugin_sent_message">Doplněk %1$s %2$s ke sdíleným datům. Nainstalujete ho klepnutím na přílohu.</string>
