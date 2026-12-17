@@ -303,7 +303,6 @@ public sealed class NotesView : UserControl
         int idx = NoteDialogs.Choose(Window.GetWindow(this), "Pozvat člena", candidates.Select(c => c.Name).ToArray());
         if (idx < 0 || idx >= candidates.Count) return;
         _engine.InviteToGroup(nb.Id, candidates[idx].Id);
-        Bus.Toast("Pozvánka odeslána");
     }
 
     private void LeaveNotebookFlow()

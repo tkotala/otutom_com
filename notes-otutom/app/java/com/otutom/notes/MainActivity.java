@@ -1227,7 +1227,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 .setTitle(R.string.invite_members)
                 .setItems(names, (d, which) -> {
                     engine.inviteToGroup(notebookId, candidates.get(which).id);
-                    Ui.toast(this, getString(R.string.group_invite_sent));
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
@@ -2658,34 +2657,19 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 + (n > 0 ? " · " + getString(R.string.net_connections, n) : ""));
     }
 
-    /** Semafor v menu: zelená = navázané spojení, šedá = neaktivní. */
+    /** Ikony v menu: zelená = kanál je zde zapnutý a připravený. Navázaná spojení ukazují řádky zařízení. */
     private void updateNetIndicators() {
         if (lanIcon == null || btIcon == null) return;
-        boolean lan = engine.lanConnected();
-        boolean blet = engine.btConnected();
+        boolean lan = engine.lanReady();
+        boolean blet = engine.btReady();
         lanIcon.setColorFilter(lan ? Ui.GREEN : 0xFF8FA3B5);
         btIcon.setColorFilter(blet ? Ui.GREEN : 0xFF8FA3B5);
-        // Změny semaforu logujeme i s počty spojení a vysvětlením, proč
-        // která cesta zelená je – jinak se trvalé BLE a LAN těžko ladí.
         if (!netStateKnown || lan != lastLanOn || blet != lastBtOn) {
             netStateKnown = true;
             lastLanOn = lan;
             lastBtOn = blet;
-            StringBuilder sb = new StringBuilder();
-            sb.append("semafor: LAN=").append(lan ? "zelená" : "šedá")
-                    .append(" BT=").append(blet ? "zelená" : "šedá")
-                    .append(" | ").append(engine.networkSummary());
-            if (lan) {
-                sb.append(" | LAN/Tailscale je primární datová cesta;")
-                        .append(" BLE se drží souběžně (BLE=")
-                        .append(engine.bleConnectionCount()).append(")");
-            } else if (blet) {
-                sb.append(" | LAN není dostupná, data jdou přes BLE (BLE=")
-                        .append(engine.bleConnectionCount()).append(")");
-            } else {
-                sb.append(" | žádná cesta pro data – hledá se LAN i BLE");
-            }
-            LogStore.log("Net", sb.toString());
+            LogStore.log("Net", "připraveno na tomto zařízení: LAN=" + (lan ? "ano" : "ne")
+                    + " BT=" + (blet ? "ano" : "ne") + " | " + engine.networkSummary());
         }
     }
 

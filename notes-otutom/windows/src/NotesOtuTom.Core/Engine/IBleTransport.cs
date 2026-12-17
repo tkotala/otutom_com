@@ -13,6 +13,9 @@ public interface IBleTransport
     /// <summary>Spustí advertising, GATT server a skener.</summary>
     void Start();
 
+    /// <summary>Je Bluetooth na tomto počítači zapnuté a připravené ke spojení?</summary>
+    bool IsReady { get; }
+
     /// <summary>Zastaví BLE a zavře všechna spojení.</summary>
     void Stop();
 

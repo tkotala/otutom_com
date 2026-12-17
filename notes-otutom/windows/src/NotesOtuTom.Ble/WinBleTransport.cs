@@ -86,6 +86,10 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
     private volatile bool _running;
     private volatile bool _advertising;
     private volatile bool _serverReady;
+    /// <summary>Adaptér neumí vysílat; spojení navazuje jen tento počítač.</summary>
+    private volatile bool _centralOnly;
+
+    public bool IsReady => _running && (_advertising || _centralOnly);
     private bool _serverSetupInProgress;
 
     private CancellationTokenSource? _cts;
@@ -834,6 +838,7 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                     return;
                 _advertising = active;
             }
+            Bus.Post(Bus.CONNECTION, null);
             LogStore.Log(Tag, "BLE advertising stav=" + args.Status
                 + (args.Error == BluetoothError.Success ? "" : " error=" + args.Error));
         }
@@ -1124,11 +1129,13 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                     bool wasAdvertising = _advertising;
                     lock (_gate)
                         _advertising = false;
+                    _centralOnly = false;
                     if (wasAdvertising)
                         LogStore.Log(Tag, "BLE: adaptér vypnut, spojení se ukončují");
                     continue;
                 }
 
+                _centralOnly = !adapter.IsPeripheralRoleSupported;
                 bool needServer;
                 bool needAdvertising;
                 lock (_gate)

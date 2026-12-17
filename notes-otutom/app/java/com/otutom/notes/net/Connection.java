@@ -112,7 +112,7 @@ public final class Connection {
                 }
             }, HANDSHAKE_TIMEOUT_MS, TimeUnit.MILLISECONDS);
         }
-        executor.execute(() -> {
+        Runnable handshake = () -> {
             try {
                 if (closeable instanceof Socket) {
                     try { ((Socket) closeable).setSoTimeout(20_000); } catch (Throwable ignored) {}
@@ -148,7 +148,12 @@ public final class Connection {
             } catch (Throwable t) {
                 close(t);
             }
-        });
+        };
+        try {
+            executor.execute(handshake);
+        } catch (java.util.concurrent.RejectedExecutionException e) {
+            close(new IOException("příliš mnoho rozpracovaných spojení", e));
+        }
     }
 
     private void readLoop() {

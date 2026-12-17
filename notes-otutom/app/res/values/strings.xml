@@ -179,6 +179,9 @@
     <string name="new_message">Napište zprávu…</string>
     <string name="post">Odeslat</string>
     <string name="group_invite_sent">Pozvánka odeslána</string>
+    <string name="group_invite_waiting">%1$s teď není připojeno. Pozvánka se odešle, až se spojí.</string>
+    <string name="invite_accept_waiting">Přijato. Data dorazí, až se %1$s připojí.</string>
+    <string name="bt_pairing_unneeded">Bluetooth chce spárovat zařízení %1$s. Notes OtuTom párování v systému nepotřebuje, můžete ho odmítnout.</string>
     <string name="member_pending">čeká</string>
     <string name="member_online">online</string>
     <string name="member_offline">offline</string>

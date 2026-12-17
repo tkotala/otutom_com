@@ -45,11 +45,11 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.otutom.notes.core.ChunkInput;
 import com.otutom.notes.IdentityStore;
 import com.otutom.notes.LogStore;
 
@@ -150,6 +150,11 @@ public final class BleTransport {
     private final Map<String, Integer> peripheralMtu = new ConcurrentHashMap<>();
     private final Map<BluetoothGatt, Link> gattLinks = new ConcurrentHashMap<>();
     private final Map<String, Long> attempts = new ConcurrentHashMap<>();
+    /** Pokusy o MAC bez navázaného linku. Adresy se střídají, stará už nikdy neodpoví. */
+    private final Map<String, Integer> misses = new ConcurrentHashMap<>();
+    private static final int STALE_AFTER = 3;
+    private static final long STALE_RETRY_MS = 10 * 60_000L;
+    private static final long NEARBY_FRESH_MS = 60_000L;
     private final Set<String> notedDevices = Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
     /** Poslední předání reklamy Enginu podle MAC (skener hlásí i 10× za s). */
     private final Map<String, Long> lastNearby = new ConcurrentHashMap<>();
@@ -224,6 +229,10 @@ public final class BleTransport {
         }
     }
 
+    public boolean isReady() {
+        return running && serverReady && isAvailable();
+    }
+
     public synchronized void start() {
         if (running) return;
         if (!hasPermissions()) {
@@ -273,6 +282,7 @@ public final class BleTransport {
         peripheralLinks.clear();
         gattLinks.clear();
         attempts.clear();
+        misses.clear();
         lastNearby.clear();
         lastSkipLog.clear();
         lastReset.clear();
@@ -330,6 +340,7 @@ public final class BleTransport {
                 throw new IOException("addService timeout");
             }
             serverReady = true;
+            com.otutom.notes.Bus.post(com.otutom.notes.Bus.CONNECTION, null);
             LogStore.log(logTag, "BLE server: GATT služba připravena");
             startAdvertising();
         } catch (Throwable t) {
@@ -706,6 +717,11 @@ public final class BleTransport {
         if (last != null && now - last < 12_000) {
             return;
         }
+        Long nearby = lastNearby.get(key);
+        if (nearby != null && SystemClock.uptimeMillis() - nearby < NEARBY_FRESH_MS) misses.remove(key);
+        int missed = misses.getOrDefault(key, 0);
+        if (missed >= STALE_AFTER && last != null && now - last < STALE_RETRY_MS) return;
+        misses.put(key, missed + 1);
         attempts.put(key, now);
         control.execute(() -> {
             BluetoothGatt gatt = null;
@@ -917,7 +933,7 @@ public final class BleTransport {
         final BluetoothDevice device;
         final boolean central;
         final BluetoothGatt gatt;
-        final InQueue in = new InQueue();
+        final ChunkInput in = new ChunkInput();
         final Out out = new Out(this);
         final AtomicBoolean started = new AtomicBoolean(false);
         final Object writeLock = new Object();
@@ -958,6 +974,7 @@ public final class BleTransport {
             if (central && !centralReady) return;
             if (!started.compareAndSet(false, true)) return;
             ready = true;
+            if (central) misses.remove(mac);
             LogStore.log(logTag, "BLE link připraven mac=" + mac
                     + " role=" + (central ? "centrální" : "periferní")
                     + " MTU=" + mtu);
@@ -1148,61 +1165,6 @@ public final class BleTransport {
         @Override
         public void close() {
             closeQuietly(null);
-        }
-    }
-
-    /** Vstupní proud: pořadí chunků z GATT zachovává jako spojitý bajtový tok. */
-    private static final class InQueue extends InputStream {
-        private static final byte[] EOF = new byte[0];
-        private final LinkedBlockingQueue<byte[]> queue = new LinkedBlockingQueue<>();
-        private byte[] current;
-        private int pos;
-
-        void offer(byte[] b) {
-            if (b != null && b.length > 0) queue.offer(b);
-        }
-
-        void eof() {
-            queue.offer(EOF);
-        }
-
-        @Override
-        public int read() throws IOException {
-            byte[] one = new byte[1];
-            int n = read(one, 0, 1);
-            return n < 0 ? -1 : (one[0] & 0xFF);
-        }
-
-        @Override
-        public int read(byte[] b, int off, int len) throws IOException {
-            if (b == null) throw new NullPointerException();
-            if (off < 0 || len < 0 || off + len > b.length) throw new IndexOutOfBoundsException();
-            if (len == 0) return 0;
-            while (true) {
-                if (current == null) {
-                    byte[] next;
-                    try {
-                        next = queue.take();
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        throw new IOException("BLE čtení přerušeno");
-                    }
-                    if (next == EOF) return -1;
-                    current = next;
-                    pos = 0;
-                }
-                int n = Math.min(len, current.length - pos);
-                System.arraycopy(current, pos, b, off, n);
-                pos += n;
-                if (pos >= current.length) current = null;
-                return n;
-            }
-        }
-
-        @Override
-        public int available() {
-            byte[] c = current;
-            return c == null ? 0 : c.length - pos;
         }
     }
 

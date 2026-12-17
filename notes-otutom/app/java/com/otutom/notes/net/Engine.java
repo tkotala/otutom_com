@@ -56,6 +56,8 @@ public final class Engine implements Connection.Host {
     private final Context ctx;
     private final App app;
     private final ExecutorService pool;
+    /** Handshake čeká na protistranu i desítky sekund, proto nesmí brát vlákna sdílenému fondu. */
+    private final ExecutorService handshakes;
     /** Síťové start/stop operace nesmí běžet na hlavním (UI) vlákně. */
     private final ExecutorService control;
     /** Primární datové spojení: LAN/Tailscale má přednost, jinak Bluetooth. */
@@ -68,6 +70,8 @@ public final class Engine implements Connection.Host {
     private static final long BLE_UNKNOWN_BACKOFF_MS = 10 * 60_000L;
     private static final long BLE_UNKNOWN_RETRY_MS = 30_000L;
     private final Map<String, Long> connectAttempts = new ConcurrentHashMap<>();
+    /** Zařízení, u kterých se právě zkoušejí adresy; nedostupných bývá víc a každá trvá až 8 s. */
+    private final Set<String> connecting = ConcurrentHashMap.newKeySet();
     private final Map<String, Long> lanUpgrades = new ConcurrentHashMap<>();
     /** ID zpráv čekajících na potvrzení → [nejbližší pokus, počet pokusů]. */
     private final Map<String, long[]> receiptRetries = new ConcurrentHashMap<>();
@@ -110,6 +114,12 @@ public final class Engine implements Connection.Host {
         AtomicInteger n = new AtomicInteger(1);
         this.pool = Executors.newFixedThreadPool(8, r -> {
             Thread t = new Thread(r, "vatra-net-" + n.getAndIncrement());
+            t.setDaemon(true);
+            return t;
+        });
+        this.handshakes = new java.util.concurrent.ThreadPoolExecutor(0, 64, 30, java.util.concurrent.TimeUnit.SECONDS,
+                new java.util.concurrent.SynchronousQueue<>(), r -> {
+            Thread t = new Thread(r, "vatra-handshake");
             t.setDaemon(true);
             return t;
         });
@@ -269,7 +279,68 @@ public final class Engine implements Connection.Host {
         }
     }
 
+    private boolean pairingWatched;
+
+    /**
+     * Notes OtuTom párování v systému nepoužívá (šifruje si samo). Když ho přesto systém nabídne,
+     * okno ukáže jen MAC adresu – zapíšeme a řekneme, kterého zařízení se týká.
+     */
+    private synchronized void watchSystemPairing() {
+        if (pairingWatched) return;
+        android.content.IntentFilter filter = new android.content.IntentFilter();
+        filter.addAction(android.bluetooth.BluetoothDevice.ACTION_PAIRING_REQUEST);
+        filter.addAction(android.bluetooth.BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+        android.content.BroadcastReceiver receiver = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context context, android.content.Intent intent) {
+                try {
+                    onSystemPairing(intent);
+                } catch (Throwable t) {
+                    LogStore.warn(TAG, "párování v systému", t);
+                }
+            }
+        };
+        try {
+            // Vysílá proces Bluetooth, ne systém: s NOT_EXPORTED by zpráva nedorazila. Jde o chráněné akce.
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                ctx.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED);
+            } else {
+                ctx.registerReceiver(receiver, filter);
+            }
+            pairingWatched = true;
+        } catch (Throwable t) {
+            LogStore.warn(TAG, "sledování párování v systému", t);
+        }
+    }
+
+    private void onSystemPairing(android.content.Intent intent) {
+        android.bluetooth.BluetoothDevice dev =
+                intent.getParcelableExtra(android.bluetooth.BluetoothDevice.EXTRA_DEVICE);
+        if (dev == null) return;
+        String mac = dev.getAddress();
+        String known = null;
+        for (Connection c : bleConnections.values()) {
+            if (mac.equalsIgnoreCase(c.btMac)) known = c.peerName;
+        }
+        for (Contact ct : app.db.getContacts()) {
+            if (known == null && mac.equalsIgnoreCase(ct.btAddress)) known = ct.name;
+        }
+        for (SeenPeer p : seen.values()) {
+            if (known == null && mac.equalsIgnoreCase(p.btMac)) known = p.name;
+        }
+        String system = null;
+        try { system = dev.getName(); } catch (SecurityException ignored) {}
+        boolean request = android.bluetooth.BluetoothDevice.ACTION_PAIRING_REQUEST.equals(intent.getAction());
+        LogStore.log(TAG, "párování v systému: " + (request ? "žádost" : "stav "
+                + intent.getIntExtra(android.bluetooth.BluetoothDevice.EXTRA_PREVIOUS_BOND_STATE, -1) + "→"
+                + intent.getIntExtra(android.bluetooth.BluetoothDevice.EXTRA_BOND_STATE, -1))
+                + " mac=" + mac + " | v Notes OtuTom: " + (known == null ? "neznámé" : known)
+                + " | název v systému: " + (system == null ? "není" : system));
+        if (request && known != null) Bus.toast(ctx.getString(R.string.bt_pairing_unneeded, known));
+    }
+
     private void startBluetooth() {
+        watchSystemPairing();
         if (ble == null) {
             ble = new BleTransport(ctx, new BleTransport.Listener() {
                 @Override
@@ -277,7 +348,7 @@ public final class Engine implements Connection.Host {
                     try {
                         Connection c = new Connection(stream, stream.input(), stream.output(),
                                 "BLE", null, mac, initiator, IdentityStore.get(ctx), Engine.this);
-                        c.startWithHello(pool, hello(Protocol.FLAG_BT));
+                        c.startWithHello(handshakes, hello(Protocol.FLAG_BT));
                     } catch (Throwable t) {
                         try { stream.close(); } catch (Throwable ignored) {}
                     }
@@ -404,21 +475,30 @@ public final class Engine implements Connection.Host {
             ss.setReuseAddress(true);
             ss.bind(new InetSocketAddress(NetInfo.DEFAULT_PORT));
             server = ss;
+            Bus.post(Bus.CONNECTION, null);
             while (running) {
                 Socket s = ss.accept();
                 try {
                     s.setTcpNoDelay(true);
                 } catch (Throwable ignored) {}
                 String rh = s.getInetAddress() == null ? null : s.getInetAddress().getHostAddress();
-                Connection c = new Connection(s, s.getInputStream(), s.getOutputStream(),
-                        NetInfo.isTailscaleIp(rh) ? "Tailscale" : "LAN", rh,
-                        null, false, IdentityStore.get(ctx), this);
-                c.startWithHello(pool, hello(Protocol.FLAG_LAN));
+                try {
+                    Connection c = new Connection(s, s.getInputStream(), s.getOutputStream(),
+                            NetInfo.isTailscaleIp(rh) ? "Tailscale" : "LAN", rh,
+                            null, false, IdentityStore.get(ctx), this);
+                    c.startWithHello(handshakes, hello(Protocol.FLAG_LAN));
+                } catch (Throwable t) {
+                    // Jedno vadné spojení nesmí ukončit příjem ostatních.
+                    LogStore.warn(TAG, "příchozí spojení", t);
+                    try { s.close(); } catch (Throwable ignored) {}
+                }
             }
         } catch (Throwable t) {
             if (running) Log.w(TAG, "TCP server: " + t.getMessage(), t);
         }
     }
+
+    private int lastReady = -1;
 
     private void keepaliveLoop() {
         while (running) {
@@ -431,6 +511,12 @@ public final class Engine implements Connection.Host {
             // Po zapnutí adaptéru / udělení oprávnění se služby samy nastartují.
             if (app.prefs.lanEnabled() && discovery == null) startDiscovery();
             if (app.prefs.btEnabled()) startBluetooth();
+            // Wi-Fi nebo Bluetooth mohl vypnout systém: ikony v menu se mají přebarvit.
+            int ready = (lanReady() ? 1 : 0) + (btReady() ? 2 : 0);
+            if (ready != lastReady) {
+                lastReady = ready;
+                Bus.post(Bus.CONNECTION, null);
+            }
             // Ticho se měří v čase běhu CPU: po probuzení telefonu ze spánku
             // by nástěnný čas ukázal minuty „ticha“ a zdravá spojení by se
             // zbytečně zavírala.
@@ -481,6 +567,21 @@ public final class Engine implements Connection.Host {
 
     // ------------------------------------------------------------------ Connection.Host
 
+    private static final long SIMULTANEOUS_MS = 15_000L;
+    private static final long BLE_SILENT_MS = 75_000L;
+
+    /**
+     * Má nové spojení nahradit dosavadní? Při současném navázání z obou stran rozhoduje směr.
+     * Jinak druhé zařízení volá proto, že staré spojení už nemá (restart, změna sítě) – u nás
+     * by přitom ještě minuty vypadalo živě.
+     */
+    private static boolean replaces(Connection old, Connection c, String selfId) {
+        if (old.isClosed()) return true;
+        if (c.initiator == (selfId.compareTo(c.peerId) < 0)) return true;
+        if (isBtTransport(c.transport)) return Connection.clock() - old.lastActivity > BLE_SILENT_MS;
+        return !c.initiator && System.currentTimeMillis() - old.connectedAt > SIMULTANEOUS_MS;
+    }
+
     @Override
     public void onHandshake(Connection c, Wire.Hello hello) {
         if (!running) {
@@ -500,8 +601,7 @@ public final class Engine implements Connection.Host {
             Connection oldBt = bleConnections.get(pid);
             boolean oldWasPrimary = oldBt != null && connections.get(pid) == oldBt;
             if (oldBt != null && oldBt != c) {
-                boolean preferOutgoing = id.id.compareTo(pid) < 0;
-                boolean keepNew = c.initiator == preferOutgoing;
+                boolean keepNew = replaces(oldBt, c, id.id);
                 if (!keepNew) {
                     LogStore.log(TAG, "duplicitní BLE spojení uzavřeno peer="
                             + NetInfo.shortId(pid) + " mac=" + c.btMac
@@ -529,8 +629,7 @@ public final class Engine implements Connection.Host {
             // spojení zůstává otevřené jako trvalá záloha.
             Connection existing = connections.get(pid);
             if (existing != null && existing != c && isLanTransport(existing.transport)) {
-                boolean preferOutgoing = id.id.compareTo(pid) < 0;
-                boolean keepNew = c.initiator == preferOutgoing;
+                boolean keepNew = replaces(existing, c, id.id);
                 if (!keepNew) {
                     LogStore.log(TAG, "LAN duplicitní spojení uzavřeno peer="
                             + NetInfo.shortId(pid) + " host=" + c.remoteHost
@@ -547,6 +646,12 @@ public final class Engine implements Connection.Host {
             } else {
                 connections.put(pid, c);
             }
+        }
+        if (c.isClosed()) {
+            // Zavřelo se během handshaku, onClosed ho tu ještě nenašlo.
+            bleConnections.remove(pid, c);
+            connections.remove(pid, c);
+            return;
         }
         boolean primary = connections.get(pid) == c;
         Connection primaryConn = connections.get(pid);
@@ -911,17 +1016,17 @@ public final class Engine implements Connection.Host {
         return connections.size();
     }
 
-    /** Je navázané alespoň jedno přímé LAN/Tailscale spojení? */
-    public boolean lanConnected() {
-        for (Connection c : connections.values()) {
-            if (isLanTransport(c.transport) && c.handshaken && !c.isClosed()) return true;
-        }
-        return false;
+    /** LAN je na tomto zařízení zapnutá a použitelná: naslouchá se a telefon má síťovou adresu. */
+    public boolean lanReady() {
+        ServerSocket s = server;
+        return running && app.prefs.lanEnabled() && s != null && !s.isClosed()
+                && !NetInfo.interfaceAddresses().isEmpty();
     }
 
-    /** Je navázané alespoň jedno Bluetooth (BLE) spojení? */
-    public boolean btConnected() {
-        return bleConnectionCount() > 0;
+    /** Bluetooth je na tomto zařízení zapnuté, povolené a připravené přijímat spojení. */
+    public boolean btReady() {
+        BleTransport b = ble;
+        return running && app.prefs.btEnabled() && b != null && b.isReady();
     }
 
     /** Je navázané BLE spojení s daným peerem? */
@@ -959,6 +1064,7 @@ public final class Engine implements Connection.Host {
         Long last = connectAttempts.get(peerId);
         long now = System.currentTimeMillis();
         if (last != null && now - last < 10_000) return;
+        if (!connecting.add(peerId)) return;
         connectAttempts.put(peerId, now);
         LogStore.log(TAG, "plán připojení peer=" + NetInfo.shortId(peerId)
                 + " LAN=" + (lanOk ? "navázáno" : "chybí")
@@ -969,15 +1075,19 @@ public final class Engine implements Connection.Host {
                 ? "LAN aktivní, doplňuje se trvalé Bluetooth jako záloha"
                 : "LAN není dostupná, Bluetooth je náhradní cesta"));
         pool.execute(() -> {
-            if (!lanOk) {
-                for (String a : candidateAddresses(peerId, ct)) {
-                    HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
-                    if (hp == null) continue;
-                    if (connectHost(hp, peerId)) break;
+            try {
+                if (!lanOk) {
+                    for (String a : candidateAddresses(peerId, ct)) {
+                        HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
+                        if (hp == null) continue;
+                        if (connectHost(hp, peerId)) break;
+                    }
                 }
-            }
-            if (wantBt && !hasBleConnection(peerId)) {
-                reconnectBluetooth(peerId, ct);
+                if (wantBt && !hasBleConnection(peerId)) {
+                    reconnectBluetooth(peerId, ct);
+                }
+            } finally {
+                connecting.remove(peerId);
             }
         });
     }
@@ -1104,7 +1214,7 @@ public final class Engine implements Connection.Host {
             Connection c = new Connection(s, s.getInputStream(), s.getOutputStream(),
                     NetInfo.isTailscaleIp(hp.host) ? "Tailscale" : "LAN", hp.host, null,
                     true, IdentityStore.get(ctx), this);
-            c.startWithHello(pool, hello(Protocol.FLAG_LAN));
+            c.startWithHello(handshakes, hello(Protocol.FLAG_LAN));
             hostResults.put(hp.host, System.currentTimeMillis());
             return true;
         } catch (Throwable t) {
@@ -2464,7 +2574,9 @@ public final class Engine implements Connection.Host {
         app.db.setGroupMembersUpdated(groupId, now);
         sendGroupInvite(groupId, peerId);
         broadcastMembers(groupId);
-        Bus.toast(ctx.getString(R.string.group_invite_sent));
+        boolean sent = anyConnection(peerId) != null && (!g.pluginSpace() || supportsPlugins(peerId));
+        Bus.toast(sent ? ctx.getString(R.string.group_invite_sent)
+                : ctx.getString(R.string.group_invite_waiting, ct.name));
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -2485,7 +2597,11 @@ public final class Engine implements Connection.Host {
         List<Member> members = app.db.getMembers(groupId);
         if (members.size() > Protocol.MAX_GROUP_MEMBERS) return;
         // Starší verze by ukázala pozvánku do skupiny; odešle se, až se ohlásí nová verze.
-        if (g.pluginSpace() && !supportsPlugins(peerId)) return;
+        if (g.pluginSpace() && !supportsPlugins(peerId)) {
+            LogStore.log(TAG, "pozvánka " + NetInfo.shortId(groupId) + " pro " + NetInfo.shortId(peerId)
+                    + " čeká | důvod: druhé zařízení se neohlásilo verzí " + PLUGINS_SINCE + "+");
+            return;
+        }
         try {
             List<Member> all = new ArrayList<>(members);
             long updated = Math.max(g.membersUpdated, System.currentTimeMillis());
@@ -2499,9 +2615,12 @@ public final class Engine implements Connection.Host {
             byte[] payload = Codec.encodeInvite(signed, all, intro,
                     IdentityStore.get(ctx).priv);
             app.db.setGroupMembersUpdated(groupId, updated);
+            int sent = 0;
             for (Connection c : allConnections(peerId)) {
-                c.send(Protocol.GROUP_INVITE, payload);
+                if (c.send(Protocol.GROUP_INVITE, payload)) sent++;
             }
+            LogStore.log(TAG, "pozvánka " + NetInfo.shortId(groupId) + " pro " + NetInfo.shortId(peerId)
+                    + (sent > 0 ? " odeslána" : " čeká | důvod: zařízení není připojené"));
         } catch (Throwable t) {
             Log.w(TAG, "group invite", t);
         }
@@ -2588,7 +2707,9 @@ public final class Engine implements Connection.Host {
             Codec.InviteData data = Codec.decodeInvite(inv.payload);
             if (!Codec.verifyInvite(data, Crypto.decodePublic(ct.pub))) return false;
             app.db.setGroupInviteState(groupId, INVITE_ACCEPTED);
-            applyGroupInvite(data, anyConnection(inv.peerId));
+            Connection c = anyConnection(inv.peerId);
+            applyGroupInvite(data, c);
+            if (c == null) Bus.toast(ctx.getString(R.string.invite_accept_waiting, ct.name));
             return true;
         } catch (Throwable t) {
             LogStore.warn(TAG, "přijetí pozvánky", t);

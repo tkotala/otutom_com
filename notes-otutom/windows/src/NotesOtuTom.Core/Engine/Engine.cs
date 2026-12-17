@@ -75,6 +75,8 @@ public sealed partial class Engine
     private const long BleUnknownRetryMs = 30_000L;
     private const long SeenTtlMs = 5 * 60_000L;
     private readonly ConcurrentDictionary<string, long> _connectAttempts = new(StringComparer.Ordinal);
+    /// <summary>Zařízení, u kterých se právě zkoušejí adresy; nedostupných bývá víc a každá trvá až 8 s.</summary>
+    private readonly ConcurrentDictionary<string, bool> _connecting = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, long> _lanUpgrades = new(StringComparer.Ordinal);
     /// <summary>ID zpráv čekajících na potvrzení → [nejbližší pokus, počet pokusů].</summary>
     private readonly ConcurrentDictionary<string, long[]> _receiptRetries = new(StringComparer.Ordinal);
@@ -605,6 +607,8 @@ public sealed partial class Engine
         c.OnClosed += OnClosed;
     }
 
+    private int _lastReady = -1;
+
     private void KeepaliveLoop(CancellationToken ct)
     {
         while (_running && !ct.IsCancellationRequested)
@@ -627,6 +631,14 @@ public sealed partial class Engine
                     StartDiscoveryLocked();
                 if (_prefs.BtEnabled())
                     StartBluetoothLocked();
+            }
+
+            // Síť nebo Bluetooth mohl vypnout systém: ikony v menu se mají přebarvit.
+            int ready = (LanReady() ? 1 : 0) + (BtReady() ? 2 : 0);
+            if (ready != _lastReady)
+            {
+                _lastReady = ready;
+                Bus.Post(Bus.CONNECTION, null);
             }
 
             long now = Connection.Clock();
@@ -723,6 +735,25 @@ public sealed partial class Engine
 
     // ------------------------------------------------------------------ Connection.Host
 
+    private const long SimultaneousMs = 15_000;
+    private const long BleSilentMs = 75_000;
+
+    /// <summary>
+    /// Má nové spojení nahradit dosavadní? Při současném navázání z obou stran rozhoduje směr.
+    /// Jinak druhé zařízení volá proto, že staré spojení už nemá (restart, změna sítě) – u nás
+    /// by přitom ještě minuty vypadalo živě.
+    /// </summary>
+    private static bool Replaces(Connection old, Connection c, string selfId, string pid)
+    {
+        if (old.IsClosed)
+            return true;
+        if (c.Initiator == (string.CompareOrdinal(selfId, pid) < 0))
+            return true;
+        if (IsBtTransport(c.Transport))
+            return Connection.Clock() - old.LastActivity > BleSilentMs;
+        return !c.Initiator && NowMillis() - old.ConnectedAt > SimultaneousMs;
+    }
+
     public void OnHandshake(Connection c, Hello hello)
     {
         if (!_running)
@@ -745,8 +776,7 @@ public sealed partial class Engine
                 && _connections.TryGetValue(pid, out Connection? pc) && ReferenceEquals(pc, oldBt);
             if (oldBt != null && !ReferenceEquals(oldBt, c))
             {
-                bool preferOutgoing = string.CompareOrdinal(id.Id, pid) < 0;
-                bool keepNew = c.Initiator == preferOutgoing;
+                bool keepNew = Replaces(oldBt, c, id.Id, pid);
                 if (!keepNew)
                 {
                     LogStore.Log(TAG, "duplicitní BLE spojení uzavřeno peer="
@@ -778,8 +808,7 @@ public sealed partial class Engine
             if (existing != null && !ReferenceEquals(existing, c)
                 && IsLanTransport(existing.Transport))
             {
-                bool preferOutgoing = string.CompareOrdinal(id.Id, pid) < 0;
-                bool keepNew = c.Initiator == preferOutgoing;
+                bool keepNew = Replaces(existing, c, id.Id, pid);
                 if (!keepNew)
                 {
                     LogStore.Log(TAG, "LAN duplicitní spojení uzavřeno peer="
@@ -802,6 +831,13 @@ public sealed partial class Engine
             }
         }
 
+        if (c.IsClosed)
+        {
+            // Zavřelo se během handshaku, OnClosed ho tu ještě nenašlo.
+            _bleConnections.TryRemove(new KeyValuePair<string, Connection>(pid, c));
+            _connections.TryRemove(new KeyValuePair<string, Connection>(pid, c));
+            return;
+        }
         bool primaryNow = _connections.TryGetValue(pid, out Connection? primaryConn)
             && ReferenceEquals(primaryConn, c);
         string usedForData = primaryNow ? "přes toto spojení"
@@ -1205,17 +1241,12 @@ public sealed partial class Engine
 
     public int ConnectionCount() => _connections.Count;
 
-    public bool LanConnected()
-    {
-        foreach (Connection c in _connections.Values)
-        {
-            if (IsLanTransport(c.Transport) && c.Handshaken && !c.IsClosed)
-                return true;
-        }
-        return false;
-    }
+    /// <summary>LAN je na tomto počítači zapnutá a použitelná: naslouchá se a je síťová adresa.</summary>
+    public bool LanReady() => _running && _prefs.LanEnabled() && _lan is { IsRunning: true }
+        && NetInfo.InterfaceAddresses().Count > 0;
 
-    public bool BtConnected() => BleConnectionCount() > 0;
+    /// <summary>Bluetooth je na tomto počítači zapnuté a připravené přijímat spojení.</summary>
+    public bool BtReady() => _running && _prefs.BtEnabled() && _bleStarted && _ble is { IsReady: true };
 
     public bool HasBleConnection(string? peerId)
     {
@@ -1258,6 +1289,8 @@ public sealed partial class Engine
         long now = NowMillis();
         if (_connectAttempts.TryGetValue(peerId, out long last) && now - last < 10_000)
             return;
+        if (!_connecting.TryAdd(peerId, true))
+            return;
         _connectAttempts[peerId] = now;
         LogStore.Log(TAG, "plán připojení peer=" + NetInfo.ShortId(peerId)
             + " LAN=" + (lanOk ? "navázáno" : "chybí")
@@ -1288,6 +1321,10 @@ public sealed partial class Engine
             catch (Exception t)
             {
                 LogStore.Warn(TAG, "ensureConnected", t);
+            }
+            finally
+            {
+                _connecting.TryRemove(peerId, out _);
             }
         });
     }

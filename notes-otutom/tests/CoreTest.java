@@ -98,6 +98,21 @@ public class CoreTest {
                 && in.i64() == 123 && in.str(100).equals("žluťoučký kůň")
                 && in.lstr(100).equals("dlouhý text") && in.remaining() == 0, "binary buffer");
 
+        // Zavřený BLE link musí uvolnit vlákno čekající na handshake (readInt čte po bajtech).
+        for (int cut = 0; cut < 6; cut++) {
+            ChunkInput in2 = new ChunkInput();
+            if (cut > 0) in2.offer(Arrays.copyOf(new byte[]{0, 0, 0, 9, 1}, cut));
+            boolean[] ended = {false};
+            Thread reader = new Thread(() -> {
+                try { Wire.readRaw(in2, 1000); } catch (java.io.IOException e) { ended[0] = true; }
+            });
+            reader.setDaemon(true);
+            reader.start();
+            in2.eof();
+            reader.join(3000);
+            check(ended[0] && in2.read() == -1, "closed BLE link ends read after " + cut + " bytes");
+        }
+
         System.out.println("Všechny testy prošly.");
     }
 }

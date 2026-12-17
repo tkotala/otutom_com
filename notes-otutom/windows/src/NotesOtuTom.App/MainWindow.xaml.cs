@@ -223,7 +223,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Hlavička menu (avatar, jméno, ID · spojení) a semafor LAN/BT – jako updateDrawerStatus.</summary>
+    /// <summary>Hlavička menu (avatar, jméno, ID · spojení) a ikony LAN/BT: zelená = zde zapnuto a připraveno, spojení ukazují řádky zařízení.</summary>
     private void UpdateNavStatus()
     {
         string name = _prefs.Name();
@@ -233,8 +233,8 @@ public partial class MainWindow : Window
         NavStatus.Text = "ID " + NetInfo.ShortId(IdentityStore.Get(_prefs).Id)
             + (n > 0 ? $" · spojení: {n}" : "");
         Brush green = UiHelpers.Brush("AccentBrush");
-        LanIcon.Foreground = _engine.LanConnected() ? green : NavOff;
-        BtIcon.Foreground = _engine.BtConnected() ? green : NavOff;
+        LanIcon.Foreground = _engine.LanReady() ? green : NavOff;
+        BtIcon.Foreground = _engine.BtReady() ? green : NavOff;
     }
 
     private void SwitchTab(int tab)

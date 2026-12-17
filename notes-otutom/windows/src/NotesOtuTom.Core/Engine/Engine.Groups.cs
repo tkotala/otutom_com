@@ -168,7 +168,8 @@ public sealed partial class Engine
         _db.SetGroupMembersUpdated(groupId, now);
         SendGroupInvite(groupId, peerId);
         BroadcastMembers(groupId);
-        Bus.Toast("Pozvánka odeslána");
+        bool sent = AnyConnection(peerId) != null && (!g.PluginSpace() || SupportsPlugins(peerId));
+        Bus.Toast(sent ? "Pozvánka odeslána" : ct.Name + " teď není připojeno. Pozvánka se odešle, až se spojí.");
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -198,7 +199,11 @@ public sealed partial class Engine
             return;
         // Starší verze by ukázala pozvánku do skupiny; odešle se, až se ohlásí nová verze.
         if (g.PluginSpace() && !SupportsPlugins(peerId))
+        {
+            LogStore.Log(TAG, "pozvánka " + NetInfo.ShortId(groupId) + " pro " + NetInfo.ShortId(peerId)
+                + " čeká | důvod: druhé zařízení se neohlásilo verzí " + PluginsSince + "+");
             return;
+        }
         try
         {
             var all = new List<DataMember>(members);
@@ -212,8 +217,12 @@ public sealed partial class Engine
                 : "Přidejte se do skupiny „" + g.Name + "“. Je to šifrované a jde přímo mezi zařízeními.";
             byte[] payload = Codec.EncodeInvite(signed, ToCodecMembers(all), intro, id.Priv);
             _db.SetGroupMembersUpdated(groupId, updated);
+            int sent = 0;
             foreach (Connection c in AllConnections(peerId))
-                c.Send(Protocol.GroupInvite, payload);
+                if (c.Send(Protocol.GroupInvite, payload))
+                    sent++;
+            LogStore.Log(TAG, "pozvánka " + NetInfo.ShortId(groupId) + " pro " + NetInfo.ShortId(peerId)
+                + (sent > 0 ? " odeslána" : " čeká | důvod: zařízení není připojené"));
         }
         catch (Exception t)
         {
@@ -335,7 +344,10 @@ public sealed partial class Engine
                     return false;
             }
             _db.SetGroupInviteState(groupId, InviteAccepted);
-            ApplyGroupInvite(data, AnyConnection(inv.PeerId));
+            Connection? c = AnyConnection(inv.PeerId);
+            ApplyGroupInvite(data, c);
+            if (c == null)
+                Bus.Toast("Přijato. Data dorazí, až se " + ct.Name + " připojí.");
             return true;
         }
         catch (Exception t)
