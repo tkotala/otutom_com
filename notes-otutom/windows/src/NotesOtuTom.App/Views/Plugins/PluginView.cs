@@ -29,7 +29,13 @@ internal sealed class PluginView : UserControl
     private readonly Engine _engine;
     private readonly Prefs _prefs;
     private readonly InstalledPlugin _plugin;
-    private readonly PluginScreen _screen;
+    private readonly PluginScreen _screen, _above, _below;
+    private readonly StackPanel _content;
+    private readonly Border _aboveBox, _belowBox;
+    /// <summary>Obrazovka jako chat: nejnovější dole, drží u konce, dokud uživatel neodroluje.</summary>
+    private bool _chat, _stick;
+    /// <summary>Jiná hodnota odKonce = skočit na konec (odeslaná zpráva).</summary>
+    private string _endKey = "";
     private readonly ScrollViewer _scroll;
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly Dictionary<int, double> _scrolls = new();
@@ -46,11 +52,24 @@ internal sealed class PluginView : UserControl
     {
         (_engine, _prefs, _plugin) = (engine, prefs, plugin);
         // Dole místo, aby plovoucí tlačítko nezakrylo poslední řádek.
-        var content = new StackPanel { MaxWidth = 760, Margin = new Thickness(16, 16, 16, 88) };
+        var content = _content = new StackPanel { MaxWidth = 760, Margin = new Thickness(16, 16, 16, 88) };
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
-        Content = _scroll;
+        _scroll.ScrollChanged += (_, e) =>
+        {
+            bool resized = e.ExtentHeightChange != 0 || e.ViewportHeightChange != 0;
+            if (!resized && e.VerticalChange != 0) _stick = _scroll.VerticalOffset >= _scroll.ScrollableHeight - 30;
+            else if (resized && _chat && _stick) _scroll.ScrollToEnd();
+        };
+        var (above, below) = (new StackPanel { MaxWidth = 760 }, new StackPanel { MaxWidth = 760 });
+        _aboveBox = Edge(above, new Thickness(0, 0, 0, 1));
+        _belowBox = Edge(below, new Thickness(0, 1, 0, 0));
+        DockPanel.SetDock(_aboveBox, Dock.Top);
+        DockPanel.SetDock(_belowBox, Dock.Bottom);
+        Content = new DockPanel { Children = { _aboveBox, _belowBox, _scroll } };
         FontSize = 16;
         _screen = new PluginScreen(content, NoteStyle.FromPrefs(prefs), Fire);
+        _above = new PluginScreen(above, NoteStyle.FromPrefs(prefs), Fire);
+        _below = new PluginScreen(below, NoteStyle.FromPrefs(prefs), Fire);
         _refresh.Tick += (_, _) =>
         {
             _refresh.Stop();
@@ -63,6 +82,20 @@ internal sealed class PluginView : UserControl
         Bus.Event += OnBus;
         Run(r => r.Render());
         Loaded += OnFirstLoaded;
+    }
+
+    /// <summary>Pevný pruh nad nebo pod posuvným obsahem.</summary>
+    private static Border Edge(StackPanel inner, Thickness line) => new()
+    {
+        Child = inner, Background = UiHelpers.Brush("CardBrush"), BorderBrush = UiHelpers.Brush("DividerBrush"), BorderThickness = line,
+        Padding = new Thickness(16, 10, 16, 0), Visibility = Visibility.Collapsed
+    };
+
+    private static void ShowEdge(PluginScreen part, Border box, JsonElement specs, int answered, bool fresh)
+    {
+        bool any = specs.ValueKind == JsonValueKind.Array && specs.GetArrayLength() > 0;
+        part.Show(specs, answered, fresh);
+        box.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void OnFirstLoaded(object sender, RoutedEventArgs e)
@@ -136,6 +169,7 @@ internal sealed class PluginView : UserControl
     public void Close()
     {
         if (_closed) return;
+        CommitCells();
         _closed = true;
         _refresh.Stop();
         Bus.Event -= OnBus;
@@ -155,7 +189,18 @@ internal sealed class PluginView : UserControl
     }
 
     /// <summary>id -1 = popis funkci nemá, nic se neposílá.</summary>
-    private int Fire(int id, object? value) => id < 0 ? _sent : Run(r => r.Event(id, value));
+    private int Fire(int id, object? value)
+    {
+        if (id < 0) return _sent;
+        CommitCells();
+        return Run(r => r.Event(id, value));
+    }
+
+    /// <summary>Rozepsaná buňka tabulky se uloží dřív, než se stane cokoli jiného (klepnutí na pilulku, zpět, zavření).</summary>
+    private void CommitCells()
+    {
+        foreach (PluginScreen s in new[] { _above, _screen, _below }) s.Commit((id, value) => Run(r => r.Commit(id, value)));
+    }
 
     /// <summary>Volání jdou po jednom v pořadí, v jakém vznikla; odpověď se zpracuje v okně.</summary>
     private int Run(Func<PluginRuntime, JsonElement> call)
@@ -211,8 +256,33 @@ internal sealed class PluginView : UserControl
         bool fresh = screenNo != _screenNo;
         if (fresh && _screenNo >= 0) _scrolls[_screenNo] = _scroll.VerticalOffset;
         _shown = s;
+        bool was = _chat;
+        JsonElement key = PluginScreen.Get(s, "odKonce");
+        _chat = key.ValueKind is JsonValueKind.True or JsonValueKind.Number;
+        string endKey = _chat ? key.GetRawText() : "";
+        // Při čtení starších zpráv zůstane první viditelná na místě, i když nad ní něco přibude.
+        FrameworkElement? first = _content.Children.OfType<FrameworkElement>().FirstOrDefault(x => x is not Button && Top(x) + x.ActualHeight > 0);
+        double offset = first == null ? 0 : Top(first);
+        bool end = _chat && (!was || _stick || endKey != _endKey);
+        _endKey = endKey;
         _screen.Show(PluginScreen.Get(s, "obsah"), answered, fresh);
-        if (fresh)
+        ShowEdge(_above, _aboveBox, PluginScreen.Get(s, "nahore"), answered, fresh);
+        ShowEdge(_below, _belowBox, PluginScreen.Get(s, "dole"), answered, fresh);
+        _content.Margin = new Thickness(16, 16, 16, _chat ? 6 : 88);
+        if (end && !(fresh && _scrolls.ContainsKey(screenNo)))
+        {
+            _stick = true;
+            _screenNo = screenNo;
+            _scroll.UpdateLayout();
+            _scroll.ScrollToEnd();
+        }
+        else if (!fresh && was && !_chat) _scroll.ScrollToTop();
+        else if (!fresh && _chat && first != null)
+        {
+            _scroll.UpdateLayout();
+            if (_content.Children.Contains(first)) _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset + Top(first) - offset);
+        }
+        else if (fresh)
         {
             _screenNo = screenNo;
             _scrolls.Remove(screenNo, out double y);
@@ -221,6 +291,9 @@ internal sealed class PluginView : UserControl
         }
         HeaderChanged?.Invoke();
     }
+
+    /// <summary>Odstup prvku od horního okraje viditelné části.</summary>
+    private double Top(FrameworkElement x) => x.IsDescendantOf(_scroll) ? x.TransformToAncestor(_scroll).Transform(new Point(0, 0)).Y : 0;
 
     private void Share() => PluginSharing.Show(Window.GetWindow(this), _engine, _plugin, () => SpaceChanged?.Invoke());
 
@@ -254,6 +327,11 @@ internal sealed class PluginView : UserControl
         {
             case "zprava":
                 if (m.ValueKind == JsonValueKind.String) Bus.Toast(m.GetString()!);
+                break;
+            case "kopie":
+                if (m.ValueKind != JsonValueKind.String) break;
+                try { Clipboard.SetText(m.GetString()!); Bus.Toast("Zkopírováno"); }
+                catch (System.Runtime.InteropServices.ExternalException) { Bus.Toast("Schránku právě používá jiný program, zkuste to znovu."); }
                 break;
             case "odkaz":
                 OpenLink(m.ValueKind == JsonValueKind.String ? m.GetString()! : "");

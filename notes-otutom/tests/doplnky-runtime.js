@@ -47,6 +47,18 @@ try {
   assert.equal(body()[8].polozky.length, 0);
   vm.runInContext("notes.section(function () { return { obsah: [{ typ: 'tlacitko', onClick: function () { notes.ui.link('https://example.org/'); } }] }; })", ctx);
   assert.deepEqual(ev(render().obrazovka.obsah[0].onClick).ucinky, [{ druh: 'odkaz', data: 'https://example.org/' }]);
+  vm.runInContext("notes.section(function () { return { odKonce: true, dole: [{ typ: 'tlacitko', onClick: function () { notes.ui.copy('a\\nb'); } }], obsah: [] }; })", ctx);
+  assert.deepEqual(ev(render().obrazovka.dole[0].onClick).ucinky, [{ druh: 'kopie', data: 'a\nb' }]);
+  // Tabulka: buňka se uloží i se starým číslem funkce; commit nepřekreslí, takže ostatní čísla platí dál.
+  vm.runInContext("var bunky = [], klik = 0; notes.section(function () { return { obsah: [{ typ: 'tabulka', onChange: function (v) { bunky.push(v.join('|')); } }, { typ: 'tlacitko', onClick: function () { klik++; } }] }; })", ctx);
+  const t1 = render().obrazovka.obsah, commit = (f, v) => JSON.parse(vm.runInContext(`__notes.commit(${f.$f},${JSON.stringify(v)})`, ctx));
+  assert.equal(commit(t1[0].onChange, ['1', 'a', 'x']).obrazovka, undefined);
+  ev(t1[1].onClick);
+  assert.equal(vm.runInContext('klik', ctx), 1);
+  assert.ok(ev(t1[0].onChange, ['2', 'a', 'y']).obrazovka);
+  assert.equal(vm.runInContext('bunky.join()', ctx), '1|a|x,2|a|y');
+  ev(t1[1].onClick);
+  assert.equal(vm.runInContext('klik', ctx), 1);
   console.log('doplnky-runtime: OK');
 } finally {
   java.kill();

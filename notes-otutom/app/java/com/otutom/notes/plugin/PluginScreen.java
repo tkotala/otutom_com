@@ -56,6 +56,15 @@ public final class PluginScreen {
         EditText edit;
         int lastSent;
         boolean setting;
+        List<Cell> cells;
+    }
+
+    /** Buňka tabulky; base = hodnota, o které doplněk už ví. */
+    private static final class Cell {
+        TextView view;
+        boolean edit;
+        String row, column, base;
+        Cell below;
     }
 
     private final Activity a;
@@ -153,6 +162,8 @@ public final class PluginScreen {
             case "odkaz": return R.drawable.ic_link;
             case "nastaveni": return R.drawable.ic_settings;
             case "zpet": return R.drawable.ic_undo;
+            case "kopirovat": return R.drawable.ic_copy;
+            case "odeslat": return R.drawable.ic_send;
             default: return R.drawable.ic_info;
         }
     }
@@ -208,7 +219,7 @@ public final class PluginScreen {
             return true;
         }
         if (n.edit != null) {
-            for (String k : new String[]{"popisek", "napoveda", "vice", "ikona"}) {
+            for (String k : new String[]{"popisek", "napoveda", "vice", "nizke", "ikona"}) {
                 if (!same(n.spec.get(k), spec.get(k))) return false;
             }
             n.spec = spec;
@@ -219,6 +230,15 @@ public final class PluginScreen {
                 n.edit.setText(value);
                 n.edit.setSelection(n.edit.getText().length());
                 n.setting = false;
+            }
+            return true;
+        }
+        if (n.cells != null) {
+            if (!sameTable(n.spec, spec)) return false;
+            n.spec = spec;
+            int i = 0;
+            for (Map<?, ?> row : maps(spec.get("radky"))) {
+                for (Object v : (List<?>) listOf(row, "bunky")) fill(n, n.cells.get(i++), v);
             }
             return true;
         }
@@ -259,6 +279,7 @@ public final class PluginScreen {
             case "seznam": n.view = list(n); break;
             case "prubeh": n.view = progress(s); break;
             case "prazdno": n.view = empty(s); break;
+            case "tabulka": n.view = table(n); break;
             case "oddelovac": n.view = Ui.divider(a, Ui.DIVIDER, 1); break;
             case "karta":
             case "radek": {
@@ -267,6 +288,7 @@ public final class PluginScreen {
                 if (!card) n.box.setGravity(Gravity.CENTER_VERTICAL);
                 if (card && yes(s, "zvyraznit")) n.box.setBackground(Ui.rounded(a, Ui.REPLY_BG, Ui.GREEN, 14, 1));
                 if (fn(s, "onClick") >= 0) n.box.setOnClickListener(v -> fire(n.spec, "onClick", null));
+                if (fn(s, "onPodrzeni") >= 0) n.box.setOnLongClickListener(v -> { fire(n.spec, "onPodrzeni", null); return true; });
                 n.children = reconcile(n.box, n.children, (List<?>) listOf(s, "obsah"), !card);
                 n.view = n.box;
                 break;
@@ -312,6 +334,15 @@ public final class PluginScreen {
                     p.noteHeadingSpace(), p.noteBlockSpace())));
             t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, p.noteFontSp());
             taskTouch(n, t);
+        }
+        if ("citat".equals(style)) {
+            // Svislý pruh vlevo jako u citované zprávy.
+            android.graphics.drawable.LayerDrawable bar = new android.graphics.drawable.LayerDrawable(
+                    new android.graphics.drawable.Drawable[]{Ui.round(Ui.GREEN, Ui.dp(a, 2))});
+            bar.setLayerGravity(0, Gravity.START | Gravity.FILL_VERTICAL);
+            bar.setLayerWidth(0, Ui.dp(a, 3));
+            t.setBackground(bar);
+            t.setPadding(Ui.dp(a, 12), Ui.dp(a, 2), 0, Ui.dp(a, 2));
         }
         if (fn(s, "onClick") >= 0) t.setOnClickListener(v -> fire(n.spec, "onClick", null));
         if (fn(s, "onPodrzeni") >= 0) t.setOnLongClickListener(v -> { fire(n.spec, "onPodrzeni", null); return true; });
@@ -384,7 +415,8 @@ public final class PluginScreen {
         EditText e = Ui.input(a, str(s, "napoveda"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                 | (multi ? InputType.TYPE_TEXT_FLAG_MULTI_LINE : 0));
         if (multi) {
-            e.setMinLines(3);
+            if (yes(s, "nizke")) e.setMaxLines(6);
+            else e.setMinLines(3);
             e.setGravity(Gravity.TOP | Gravity.START);
         } else {
             e.setSingleLine(true);
@@ -547,7 +579,167 @@ public final class PluginScreen {
         HorizontalScrollView sv = new HorizontalScrollView(a);
         sv.setHorizontalScrollBarEnabled(false);
         sv.addView(box);
+        // Vybraná pilulka zůstane vidět i po překreslení.
+        for (int i = 0; i < items.size(); i++) {
+            View on = box.getChildAt(i);
+            if (yes(items.get(i), "vybrano")) sv.post(() -> sv.scrollTo(Math.max(0, on.getLeft() - (sv.getWidth() - on.getWidth()) / 2), 0));
+        }
         return sv;
+    }
+
+    // ------------------------------------------------------------------ tabulka
+
+    /** Stejné sloupce a řádky, liší se jen hodnoty. */
+    private static boolean sameTable(Map<?, ?> x, Map<?, ?> y) {
+        for (String k : new String[]{"sloupce", "popisek", "zahlavi", "sirkaPopisu"}) if (!same(x.get(k), y.get(k))) return false;
+        List<Map<?, ?>> l = maps(x.get("radky")), r = maps(y.get("radky"));
+        if (l.size() != r.size() || fn(x, "onChange") >= 0 != fn(y, "onChange") >= 0) return false;
+        for (int i = 0; i < l.size(); i++) {
+            for (String k : new String[]{"klic", "popis", "styl"}) if (!same(l.get(i).get(k), r.get(i).get(k))) return false;
+            if (((List<?>) listOf(l.get(i), "bunky")).size() != ((List<?>) listOf(r.get(i), "bunky")).size()) return false;
+        }
+        return true;
+    }
+
+    private static float weight(Object v) { return v instanceof Double && (Double) v > 0 ? ((Double) v).floatValue() : 1f; }
+
+    private View table(Node n) {
+        Map<?, ?> s = n.spec;
+        List<Map<?, ?>> columns = maps(s.get("sloupce"));
+        n.cells = new ArrayList<>();
+        LinearLayout box = Ui.linear(a, LinearLayout.VERTICAL);
+        box.setBackground(Ui.rounded(a, Ui.CARD, Ui.DIVIDER, 10, 1));
+        box.setClipToOutline(true);
+        float first = weight(s.get("sirkaPopisu"));
+        if (yes(s, "zahlavi")) {
+            LinearLayout head = tableRow(box, "sedy", 34);
+            addCell(head, tableText(str(s, "popisek"), 14, Ui.TEXT2), first);
+            for (Map<?, ?> c : columns) addCell(head, tableText(str(c, "nazev"), 14, Ui.TEXT2), weight(c.get("sirka")));
+        }
+        Cell[] above = new Cell[columns.size()];
+        for (Map<?, ?> r : maps(s.get("radky"))) {
+            LinearLayout row = tableRow(box, str(r, "styl"), 44);
+            boolean today = "dnes".equals(str(r, "styl"));
+            TextView label = tableText(str(r, "popis"), 16, Ui.TEXT);
+            if (today) label.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            addCell(row, label, first);
+            List<?> values = (List<?>) listOf(r, "bunky");
+            for (int i = 0; i < values.size(); i++) {
+                Map<?, ?> column = i < columns.size() ? columns.get(i) : Collections.emptyMap();
+                Cell c = new Cell();
+                c.row = str(r, "klic");
+                c.column = str(column, "klic");
+                c.edit = fn(s, "onChange") >= 0;
+                c.view = c.edit ? editor(n, c, "cislo".equals(str(column, "druh"))) : tableText("", 16, Ui.TEXT);
+                c.view.setContentDescription(c.edit ? str(r, "popis") + ", " + str(column, "nazev") : null);
+                fill(n, c, values.get(i));
+                addCell(row, c.view, weight(column.get("sirka")));
+                n.cells.add(c);
+                if (i < above.length) {
+                    if (above[i] != null) above[i].below = c;
+                    above[i] = c;
+                }
+            }
+            // Až po rozvržení a po návratu obrazovky na začátek.
+            if (s.get("kRadku") != null && str(s, "kRadku").equals(str(r, "klic"))) row.post(() -> row.post(() ->
+                    row.requestRectangleOnScreen(new android.graphics.Rect(0, -row.getHeight() * 4, row.getWidth(), row.getHeight() * 5), true)));
+        }
+        return box;
+    }
+
+    private LinearLayout tableRow(LinearLayout box, String style, int height) {
+        if (box.getChildCount() > 0) box.addView(Ui.divider(a, Ui.DIVIDER, 1));
+        LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
+        row.setMinimumHeight(Ui.dp(a, height));
+        if ("sedy".equals(style)) row.setBackgroundColor(Ui.DIVIDER & 0xFFFFFF | 0x90000000);
+        else if ("dnes".equals(style)) row.setBackgroundColor(Ui.GREEN_LIGHT);
+        box.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return row;
+    }
+
+    private void addCell(LinearLayout row, View v, float weight) {
+        if (row.getChildCount() > 0) {
+            View line = new View(a);
+            line.setBackgroundColor(Ui.DIVIDER);
+            row.addView(line, new LinearLayout.LayoutParams(Math.max(1, Ui.dp(a, 1)), ViewGroup.LayoutParams.MATCH_PARENT));
+        }
+        row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight));
+    }
+
+    private TextView tableText(String text, int size, int color) {
+        TextView t = Ui.text(a, text, size, color, false);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(a, 3), Ui.dp(a, 4), Ui.dp(a, 3), Ui.dp(a, 4));
+        return t;
+    }
+
+    private EditText editor(Node n, Cell c, boolean number) {
+        EditText e = Ui.input(a, "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        if (number) {
+            // Číselná klávesnice, ale i s desetinnou čárkou.
+            e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789,.-"));
+            e.setRawInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL | InputType.TYPE_NUMBER_FLAG_SIGNED);
+            e.setSingleLine(true);
+            e.setSelectAllOnFocus(true);
+        } else {
+            // Delší text se zalomí, Enter přitom dál skáče na další řádek tabulky.
+            e.setHorizontallyScrolling(false);
+            e.setMaxLines(20);
+        }
+        e.setGravity(number ? Gravity.CENTER : Gravity.CENTER_VERTICAL | Gravity.START);
+        e.setBackground(null);
+        e.setMinHeight(Ui.dp(a, 44));
+        e.setPadding(Ui.dp(a, number ? 3 : 8), Ui.dp(a, 6), Ui.dp(a, number ? 3 : 8), Ui.dp(a, 6));
+        e.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_NEXT | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        e.setOnEditorActionListener((v, action, ev) -> {
+            if (ev != null && ev.getAction() != android.view.KeyEvent.ACTION_DOWN) return true;
+            if (c.below != null) {
+                c.below.view.requestFocus();
+            } else {
+                e.clearFocus();
+                Ui.hideKeyboard(a);
+            }
+            return true;
+        });
+        e.setOnFocusChangeListener((v, on) -> {
+            e.setBackground(on ? Ui.rounded(a, Ui.CARD, Ui.GREEN, 4, 2) : null);
+            e.setPadding(Ui.dp(a, number ? 3 : 8), Ui.dp(a, 6), Ui.dp(a, number ? 3 : 8), Ui.dp(a, 6));
+            if (!on) commit(n, c, events);
+        });
+        return e;
+    }
+
+    /** Hodnota z doplňku; rozepsanou buňku nemění. */
+    private void fill(Node n, Cell c, Object value) {
+        Map<?, ?> m = value instanceof Map ? (Map<?, ?>) value : Collections.singletonMap("text", value);
+        String text = str(m, "text"), now = c.view.getText().toString();
+        if (!c.edit) {
+            c.view.setText(text);
+            c.view.setTextColor(tone(m, Ui.TEXT));
+            c.view.setTypeface(yes(m, "tucne") ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+            return;
+        }
+        if (c.base != null && (!now.equals(c.base) || answered < n.lastSent)) return;
+        c.base = text;
+        if (!now.equals(text)) c.view.setText(text);
+    }
+
+    private static void commit(Node n, Cell c, Events to) {
+        String text = c.view.getText().toString();
+        int id = fn(n.spec, "onChange");
+        if (!c.edit || id < 0 || text.equals(c.base)) return;
+        c.base = text;
+        n.lastSent = to.fire(id, new String[]{c.row, c.column, text});
+    }
+
+    /** Odešle rozepsanou buňku, než přijde jiná událost. */
+    public void commit(Events to) { commit(nodes, to); }
+
+    private static void commit(List<Node> nodes, Events to) {
+        for (Node n : nodes) {
+            if (n.cells != null) for (Cell c : n.cells) commit(n, c, to);
+            commit(n.children, to);
+        }
     }
 
     private View tabs(Node n) {

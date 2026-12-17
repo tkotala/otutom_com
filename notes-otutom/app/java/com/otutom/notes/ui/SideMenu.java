@@ -49,7 +49,7 @@ public final class SideMenu {
         String plugin();
     }
 
-    /** Prvek, kterému patří přejetí prstem doprava. */
+    /** Prvek s vlastním přejetím doprava (řádek úkolu, obrázek): v levé třetině má přednost menu, dál prvek. */
     public interface Swipeable {
     }
 
@@ -77,6 +77,10 @@ public final class SideMenu {
     private float dragStartY;
     private float dragStartProgress;
     private VelocityTracker dragVelocity;
+    /** Prst, který gesto začal; další prsty panel neposunou. */
+    private int dragPointer;
+    /** Kam nejdál se panel při tomto tažení dostal (1 = vysunutý). */
+    private float dragReached;
     private final List<Item> items = new ArrayList<>();
 
     /** root = celá obrazovka, menu se do ní přidá navrch. */
@@ -134,18 +138,20 @@ public final class SideMenu {
         panel.setTranslationX(0f);
     }
 
-    /** Patří tažení doprava pod prstem obsahu (posuvný pruh, řádek úkolu)? */
-    private static boolean wantsSwipe(View v, float x, float y) {
-        if (v.getVisibility() != View.VISIBLE) return false;
+    /** Odkud nejdál jde menu vytáhnout: polovina šířky, nad prvkem s vlastním přejetím třetina, nad odrolovaným pruhem jen okraj. */
+    private float reach(View v, float x, float y) {
+        int w = root.getWidth();
+        if (v.getVisibility() != View.VISIBLE) return w / 2f;
         int[] at = new int[2];
         v.getLocationOnScreen(at);
-        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return false;
-        if (v instanceof Swipeable || v.canScrollHorizontally(-1)) return true;
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return w / 2f;
+        if (v.canScrollHorizontally(-1)) return Ui.dp(a, 40);
+        float r = v instanceof Swipeable ? w / 3f : w / 2f;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) if (wantsSwipe(g.getChildAt(i), x, y)) return true;
+            for (int i = 0; i < g.getChildCount(); i++) r = Math.min(r, reach(g.getChildAt(i), x, y));
         }
-        return false;
+        return r;
     }
 
 
@@ -380,6 +386,18 @@ public final class SideMenu {
     }
 
     /**
+     * Zůstane menu po zvednutí prstu vysunuté? Platí záměr tažení: stačí třetina cesty nebo švihnutí. Opačným směrem rozhodne švihnutí,
+     * jen když se prst opravdu vrátil aspoň o čtvrtinu; zvedaný prst totiž často kousek couvne.
+     */
+    static boolean settle(boolean opening, float progress, float reached, float vx, float fling) {
+        float done = opening ? progress : 1f - progress;
+        float back = opening ? reached - progress : progress - reached;
+        float v = opening ? vx : -vx;
+        boolean finish = v > fling || done > 0.33f && !(v < -fling && back > 0.25f);
+        return finish == opening;
+    }
+
+    /**
      * Gesto menu: tažení doprava z levé části obrazovky menu vysune, tažení
      * doleva otevřené menu zasune; panel jede za prstem a o konci rozhodne
      * vzdálenost nebo rychlost švihnutí. Svislé posouvání seznamů zůstává.
@@ -388,12 +406,11 @@ public final class SideMenu {
         switch (ev.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
                 drag = 0;
+                dragPointer = ev.getPointerId(0);
                 dragStartX = ev.getX();
                 dragStartY = ev.getY();
-                int w = root.getWidth();
-                // Vysunout jde tažením z levé třetiny, zasunout odkudkoli. Kde tažení doprava patří obsahu, jen od kraje.
-                candidate = open || dragStartX <= Ui.dp(a, 40)
-                        || dragStartX <= w / 3f && !wantsSwipe(root, ev.getRawX(), ev.getRawY());
+                // Samotný okraj nestačí, tažení od něj si bere systém jako „zpět“. Zasunout jde odkudkoli.
+                candidate = open || dragStartX <= reach(root, ev.getRawX(), ev.getRawY());
                 if (dragVelocity != null) dragVelocity.recycle();
                 dragVelocity = VelocityTracker.obtain();
                 dragVelocity.addMovement(ev);
@@ -401,8 +418,13 @@ public final class SideMenu {
             }
             case MotionEvent.ACTION_MOVE: {
                 if (dragVelocity != null) dragVelocity.addMovement(ev);
-                float dx = ev.getX() - dragStartX;
-                float dy = ev.getY() - dragStartY;
+                int at = ev.findPointerIndex(dragPointer);
+                if (at < 0) {
+                    if (drag > 0) return true;
+                    break;
+                }
+                float dx = ev.getX(at) - dragStartX;
+                float dy = ev.getY(at) - dragStartY;
                 if (drag == 0 && candidate) {
                     int slop = ViewConfiguration.get(a).getScaledTouchSlop();
                     boolean horizontal = Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy) * 1.5f;
@@ -412,12 +434,13 @@ public final class SideMenu {
                         candidate = false;
                     } else if (horizontal && ((!open && dx > 0) || (open && dx < 0))) {
                         drag = open ? 2 : 1;
-                        dragStartX = ev.getX();
+                        dragStartX = ev.getX(at);
                         Ui.hideKeyboard(a);
                         showLayer();
                         panel.animate().cancel();
                         scrim.animate().cancel();
                         dragStartProgress = progress();
+                        dragReached = dragStartProgress;
                         // Obsah pod prstem (seznam, tlačítko) gesto pustí.
                         MotionEvent cancel = MotionEvent.obtain(ev);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);
@@ -427,7 +450,8 @@ public final class SideMenu {
                     }
                 }
                 if (drag > 0) {
-                    setProgress(dragStartProgress + (ev.getX() - dragStartX) / panelWidth());
+                    setProgress(dragStartProgress + (ev.getX(at) - dragStartX) / panelWidth());
+                    dragReached = drag == 1 ? Math.max(dragReached, progress()) : Math.min(dragReached, progress());
                     return true;
                 }
                 break;
@@ -439,14 +463,11 @@ public final class SideMenu {
                     if (dragVelocity != null) {
                         dragVelocity.addMovement(ev);
                         dragVelocity.computeCurrentVelocity(1000);
-                        vx = dragVelocity.getXVelocity();
+                        vx = dragVelocity.getXVelocity(dragPointer);
                     }
                     float fling = ViewConfiguration.get(a).getScaledMinimumFlingVelocity() * 4f;
-                    boolean show;
-                    if (ev.getActionMasked() == MotionEvent.ACTION_CANCEL) show = open;
-                    else if (vx > fling) show = true;
-                    else if (vx < -fling) show = false;
-                    else show = progress() > 0.5f;
+                    boolean canceled = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                    boolean show = settle(drag == 1, progress(), dragReached, canceled ? 0f : vx, fling);
                     drag = 0;
                     candidate = false;
                     if (show) open();

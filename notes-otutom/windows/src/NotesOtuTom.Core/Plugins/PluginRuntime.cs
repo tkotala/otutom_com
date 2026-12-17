@@ -35,6 +35,10 @@ public sealed class PluginRuntime : IDisposable
     public JsonElement Event(int id, object? value = null)
         => Guard(() => _js.Evaluate($"__notes.event({id},{JsonSerializer.Serialize(value)})").AsString());
 
+    /// <summary>Uloží rozepsanou buňku tabulky bez překreslení.</summary>
+    public JsonElement Commit(int id, object? value)
+        => Guard(() => _js.Evaluate($"__notes.commit({id},{JsonSerializer.Serialize(value)})").AsString());
+
     public void Dispose() => _js.Dispose();
 
     private static JsonElement Guard(Func<string> run)

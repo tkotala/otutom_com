@@ -10,7 +10,7 @@
     if (n in g) { try { Object.defineProperty(g, n, { value: undefined }); } catch (e) { g[n] = undefined; } }
   });
 
-  var nextId = 1, screenHandlers = {}, dialogHandlers = {};
+  var nextId = 1, screenHandlers = {}, dialogHandlers = {}, cellHandlers = [];
   var stack = [], effects = [], screenNo = 0;
 
   function screen(render) { return { f: render, no: ++screenNo }; }
@@ -29,6 +29,8 @@
     if (v && typeof v === 'object') {
       var o = {};
       Object.keys(v).forEach(function (k) { if (v[k] !== undefined) o[k] = pack(v[k], table); });
+      // Buňka tabulky se ukládá, i když se obrazovka mezitím překreslila (rychlé psaní s Enterem).
+      if (v.typ === 'tabulka' && typeof v.onChange === 'function') cellHandlers = cellHandlers.concat([[o.onChange.$f, v.onChange]]).slice(-50);
       return o;
     }
     return v;
@@ -60,6 +62,12 @@
 
   var random = function () { return host('nahodne'); };
 
+  function handler(id) {
+    var f = screenHandlers[id] || dialogHandlers[id];
+    for (var i = 0; !f && i < cellHandlers.length; i++) if (cellHandlers[i][0] === id) f = cellHandlers[i][1];
+    return f;
+  }
+
   g.notes = Object.freeze({
     /** Úvodní obrazovka sekce; funkce vrací {nazev, akce, obsah}. */
     section: function (render) { stack = [screen(render)]; },
@@ -86,6 +94,8 @@
       toast: function (text) { effects.push({ druh: 'zprava', data: String(text) }); },
       /** Otevře https odkaz mimo aplikaci; jen s oprávněním „odkazy“. */
       link: function (url) { effects.push({ druh: 'odkaz', data: String(url) }); },
+      /** Text do schránky (od 0.9.17). */
+      copy: function (text) { effects.push({ druh: 'kopie', data: String(text) }); },
       /** {nazev, text, ano, nebezpecne, onAno} */
       confirm: function (o) { dialog('dotaz', o); },
       /** {nazev, polozky: [{text, onClick}]} */
@@ -102,10 +112,15 @@
     /** Obsluha, která vrátí false, obrazovku nepřekreslí (např. psaní do pole). */
     event: function (id, value) {
       if (id === 0) { if (stack.length > 1) stack.pop(); return result(null, false); }
-      var f = screenHandlers[id] || dialogHandlers[id];
+      var f = handler(id);
       // Klepnutí na starou podobu obrazovky: jen se překreslí.
       if (!f) return result(null, false);
       try { return result(null, f(value) === false); } catch (e) { return result(e, false); }
+    },
+    /** Uloží rozepsanou buňku před jinou událostí: bez překreslení, aby čísla funkcí zůstala platná. */
+    commit: function (id, value) {
+      var f = handler(id);
+      try { if (f) f(value); return result(null, true); } catch (e) { return result(e, true); }
     }
   }) });
 })(typeof globalThis === 'undefined' ? window : globalThis);

@@ -26,6 +26,17 @@ internal sealed class PluginScreen
         public TextBox? Edit;
         public int LastSent;
         public bool Setting;
+        public List<Cell>? Cells;
+    }
+
+    /// <summary>Buňka tabulky; Base = hodnota, o které doplněk už ví.</summary>
+    private sealed class Cell
+    {
+        public TextBlock? Text;
+        public TextBox? Edit;
+        public string Row = "", Column = "";
+        public string? Base;
+        public Cell? Above, Below;
     }
 
     private readonly Panel _root;
@@ -124,6 +135,8 @@ internal sealed class PluginScreen
         "odkaz" => "\uE71B",
         "nastaveni" => "\uE713",
         "zpet" => "\uE7A7",
+        "kopirovat" => "\uE8C8",
+        "odeslat" => "\uE724",
         _ => "\uE946"
     };
 
@@ -188,7 +201,7 @@ internal sealed class PluginScreen
         }
         if (n.Edit != null)
         {
-            foreach (string k in new[] { "popisek", "napoveda", "vice", "ikona" })
+            foreach (string k in new[] { "popisek", "napoveda", "vice", "nizke", "ikona" })
                 if (!Same(Get(n.Spec, k), Get(spec, k))) return false;
             n.Spec = spec;
             string value = Str(spec, "hodnota");
@@ -200,6 +213,15 @@ internal sealed class PluginScreen
                 n.Edit.CaretIndex = n.Edit.Text.Length;
                 n.Setting = false;
             }
+            return true;
+        }
+        if (n.Cells != null)
+        {
+            if (!SameTable(n.Spec, spec)) return false;
+            n.Spec = spec;
+            int i = 0;
+            foreach (JsonElement row in Maps(Get(spec, "radky")))
+                foreach (JsonElement v in Values(row)) Fill(n, n.Cells[i++], v);
             return true;
         }
         if (!Same(n.Spec, spec)) return false;
@@ -238,6 +260,7 @@ internal sealed class PluginScreen
             case "seznam": n.View = ListElement(n); break;
             case "prubeh": n.View = Progress(s); break;
             case "prazdno": n.View = Empty(s); break;
+            case "tabulka": n.View = Table(n); break;
             case "oddelovac": n.View = OtherUi.Divider(); return;
             case "karta":
             {
@@ -249,6 +272,7 @@ internal sealed class PluginScreen
                     card.BorderBrush = UiHelpers.Brush("AccentBrush");
                 }
                 if (Fn(s, "onClick") >= 0) Click(card, () => Fire(n.Spec, "onClick"));
+                if (Fn(s, "onPodrzeni") >= 0) Hold(card, () => Fire(n.Spec, "onPodrzeni"));
                 n.Children = Reconcile(n.Box, n.Children, Get(s, "obsah"), false);
                 n.View = card;
                 return;
@@ -312,6 +336,11 @@ internal sealed class PluginScreen
         string style = Str(s, "styl");
         FrameworkElement v = Yes(s, "znacky") ? Markup(n)
             : Label(Str(s, "text"), style == "drobny" ? 14 : style == "velky" ? 20 : 16, Tone(s, "TextBrush"), style is "tucny" or "velky");
+        if (style == "citat")
+        {
+            // Svislý pruh vlevo jako u citované zprávy.
+            v = new Border { Child = v, BorderBrush = UiHelpers.Brush("AccentBrush"), BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10, 2, 0, 2) };
+        }
         if (Fn(s, "onClick") >= 0) Click(v, () => Fire(n.Spec, "onClick"));
         if (Fn(s, "onPodrzeni") >= 0) Hold(v, () => Fire(n.Spec, "onPodrzeni"));
         return v;
@@ -416,7 +445,9 @@ internal sealed class PluginScreen
             AcceptsReturn = multi,
             TextWrapping = multi ? TextWrapping.Wrap : TextWrapping.NoWrap,
             VerticalContentAlignment = multi ? VerticalAlignment.Top : VerticalAlignment.Center,
-            MinHeight = multi ? 92 : 42,
+            MinHeight = multi && !Yes(s, "nizke") ? 92 : 42,
+            MaxHeight = Yes(s, "nizke") ? 180 : double.PositiveInfinity,
+            VerticalScrollBarVisibility = Yes(s, "nizke") ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden,
             Text = Str(s, "hodnota")
         };
         if (multi) ForwardWheel(e);
@@ -425,11 +456,12 @@ internal sealed class PluginScreen
             int id = Fn(n.Spec, "onChange");
             if (!n.Setting && id >= 0) n.LastSent = _fire(id, Lines(e.Text));
         };
-        e.KeyDown += (_, ev) =>
+        e.PreviewKeyDown += (_, ev) =>
         {
-            if (multi || ev.Key != Key.Enter || Fn(n.Spec, "onHotovo") < 0) return;
+            // Ve víceřádkovém poli Enter dělá nový řádek, odešle Ctrl + Enter.
+            if (ev.Key != Key.Enter || multi && Keyboard.Modifiers != ModifierKeys.Control || Fn(n.Spec, "onHotovo") < 0) return;
             ev.Handled = true;
-            Fire(n.Spec, "onHotovo", e.Text);
+            Fire(n.Spec, "onHotovo", Lines(e.Text));
         };
         n.Edit = e;
         return Labelled(s, e);
@@ -563,6 +595,158 @@ internal sealed class PluginScreen
             box.Children.Add(b);
         }
         return box;
+    }
+
+    // ------------------------------------------------------------------ tabulka
+
+    private static List<JsonElement> Values(JsonElement row)
+        => Get(row, "bunky") is { ValueKind: JsonValueKind.Array } l ? l.EnumerateArray().ToList() : new List<JsonElement>();
+
+    /// <summary>Stejné sloupce a řádky, liší se jen hodnoty.</summary>
+    private static bool SameTable(JsonElement x, JsonElement y)
+    {
+        List<JsonElement> l = Maps(Get(x, "radky")), r = Maps(Get(y, "radky"));
+        return new[] { "sloupce", "popisek", "zahlavi", "sirkaPopisu" }.All(k => Same(Get(x, k), Get(y, k)))
+            && l.Count == r.Count && Fn(x, "onChange") >= 0 == Fn(y, "onChange") >= 0
+            && l.Zip(r).All(p => new[] { "klic", "popis", "styl" }.All(k => Same(Get(p.First, k), Get(p.Second, k)))
+                && Values(p.First).Count == Values(p.Second).Count);
+    }
+
+    private static GridLength Star(JsonElement v)
+        => new(v.ValueKind == JsonValueKind.Number && v.GetDouble() > 0 ? v.GetDouble() : 1, GridUnitType.Star);
+
+    private FrameworkElement Table(Node n)
+    {
+        JsonElement s = n.Spec;
+        List<JsonElement> columns = Maps(Get(s, "sloupce"));
+        n.Cells = new List<Cell>();
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = Star(Get(s, "sirkaPopisu")) });
+        foreach (JsonElement c in columns) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = Star(Get(c, "sirka")) });
+        int rows = 0;
+        int AddRow(double height)
+        {
+            grid.RowDefinitions.Add(new RowDefinition { MinHeight = height });
+            return rows++;
+        }
+        void Add(FrameworkElement v, int row, int column, string style)
+        {
+            var b = new Border
+            {
+                Child = v, BorderBrush = UiHelpers.Brush("DividerBrush"), BorderThickness = new Thickness(column > 0 ? 1 : 0, row > 0 ? 1 : 0, 0, 0)
+            };
+            if (style == "dnes") b.Background = UiHelpers.Brush("GreenLightBrush");
+            else if (style == "sedy" && UiHelpers.Brush("DividerBrush") is SolidColorBrush grey) b.Background = new SolidColorBrush(grey.Color) { Opacity = 0.55 };
+            Grid.SetRow(b, row);
+            Grid.SetColumn(b, column);
+            grid.Children.Add(b);
+        }
+        if (Yes(s, "zahlavi"))
+        {
+            int row = AddRow(30);
+            Add(CellText(Str(s, "popisek"), 14, "Text2Brush"), row, 0, "sedy");
+            for (int i = 0; i < columns.Count; i++) Add(CellText(Str(columns[i], "nazev"), 14, "Text2Brush"), row, i + 1, "sedy");
+        }
+        var above = new Cell?[columns.Count];
+        foreach (JsonElement r in Maps(Get(s, "radky")))
+        {
+            int row = AddRow(38);
+            string style = Str(r, "styl");
+            TextBlock label = CellText(Str(r, "popis"), 16, "TextBrush");
+            if (style == "dnes") label.FontWeight = FontWeights.Bold;
+            Add(label, row, 0, style);
+            List<JsonElement> values = Values(r);
+            for (int i = 0; i < values.Count && i < columns.Count; i++)
+            {
+                var c = new Cell { Row = Str(r, "klic"), Column = Str(columns[i], "klic") };
+                if (Fn(s, "onChange") >= 0) c.Edit = Editor(n, c, Str(columns[i], "druh") == "cislo", Str(r, "popis") + ", " + Str(columns[i], "nazev"));
+                else c.Text = CellText("", 16, "TextBrush");
+                Fill(n, c, values[i]);
+                Add((FrameworkElement?)c.Edit ?? c.Text!, row, i + 1, style);
+                n.Cells.Add(c);
+                if ((c.Above = above[i]) != null) above[i]!.Below = c;
+                above[i] = c;
+            }
+            if (Str(s, "kRadku") is { Length: > 0 } to && to == Str(r, "klic"))
+                label.Loaded += (_, _) => label.Dispatcher.BeginInvoke(() => label.BringIntoView(new Rect(0, -160, 1, 400)), System.Windows.Threading.DispatcherPriority.Background);
+        }
+        return new Border
+        {
+            Child = grid, Background = UiHelpers.Brush("CardBrush"), BorderBrush = UiHelpers.Brush("DividerBrush"), BorderThickness = new Thickness(1)
+        };
+    }
+
+    private static TextBlock CellText(string text, double size, string brush)
+    {
+        TextBlock t = Label(text, size, brush);
+        t.HorizontalAlignment = HorizontalAlignment.Center;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        t.TextAlignment = TextAlignment.Center;
+        t.Margin = new Thickness(4, 3, 4, 3);
+        return t;
+    }
+
+    private TextBox Editor(Node n, Cell c, bool number, string name)
+    {
+        var e = new TextBox
+        {
+            Style = (Style)Application.Current.FindResource("InputBox"),
+            Background = Brushes.Transparent, BorderThickness = new Thickness(0), MinHeight = 36,
+            Padding = new Thickness(6, 4, 6, 4),
+            TextAlignment = number ? TextAlignment.Center : TextAlignment.Left,
+            TextWrapping = number ? TextWrapping.NoWrap : TextWrapping.Wrap
+        };
+        System.Windows.Automation.AutomationProperties.SetName(e, name);
+        ForwardWheel(e);
+        e.GotKeyboardFocus += (_, _) => { if (number) e.SelectAll(); };
+        e.LostKeyboardFocus += (_, _) => Commit(n, c, _fire);
+        e.PreviewKeyDown += (_, ev) =>
+        {
+            // Jako v tabulce: Enter a šipka dolů o řádek níž, Shift + Enter a šipka nahoru výš.
+            bool up = ev.Key == Key.Up || ev.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Shift;
+            if (!up && ev.Key is not (Key.Enter or Key.Down)) return;
+            ev.Handled = true;
+            if ((up ? c.Above : c.Below)?.Edit is { } to) to.Focus();
+            else if (ev.Key == Key.Enter) Commit(n, c, _fire);
+        };
+        return e;
+    }
+
+    /// <summary>Hodnota z doplňku; rozepsanou buňku nemění.</summary>
+    private void Fill(Node n, Cell c, JsonElement value)
+    {
+        string text = value.ValueKind == JsonValueKind.Object ? Str(value, "text") : value.ValueKind == JsonValueKind.String ? value.GetString()! : "";
+        if (c.Text != null)
+        {
+            c.Text.Text = text;
+            c.Text.Foreground = UiHelpers.Brush(Tone(value, "TextBrush"));
+            c.Text.FontWeight = Yes(value, "tucne") ? FontWeights.Bold : FontWeights.Normal;
+            return;
+        }
+        TextBox e = c.Edit!;
+        if (c.Base != null && (e.Text != c.Base || _answered < n.LastSent)) return;
+        c.Base = text;
+        if (e.Text != text) e.Text = text;
+    }
+
+    private static void Commit(Node n, Cell c, Func<int, object?, int> to)
+    {
+        int id = Fn(n.Spec, "onChange");
+        if (c.Edit == null || id < 0 || c.Edit.Text == c.Base) return;
+        c.Base = c.Edit.Text;
+        n.LastSent = to(id, new[] { c.Row, c.Column, c.Base });
+    }
+
+    /// <summary>Odešle rozepsanou buňku, než přijde jiná událost.</summary>
+    public void Commit(Func<int, object?, int> to) => Commit(_nodes, to);
+
+    private static void Commit(List<Node> nodes, Func<int, object?, int> to)
+    {
+        foreach (Node n in nodes)
+        {
+            foreach (Cell c in n.Cells ?? new List<Cell>()) Commit(n, c, to);
+            Commit(n.Children, to);
+        }
     }
 
     private FrameworkElement Tabs(Node n)

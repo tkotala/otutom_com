@@ -90,6 +90,11 @@ public final class PluginRuntime {
         evaluate("__notes.event(" + id + "," + jsonValue.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")");
     }
 
+    /** Uloží rozepsanou buňku tabulky bez překreslení. */
+    public void commit(int id, String jsonValue) {
+        evaluate("__notes.commit(" + id + "," + jsonValue.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")");
+    }
+
     public void close() {
         main.removeCallbacksAndMessages(null);
         if (web != null) web.destroy();

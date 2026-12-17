@@ -201,6 +201,10 @@ public final class ImageViewerActivity extends Activity {
             });
         }
 
+        /** Přiblížený obrázek se tažením posouvá, menu jde vytáhnout jen od okraje. */
+        @Override
+        public boolean canScrollHorizontally(int direction) { return scale > 1.01f; }
+
         void setBitmap(Bitmap b) {
             bmp = b;
             setImageBitmap(b);

@@ -40,7 +40,12 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private final Map<Integer, Integer> scrolls = new HashMap<>();
     private PluginStore.Installed plugin;
     private PluginRuntime runtime;
-    private PluginScreen screen;
+    private PluginScreen screen, above, below;
+    private LinearLayout content, aboveBox, belowBox;
+    /** Obrazovka jako chat: nejnovější dole, drží u konce, dokud uživatel neodroluje. */
+    private boolean chat, stick;
+    /** Jiná hodnota odKonce = skočit na konec (odeslaná zpráva). */
+    private Object endKey;
     private Ui.AppBar bar;
     private ScrollView scroll;
     private ImageButton fab;
@@ -76,13 +81,14 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         bar.titleBox.setOnClickListener(v -> fire(PluginScreen.fn(shown, "onNazev"), null));
         bar.titleBox.setClickable(false);
         root.addView(bar.root);
+        aboveBox = edge(root);
 
         FrameLayout holder = new FrameLayout(this);
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         FrameLayout center = new FrameLayout(this);
-        LinearLayout content = Ui.linear(this, LinearLayout.VERTICAL);
+        content = Ui.linear(this, LinearLayout.VERTICAL);
         // Překreslení nesmí samo přesunout fokus do prvního pole.
         content.setFocusableInTouchMode(true);
         int width = getResources().getDisplayMetrics().widthPixels;
@@ -91,6 +97,11 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         // Na tabletu zůstane obsah v čitelné šířce uprostřed.
         center.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (r - l != or - ol) center.post(() -> pad(content, r - l));
+        });
+        scroll.setOnScrollChangeListener((v, x, y, ox, oy) -> stick = atEnd());
+        // Klávesnice zmenší obsah: nejnovější zůstane vidět.
+        scroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (chat && stick && b - t != ob - ot) scroll.post(this::toEnd);
         });
         scroll.addView(center);
         holder.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -113,14 +124,37 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         flp.setMargins(0, 0, p, p);
         holder.addView(fab, flp);
         root.addView(holder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        belowBox = edge(root);
         setContentView(root);
         screen = new PluginScreen(this, content, this::fire);
+        above = new PluginScreen(this, aboveBox, this::fire);
+        below = new PluginScreen(this, belowBox, this::fire);
+    }
+
+    /** Pevný pruh nad nebo pod posuvným obsahem. */
+    private LinearLayout edge(LinearLayout root) {
+        LinearLayout box = Ui.linear(this, LinearLayout.VERTICAL);
+        box.setBackgroundColor(Ui.CARD);
+        box.setVisibility(View.GONE);
+        root.addView(box, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return box;
+    }
+
+    private boolean atEnd() { return scroll.getScrollY() + scroll.getHeight() >= scroll.getChildAt(0).getHeight() - Ui.dp(this, 40); }
+
+    private void toEnd() { scroll.scrollTo(0, scroll.getChildAt(0).getHeight()); }
+
+    private void showEdge(PluginScreen part, LinearLayout box, Object specs, boolean fresh) {
+        List<?> l = specs instanceof List ? (List<?>) specs : Collections.emptyList();
+        part.show(l, answered, fresh);
+        box.setVisibility(l.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void pad(View content, int width) {
         int side = Math.max(Ui.dp(this, 14), (width - Ui.dp(this, MAX_WIDTH_DP)) / 2);
         // Dole místo, aby plovoucí tlačítko nezakrylo poslední řádek.
-        content.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, 88));
+        content.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, chat ? 4 : 88));
+        for (View edge : new View[]{aboveBox, belowBox}) if (edge != null) edge.setPadding(side, Ui.dp(this, 10), side, 0);
     }
 
     @Override
@@ -151,16 +185,46 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
 
     @Override
     public void onBackPressed() {
-        if (canGoBack && runtime != null) fire(0, null);
-        else super.onBackPressed();
+        if (canGoBack && runtime != null) {
+            fire(0, null);
+            return;
+        }
+        commitCells();
+        super.onBackPressed();
     }
 
     /** id -1 = popis funkci nemá, nic se neposílá. */
     private int fire(int id, Object value) {
         if (runtime == null || id < 0) return sent;
+        commitCells();
         sent++;
-        runtime.event(id, value == null ? "null" : value instanceof String ? Json.quote((String) value) : String.valueOf(value));
+        runtime.event(id, json(value));
         return sent;
+    }
+
+    private static String json(Object value) {
+        if (value instanceof String) return Json.quote((String) value);
+        if (!(value instanceof String[])) return String.valueOf(value);
+        StringBuilder b = new StringBuilder("[");
+        for (String s : (String[]) value) b.append(b.length() > 1 ? "," : "").append(Json.quote(s));
+        return b.append(']').toString();
+    }
+
+    /** Rozepsaná buňka tabulky se uloží dřív, než se stane cokoli jiného (klepnutí na pilulku, zpět, odchod). */
+    private void commitCells() {
+        if (runtime == null || screen == null) return;
+        for (PluginScreen s : new PluginScreen[]{above, screen, below}) s.commit((id, value) -> {
+            if (runtime == null) return sent;
+            sent++;
+            runtime.commit(id, json(value));
+            return sent;
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        commitCells();
+        super.onPause();
     }
 
     @Override
@@ -221,9 +285,37 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         Object plus = s.get("plus");
         fab.setVisibility(plus instanceof Map ? View.VISIBLE : View.GONE);
         if (plus instanceof Map) fab.setContentDescription(PluginScreen.str((Map<?, ?>) plus, "text"));
-        Object content = s.get("obsah");
-        screen.show(content instanceof List ? (List<?>) content : new ArrayList<>(), answered, fresh);
-        if (fresh) {
+        Object body = s.get("obsah");
+        boolean was = chat;
+        Object key = s.get("odKonce");
+        chat = key != null && !Boolean.FALSE.equals(key);
+        // Při čtení starších zpráv zůstane první viditelná na místě, i když nad ní něco přibude.
+        View anchor = null;
+        for (int i = 0; i < content.getChildCount() && anchor == null; i++) {
+            View c = content.getChildAt(i);
+            // Tlačítko „Starší“ zůstává nahoře, drží se až první zpráva pod ním.
+            if (c.getBottom() > scroll.getScrollY() && !(c instanceof android.widget.Button)) anchor = c;
+        }
+        View first = anchor;
+        int offset = first == null ? 0 : first.getTop() - scroll.getScrollY();
+        boolean end = chat && (!was || stick || !key.equals(endKey));
+        endKey = key;
+        screen.show(body instanceof List ? (List<?>) body : new ArrayList<>(), answered, fresh);
+        showEdge(above, aboveBox, s.get("nahore"), fresh);
+        showEdge(below, belowBox, s.get("dole"), fresh);
+        if (was != chat) pad(content, scroll.getWidth());
+        if (end && !(fresh && scrolls.containsKey(no))) {
+            stick = true;
+            scroll.post(this::toEnd);
+            scrolls.remove(no);
+            screenNo = no;
+        } else if (!fresh && was && !chat) {
+            scroll.post(() -> scroll.scrollTo(0, 0));
+        } else if (!fresh && chat && first != null) {
+            scroll.post(() -> {
+                if (first.getParent() == content) scroll.scrollTo(0, first.getTop() - offset);
+            });
+        } else if (fresh) {
             screenNo = no;
             Integer y = scrolls.remove(no);
             scroll.post(() -> scroll.scrollTo(0, y == null ? 0 : y));
@@ -318,6 +410,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         if (isFinishing()) return;
         if ("zprava".equals(kind)) {
             Ui.toast(this, String.valueOf(data));
+            return;
+        }
+        if ("kopie".equals(kind)) {
+            Ui.copy(this, plugin.pkg.name, String.valueOf(data));
             return;
         }
         if ("odkaz".equals(kind)) {
