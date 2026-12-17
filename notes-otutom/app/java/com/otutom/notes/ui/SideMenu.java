@@ -70,6 +70,16 @@ public final class SideMenu {
     private static boolean lastBtOn;
     private boolean open;
     private View scrim;
+    /** Pruh ikon vlevo: zasunuté menu ukazuje jen ikony, vysunutí odkryje názvy. */
+    private boolean rail, railAllowed = true, docked;
+    private final int railWidth;
+    /** Obsah obrazovky, který se odsune o šířku pruhu. */
+    private View content;
+    /** Co je v pruhu useknuté (popisky, verze), se odkrývá postupně. */
+    private final List<View> fade = new ArrayList<>();
+    private ImageView pin;
+    private float shown;
+    private android.animation.ValueAnimator anim;
     /** Tažení menu prstem: 0 = nic, 1 = vysouvání, 2 = zasouvání. */
     private int drag;
     private boolean candidate;
@@ -89,6 +99,7 @@ public final class SideMenu {
         this.root = root;
         this.host = host;
         app = App.get(a);
+        railWidth = Ui.dp(a, 64);
         build();
     }
 
@@ -119,6 +130,7 @@ public final class SideMenu {
             @Override
             public String plugin() { return plugin; }
         });
+        m[0].setContent(content);
         return m[0];
     }
 
@@ -133,9 +145,20 @@ public final class SideMenu {
 
     /** Menu je trvale vedle obsahu (široký displej). */
     public void dock() {
+        docked = true;
         open = false;
+        if (anim != null) anim.cancel();
         overlay.setVisibility(View.GONE);
+        panel.setClipBounds(null);
         panel.setTranslationX(0f);
+        for (View v : fade) v.setAlpha(1f);
+        applyRail();
+    }
+
+    /** Menu je zase vysouvací (panel je zpátky ve vrstvě). */
+    public void undock() {
+        docked = false;
+        applyRail();
     }
 
     /** Odkud nejdál jde menu vytáhnout: polovina šířky, nad prvkem s vlastním přejetím třetina, nad odrolovaným pruhem jen okraj. */
@@ -166,7 +189,15 @@ public final class SideMenu {
 
         width = Math.min(Ui.dp(a, 300),
                 (int) (a.getResources().getDisplayMetrics().widthPixels * 0.84f));
-        panel = Ui.linear(a, LinearLayout.VERTICAL);
+        panel = new LinearLayout(a) {
+            /** Useknutá část panelu v pruhu nesmí brát klepnutí, ta patří obsahu. */
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent ev) {
+                if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && rail && ev.getX() > visibleWidth()) return false;
+                return super.dispatchTouchEvent(ev);
+            }
+        };
+        panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackgroundColor(Ui.NAVY);
         FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(width,
                 ViewGroup.LayoutParams.MATCH_PARENT);
@@ -175,9 +206,13 @@ public final class SideMenu {
 
         LinearLayout header = Ui.linear(a, LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(Ui.dp(a, 20), Ui.dp(a, 30), Ui.dp(a, 16), Ui.dp(a, 22));
+        header.setPadding(Ui.dp(a, 12), Ui.dp(a, 30), Ui.dp(a, 8), Ui.dp(a, 22));
+        // V pruhu klepnutí na avatar menu vysune.
+        header.setOnClickListener(v -> {
+            if (!open) open();
+        });
         IdentityStore.Identity id = IdentityStore.get(a);
-        header.addView(Ui.avatar(a, app.prefs.name(), 56));
+        header.addView(Ui.avatar(a, app.prefs.name(), 40));
         LinearLayout hcol = Ui.linear(a, LinearLayout.VERTICAL);
         name = Ui.text(a, app.prefs.name(), 18, Ui.WHITE, true);
         name.setSingleLine(true);
@@ -190,6 +225,20 @@ public final class SideMenu {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         hlp.leftMargin = Ui.dp(a, 12);
         header.addView(hcol, hlp);
+        fade.add(hcol);
+        pin = new ImageView(a);
+        pin.setImageResource(R.drawable.ic_pin);
+        int pp = Ui.dp(a, 10);
+        pin.setPadding(pp, pp, pp, pp);
+        pin.setBackground(Ui.selectableRow(a));
+        pin.setOnClickListener(v -> {
+            app.prefs.setMenuRail(!app.prefs.menuRail());
+            applyRail();
+            updatePin();
+        });
+        header.addView(pin, new LinearLayout.LayoutParams(Ui.dp(a, 44), Ui.dp(a, 44)));
+        fade.add(pin);
+        updatePin();
         panel.addView(header);
         panel.addView(Ui.divider(a, 0xFF33475C, 1));
 
@@ -198,8 +247,8 @@ public final class SideMenu {
         ScrollView scroll = new ScrollView(a);
         scroll.addView(sections);
         panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        sections.addView(item(R.drawable.ic_contacts, a.getString(R.string.nav_contacts), MainActivity.TAB_DEVICES));
-        sections.addView(item(R.drawable.ic_groups, a.getString(R.string.nav_groups), MainActivity.TAB_GROUPS));
+        sections.addView(item(R.drawable.ic_devices, a.getString(R.string.nav_contacts), MainActivity.TAB_DEVICES));
+        sections.addView(item(R.drawable.ic_chat, a.getString(R.string.nav_groups), MainActivity.TAB_GROUPS));
         sections.addView(item(R.drawable.ic_notes, a.getString(R.string.nav_notes), MainActivity.TAB_NOTES));
         sections.addView(item(R.drawable.ic_list_check, a.getString(R.string.nav_tasks), MainActivity.TAB_TASKS));
         sections.addView(item(R.drawable.ic_cast, a.getString(R.string.nav_cast), MainActivity.TAB_CAST));
@@ -216,7 +265,7 @@ public final class SideMenu {
         // navázané spojení zelená. LAN je primární, BLE běží trvale.
         LinearLayout net = Ui.linear(a, LinearLayout.HORIZONTAL);
         net.setGravity(Gravity.CENTER_VERTICAL);
-        net.setPadding(Ui.dp(a, 20), Ui.dp(a, 12), Ui.dp(a, 20), Ui.dp(a, 4));
+        net.setPadding(Ui.dp(a, 21), Ui.dp(a, 12), Ui.dp(a, 20), Ui.dp(a, 4));
         lanIcon = new ImageView(a);
         lanIcon.setImageResource(R.drawable.ic_wifi);
         lanIcon.setContentDescription(a.getString(R.string.net_lan));
@@ -226,6 +275,7 @@ public final class SideMenu {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         llp.leftMargin = Ui.dp(a, 7);
         net.addView(lanLabel, llp);
+        fade.add(lanLabel);
         btIcon = new ImageView(a);
         btIcon.setImageResource(R.drawable.ic_bluetooth);
         btIcon.setContentDescription(a.getString(R.string.net_ble));
@@ -233,11 +283,13 @@ public final class SideMenu {
                 Ui.dp(a, 22), Ui.dp(a, 22));
         blp.leftMargin = Ui.dp(a, 26);
         net.addView(btIcon, blp);
+        fade.add(btIcon);
         TextView btLabel = Ui.text(a, a.getString(R.string.net_ble), 13, 0xFFB8C4CF, false);
         LinearLayout.LayoutParams btlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         btlp.leftMargin = Ui.dp(a, 7);
         net.addView(btLabel, btlp);
+        fade.add(btLabel);
         panel.addView(net);
 
         TextView footer = Ui.text(a, App.versionLabel(a) + "\nGPLv3",
@@ -245,6 +297,7 @@ public final class SideMenu {
         footer.setPadding(Ui.dp(a, 20), Ui.dp(a, 4), Ui.dp(a, 20), Ui.dp(a, 24));
         footer.setLineSpacing(Ui.dp(a, 2), 1f);
         panel.addView(footer);
+        fade.add(footer);
 
         root.addView(overlay, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -268,7 +321,7 @@ public final class SideMenu {
         pluginSections.removeAllViews();
         for (PluginStore.Installed p : app.plugins.list()) {
             if (!p.enabled || p.pkg.section == null) continue;
-            LinearLayout row = row(R.drawable.ic_grid, p.pkg.section);
+            LinearLayout row = row(sectionIcon(p.pkg.sectionIcon), p.pkg.section);
             ((ImageView) row.getChildAt(0)).setColorFilter(0xFFB8C4CF);
             if (p.pkg.id.equals(host.plugin())) row.setBackground(Ui.round(0x447CB342, 0));
             row.setOnClickListener(v -> {
@@ -277,6 +330,62 @@ public final class SideMenu {
             });
             pluginSections.addView(row);
         }
+    }
+
+    /** Ikona sekce doplňku podle manifestu (sekce.ikona). */
+    public static int sectionIcon(String name) {
+        switch (name) {
+            case "kniha": return R.drawable.ic_book_open;
+            case "ruce": return R.drawable.ic_pray;
+            case "kalendar": return R.drawable.ic_calendar_month;
+            case "film": return R.drawable.ic_movie;
+            default: return R.drawable.ic_grid;
+        }
+    }
+
+    private void updatePin() {
+        boolean on = app.prefs.menuRail();
+        pin.setColorFilter(on ? 0xFFC5E1A5 : 0xFF8FA3B5);
+        pin.setRotation(on ? 0f : 45f);
+        pin.setContentDescription(a.getString(on ? R.string.menu_unpin : R.string.menu_pin));
+    }
+
+    /** Obsah, který pruh ikon odsune doprava. */
+    public void setContent(View v) {
+        content = v;
+        applyRail();
+    }
+
+    /** Fotoaparát a prohlížeč obrázků chtějí celou šířku. */
+    public void allowRail(boolean on) {
+        railAllowed = on;
+        applyRail();
+    }
+
+    /** Pruh ikon podle nastavení; volá se i po návratu na obrazovku (nastavení se mohlo změnit jinde). */
+    public void applyRail() {
+        rail = railAllowed && !docked && app.prefs.menuRail();
+        if (pin != null) updatePin();
+        if (content != null && content.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) content.getLayoutParams();
+            int inset = rail ? railWidth : 0;
+            if (lp.leftMargin != inset) {
+                lp.leftMargin = inset;
+                content.setLayoutParams(lp);
+            }
+        }
+        if (docked) return;
+        if (rail) {
+            overlay.setVisibility(View.VISIBLE);
+            overlay.bringToFront();
+        } else if (!open) {
+            overlay.setVisibility(View.GONE);
+        }
+        setProgress(open ? 1f : 0f);
+    }
+
+    private int visibleWidth() {
+        return rail ? (int) (railWidth + (panelWidth() - railWidth) * shown) : panelWidth();
     }
 
     private LinearLayout item(int icon, String label, int index) {
@@ -341,48 +450,58 @@ public final class SideMenu {
     private void showLayer() {
         if (overlay.getVisibility() == View.VISIBLE) return;
         update();
-        panel.animate().cancel();
-        scrim.animate().cancel();
+        if (anim != null) anim.cancel();
         overlay.setAlpha(1f);
         setProgress(0f);
         overlay.setVisibility(View.VISIBLE);
         overlay.bringToFront();
     }
 
-    /** 0 = zasunuté, 1 = vysunuté; panel jede za prstem, ztmavení roste. */
+    /** 0 = zasunuté, 1 = vysunuté; panel jede za prstem (v pruhu se odkrývá), ztmavení roste. */
     private void setProgress(float p) {
-        p = Math.max(0f, Math.min(1f, p));
-        panel.setTranslationX(-panelWidth() * (1f - p));
-        scrim.setAlpha(p);
+        shown = Math.max(0f, Math.min(1f, p));
+        if (rail) {
+            panel.setTranslationX(0f);
+            panel.setClipBounds(new Rect(0, 0, visibleWidth(), 100000));
+            for (View v : fade) v.setAlpha(shown);
+        } else {
+            panel.setClipBounds(null);
+            panel.setTranslationX(-panelWidth() * (1f - shown));
+            for (View v : fade) v.setAlpha(1f);
+        }
+        scrim.setAlpha(shown);
+        scrim.setVisibility(shown > 0f ? View.VISIBLE : View.GONE);
     }
 
     private float progress() {
-        if (overlay.getVisibility() != View.VISIBLE) return 0f;
-        return 1f + panel.getTranslationX() / panelWidth();
+        return overlay.getVisibility() == View.VISIBLE ? shown : 0f;
+    }
+
+    private void animateTo(float target, long ms) {
+        if (anim != null) anim.cancel();
+        anim = android.animation.ValueAnimator.ofFloat(shown, target);
+        anim.setDuration(ms);
+        anim.addUpdateListener(v -> setProgress((Float) v.getAnimatedValue()));
+        anim.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator x) {
+                if (!open && !rail && shown == 0f) overlay.setVisibility(View.GONE);
+            }
+        });
+        anim.start();
     }
 
     public void open() {
         Ui.hideKeyboard(a);
         showLayer();
         open = true;
-        long d = (long) (220 * (1f - progress())) + 60;
-        panel.animate().cancel();
-        scrim.animate().cancel();
-        panel.animate().translationX(0f).setDuration(d).start();
-        scrim.animate().alpha(1f).setDuration(d).start();
+        animateTo(1f, (long) (220 * (1f - progress())) + 60);
     }
 
     public void close() {
         if (overlay.getVisibility() != View.VISIBLE) return;
         open = false;
-        long d = (long) (200 * progress()) + 60;
-        panel.animate().cancel();
-        scrim.animate().cancel();
-        panel.animate().translationX(-panelWidth()).setDuration(d)
-                .withEndAction(() -> {
-                    if (!open) overlay.setVisibility(View.GONE);
-                }).start();
-        scrim.animate().alpha(0f).setDuration(d).start();
+        animateTo(0f, (long) (200 * progress()) + 60);
     }
 
     /**
@@ -437,8 +556,7 @@ public final class SideMenu {
                         dragStartX = ev.getX(at);
                         Ui.hideKeyboard(a);
                         showLayer();
-                        panel.animate().cancel();
-                        scrim.animate().cancel();
+                        if (anim != null) anim.cancel();
                         dragStartProgress = progress();
                         dragReached = dragStartProgress;
                         // Obsah pod prstem (seznam, tlačítko) gesto pustí.

@@ -651,6 +651,14 @@ public final class PluginScreen {
         if (box.getChildCount() > 0) box.addView(Ui.divider(a, Ui.DIVIDER, 1));
         LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
         row.setMinimumHeight(Ui.dp(a, height));
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBaselineAligned(false);
+        // Svislé čáry kreslí řádek sám: View s MATCH_PARENT by se v pevném pruhu nad obsahem roztáhlo na celou obrazovku.
+        android.graphics.drawable.GradientDrawable line = new android.graphics.drawable.GradientDrawable();
+        line.setColor(Ui.DIVIDER);
+        line.setSize(Math.max(1, Ui.dp(a, 1)), 1);
+        row.setDividerDrawable(line);
+        row.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
         if ("sedy".equals(style)) row.setBackgroundColor(Ui.DIVIDER & 0xFFFFFF | 0x90000000);
         else if ("dnes".equals(style)) row.setBackgroundColor(Ui.GREEN_LIGHT);
         box.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -658,12 +666,7 @@ public final class PluginScreen {
     }
 
     private void addCell(LinearLayout row, View v, float weight) {
-        if (row.getChildCount() > 0) {
-            View line = new View(a);
-            line.setBackgroundColor(Ui.DIVIDER);
-            row.addView(line, new LinearLayout.LayoutParams(Math.max(1, Ui.dp(a, 1)), ViewGroup.LayoutParams.MATCH_PARENT));
-        }
-        row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, weight));
+        row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, weight));
     }
 
     private TextView tableText(String text, int size, int color) {

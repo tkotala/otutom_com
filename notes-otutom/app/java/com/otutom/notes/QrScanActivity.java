@@ -131,6 +131,7 @@ public final class QrScanActivity extends Activity {
         root.addView(close, clp);
         FrameLayout box = new FrameLayout(this);
         sideMenu = SideMenu.wrap(this, box, root, null, Runnable::run);
+        sideMenu.allowRail(false);
         setContentView(box);
     }
 

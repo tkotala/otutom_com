@@ -68,6 +68,7 @@ public abstract class BaseActivity extends Activity {
         }
         ticker.removeCallbacks(tick);
         ticker.postDelayed(tick, 1000);
+        if (sideMenu != null) sideMenu.applyRail();
     }
 
     @Override

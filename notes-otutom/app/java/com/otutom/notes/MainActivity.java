@@ -177,6 +177,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             engine.applySettings();
             menu.updatePlugins(); // doplněk mohl přibýt z chatu
             menu.update();
+            menu.applyRail();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
             // čekající žádosti i kontakty.
             if (tab == 0) refreshTab();
@@ -373,6 +374,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         root.addView(fab);
 
         menu = new SideMenu(this, root, this);
+        menu.setContent(shellRow);
         applyWideLayout();
         setContentView(root);
         switchTab(prefs.effectiveStartScreen());
@@ -2354,7 +2356,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         if (menu.panel.getParent() instanceof ViewGroup) {
             ((ViewGroup) menu.panel.getParent()).removeView(menu.panel);
         }
-        menu.panel.animate().cancel();
         if (wide) {
             menu.dock();
             dockHost.addView(menu.panel, new FrameLayout.LayoutParams(
@@ -2366,7 +2367,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                     ViewGroup.LayoutParams.MATCH_PARENT);
             plp.gravity = Gravity.START;
             menu.overlay.addView(menu.panel, plp);
-            menu.panel.setTranslationX(-menu.width);
+            menu.undock();
         }
         if (bar != null) bar.setNavVisible(this, !wide);
         menu.update();

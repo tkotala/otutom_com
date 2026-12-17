@@ -37,6 +37,8 @@ public sealed class PluginPackage
     public string Entry { get; }
     /// <summary>Název sekce v menu, null = doplněk sekci nemá.</summary>
     public string? Section { get; }
+    /// <summary>Ikona sekce (kniha, ruce, kalendar, film), "" = obecná.</summary>
+    public string SectionIcon { get; } = "";
     public IReadOnlyList<string> Platforms { get; }
     public IReadOnlyList<string> Permissions { get; }
     public IReadOnlyList<PluginCollection> Collections { get; }
@@ -65,7 +67,10 @@ public sealed class PluginPackage
         Entry = Text(m, "vstup", 100, true);
         if (!files.ContainsKey(Entry)) throw new IOException("V balíčku chybí " + Entry);
         if (Field(m, "sekce") is { } sec)
+        {
             Section = sec.ValueKind == JsonValueKind.Object ? Text(sec, "nazev", 60, true) : throw Bad("sekce");
+            SectionIcon = Text(sec, "ikona", 30, false);
+        }
         Collections = ReadCollections(Field(m, "kolekce"));
     }
 

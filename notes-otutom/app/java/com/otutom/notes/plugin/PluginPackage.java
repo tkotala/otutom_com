@@ -56,6 +56,8 @@ public final class PluginPackage {
     public final String entry;
     /** Název sekce v menu, null = doplněk sekci nemá. */
     public final String section;
+    /** Ikona sekce (kniha, ruce, kalendar, film), "" = obecná. */
+    public final String sectionIcon;
     public final List<String> platforms;
     public final List<String> permissions;
     public final List<Collection> collections;
@@ -85,9 +87,9 @@ public final class PluginPackage {
         entry = text(m, "vstup", 100, true);
         if (!files.containsKey(entry)) throw new IOException("V balíčku chybí " + entry);
         Object sec = m.get("sekce");
-        if (sec == null) section = null;
-        else if (sec instanceof Map) section = text((Map<?, ?>) sec, "nazev", 60, true);
-        else throw bad("sekce");
+        if (sec != null && !(sec instanceof Map)) throw bad("sekce");
+        section = sec == null ? null : text((Map<?, ?>) sec, "nazev", 60, true);
+        sectionIcon = sec == null ? "" : text((Map<?, ?>) sec, "ikona", 30, false);
         collections = Collections.unmodifiableList(collections(m.get("kolekce")));
     }
 

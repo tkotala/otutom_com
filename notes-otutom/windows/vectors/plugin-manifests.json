@@ -218,5 +218,15 @@
   "nazev": "cizí s id autora aplikace",
   "ok": false,
   "manifest": "{\"id\": \"otutom.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "ikona sekce",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\", \"ikona\": \"kniha\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "ikona sekce není text",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\", \"ikona\": 5}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
  }
 ]

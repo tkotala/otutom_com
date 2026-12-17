@@ -152,8 +152,8 @@ public partial class MainWindow : Window
     {
         string[] labels = { "Zařízení", "Skupiny", "Poznámky", "Fronta", "Nastavení" };
         // Systémové ikony Windows 11 (Segoe Fluent Icons), na Windows 10 Segoe MDL2 Assets –
-        // stejné kódy: Devices, People, QuickNote, Switch, Setting.
-        string[] icons = { "\uE772", "\uE716", "\uE70B", "\uE8AB", "\uE713" };
+        // stejné kódy: Devices, Chat, QuickNote, Switch, Setting.
+        string[] icons = { "\uE772", "\uE8F2", "\uE70B", "\uE8AB", "\uE713" };
         NavPanel.Children.Clear();
         NavPanelBottom.Children.Clear();
         for (int i = 0; i < labels.Length; i++)
@@ -173,6 +173,13 @@ public partial class MainWindow : Window
         {
             if (!p.Enabled || p.Package.Section is not { } section) continue;
             Button b = NavButton("\uE74C", section);
+            if (Views.Plugins.PluginIcons.Get(p.Package.SectionIcon, UiHelpers.Brush("TextBrush")) is { } icon
+                && b.Content is StackPanel row && row.Children[0] is TextBlock glyph)
+            {
+                icon.Margin = glyph.Margin;
+                icon.Width = icon.Height = 22;
+                row.Children[0] = icon;
+            }
             b.Click += (_, _) =>
             {
                 _pluginId = p.Package.Id;

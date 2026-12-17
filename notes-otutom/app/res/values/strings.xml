@@ -19,6 +19,8 @@
     <string name="nav_queue">Fronta</string>
     <string name="nav_groups">Skupiny</string>
     <string name="nav_settings">Nastavení</string>
+    <string name="menu_pin">Připíchnout ikony menu vlevo</string>
+    <string name="menu_unpin">Odepnout ikony menu</string>
     <string name="menu_open">Otevřít menu</string>
     <string name="back">Zpět</string>
     <string name="more">Další</string>

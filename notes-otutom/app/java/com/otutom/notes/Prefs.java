@@ -110,6 +110,10 @@ public final class Prefs {
     public String tasksProject() { return sp.getString("tasks_project", ""); }
     public void setTasksProject(String space) { sp.edit().putString("tasks_project", space).apply(); }
     /** Projekt v pilulce vedle Agendy. */
+    /** Na telefonu je menu připíchnuté jako pruh ikon vlevo. */
+    public boolean menuRail() { return sp.getBoolean("menu_rail", true); }
+    public void setMenuRail(boolean on) { sp.edit().putBoolean("menu_rail", on).apply(); }
+
     public String tasksLastProject() { return sp.getString("tasks_last_project", tasksProject()); }
     public void setTasksLastProject(String space) { sp.edit().putString("tasks_last_project", space).apply(); }
     public java.util.Set<String> tasksFolded() { return sp.getStringSet("tasks_folded", java.util.Collections.emptySet()); }

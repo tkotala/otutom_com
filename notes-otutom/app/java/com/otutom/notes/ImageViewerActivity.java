@@ -120,6 +120,7 @@ public final class ImageViewerActivity extends Activity {
                 Gravity.END | Gravity.CENTER_VERTICAL));
         FrameLayout box = new FrameLayout(this);
         sideMenu = SideMenu.wrap(this, box, root, null, Runnable::run);
+        sideMenu.allowRail(false);
         setContentView(box);
         show();
     }
