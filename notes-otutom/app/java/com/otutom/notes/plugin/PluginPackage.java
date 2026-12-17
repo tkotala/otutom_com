@@ -56,7 +56,7 @@ public final class PluginPackage {
     public final String entry;
     /** Název sekce v menu, null = doplněk sekci nemá. */
     public final String section;
-    /** Ikona sekce (kniha, ruce, kalendar, film), "" = obecná. */
+    /** Ikona sekce (kniha, ruce, usmev, kalendar, film), "" = obecná. */
     public final String sectionIcon;
     public final List<String> platforms;
     public final List<String> permissions;

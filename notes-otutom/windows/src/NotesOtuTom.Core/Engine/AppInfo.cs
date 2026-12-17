@@ -12,7 +12,7 @@ namespace NotesOtuTom.Core.Engine;
 public static class AppInfo
 {
     /// <summary>Verze zobrazená v UI; přípona -win se při porovnání ignoruje.</summary>
-    public const string VersionName = "0.9.19-win";
+    public const string VersionName = "0.9.21-win";
 
     /// <summary>Číslo verze pro porovnání aktualizací.</summary>
     public const int VersionCode = 43;

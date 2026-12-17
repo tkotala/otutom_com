@@ -37,7 +37,7 @@ public sealed class PluginPackage
     public string Entry { get; }
     /// <summary>Název sekce v menu, null = doplněk sekci nemá.</summary>
     public string? Section { get; }
-    /// <summary>Ikona sekce (kniha, ruce, kalendar, film), "" = obecná.</summary>
+    /// <summary>Ikona sekce (kniha, ruce, usmev, kalendar, film), "" = obecná.</summary>
     public string SectionIcon { get; } = "";
     public IReadOnlyList<string> Platforms { get; }
     public IReadOnlyList<string> Permissions { get; }

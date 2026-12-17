@@ -42,17 +42,24 @@ public sealed partial class SettingsView
         var dlg = new OpenFileDialog
         {
             Title = "Nainstalovat doplněk",
-            Filter = "Doplněk (*.notesplugin)|*.notesplugin|Všechny soubory (*.*)|*.*"
+            Filter = "Doplněk (*.notesplugin)|*.notesplugin|Všechny soubory (*.*)|*.*",
+            Multiselect = true
         };
         Window? win = Window.GetWindow(this);
         if (dlg.ShowDialog(win) != true) return;
-        Attempt(() =>
+        // Víc souborů najednou: každý doplněk se potvrdí zvlášť (důvěra se týká každého balíčku).
+        bool any = false;
+        foreach (string file in dlg.FileNames)
         {
-            if (new FileInfo(dlg.FileName).Length > PluginPackage.MaxPackage)
-                throw new IOException("Balíček doplňku je příliš velký");
-            byte[] zip = File.ReadAllBytes(dlg.FileName);
-            if (PluginSharing.ConfirmInstall(win, _engine, zip)) Reopen();
-        });
+            Attempt(() =>
+            {
+                if (new FileInfo(file).Length > PluginPackage.MaxPackage)
+                    throw new IOException("Balíček doplňku je příliš velký: " + Path.GetFileName(file));
+                byte[] zip = File.ReadAllBytes(file);
+                if (PluginSharing.ConfirmInstall(win, _engine, zip)) any = true;
+            });
+        }
+        if (any) Reopen();
     }
 
     /// <summary>Čtení i ukládání běží mimo vlákno okna: každý záznam se podepisuje.</summary>

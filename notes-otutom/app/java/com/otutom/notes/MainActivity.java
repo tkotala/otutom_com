@@ -2396,7 +2396,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     @Override
     public void openPlugin(String id) {
-        startActivity(new Intent(this, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, id));
+        startActivity(new Intent(this, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, id), SideMenu.still(this));
     }
 
     @Override
@@ -2443,6 +2443,15 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             android.net.Uri file = Intent.ACTION_VIEW.equals(it.getAction()) ? it.getData() : it.getParcelableExtra(Intent.EXTRA_STREAM);
             it.setAction(null);
             if (file != null && "content".equals(file.getScheme())) PluginSettings.install(this, file);
+        }
+        // Víc souborů doplňků najednou (správce souborů → Sdílet).
+        if (Intent.ACTION_SEND_MULTIPLE.equals(it.getAction()) && prefs.onboarded()
+                && (it.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) {
+            java.util.ArrayList<android.net.Uri> files = it.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            it.setAction(null);
+            java.util.List<android.net.Uri> ok = new java.util.ArrayList<>();
+            if (files != null) for (android.net.Uri f : files) if (f != null && "content".equals(f.getScheme())) ok.add(f);
+            if (!ok.isEmpty()) PluginSettings.installMany(this, ok);
         }
         String key = it.getStringExtra("conv_key");
         boolean group = it.getBooleanExtra("conv_group", false);

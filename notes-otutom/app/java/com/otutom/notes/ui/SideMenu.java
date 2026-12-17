@@ -99,7 +99,7 @@ public final class SideMenu {
         this.root = root;
         this.host = host;
         app = App.get(a);
-        railWidth = Ui.dp(a, 64);
+        railWidth = Ui.dp(a, 44);
         build();
     }
 
@@ -115,13 +115,13 @@ public final class SideMenu {
             @Override
             public void openTab(int tab) {
                 m[0].close();
-                leave.accept(() -> a.startActivity(main().putExtra(MainActivity.EXTRA_TAB, tab)));
+                leave.accept(() -> a.startActivity(main().putExtra(MainActivity.EXTRA_TAB, tab), still(a)));
             }
 
             @Override
             public void openPlugin(String id) {
                 if (id.equals(plugin)) return;
-                leave.accept(() -> a.startActivities(new Intent[]{main(), new Intent(a, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, id)}));
+                leave.accept(() -> a.startActivities(new Intent[]{main(), new Intent(a, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, id)}, still(a)));
             }
 
             @Override
@@ -132,6 +132,11 @@ public final class SideMenu {
         });
         m[0].setContent(content);
         return m[0];
+    }
+
+    /** Přepnutí sekce z menu: obrazovka nepřijíždí, jen se vymění obsah (jinak jsou chvíli vidět dva pruhy). */
+    public static android.os.Bundle still(Activity a) {
+        return android.app.ActivityOptions.makeCustomAnimation(a, 0, 0).toBundle();
     }
 
     /** Tlačítko Zpět otevřené menu jen zavře. */
@@ -206,13 +211,13 @@ public final class SideMenu {
 
         LinearLayout header = Ui.linear(a, LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(Ui.dp(a, 12), Ui.dp(a, 30), Ui.dp(a, 8), Ui.dp(a, 22));
+        header.setPadding(Ui.dp(a, 4), Ui.dp(a, 30), Ui.dp(a, 8), Ui.dp(a, 22));
         // V pruhu klepnutí na avatar menu vysune.
         header.setOnClickListener(v -> {
             if (!open) open();
         });
         IdentityStore.Identity id = IdentityStore.get(a);
-        header.addView(Ui.avatar(a, app.prefs.name(), 40));
+        header.addView(Ui.avatar(a, app.prefs.name(), 36));
         LinearLayout hcol = Ui.linear(a, LinearLayout.VERTICAL);
         name = Ui.text(a, app.prefs.name(), 18, Ui.WHITE, true);
         name.setSingleLine(true);
@@ -265,7 +270,7 @@ public final class SideMenu {
         // navázané spojení zelená. LAN je primární, BLE běží trvale.
         LinearLayout net = Ui.linear(a, LinearLayout.HORIZONTAL);
         net.setGravity(Gravity.CENTER_VERTICAL);
-        net.setPadding(Ui.dp(a, 21), Ui.dp(a, 12), Ui.dp(a, 20), Ui.dp(a, 4));
+        net.setPadding(Ui.dp(a, 11), Ui.dp(a, 12), Ui.dp(a, 20), Ui.dp(a, 4));
         lanIcon = new ImageView(a);
         lanIcon.setImageResource(R.drawable.ic_wifi);
         lanIcon.setContentDescription(a.getString(R.string.net_lan));
@@ -294,7 +299,7 @@ public final class SideMenu {
 
         TextView footer = Ui.text(a, App.versionLabel(a) + "\nGPLv3",
                 11, 0xFF8FA3B5, false);
-        footer.setPadding(Ui.dp(a, 20), Ui.dp(a, 4), Ui.dp(a, 20), Ui.dp(a, 24));
+        footer.setPadding(Ui.dp(a, 11), Ui.dp(a, 4), Ui.dp(a, 20), Ui.dp(a, 24));
         footer.setLineSpacing(Ui.dp(a, 2), 1f);
         panel.addView(footer);
         fade.add(footer);
@@ -337,6 +342,7 @@ public final class SideMenu {
         switch (name) {
             case "kniha": return R.drawable.ic_book_open;
             case "ruce": return R.drawable.ic_pray;
+            case "usmev": return R.drawable.ic_smile;
             case "kalendar": return R.drawable.ic_calendar_month;
             case "film": return R.drawable.ic_movie;
             default: return R.drawable.ic_grid;
@@ -398,7 +404,7 @@ public final class SideMenu {
     private LinearLayout row(int icon, String label) {
         LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(a, 20), Ui.dp(a, 14), Ui.dp(a, 20), Ui.dp(a, 14));
+        row.setPadding(Ui.dp(a, 10), Ui.dp(a, 14), Ui.dp(a, 20), Ui.dp(a, 14));
         row.setBackground(Ui.selectableRow(a));
         ImageView img = new ImageView(a);
         img.setImageResource(icon);

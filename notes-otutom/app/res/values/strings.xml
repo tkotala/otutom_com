@@ -763,6 +763,11 @@
     <string name="access_accepted">přijato</string>
     <string name="access_resend">Odeslat pozvánku znovu</string>
     <string name="plugin_installed">Doplněk %1$s nainstalován</string>
+    <string name="plugin_many_title">Nainstalovat doplňky (%1$d)?</string>
+    <string name="plugin_many_same">už je nainstalovaný</string>
+    <string name="plugin_many_foreign">není od autora aplikace (uvedený autor: %1$s)</string>
+    <string name="plugin_many_bad">Nejdou nainstalovat:</string>
+    <string name="plugin_many_done">Nainstalováno doplňků: %1$d</string>
     <string name="plugin_turn_on">Zapnout</string>
     <string name="plugin_turn_off">Vypnout</string>
     <string name="plugin_share">Sdílet se zařízeními</string>

@@ -297,7 +297,8 @@ public final class PluginScreen {
                 // Novější prvek, který tato verze nezná.
                 n.view = Ui.text(a, a.getString(R.string.plugin_unknown_element, str(s, "typ")), 14, Ui.WARN, false);
         }
-        boolean wide = !"nadpis".equals(str(s, "typ")) && !(row && "tlacitko".equals(str(s, "typ")));
+        boolean wide = !"nadpis".equals(str(s, "typ")) && !(row && ("tlacitko".equals(str(s, "typ"))
+                || "text".equals(str(s, "typ")) && yes(s, "vpravo")));
         if (row) {
             LinearLayout.LayoutParams lp = wide
                     ? new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
@@ -328,6 +329,7 @@ public final class PluginScreen {
         TextView t = Ui.text(a, str(s, "text"), "drobny".equals(style) ? 14 : "velky".equals(style) ? 20 : 16,
                 tone(s, Ui.TEXT), "tucny".equals(style) || "velky".equals(style));
         t.setLineSpacing(Ui.dp(a, 3), 1f);
+        if (yes(s, "vpravo")) t.setGravity(Gravity.END);
         if (yes(s, "znacky")) {
             Prefs p = App.get(a).prefs;
             t.setText(NoteMarkup.parse(a, str(s, "text"), NoteMarkup.style(p.noteFontSp(), p.noteHeadingStep(),

@@ -89,7 +89,7 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
 - `seznam {polozky [{text, popis, avatar | ikona, znacky [{text, ikona, barva, onClick}], zaskrtnuto, onZaskrtnout(bool), vybrano,
   preskrtnuto, akce {ikona, text, onClick}, onClick, onPodrzeni}]}`. Podržení = na Windows pravé tlačítko.
 - `notes.ui.link(url)` (od 0.9.12, oprávnění `odkazy`) otevře odkaz mimo aplikaci, jen `https://`. Účinek `odkaz`, data = adresa.
-- Od 0.9.19: `sekce.ikona` = ikona v menu: `kniha`, `ruce`, `kalendar`, `film` (jiná nebo žádná = obecná ikona doplňku).
+- Od 0.9.19: `sekce.ikona` = ikona v menu: `kniha`, `ruce`, `kalendar`, `film`, od 0.9.21 `usmev` (😃) (jiná nebo žádná = obecná ikona doplňku).
 - Od 0.9.17: obrazovka `nahore`, `dole` = prvky pevně nad a pod posuvným obsahem, `odKonce` = chat (otevře se u konce a drží tam, dokud uživatel
   neodroluje; při čtení starších drží první viditelný prvek; hodnota může být číslo, jeho změna skočí na konec). `text` styl `citat`, `karta` `onPodrzeni`, `pole` `nizke` (víceřádkové od jednoho řádku,
   na Windows odešle Ctrl + Enter přes `onHotovo`), ikony `kopirovat`, `odeslat`. `notes.ui.copy(text)` = schránka, účinek `kopie`.
@@ -97,6 +97,7 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   bunky: ['text' | {text, barva, tucne}]}], kRadku, onChange([radek, sloupec, text])}`. Bez `onChange` jen ke čtení. Buňka se odešle, když z ní
   uživatel odejde; Enter přejde o řádek níž. Před každou jinou událostí aplikace rozepsanou buňku uloží přes `__notes.commit` (bez překreslení),
   proto `onChange` nesmí spoléhat na stav, který si zapamatoval při vykreslení.
+- Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.
 - Překreslení: nezměněné prvky zůstávají, jiné `cislo` = nová obrazovka (posun se při návratu obnoví). Hodnota pole z popisu platí vždy,
   jen se nepoužije odpověď starší než poslední napsaný znak. Neznámý prvek se ukáže jako upozornění na novější verzi.

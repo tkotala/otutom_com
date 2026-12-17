@@ -56,6 +56,61 @@ final class PluginSettings {
         attempt(a, () -> confirmInstall(a, read(a, uri, PluginPackage.MAX_PACKAGE), a::refreshSettings));
     }
 
+    /** Víc doplňků najednou (sdílení více souborů): jeden dotaz se seznamem, pak instalace všech. */
+    static void installMany(MainActivity a, List<Uri> uris) {
+        if (uris.size() == 1) { install(a, uris.get(0)); return; }
+        App app = App.get(a);
+        List<byte[]> zips = new ArrayList<>();
+        StringBuilder msg = new StringBuilder(), bad = new StringBuilder();
+        for (Uri u : uris) {
+            try {
+                byte[] zip = read(a, u, PluginPackage.MAX_PACKAGE);
+                PluginPackage p = app.plugins.inspect(zip);
+                PluginStore.Installed old = app.plugins.get(p.id);
+                if (old != null && old.pkg.version.equals(p.version)) {
+                    msg.append("• ").append(p.name).append(' ').append(p.version).append(" – ").append(a.getString(R.string.plugin_many_same)).append('\n');
+                    continue;
+                }
+                zips.add(zip);
+                msg.append("• ").append(p.name).append(' ').append(p.version);
+                if (!p.byAuthor) msg.append(" – ").append(a.getString(R.string.plugin_many_foreign, p.author));
+                msg.append('\n');
+            } catch (Exception e) {
+                bad.append("• ").append(name(a, u)).append(" – ")
+                        .append(e.getMessage() == null ? a.getString(R.string.error) : e.getMessage()).append('\n');
+            }
+        }
+        if (bad.length() > 0) msg.append('\n').append(a.getString(R.string.plugin_many_bad)).append('\n').append(bad);
+        String text = msg.toString().trim();
+        if (zips.isEmpty()) { Dialogs.info(a, a.getString(R.string.settings_plugins), text); return; }
+        Dialogs.confirm(a, a.getString(R.string.plugin_many_title, zips.size()), text, a.getString(R.string.plugin_install_yes), () -> {
+            int ok = 0;
+            StringBuilder fail = new StringBuilder();
+            for (byte[] zip : zips) {
+                try {
+                    app.plugins.install(zip);
+                    ok++;
+                } catch (Exception e) {
+                    fail.append(e.getMessage() == null ? a.getString(R.string.error) : e.getMessage()).append('\n');
+                }
+            }
+            if (ok > 0) app.engine.announcePlugins();
+            Ui.toast(a, a.getString(R.string.plugin_many_done, ok));
+            if (fail.length() > 0) Dialogs.info(a, a.getString(R.string.settings_plugins), fail.toString().trim());
+            a.refreshSettings();
+        });
+    }
+
+    private static String name(Activity a, Uri u) {
+        try (android.database.Cursor c = a.getContentResolver().query(u, new String[]{android.provider.OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+            if (c != null && c.moveToFirst() && c.getString(0) != null) return c.getString(0);
+        } catch (RuntimeException ignored) {
+            // Jméno je jen pro zprávu.
+        }
+        String last = u.getLastPathSegment();
+        return last == null ? "?" : last;
+    }
+
     /** Doplněk z přílohy v chatu. */
     static void installFromChat(Activity a, java.io.File file) {
         attempt(a, () -> {

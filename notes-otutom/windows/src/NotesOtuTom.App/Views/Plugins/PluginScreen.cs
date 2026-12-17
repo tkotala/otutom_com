@@ -173,7 +173,8 @@ internal sealed class PluginScreen
             g.ColumnDefinitions.Clear();
             for (int i = 0; i < result.Count; i++)
             {
-                bool wide = Str(result[i].Spec, "typ") is not ("tlacitko" or "nadpis");
+                bool wide = Str(result[i].Spec, "typ") is not ("tlacitko" or "nadpis")
+                    && !(Str(result[i].Spec, "typ") == "text" && Yes(result[i].Spec, "vpravo"));
                 g.ColumnDefinitions.Add(new ColumnDefinition { Width = wide ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
                 Grid.SetColumn(result[i].View, i);
             }
@@ -336,6 +337,7 @@ internal sealed class PluginScreen
         string style = Str(s, "styl");
         FrameworkElement v = Yes(s, "znacky") ? Markup(n)
             : Label(Str(s, "text"), style == "drobny" ? 14 : style == "velky" ? 20 : 16, Tone(s, "TextBrush"), style is "tucny" or "velky");
+        if (Yes(s, "vpravo") && v is TextBlock tb) { tb.TextAlignment = TextAlignment.Right; tb.HorizontalAlignment = HorizontalAlignment.Right; }
         if (style == "citat")
         {
             // Svislý pruh vlevo jako u citované zprávy.
