@@ -557,6 +557,9 @@
     <string name="delete_here">Jen tady</string>
     <string name="select_nothing">Klepnutím na zprávy je označte.</string>
     <string name="clear_chat">Vyčistit chat</string>
+    <string name="clear_chat_both_q">Smazat všechny zprávy této konverzace? Na obou zařízeních se smažou i u druhého zařízení (až se příště spojí). Nejde to vrátit.</string>
+    <string name="clear_chat_both">Na obou zařízeních</string>
+    <string name="clear_chat_here">Jen tady</string>
     <string name="clear_chat_q">Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit.</string>
     <string name="chat_menu">Další možnosti</string>
     <string name="note_bullets">Odrážkový seznam</string>

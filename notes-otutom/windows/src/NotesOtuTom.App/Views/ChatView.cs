@@ -1586,6 +1586,22 @@ public sealed class ChatView : UserControl
 
     private void ClearChat()
     {
+        // S jiným zařízením jde chat vyčistit i u něj.
+        if (!_group)
+        {
+            int pick = Dialogs.Pick(Window.GetWindow(this), "Vyčistit chat",
+                new List<string> { "Na obou zařízeních", "Jen tady" }, -1);
+            if (pick < 0) return;
+            if (!Dialogs.Confirm(Window.GetWindow(this), "Vyčistit chat",
+                    pick == 0 ? "Smazat všechny zprávy této konverzace? Smažou se i u druhého zařízení (až se příště spojí). Nejde to vrátit."
+                        : "Smazat všechny zprávy této konverzace jen na tomto zařízení? Druhému zařízení zůstanou. Nejde to vrátit.",
+                    "Vyčistit chat"))
+                return;
+            if (pick == 0) _engine.ClearConversationEverywhere(_convId);
+            else _engine.ClearConversation(false, _convId);
+            RefreshMessages(true);
+            return;
+        }
         if (Dialogs.Confirm(Window.GetWindow(this), "Vyčistit chat",
             "Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit.",
             "Vyčistit chat"))

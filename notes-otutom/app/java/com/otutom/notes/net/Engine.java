@@ -3278,6 +3278,24 @@ public final class Engine implements Connection.Host {
         });
     }
 
+    /** Vyčistí přímý chat tady i na druhém zařízení: každá zpráva odejde jako smazání (dojde i později přes frontu). */
+    public void clearConversationEverywhere(String peerId) {
+        control.execute(() -> {
+            try {
+                IdentityStore.Identity id = IdentityStore.get(ctx);
+                List<Message> all = app.db.getMessages(false, peerId, Integer.MAX_VALUE);
+                for (Message m : all) sendDelete(m, id);
+                for (String a : app.db.clearConversation(false, peerId)) {
+                    try { AttachmentStore.fileFor(ctx, a).delete(); } catch (Throwable ignored) {}
+                }
+                LogStore.log(TAG, "chat s " + NetInfo.shortId(peerId) + " vyčištěn na obou zařízeních (" + all.size() + " zpráv)");
+            } catch (Throwable t) {
+                LogStore.warn(TAG, "vyčištění chatu na obou zařízeních selhalo", t);
+            }
+            Bus.post(Bus.REFRESH, null);
+        });
+    }
+
     private void sendDelete(Message m, IdentityStore.Identity id) {
         long now = System.currentTimeMillis();
         try {

@@ -1045,6 +1045,29 @@ public sealed partial class Engine
         });
     }
 
+    /// <summary>Vyčistí přímý chat tady i na druhém zařízení: každá zpráva odejde jako smazání (dojde i později přes frontu).</summary>
+    public void ClearConversationEverywhere(string peerId)
+    {
+        RunControl(() =>
+        {
+            try
+            {
+                IdentityStore.Identity id = EnsureIdentity();
+                List<DataMessage> all = _db.GetMessages(false, peerId, int.MaxValue);
+                foreach (DataMessage m in all)
+                    SendDelete(m, id);
+                foreach (string a in _db.ClearConversation(false, peerId))
+                    AttachmentStore.Delete(a);
+                LogStore.Log(TAG, "chat s " + NetInfo.ShortId(peerId) + " vyčištěn na obou zařízeních (" + all.Count + " zpráv)");
+            }
+            catch (Exception t)
+            {
+                LogStore.Warn(TAG, "vyčištění chatu na obou zařízeních selhalo", t);
+            }
+            Bus.Post(Bus.REFRESH, null);
+        });
+    }
+
     /// <summary>Vyčistí celou konverzaci jen na tomto zařízení (ostatním zůstane).</summary>
     public void ClearConversation(bool group, string? convId)
     {

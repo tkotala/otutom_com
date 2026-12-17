@@ -1071,6 +1071,22 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     }
 
     private void clearChat() {
+        // S jiným zařízením jde chat vyčistit i u něj.
+        if (!group) {
+            new Dialogs.Builder(this).setTitle(R.string.clear_chat).setMessage(R.string.clear_chat_both_q)
+                    .setPositiveButton(R.string.clear_chat_both, (d, w) -> {
+                        exitSelection();
+                        quoteCache.clear();
+                        engine.clearConversationEverywhere(convId);
+                    })
+                    .setNeutralButton(R.string.clear_chat_here, (d, w) -> {
+                        exitSelection();
+                        quoteCache.clear();
+                        engine.clearConversation(false, convId);
+                    })
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
         Dialogs.confirm(this, getString(R.string.clear_chat), getString(R.string.clear_chat_q),
                 getString(R.string.clear_chat), () -> {
                     exitSelection();
