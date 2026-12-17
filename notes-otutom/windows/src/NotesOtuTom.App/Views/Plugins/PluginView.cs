@@ -191,6 +191,18 @@ internal sealed class PluginView : UserControl
         if (i >= 0) items[i].Run();
     }
 
+    private void OpenLink(string url)
+    {
+        if (!_plugin.Package.Permissions.Contains("odkazy") || !url.StartsWith("https://", StringComparison.Ordinal)
+            || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+        {
+            LogStore.Log("Doplněk", _plugin.Package.Id + ": odkaz nepovolen");
+            return;
+        }
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
+    }
+
     private void RunEffect(string kind, JsonElement m)
     {
         Window? win = Window.GetWindow(this);
@@ -200,6 +212,9 @@ internal sealed class PluginView : UserControl
         {
             case "zprava":
                 if (m.ValueKind == JsonValueKind.String) Bus.Toast(m.GetString()!);
+                break;
+            case "odkaz":
+                OpenLink(m.ValueKind == JsonValueKind.String ? m.GetString()! : "");
                 break;
             case "dotaz":
             {

@@ -31,7 +31,7 @@ public final class PluginPackage {
     public static final int MAX_PACKAGE = 5_000_000;
     public static final int MAX_UNPACKED = 10_000_000;
     public static final int MAX_FILES = 200;
-    private static final List<String> PERMISSIONS = Collections.singletonList("data");
+    private static final List<String> PERMISSIONS = java.util.Arrays.asList("data", "odkazy");
 
     /** Kolekce dat; requires = kolekce, bez kterých ji nelze sdílet. */
     public static final class Collection {

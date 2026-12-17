@@ -84,6 +84,8 @@
       replace: function (render) { stack[stack.length - 1] = screen(render); },
       back: function () { if (stack.length > 1) stack.pop(); },
       toast: function (text) { effects.push({ druh: 'zprava', data: String(text) }); },
+      /** Otevře https odkaz mimo aplikaci; jen s oprávněním „odkazy“. */
+      link: function (url) { effects.push({ druh: 'odkaz', data: String(url) }); },
       /** {nazev, text, ano, nebezpecne, onAno} */
       confirm: function (o) { dialog('dotaz', o); },
       /** {nazev, polozky: [{text, onClick}]} */

@@ -701,6 +701,7 @@
     <string name="plugin_delete_data">Smazat i data</string>
     <string name="plugin_keep_data">Ponechat data</string>
     <string name="plugin_more">Další volby</string>
+    <string name="plugin_no_browser">Odkaz nemá co otevřít, chybí prohlížeč.</string>
     <string name="plugin_no_date">Bez data</string>
     <string name="plugin_clear_date">Zrušit datum</string>
     <string name="plugin_unknown_element">Prvek „%1$s“ potřebuje novější verzi aplikace</string>

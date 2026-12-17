@@ -45,6 +45,8 @@ try {
   s = ev(s.ucinky[0].data.onAno);
   assert.equal(s.zpet, false);
   assert.equal(body()[8].polozky.length, 0);
+  vm.runInContext("notes.section(function () { return { obsah: [{ typ: 'tlacitko', onClick: function () { notes.ui.link('https://example.org/'); } }] }; })", ctx);
+  assert.deepEqual(ev(render().obrazovka.obsah[0].onClick).ucinky, [{ druh: 'odkaz', data: 'https://example.org/' }]);
   console.log('doplnky-runtime: OK');
 } finally {
   java.kill();

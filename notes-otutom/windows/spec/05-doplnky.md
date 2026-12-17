@@ -32,7 +32,7 @@ Vzor: `plugin/PluginPackage.java`, `plugin/PluginStore.java`; Windows `Plugins/`
 - Zip s `doplnek.json` (UTF-8 bez BOM, přísný JSON). Nejvýš 5 MB, rozbaleno 10 MB, 200 souborů; názvy jen malá písmena
   bez diakritiky, číslice, `_ . -` a `/`. Balíček se nerozbaluje na disk.
 - Povinné: `id`, `nazev`, `verze`, `autor`, `minAplikace`, `platformy` (`android`, `windows`), `vstup` (soubor JS v balíčku).
-  Nepovinné: `popis`, `opravneni` (zatím jen `data`), `sekce.nazev`, `kolekce` (`id`, `nazev`, `vyzaduje`).
+  Nepovinné: `popis`, `opravneni` (`data`; od 0.9.12 `odkazy`), `sekce.nazev`, `kolekce` (`id`, `nazev`, `vyzaduje`).
   Neznámé pole se přeskočí, neznámé oprávnění balíček odmítne.
 - Stav vedle balíčku: zapnuto a prostor dat. Odinstalace bez smazání dat ho ponechá. Starší verzi nelze nainstalovat přes novější.
 - Dva druhy doplňků. **Od autora aplikace:** soubor `podpis` = ECDSA P-256/SHA-256 (DER) klíčem autora nad textem
@@ -75,6 +75,7 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   `radek {obsah}` (tlačítka podle textu, ostatní si dělí zbytek).
 - `seznam {polozky [{text, popis, avatar | ikona, znacky [{text, ikona, barva, onClick}], zaskrtnuto, onZaskrtnout(bool), vybrano,
   preskrtnuto, akce {ikona, text, onClick}, onClick, onPodrzeni}]}`. Podržení = na Windows pravé tlačítko.
+- `notes.ui.link(url)` (od 0.9.12, oprávnění `odkazy`) otevře odkaz mimo aplikaci, jen `https://`. Účinek `odkaz`, data = adresa.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.
 - Překreslení: nezměněné prvky zůstávají, jiné `cislo` = nová obrazovka (posun se při návratu obnoví). Hodnota pole z popisu platí vždy,
   jen se nepoužije odpověď starší než poslední napsaný znak. Neznámý prvek se ukáže jako upozornění na novější verzi.

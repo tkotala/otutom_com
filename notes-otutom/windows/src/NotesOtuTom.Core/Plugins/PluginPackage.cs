@@ -24,7 +24,7 @@ public sealed class PluginPackage
     public const int MaxPackage = 5_000_000;
     public const int MaxUnpacked = 10_000_000;
     public const int MaxFiles = 200;
-    private static readonly string[] KnownPermissions = { "data" };
+    private static readonly string[] KnownPermissions = { "data", "odkazy" };
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
     public string Id { get; }

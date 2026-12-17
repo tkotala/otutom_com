@@ -1,5 +1,7 @@
 package com.otutom.notes;
 
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -257,10 +259,26 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                 .setNegativeButton(R.string.cancel, null).show();
     }
 
+    private void openLink(String url) {
+        if (!plugin.pkg.permissions.contains("odkazy") || !url.startsWith("https://")) {
+            LogStore.log("Doplněk", plugin.pkg.id + ": odkaz nepovolen");
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (RuntimeException e) {
+            Ui.toast(this, getString(R.string.plugin_no_browser));
+        }
+    }
+
     private void effect(String kind, Object data) {
         if (isFinishing()) return;
         if ("zprava".equals(kind)) {
             Ui.toast(this, String.valueOf(data));
+            return;
+        }
+        if ("odkaz".equals(kind)) {
+            openLink(String.valueOf(data));
             return;
         }
         if (!(data instanceof Map)) return;

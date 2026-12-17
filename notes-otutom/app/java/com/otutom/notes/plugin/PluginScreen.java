@@ -149,6 +149,10 @@ public final class PluginScreen {
             case "dalsi": return R.drawable.ic_chevron;
             case "sdilet": return R.drawable.ic_share;
             case "varovani": return R.drawable.ic_warning;
+            case "kniha": return R.drawable.ic_book;
+            case "odkaz": return R.drawable.ic_link;
+            case "nastaveni": return R.drawable.ic_settings;
+            case "zpet": return R.drawable.ic_undo;
             default: return R.drawable.ic_info;
         }
     }

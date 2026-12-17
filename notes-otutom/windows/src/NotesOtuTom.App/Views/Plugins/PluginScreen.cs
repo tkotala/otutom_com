@@ -120,6 +120,10 @@ internal sealed class PluginScreen
         "dalsi" => "\uE76C",
         "sdilet" => "\uE72D",
         "varovani" => "\uE7BA",
+        "kniha" => "\uE82D",
+        "odkaz" => "\uE71B",
+        "nastaveni" => "\uE713",
+        "zpet" => "\uE7A7",
         _ => "\uE946"
     };
 
