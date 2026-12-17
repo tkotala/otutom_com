@@ -1,5 +1,6 @@
 package com.otutom.notes;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
@@ -123,29 +124,13 @@ final class PluginSettings {
             app.plugins.setEnabled(p.pkg.id, !p.enabled);
             a.refreshSettings();
         });
-        labels.add(a.getString(R.string.plugin_share));
-        actions.add(() -> {
-            if (app.db.getGroup(p.spaceId) == null) {
-                app.engine.sharePluginSpace(p.spaceId, p.pkg.name, null);
-            }
-            MembersDialog.show(a, p.spaceId);
-        });
+        sharing(a, p, a::refreshSettings, labels, actions);
         if (p.pkg.permissions.contains("data")) {
             labels.add(a.getString(R.string.plugin_import));
             actions.add(() -> {
                 a.pluginDataFor = p.pkg.id;
                 pick(a, MainActivity.REQ_PLUGIN_DATA);
             });
-        }
-        for (Group g : app.db.getGroups(2)) {
-            if (g.id.equals(p.spaceId) || !app.db.getPluginIds(g.id).contains(p.pkg.id)) continue;
-            String label = a.getString(R.string.plugin_use_shared, g.name);
-            labels.add(label);
-            actions.add(() -> Dialogs.confirm(a, label, a.getString(R.string.plugin_use_shared_msg),
-                    a.getString(R.string.plugin_use), () -> attempt(a, () -> {
-                        app.plugins.setSpace(p.pkg.id, g.id);
-                        a.refreshSettings();
-                    })));
         }
         labels.add(a.getString(R.string.plugin_uninstall));
         actions.add(() -> new Dialogs.Builder(a)
@@ -163,6 +148,47 @@ final class PluginSettings {
                 .show();
     }
 
+    /** Sdílení přímo ze sekce doplňku; changed = doplněk přešel na jiná data. */
+    static void share(Activity a, PluginStore.Installed p, Runnable changed) {
+        List<String> labels = new ArrayList<>();
+        List<Action> actions = new ArrayList<>();
+        sharing(a, p, changed, labels, actions);
+        if (actions.size() == 1) {
+            attempt(a, actions.get(0));
+            return;
+        }
+        new Dialogs.Builder(a)
+                .setTitle(p.pkg.name)
+                .setItems(labels.toArray(new String[0]), (d, which) -> attempt(a, actions.get(which)))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private static void sharing(Activity a, PluginStore.Installed p, Runnable changed, List<String> labels, List<Action> actions) {
+        App app = App.get(a);
+        labels.add(a.getString(R.string.plugin_share));
+        actions.add(() -> {
+            if (app.db.getGroup(p.spaceId) == null) {
+                if (app.db.getContacts().isEmpty()) {
+                    Dialogs.info(a, p.pkg.name, a.getString(R.string.no_contacts_for_group));
+                    return;
+                }
+                app.engine.sharePluginSpace(p.spaceId, p.pkg.name, null);
+            }
+            MembersDialog.show(a, p.spaceId);
+        });
+        for (Group g : app.db.getGroups(2)) {
+            if (g.id.equals(p.spaceId) || !app.db.getPluginIds(g.id).contains(p.pkg.id)) continue;
+            String label = a.getString(R.string.plugin_use_shared, g.name);
+            labels.add(label);
+            actions.add(() -> Dialogs.confirm(a, label, a.getString(R.string.plugin_use_shared_msg),
+                    a.getString(R.string.plugin_use), () -> attempt(a, () -> {
+                        app.plugins.setSpace(p.pkg.id, g.id);
+                        changed.run();
+                    })));
+        }
+    }
+
     private static void uninstall(MainActivity a, PluginStore.Installed p, boolean data) {
         attempt(a, () -> {
             App app = App.get(a);
@@ -172,7 +198,7 @@ final class PluginSettings {
         });
     }
 
-    private static void attempt(MainActivity a, Action r) {
+    private static void attempt(Activity a, Action r) {
         try {
             r.run();
         } catch (Exception e) {
@@ -180,7 +206,7 @@ final class PluginSettings {
         }
     }
 
-    private static void error(MainActivity a, Exception e) {
+    private static void error(Activity a, Exception e) {
         Dialogs.info(a, a.getString(R.string.settings_plugins),
                 e.getMessage() == null ? a.getString(R.string.error) : e.getMessage());
     }

@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-VERSION_CODE="${VERSION_CODE:-51}"
-VERSION_NAME="${VERSION_NAME:-0.9.10}"
+VERSION_CODE="${VERSION_CODE:-52}"
+VERSION_NAME="${VERSION_NAME:-0.9.11}"
 OUT="build/NotesOtuTom-${VERSION_NAME}.apk"
 
 command -v java >/dev/null || { echo "Chybí Java 17"; exit 1; }

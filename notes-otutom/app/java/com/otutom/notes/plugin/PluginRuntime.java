@@ -71,17 +71,12 @@ public final class PluginRuntime {
                 return true;
             }
         });
-        web.loadDataWithBaseURL(null, "<!DOCTYPE html><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" "
-                + "content=\"default-src 'none'\">", "text/html", "utf-8", null);
+        web.loadDataWithBaseURL(null, PluginHost.PAGE, "text/html", "utf-8", null);
     }
 
     private void start(Context ctx, PluginPackage pkg) {
         try {
-            String code = PluginPackage.utf8(pkg.file(pkg.entry));
-            // Chyba při načtení se vrátí jako běžná odpověď, ne jen do konzole.
-            evaluate("(function(){try{window.__host=function(t){return __most.call(t)};\n" + asset(ctx)
-                    + "\n(0,eval)(" + Json.quote(code).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-                    + ");return __notes.render()}catch(e){return JSON.stringify({chyba:String(e&&e.message||e)})}})()");
+            evaluate(PluginHost.startScript(asset(ctx), PluginPackage.utf8(pkg.file(pkg.entry))));
         } catch (IOException e) {
             fail(e.getMessage());
         }

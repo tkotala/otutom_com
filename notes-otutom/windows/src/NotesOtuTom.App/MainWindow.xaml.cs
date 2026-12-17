@@ -299,6 +299,7 @@ public partial class MainWindow : Window
                 _pluginView = new NotesOtuTom.App.Views.Plugins.PluginView(_engine, _prefs, plugin);
                 _pluginView.HeaderChanged += ApplyPluginHeader;
                 _pluginView.Failed += () => SwitchTab(TabSettings);
+                _pluginView.SpaceChanged += () => SwitchTab(TabPlugin);
                 ContentHost.Children.Add(_pluginView);
                 break;
             default:

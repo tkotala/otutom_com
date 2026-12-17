@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using NotesOtuTom.App.Views.Notes;
+using NotesOtuTom.App.Views.Plugins;
 using NotesOtuTom.Core.Engine;
 using NotesOtuTom.Core.Plugins;
-using DataGroup = NotesOtuTom.Core.Data.Group;
 
 namespace NotesOtuTom.App.Views.Other;
 
@@ -103,26 +103,10 @@ public sealed partial class SettingsView
             {
                 _engine.Plugins.SetEnabled(p.Package.Id, !p.Enabled);
                 Reopen();
-            }),
-            ("Sdílet se zařízeními", () =>
-            {
-                if (_db.GetGroup(p.SpaceId) == null) _engine.SharePluginSpace(p.SpaceId, p.Package.Name, null);
-                MembersDialogWindow.Show(win, _engine, p.SpaceId);
             })
         };
+        items.AddRange(PluginSharing.Items(win, _engine, p, Reopen));
         if (p.Package.Permissions.Contains("data")) items.Add(("Načíst data ze souboru", () => ImportPluginData(p)));
-        foreach (DataGroup g in _db.GetGroups(2))
-        {
-            if (g.Id == p.SpaceId || !_db.GetPluginIds(g.Id).Contains(p.Package.Id)) continue;
-            string label = $"Použít sdílená data „{g.Name}“";
-            items.Add((label, () =>
-            {
-                if (!Dialogs.Confirm(win, label, "Doplněk začne pracovat s těmito sdílenými daty. Jeho dosavadní data "
-                        + "zůstanou uložená, ale přestanou se zobrazovat.", "Použít")) return;
-                _engine.Plugins.SetSpace(p.Package.Id, g.Id);
-                Reopen();
-            }));
-        }
         items.Add(("Odinstalovat", () =>
         {
             int c = Dialogs.Choice(win, $"Odinstalovat „{p.Package.Name}“", "Data můžete ponechat, po nové instalaci "

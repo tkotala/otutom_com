@@ -17,6 +17,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntConsumer;
 
 import com.otutom.notes.core.Json;
 import com.otutom.notes.plugin.PluginRuntime;
@@ -29,6 +30,8 @@ import com.otutom.notes.ui.Ui;
 public final class PluginActivity extends BaseActivity implements Bus.Listener, PluginRuntime.Callback {
     public static final String EXTRA_PLUGIN = "plugin";
     private static final int MAX_WIDTH_DP = 760;
+    /** Víc ikon by na telefonu nenechalo místo názvu. */
+    private static final int MAX_ICONS = 2;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshNow;
@@ -216,7 +219,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }
     }
 
-    /** Akce s ikonou jsou v liště, ostatní pod ⋮. */
+    /** Akce s ikonou jsou v liště, ostatní pod ⋮. Na úvodní obrazovce přidá aplikace sdílení. */
     private void buildActions(List<Map<?, ?>> actions) {
         bar.actions.removeAllViews();
         List<Map<?, ?>> more = new ArrayList<>();
@@ -229,14 +232,28 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                     () -> fire(PluginScreen.fn(x, "onClick"), null));
             if (PluginScreen.yes(x, "vybrano")) b.setColorFilter(0xFFC5E1A5);
         }
-        if (!more.isEmpty()) bar.addAction(this, R.drawable.ic_more, getString(R.string.plugin_more), () -> menu(plugin.pkg.name, more));
+        String share = getString(R.string.plugin_share);
+        Map<String, Object> shareItem = Collections.singletonMap("text", share);
+        if (!canGoBack && plugin.pkg.permissions.contains("data")) {
+            if (bar.actions.getChildCount() < MAX_ICONS) bar.addAction(this, R.drawable.ic_group_add, share, this::share);
+            else more.add(shareItem);
+        }
+        if (more.isEmpty()) return;
+        bar.addAction(this, R.drawable.ic_more, getString(R.string.plugin_more), () -> menu(plugin.pkg.name, more, i -> {
+            if (more.get(i) == shareItem) share();
+            else fire(PluginScreen.fn(more.get(i), "onClick"), null);
+        }));
     }
 
-    private void menu(String title, List<Map<?, ?>> items) {
+    private void share() {
+        PluginSettings.share(this, plugin, this::recreate);
+    }
+
+    private void menu(String title, List<Map<?, ?>> items, IntConsumer pick) {
         CharSequence[] names = new CharSequence[items.size()];
         for (int i = 0; i < names.length; i++) names[i] = PluginScreen.str(items.get(i), "text");
         new Dialogs.Builder(this).setTitle(title)
-                .setItems(names, (d, i) -> fire(PluginScreen.fn(items.get(i), "onClick"), null))
+                .setItems(names, (d, i) -> pick.accept(i))
                 .setNegativeButton(R.string.cancel, null).show();
     }
 
@@ -262,9 +279,11 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                 b.show();
                 break;
             }
-            case "nabidka":
-                menu(title, PluginScreen.maps(m.get("polozky")));
+            case "nabidka": {
+                List<Map<?, ?>> items = PluginScreen.maps(m.get("polozky"));
+                menu(title, items, i -> fire(PluginScreen.fn(items.get(i), "onClick"), null));
                 break;
+            }
             case "text":
                 Dialogs.prompt(this, title, PluginScreen.str(m, "napoveda"), PluginScreen.str(m, "hodnota"),
                         PluginScreen.yes(m, "vice"), false, t -> fire(yes, t));

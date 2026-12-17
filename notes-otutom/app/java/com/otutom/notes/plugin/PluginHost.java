@@ -8,6 +8,17 @@ import com.otutom.notes.core.Json;
 
 /** Jediné, co doplněk od aplikace dostane: záznamy vlastních kolekcí. Volání i odpověď jsou JSON. */
 public final class PluginHost {
+    /** Stránka WebView: nic nenačte, jen smí spustit kód doplňku předaný jako text. */
+    public static final String PAGE = "<!DOCTYPE html><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" "
+            + "content=\"default-src 'none'; script-src 'unsafe-eval'\">";
+
+    /** Spustí doplněk a vrátí první obrazovku. Chyba při načtení se vrátí jako běžná odpověď, ne jen do konzole. */
+    public static String startScript(String runtime, String code) {
+        return "(function(){try{window.__host=function(t){return __most.call(t)};\n" + runtime
+                + "\n(0,eval)(" + Json.quote(code).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+                + ");return __notes.render()}catch(e){return JSON.stringify({chyba:String(e&&e.message||e)})}})()";
+    }
+
     /** Úložiště jednoho doplňku v jeho prostoru. */
     public interface Store {
         /** {klíč, json, změněno, jméno autora} */

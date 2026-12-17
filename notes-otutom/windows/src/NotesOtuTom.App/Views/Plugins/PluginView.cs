@@ -20,6 +20,12 @@ internal sealed class PluginView : UserControl
     /// <summary>Doplněk neběží, sekci je třeba zavřít.</summary>
     public event Action? Failed;
 
+    /// <summary>Doplněk přešel na jiná data, sekci je třeba otevřít znovu.</summary>
+    public event Action? SpaceChanged;
+
+    /// <summary>Víc ikon by v úzkém okně nenechalo místo názvu.</summary>
+    private const int MaxIcons = 2;
+
     private readonly Engine _engine;
     private readonly InstalledPlugin _plugin;
     private readonly PluginScreen _screen;
@@ -64,13 +70,19 @@ internal sealed class PluginView : UserControl
     public (string Label, Action Run)? Plus => PluginScreen.Get(_shown, "plus") is { ValueKind: JsonValueKind.Object } p
         ? (PluginScreen.Str(p, "text"), () => Fire(PluginScreen.Fn(p, "onClick"), null)) : null;
 
-    /// <summary>Akce s ikonou jsou v liště, ostatní pod ⋯.</summary>
+    /// <summary>Akce s ikonou jsou v liště, ostatní pod ⋯. Na úvodní obrazovce přidá aplikace sdílení.</summary>
     public IEnumerable<(string Glyph, string Label, Action Run)> HeaderActions()
     {
         List<JsonElement> all = PluginScreen.Maps(PluginScreen.Get(_shown, "akce"));
-        foreach (JsonElement x in all.Where(x => PluginScreen.Str(x, "ikona").Length > 0))
+        List<JsonElement> icons = all.Where(x => PluginScreen.Str(x, "ikona").Length > 0).ToList();
+        foreach (JsonElement x in icons)
             yield return (PluginScreen.Icon(PluginScreen.Str(x, "ikona")), PluginScreen.Str(x, "text"), () => Fire(PluginScreen.Fn(x, "onClick"), null));
-        List<JsonElement> more = all.Where(x => PluginScreen.Str(x, "ikona").Length == 0).ToList();
+        List<(string Label, Action Run)> more = Items(all.Where(x => PluginScreen.Str(x, "ikona").Length == 0));
+        if (!CanGoBack && _plugin.Package.Permissions.Contains("data"))
+        {
+            if (icons.Count < MaxIcons) yield return ("\uE8FA", "Sdílet se zařízeními", Share);
+            else more.Add(("Sdílet se zařízeními", Share));
+        }
         if (more.Count > 0) yield return ("\uE712", "Další volby", () => Menu(_plugin.Package.Name, more));
     }
 
@@ -168,10 +180,15 @@ internal sealed class PluginView : UserControl
         HeaderChanged?.Invoke();
     }
 
-    private void Menu(string title, List<JsonElement> items)
+    private void Share() => PluginSharing.Show(Window.GetWindow(this), _engine, _plugin, () => SpaceChanged?.Invoke());
+
+    private List<(string Label, Action Run)> Items(IEnumerable<JsonElement> items) => items
+        .Select(x => (PluginScreen.Str(x, "text"), (Action)(() => Fire(PluginScreen.Fn(x, "onClick"), null)))).ToList();
+
+    private void Menu(string title, List<(string Label, Action Run)> items)
     {
-        int i = NoteDialogs.Choose(Window.GetWindow(this), title, items.Select(x => PluginScreen.Str(x, "text")).ToArray());
-        if (i >= 0) Fire(PluginScreen.Fn(items[i], "onClick"), null);
+        int i = NoteDialogs.Choose(Window.GetWindow(this), title, items.Select(x => x.Label).ToArray());
+        if (i >= 0) items[i].Run();
     }
 
     private void RunEffect(string kind, JsonElement m)
@@ -199,7 +216,7 @@ internal sealed class PluginView : UserControl
                 break;
             }
             case "nabidka":
-                Menu(title, PluginScreen.Maps(PluginScreen.Get(m, "polozky")));
+                Menu(title, Items(PluginScreen.Maps(PluginScreen.Get(m, "polozky"))));
                 break;
             case "text":
             {

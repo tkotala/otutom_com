@@ -7,6 +7,8 @@ Vektory: `pluginRecords`, `pluginSyncs`, `pluginBad` v `windows/vectors/codec-ve
 - Data doplňku leží v prostoru (32 hex). Prostor bez skupiny je jen místní.
 - Sdílením vznikne skupina `kind = 2` se stejným id, takže dřívější podpisy platí dál. Pozvánky, členové, odchod
   a odebrání jsou stejné jako u skupin a sešitů.
+- Sdílení se otevírá z Nastavení → Doplňky i ikonou na úvodní obrazovce sekce (od 0.9.11); tu přidává aplikace každému
+  doplňku s oprávněním `data`. Má-li už obrazovka dvě ikony, je pod ⋮.
 - Pozvánka se pošle jen zařízení, které se v APP_INFO ohlásilo verzí 0.9.10 nebo novější; jinak počká.
 
 ## PLUGIN_DATA = 64
@@ -56,6 +58,8 @@ Společné `app/assets/plugin/runtime.js` (objekt `notes`); Android `PluginRunti
   klepnutí = `__notes.event(id, hodnota)`, id 0 = zpět. Obsluha, která vrátí `false`, nepřekresluje.
 - `notes.local.get/put` = místní hodnoty doplňku (rozepsaný text, řazení), nikam se neposílají, nejvýš 1 MB dohromady.
 - Odpověď: `{obrazovka?, cislo, zpet, ucinky: [{druh: zprava|dotaz|nabidka|text|datum, data}], chyba?}`.
+- Stránka WebView má CSP `default-src 'none'; script-src 'unsafe-eval'`: kód doplňku se spouští z textu, nic jiného se nenačte.
+  `tests/doplnky-chrome.js` ji zkouší ve skutečném Chromu, samotné V8 CSP nehlídá.
 - Testy: `PluginRuntimeTests.cs` (Jint) a `tests/doplnky-runtime.js` (V8 + hostitel v Javě), stejný scénář `windows/vectors/plugin-runtime.js`.
 
 ## Prvky obrazovky

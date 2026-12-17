@@ -6,7 +6,7 @@ OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 javac -encoding UTF-8 --release 11 -Xlint:-options -d "$OUT/c" app/java/com/otutom/notes/core/*.java \
   app/java/com/otutom/notes/plugin/Plugin{Package,Store,Host,Import}.java \
-  tests/PluginStoreTest.java tests/PluginHostMain.java
+  tests/PluginStoreTest.java tests/PluginHostMain.java tests/PluginPageMain.java
 java -Dfile.encoding=UTF-8 -cp "$OUT/c" com.otutom.notes.plugin.PluginStoreTest \
   windows/vectors/plugin-manifests.json windows/vectors/plugin-signed.json "$OUT" windows/vectors/plugin-imports.json
 # Běh doplňku: runtime.js ve V8, hostitel v Javě.
@@ -15,3 +15,5 @@ cp windows/vectors/plugin-runtime.js "$OUT/d/main.js"
 echo '{"id":"jan.lide","nazev":"L","verze":"1","autor":"A","minAplikace":"0.9.10","platformy":["android"],"opravneni":["data"],"vstup":"main.js","kolekce":[{"id":"osoby","nazev":"Osoby"}]}' > "$OUT/d/doplnek.json"
 nastroje/doplnek.sh "$OUT/d" "$OUT/d.notesplugin" >/dev/null
 node tests/doplnky-runtime.js "$OUT/c" "$OUT/d.notesplugin"
+# Stejná stránka a skript jako ve WebView, ve skutečném Chromu (CSP v samotném V8 neplatí).
+node tests/doplnky-chrome.js "$OUT/c" "$OUT/d.notesplugin" "$@"
