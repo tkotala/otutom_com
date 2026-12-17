@@ -35,4 +35,6 @@ public sealed class GroupInvite
     }
 
     public bool Notebook() => Kind == 1;
+
+    public bool PluginSpace() => Kind == 2;
 }

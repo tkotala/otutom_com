@@ -397,6 +397,69 @@ public class CodecVectorTests
     }
 
     [Fact]
+    public void PluginRecords()
+    {
+        using var priv = Priv("A");
+        using var pub = PubKey("A");
+        using var cizi = PubKey("B");
+        var verze = new List<(long Updated, byte[] Digest)>();
+        foreach (var c in Root.GetProperty("pluginRecords").EnumerateArray())
+        {
+            var r = new PluginRecord(Sx(c.GetProperty("space")), Sx(c.GetProperty("plugin")), Sx(c.GetProperty("collection")),
+                Sx(c.GetProperty("key")), S(c.GetProperty("json")), L(c.GetProperty("updated")),
+                c.GetProperty("deleted").GetBoolean(), Sx(c.GetProperty("authorId")), S(c.GetProperty("authorName")));
+            byte[] java = Bx(c.GetProperty("payload"));
+            Eq(Bx(c.GetProperty("canonical")), PluginCodec.Canonical(r), "plugin canonical");
+            Eq(Bx(c.GetProperty("digest")), PluginCodec.Digest(r), "plugin digest");
+            Eq(java, PluginCodec.EncodePayload(r, Bx(c.GetProperty("sig"))), "plugin payload");
+            byte[] cs = PluginCodec.Encode(r, priv);
+            Emit("plugin", cs, "A");
+            Assert.True(PluginCodec.Verify(PluginCodec.Decode(cs), pub));
+            PluginData d = PluginCodec.Decode(java);
+            Assert.True(PluginCodec.Verify(d, pub), "Java podpis záznamu");
+            Assert.False(PluginCodec.Verify(d, cizi), "cizí klíč");
+            Assert.Equal(r.Position, d.Record.Position);
+            Assert.Equal(r.Json, d.Record.Json);
+            Assert.Equal(r.Updated, d.Record.Updated);
+            Assert.Equal(r.Deleted, d.Record.Deleted);
+            Assert.Equal(S(c.GetProperty("decAuthorName")), d.Record.AuthorName);
+            verze.Add((r.Updated, PluginCodec.Digest(r)));
+        }
+        // Stejný čas, jiný obsah: pořadí je pevné a opačné při záměně stran.
+        int p = PluginCodec.Compare(verze[0].Updated, verze[0].Digest, verze[1].Updated, verze[1].Digest);
+        Assert.NotEqual(0, p);
+        Assert.Equal(-p, PluginCodec.Compare(verze[1].Updated, verze[1].Digest, verze[0].Updated, verze[0].Digest));
+        Assert.Equal(-1, PluginCodec.Compare(verze[0].Updated, verze[0].Digest, verze[2].Updated, verze[2].Digest));
+    }
+
+    [Fact]
+    public void PluginSyncRequests()
+    {
+        foreach (var c in Root.GetProperty("pluginSyncs").EnumerateArray())
+        {
+            var known = c.GetProperty("known").EnumerateArray().Select(k => new PluginKnown(Sx(k.GetProperty("position")),
+                L(k.GetProperty("updated")), Bx(k.GetProperty("digest")))).ToList();
+            byte[] java = Bx(c.GetProperty("payload"));
+            byte[] cs = PluginCodec.EncodeSync(new PluginSync(Sx(c.GetProperty("space")), Sx(c.GetProperty("plugin")),
+                Sx(c.GetProperty("after")), Sx(c.GetProperty("until")), known));
+            Eq(java, cs, "plugin sync");
+            Emit("pluginsync", cs, null);
+            Eq(java, PluginCodec.EncodeSync(PluginCodec.DecodeSync(java)), "plugin sync tam a zpět");
+        }
+    }
+
+    [Fact]
+    public void PluginBadFrames()
+    {
+        foreach (var c in Root.GetProperty("pluginBad").EnumerateArray())
+        {
+            byte[] p = Bx(c.GetProperty("payload"));
+            if (S(c.GetProperty("kind")) == "data") Assert.ThrowsAny<IOException>(() => PluginCodec.Decode(p));
+            else Assert.ThrowsAny<IOException>(() => PluginCodec.DecodeSync(p));
+        }
+    }
+
+    [Fact]
     public void NoteSyncRequests()
     {
         foreach (var c in Root.GetProperty("noteSyncs").EnumerateArray())

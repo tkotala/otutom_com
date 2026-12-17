@@ -45,5 +45,8 @@ public sealed class Group
 
     public bool Notebook() => Kind == 1;
 
+    /// <summary>Prostor sdílení dat doplňku.</summary>
+    public bool PluginSpace() => Kind == 2;
+
     public bool IsNotebook => Kind == 1;
 }

@@ -1,0 +1,279 @@
+package com.otutom.notes;
+
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageButton;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.otutom.notes.core.Json;
+import com.otutom.notes.plugin.PluginRuntime;
+import com.otutom.notes.plugin.PluginScreen;
+import com.otutom.notes.plugin.PluginStore;
+import com.otutom.notes.ui.Dialogs;
+import com.otutom.notes.ui.Ui;
+
+/** Sekce doplňku: spustí ho, jeho obrazovky vykreslí nativně a vrací mu klepnutí. */
+public final class PluginActivity extends BaseActivity implements Bus.Listener, PluginRuntime.Callback {
+    public static final String EXTRA_PLUGIN = "plugin";
+    private static final int MAX_WIDTH_DP = 760;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Runnable refresh = this::refreshNow;
+    private final Map<Integer, Integer> scrolls = new HashMap<>();
+    private PluginStore.Installed plugin;
+    private PluginRuntime runtime;
+    private PluginScreen screen;
+    private Ui.AppBar bar;
+    private ScrollView scroll;
+    private ImageButton fab;
+    private Map<?, ?> shown = new HashMap<>();
+    private int screenNo = -1;
+    private boolean canGoBack;
+    // První odpověď přijde na spuštění, které se nikam neposílá.
+    private int sent = 1;
+    private int answered;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        plugin = App.get(this).plugins.get(getIntent().getStringExtra(EXTRA_PLUGIN));
+        if (plugin == null || !plugin.enabled) {
+            finish();
+            return;
+        }
+        buildUi();
+        Map<String, Object> loading = new HashMap<>();
+        loading.put("typ", "prazdno");
+        loading.put("text", getString(R.string.loading));
+        screen.show(Collections.singletonList(loading), 0, true);
+        runtime = new PluginRuntime(this, plugin, this);
+    }
+
+    private void buildUi() {
+        LinearLayout root = Ui.linear(this, LinearLayout.VERTICAL);
+        root.setBackgroundColor(Ui.BG);
+        bar = Ui.appBar(this, R.drawable.ic_back, this::onBackPressed, plugin.pkg.section, null);
+        bar.titleBox.setOnClickListener(v -> fire(PluginScreen.fn(shown, "onNazev"), null));
+        bar.titleBox.setClickable(false);
+        root.addView(bar.root);
+
+        FrameLayout holder = new FrameLayout(this);
+        scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        FrameLayout center = new FrameLayout(this);
+        LinearLayout content = Ui.linear(this, LinearLayout.VERTICAL);
+        // Překreslení nesmí samo přesunout fokus do prvního pole.
+        content.setFocusableInTouchMode(true);
+        int width = getResources().getDisplayMetrics().widthPixels;
+        center.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        pad(content, width);
+        // Na tabletu zůstane obsah v čitelné šířce uprostřed.
+        center.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol) center.post(() -> pad(content, r - l));
+        });
+        scroll.addView(center);
+        holder.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        fab = new ImageButton(this);
+        fab.setImageResource(R.drawable.ic_add);
+        fab.setColorFilter(Ui.WHITE);
+        fab.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        fab.setBackground(Ui.round(Ui.GREEN, Ui.dp(this, 28)));
+        fab.setElevation(Ui.dp(this, 6));
+        int p = Ui.dp(this, 16);
+        fab.setPadding(p, p, p, p);
+        fab.setVisibility(View.GONE);
+        fab.setOnClickListener(v -> {
+            Object plus = shown.get("plus");
+            if (plus instanceof Map) fire(PluginScreen.fn((Map<?, ?>) plus, "onClick"), null);
+        });
+        FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(Ui.dp(this, 56), Ui.dp(this, 56));
+        flp.gravity = Gravity.BOTTOM | Gravity.END;
+        flp.setMargins(0, 0, p, p);
+        holder.addView(fab, flp);
+        root.addView(holder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        setContentView(root);
+        screen = new PluginScreen(this, content, this::fire);
+    }
+
+    private void pad(View content, int width) {
+        int side = Math.max(Ui.dp(this, 14), (width - Ui.dp(this, MAX_WIDTH_DP)) / 2);
+        // Dole místo, aby plovoucí tlačítko nezakrylo poslední řádek.
+        content.setPadding(side, Ui.dp(this, 14), side, Ui.dp(this, 88));
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        Bus.register(this);
+        Bus.activityStarted();
+        if (screenNo >= 0) scheduleRefresh();
+    }
+
+    @Override
+    protected void onStop() {
+        Bus.unregister(this);
+        Bus.activityStopped();
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        main.removeCallbacksAndMessages(null);
+        if (runtime != null) runtime.close();
+        runtime = null;
+        super.onDestroy();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (canGoBack && runtime != null) fire(0, null);
+        else super.onBackPressed();
+    }
+
+    /** id -1 = popis funkci nemá, nic se neposílá. */
+    private int fire(int id, Object value) {
+        if (runtime == null || id < 0) return sent;
+        sent++;
+        runtime.event(id, value == null ? "null" : value instanceof String ? Json.quote((String) value) : String.valueOf(value));
+        return sent;
+    }
+
+    @Override
+    public void onBus(String event, Object data) {
+        if (Bus.REFRESH.equals(event)) scheduleRefresh();
+        else if (Bus.TOAST.equals(event) && data instanceof String) Ui.toast(this, (String) data);
+    }
+
+    /** Hromadná synchronizace hlásí každý záznam zvlášť, překreslí se jednou. */
+    private void scheduleRefresh() {
+        main.removeCallbacks(refresh);
+        main.postDelayed(refresh, 200);
+    }
+
+    private void refreshNow() {
+        if (runtime == null || screenNo < 0) return;
+        sent++;
+        runtime.render();
+    }
+
+    // ------------------------------------------------------------------ odpovědi doplňku
+
+    @Override
+    public void onResult(Map<?, ?> r) {
+        answered++;
+        canGoBack = PluginScreen.yes(r, "zpet");
+        Object s = r.get("obrazovka");
+        if (s instanceof Map) show((Map<?, ?>) s, r.get("cislo") instanceof Double ? ((Double) r.get("cislo")).intValue() : 0);
+        String error = PluginScreen.str(r, "chyba");
+        if (!error.isEmpty()) {
+            LogStore.log("Doplněk", plugin.pkg.id + ": " + error);
+            Dialogs.info(this, plugin.pkg.name, error);
+        }
+        for (Map<?, ?> e : PluginScreen.maps(r.get("ucinky"))) effect(PluginScreen.str(e, "druh"), e.get("data"));
+    }
+
+    @Override
+    public void onFailed(String message) {
+        runtime = null;
+        LogStore.log("Doplněk", plugin.pkg.id + ": " + message);
+        if (isFinishing()) return;
+        new Dialogs.Builder(this).setTitle(plugin.pkg.name).setMessage(message)
+                .setPositiveButton(R.string.close, null).setOnDismissListener(d -> finish()).show();
+    }
+
+    private void show(Map<?, ?> s, int no) {
+        boolean fresh = no != screenNo;
+        if (fresh && screenNo >= 0) scrolls.put(screenNo, scroll.getScrollY());
+        shown = s;
+        String title = PluginScreen.str(s, "nazev");
+        bar.setTitle(title.isEmpty() ? plugin.pkg.section : title, PluginScreen.str(s, "podnazev"));
+        bar.titleBox.setClickable(PluginScreen.fn(s, "onNazev") >= 0);
+        buildActions(PluginScreen.maps(s.get("akce")));
+        Object plus = s.get("plus");
+        fab.setVisibility(plus instanceof Map ? View.VISIBLE : View.GONE);
+        if (plus instanceof Map) fab.setContentDescription(PluginScreen.str((Map<?, ?>) plus, "text"));
+        Object content = s.get("obsah");
+        screen.show(content instanceof List ? (List<?>) content : new ArrayList<>(), answered, fresh);
+        if (fresh) {
+            screenNo = no;
+            Integer y = scrolls.remove(no);
+            scroll.post(() -> scroll.scrollTo(0, y == null ? 0 : y));
+        }
+    }
+
+    /** Akce s ikonou jsou v liště, ostatní pod ⋮. */
+    private void buildActions(List<Map<?, ?>> actions) {
+        bar.actions.removeAllViews();
+        List<Map<?, ?>> more = new ArrayList<>();
+        for (Map<?, ?> x : actions) {
+            if (PluginScreen.str(x, "ikona").isEmpty()) {
+                more.add(x);
+                continue;
+            }
+            ImageButton b = bar.addAction(this, PluginScreen.icon(PluginScreen.str(x, "ikona")), PluginScreen.str(x, "text"),
+                    () -> fire(PluginScreen.fn(x, "onClick"), null));
+            if (PluginScreen.yes(x, "vybrano")) b.setColorFilter(0xFFC5E1A5);
+        }
+        if (!more.isEmpty()) bar.addAction(this, R.drawable.ic_more, getString(R.string.plugin_more), () -> menu(plugin.pkg.name, more));
+    }
+
+    private void menu(String title, List<Map<?, ?>> items) {
+        CharSequence[] names = new CharSequence[items.size()];
+        for (int i = 0; i < names.length; i++) names[i] = PluginScreen.str(items.get(i), "text");
+        new Dialogs.Builder(this).setTitle(title)
+                .setItems(names, (d, i) -> fire(PluginScreen.fn(items.get(i), "onClick"), null))
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void effect(String kind, Object data) {
+        if (isFinishing()) return;
+        if ("zprava".equals(kind)) {
+            Ui.toast(this, String.valueOf(data));
+            return;
+        }
+        if (!(data instanceof Map)) return;
+        Map<?, ?> m = (Map<?, ?>) data;
+        String title = PluginScreen.str(m, "nazev");
+        int yes = PluginScreen.fn(m, "onAno");
+        switch (kind) {
+            case "dotaz": {
+                String ok = PluginScreen.str(m, "ano"), no = PluginScreen.str(m, "ne");
+                Dialogs.Builder b = new Dialogs.Builder(this).setTitle(title)
+                        .setDanger(PluginScreen.yes(m, "nebezpecne"))
+                        .setPositiveButton(ok.isEmpty() ? getString(R.string.ok) : ok, (d, w) -> fire(yes, null))
+                        .setNegativeButton(R.string.cancel, null);
+                if (!PluginScreen.str(m, "text").isEmpty()) b.setMessage(PluginScreen.str(m, "text"));
+                if (!no.isEmpty()) b.setNeutralButton(no, (d, w) -> fire(PluginScreen.fn(m, "onNe"), null));
+                b.show();
+                break;
+            }
+            case "nabidka":
+                menu(title, PluginScreen.maps(m.get("polozky")));
+                break;
+            case "text":
+                Dialogs.prompt(this, title, PluginScreen.str(m, "napoveda"), PluginScreen.str(m, "hodnota"),
+                        PluginScreen.yes(m, "vice"), false, t -> fire(yes, t));
+                break;
+            case "datum":
+                PluginScreen.pickDate(this, PluginScreen.str(m, "hodnota"), d -> fire(yes, d));
+                break;
+            default:
+                LogStore.log("Doplněk", plugin.pkg.id + ": neznámý účinek " + kind);
+        }
+    }
+}

@@ -217,6 +217,120 @@ public class EngineIntegrationTests
     }
 
     /// <summary>Dvojice enginů se společným LAN spojením a spárovaným kontaktem.</summary>
+    private const string Plugin = "otutom.lide";
+
+    private static string? Json(EngineType e, string space, string key)
+        => e.Db.GetPluginRecord(space, Plugin, "osoby/" + key)?.Record.Json;
+
+    [Fact]
+    public void Plugin_Space_Merges_Both_Sides_And_Syncs_Live()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('5', 32);
+
+        // Obě strany mají data z doby před sdílením, jeden klíč si odporuje.
+        h.A.SavePluginRecord(space, Plugin, "osoby", "jenA", "{\"j\":\"A\"}");
+        h.A.SavePluginRecord(space, Plugin, "osoby", "spor", "{\"j\":\"stary\"}");
+        Thread.Sleep(5); // jiná milisekunda, ať je novější záznam B jednoznačný
+        h.B.SavePluginRecord(space, Plugin, "osoby", "spor", "{\"j\":\"novy\"}");
+        h.B.SavePluginRecord(space, Plugin, "osoby", "jenB", "{\"j\":\"B\"}");
+
+        var g = h.A.SharePluginSpace(space, "Lidé", new List<string> { h.IdB });
+        Assert.True(g.PluginSpace());
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        Assert.Equal(2, h.B.Db.GetGroupInvite(space)!.Kind);
+        Assert.Null(Json(h.B, space, "jenA")); // před přijetím se nic neposílá
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+
+        foreach (var e in new[] { h.A, h.B })
+            WaitFor(() => Json(e, space, "jenA") == "{\"j\":\"A\"}" && Json(e, space, "jenB") == "{\"j\":\"B\"}"
+                && Json(e, space, "spor") == "{\"j\":\"novy\"}", "prostory se nesloučily");
+        Assert.Empty(h.B.Db.GetGroups(0));
+        Assert.Empty(h.B.Db.GetGroups(1));
+
+        // Živě oběma směry včetně smazání.
+        h.B.SavePluginRecord(space, Plugin, "osoby", "jenA", "{\"j\":\"upraveno B\"}");
+        WaitFor(() => Json(h.A, space, "jenA") == "{\"j\":\"upraveno B\"}", "A nedostal živou úpravu");
+        h.A.SavePluginRecord(space, Plugin, "osoby", "jenB", null, true);
+        WaitFor(() => h.B.Db.GetPluginRecord(space, Plugin, "osoby/jenB")!.Record.Deleted, "B nedostal smazání");
+        Assert.Equal(2, h.B.Db.GetPluginCollection(space, Plugin, "osoby").Count);
+    }
+
+    [Fact]
+    public void Plugin_Invite_Waits_For_Supported_Version()
+    {
+        using var h = Harness.Start();
+        // Verze se hlásí opakovaně, proto ji B musí hlásit starou už od začátku.
+        h.B.ReportedVersion = "0.9.9";
+        h.Pair();
+        WaitFor(() => h.A.Db.GetContactAppVersion(h.IdB) == "0.9.9", "A nezná verzi B");
+        string space = new('7', 32);
+        h.A.SharePluginSpace(space, "Lidé", new List<string> { h.IdB });
+
+        // Zpráva poslaná po pozvánce dorazí stejným spojením: pozvánka tedy opravdu neodešla.
+        var after = h.A.SendText(h.IdB, "po pozvánce");
+        WaitFor(() => h.B.Db.GetMessages(false, h.IdA, 20).Any(m => m.Id == after!.Id), "B nedostal zprávu");
+        Assert.Null(h.B.Db.GetGroupInvite(space));
+
+        // B se znovu ohlásí s podporovanou verzí.
+        h.B.ReportedVersion = AppInfo.VersionName;
+        const System.Reflection.BindingFlags priv = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var connections = (System.Collections.IEnumerable)typeof(EngineType).GetMethod("AllConnections", priv)!
+            .Invoke(h.B, new object?[] { h.IdA })!;
+        foreach (object c in connections)
+            typeof(EngineType).GetMethod("SendAppInfo", priv)!.Invoke(h.B, new[] { c });
+        // Zpráva se ukládá až po pozvánce.
+        WaitFor(() => h.B.Db.GetMessages(false, h.IdA, 20).Any(m => m.Text == "Pozvánka ke sdílení doplňku „Lidé“"),
+            "pozvánka se po aktualizaci neodeslala");
+        Assert.NotNull(h.B.Db.GetGroupInvite(space));
+    }
+
+    [Fact]
+    public void Plugin_Import_Overwrites_Skips_Same_And_Syncs()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('5', 32);
+        h.A.SavePluginRecord(space, Plugin, "osoby", "a", "{\"j\":\"místní\"}");
+        h.A.SavePluginRecord(space, Plugin, "osoby", "jina", "1");
+        h.A.SavePluginRecord(space, Plugin, "osoby", "smazana", "1");
+        h.A.SavePluginRecord(space, Plugin, "osoby", "smazana", null, true);
+        h.A.SharePluginSpace(space, "Lidé", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+        WaitFor(() => Json(h.B, space, "a") == "{\"j\":\"místní\"}", "B nemá výchozí data");
+        NotesOtuTom.Core.Plugins.PluginImportRow[] rows =
+            { new("osoby", "a", "{\"j\":\"soubor\"}"), new("osoby", "b", "2"), new("osoby", "smazana", "3") };
+        Assert.Equal(3, h.A.ImportPluginRecords(space, Plugin, rows));
+        WaitFor(() => Json(h.B, space, "a") == "{\"j\":\"soubor\"}" && Json(h.B, space, "b") == "2"
+            && Json(h.B, space, "smazana") == "3", "načtená data nedorazila k B");
+        long before = h.A.Db.GetPluginRecord(space, Plugin, "osoby/a")!.Record.Updated;
+        Assert.Equal(0, h.A.ImportPluginRecords(space, Plugin, rows));
+        Assert.Equal(before, h.A.Db.GetPluginRecord(space, Plugin, "osoby/a")!.Record.Updated);
+        Assert.Equal("1", Json(h.A, space, "jina"));
+        Assert.Equal(4, h.A.Db.GetPluginCollection(space, Plugin, "osoby").Count);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Plugin_Space_Transfers_More_Than_One_Page(bool ownerHasData)
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('6', 32);
+        int count = Protocol.MaxPluginSync + 50;
+        // Data má buď zakladatel, nebo jen pozvaný (zakladatel pak nemá co nabídnout).
+        EngineType source = ownerHasData ? h.A : h.B, target = ownerHasData ? h.B : h.A;
+        for (int i = 0; i < count; i++)
+            source.SavePluginRecord(space, Plugin, "osoby", i.ToString("x8"), "{\"i\":" + i + "}");
+        h.A.SharePluginSpace(space, "Lidé", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+        WaitFor(() => target.Db.GetPluginCollection(space, Plugin, "osoby").Count == count, "nepřenesly se všechny stránky");
+    }
+
     private sealed class Harness : IDisposable
     {
         private readonly string _dirA;

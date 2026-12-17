@@ -196,6 +196,9 @@ public sealed partial class Engine
         List<DataMember> members = _db.GetMembers(groupId);
         if (members.Count > Protocol.MaxGroupMembers)
             return;
+        // Starší verze by ukázala pozvánku do skupiny; odešle se, až se ohlásí nová verze.
+        if (g.PluginSpace() && !SupportsPlugins(peerId))
+            return;
         try
         {
             var all = new List<DataMember>(members);
@@ -205,6 +208,7 @@ public sealed partial class Engine
                 all.Count, updated, g.Kind);
             string intro = g.Notebook()
                 ? "Přidejte se k sešitu „" + g.Name + "“. Poznámky se synchronizují přímo mezi zařízeními."
+                : g.PluginSpace() ? "Přidejte se ke sdílení doplňku „" + g.Name + "“. Data se synchronizují přímo mezi zařízeními."
                 : "Přidejte se do skupiny „" + g.Name + "“. Je to šifrované a jde přímo mezi zařízeními.";
             byte[] payload = Codec.EncodeInvite(signed, ToCodecMembers(all), intro, id.Priv);
             _db.SetGroupMembersUpdated(groupId, updated);
@@ -278,7 +282,7 @@ public sealed partial class Engine
             if (old.State == InvitePending && data.Updated > old.Updated)
             {
                 _db.PutGroupInvite(data.Group.Id, inviterId, old.MsgId, data.Group.Name,
-                    data.Group.Notebook() ? 1 : 0, payload, data.Updated);
+                    data.Group.Kind, payload, data.Updated);
             }
             return;
         }
@@ -288,9 +292,10 @@ public sealed partial class Engine
         Buffer.BlockCopy(hash, 0, first, 0, 16);
         string msgId = Crypto.Hex(first);
         _db.PutGroupInvite(data.Group.Id, inviterId, msgId, data.Group.Name,
-            data.Group.Notebook() ? 1 : 0, payload, data.Updated);
+            data.Group.Kind, payload, data.Updated);
         string text = data.Group.Notebook()
             ? "Pozvánka do sešitu „" + data.Group.Name + "“"
+            : data.Group.Kind == 2 ? "Pozvánka ke sdílení doplňku „" + data.Group.Name + "“"
             : "Pozvánka do skupiny „" + data.Group.Name + "“";
         var m = new DataMessage(msgId, false, inviterId, null, inviterId, inviterName,
             text, null, null, 0, null, null, NowMillis(), null, null,
@@ -300,7 +305,7 @@ public sealed partial class Engine
             DeliverNotification(m);
             Bus.Post(Bus.MESSAGE, m.ConversationKey());
         }
-        LogStore.Log(TAG, "pozvánka do " + (data.Group.Notebook() ? "sešitu" : "skupiny")
+        LogStore.Log(TAG, "pozvánka do " + (data.Group.Notebook() ? "sešitu" : data.Group.Kind == 2 ? "prostoru doplňku" : "skupiny")
             + " " + NetInfo.ShortId(data.Group.Id) + " od " + NetInfo.ShortId(inviterId)
             + " → čeká na potvrzení v chatu");
         Bus.Post(Bus.REFRESH, null);
@@ -382,9 +387,11 @@ public sealed partial class Engine
             members.Add(selfJoined);
         _db.ReplaceMembers(data.Group.Id, members, data.Updated);
         sendGroupAccept(data.Group.Id, c);
+        if (isNew && c != null && data.Group.Kind == 2)
+            SyncPluginSpace(c, data.Group.Id);
         if (isNew)
         {
-            string joinedText = "Byli jste přidáni do skupiny " + data.Group.Name;
+            string joinedText = (data.Group.Kind == 2 ? "Sdílíte doplněk " : "Byli jste přidáni do skupiny ") + data.Group.Name;
             try { _notifier?.Message("g:" + data.Group.Id, true, data.Group.Name ?? "", joinedText); }
             catch { }
             Bus.Toast(joinedText);
@@ -437,6 +444,8 @@ public sealed partial class Engine
         BroadcastMembers(d.GroupId);
         if (g.Notebook())
             PushNotesTo(d.GroupId, c.PeerId);
+        else if (g.PluginSpace())
+            SyncPluginSpace(c, d.GroupId);
         else
             BackfillHistory(d.GroupId, c.PeerId);
         Bus.Toast((m.Name ?? c.PeerName ?? "") + " se přidal(a) do skupiny");
@@ -487,7 +496,8 @@ public sealed partial class Engine
     private static bool NeedsContact(int type) =>
         type == Protocol.Text || type == Protocol.Receipt
         || type == Protocol.SyncRequest || type == Protocol.NoteSyncRequest
-        || type == Protocol.AppInfo || type == Protocol.FileRequest;
+        || type == Protocol.AppInfo || type == Protocol.FileRequest
+        || type == Protocol.PluginSyncRequest;
 
     /// <summary>
     /// Ozvalo se zařízení, které tu není přidané (odebrali jsme ho, nebo mu
@@ -852,7 +862,8 @@ public sealed partial class Engine
             // Oznámení odchodu nesmí zabránit smazání místní kopie.
         }
         _db.DeleteGroup(groupId);
-        Bus.Toast("Skupina opuštěna");
+        if (!g.PluginSpace())
+            Bus.Toast("Skupina opuštěna");
         Bus.Post(Bus.REFRESH, null);
     }
 

@@ -1,0 +1,137 @@
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using NotesOtuTom.Core.Plugins;
+using Xunit;
+
+namespace NotesOtuTom.Core.Tests;
+
+/// <summary>Běh doplňku v Jint; stejný scénář jako tests/doplnky-runtime.js.</summary>
+public sealed class PluginRuntimeTests
+{
+    private sealed class Memory : IPluginData
+    {
+        public readonly SortedDictionary<string, string> Rows = new(StringComparer.Ordinal);
+        public IEnumerable<PluginEntry> All(string c) => Rows.Select(r => new PluginEntry(r.Key, r.Value, 1, "A"));
+        public string? Get(string c, string key) => Rows.GetValueOrDefault(key);
+        public void Put(string c, string key, string? json) { if (json == null) Rows.Remove(key); else Rows[key] = json; }
+        public readonly Dictionary<string, string> Locals = new();
+        public string? Local(string key) => Locals.GetValueOrDefault(key);
+        public void SetLocal(string key, string? json) { if (json == null) Locals.Remove(key); else Locals[key] = json; }
+    }
+
+    private static PluginPackage Package(string code, string permissions = "\"data\"")
+    {
+        var o = new MemoryStream();
+        using (var z = new ZipArchive(o, ZipArchiveMode.Create))
+            foreach ((string name, string text) in new[] { ("main.js", code), ("doplnek.json",
+                """{"id":"jan.lide","nazev":"L","verze":"1","autor":"A","minAplikace":"0.9.10","platformy":["windows"],"opravneni":["""
+                + permissions + """],"vstup":"main.js","kolekce":[{"id":"osoby","nazev":"Osoby"}]}""") })
+            {
+                using Stream s = z.CreateEntry(name).Open();
+                s.Write(Encoding.UTF8.GetBytes(text));
+            }
+        return PluginPackage.Read(o.ToArray());
+    }
+
+    private static JsonElement Body(JsonElement r, int i) => r.GetProperty("obrazovka").GetProperty("obsah")[i];
+    private static int Fn(JsonElement e, string name) => e.GetProperty(name).GetProperty("$f").GetInt32();
+    private static string? Error(JsonElement r) => r.TryGetProperty("chyba", out JsonElement e) ? e.GetString() : null;
+
+    [Fact]
+    public void ScreensEventsDialogsAndData()
+    {
+        var data = new Memory();
+        using var rt = new PluginRuntime(Package(File.ReadAllText(PluginStoreTests.VectorFile("plugin-runtime.js"))), data);
+        JsonElement r = rt.Render();
+        Assert.Null(Error(r));
+        Assert.Equal("Lidé", r.GetProperty("obrazovka").GetProperty("nazev").GetString());
+        Assert.False(r.GetProperty("zpet").GetBoolean());
+        Assert.Equal("undefined,undefined,undefined,undefined", Body(r, 7).GetProperty("text").GetString());
+        Assert.Equal("seznam", Body(r, 8).GetProperty("typ").GetString());
+
+        r = rt.Event(Fn(Body(r, 2), "onClick"));
+        Assert.Equal("Žofie 👩 \"x\"\u2028", Body(r, 8).GetProperty("polozky")[0].GetProperty("text").GetString());
+        Assert.Matches("^[0-9a-f]{32}$", Assert.Single(data.Rows).Key);
+
+        Assert.False(rt.Event(Fn(Body(r, 1), "onChange"), "x").TryGetProperty("obrazovka", out _));
+        JsonElement f = rt.Event(Fn(Body(r, 0), "onChange"), "nic\u2029'\"");
+        Assert.Equal(0, Body(f, 8).GetProperty("polozky").GetArrayLength());
+        Assert.Equal("nic\u2029'\"", Body(f, 0).GetProperty("hodnota").GetString());
+        r = rt.Event(Fn(Body(f, 0), "onChange"), "");
+
+        foreach ((int i, string part) in new[] { (3, "schválně"), (4, "kolekci jina"), (5, "klíč"), (6, "hodnota") })
+        {
+            r = rt.Event(Fn(Body(r, i), "onClick"));
+            Assert.Contains(part, Error(r));
+            Assert.Equal("Lidé", r.GetProperty("obrazovka").GetProperty("nazev").GetString());
+        }
+        Assert.Single(data.Rows);
+
+        int stale = Fn(Body(r, 2), "onClick");
+        r = rt.Event(Fn(Body(r, 8).GetProperty("polozky")[0], "onClick"));
+        Assert.True(r.GetProperty("zpet").GetBoolean());
+        r = rt.Event(stale);
+        Assert.Single(data.Rows);
+        r = rt.Event(Fn(Body(r, 0), "onClick"));
+        JsonElement d = r.GetProperty("ucinky")[0];
+        Assert.Equal("text", d.GetProperty("druh").GetString());
+        // Překreslení kvůli datům z jiného zařízení nesmí zneplatnit otevřený dialog.
+        rt.Render();
+        r = rt.Event(Fn(d.GetProperty("data"), "onAno"), "Eva");
+        Assert.Equal("Eva", r.GetProperty("obrazovka").GetProperty("nazev").GetString());
+        Assert.Equal("Uloženo", r.GetProperty("ucinky")[0].GetProperty("data").GetString());
+        r = rt.Event(Fn(Body(r, 1), "onClick"));
+        r = rt.Event(Fn(r.GetProperty("ucinky")[0].GetProperty("data"), "onAno"));
+        Assert.Empty(data.Rows);
+        Assert.False(r.GetProperty("zpet").GetBoolean());
+        Assert.Equal(0, r.GetProperty("ucinky").GetArrayLength());
+        Assert.False(rt.Event(0).GetProperty("zpet").GetBoolean());
+    }
+
+    [Fact]
+    public void ScreenNumbersAndLocalValues()
+    {
+        var data = new Memory();
+        const string code = """
+            function druha() { return { nazev: 'B', obsah: [{ typ: 'tlacitko', onClick: function () { notes.ui.replace(druha); } }] }; }
+            notes.section(function () { return { nazev: String(notes.local.get('k')), obsah: [
+              { typ: 'tlacitko', onClick: function () { notes.ui.open(druha); } },
+              { typ: 'tlacitko', onClick: function () { notes.local.put('k', { a: 'ž' }); } },
+              { typ: 'tlacitko', onClick: function () { notes.local.put('k', null); } },
+              { typ: 'tlacitko', onClick: function () { notes.local.put('a/b', 1); } }] }; });
+            """;
+        // Místní hodnoty nejsou sdílená data, oprávnění nepotřebují.
+        using var rt = new PluginRuntime(Package(code, ""), data);
+        int No(JsonElement r) => r.GetProperty("cislo").GetInt32();
+        JsonElement first = rt.Render();
+        Assert.Equal(No(first), No(first = rt.Render()));
+        JsonElement second = rt.Event(Fn(Body(first, 0), "onClick"));
+        Assert.NotEqual(No(first), No(second));
+        Assert.NotEqual(No(second), No(rt.Event(Fn(Body(second, 0), "onClick"))));
+        JsonElement r = rt.Event(0);
+        Assert.Equal(No(first), No(r));
+        r = rt.Event(Fn(Body(r, 1), "onClick"));
+        Assert.Equal("""{"a":"ž"}""", data.Locals["k"]);
+        Assert.Equal("[object Object]", r.GetProperty("obrazovka").GetProperty("nazev").GetString());
+        r = rt.Event(Fn(Body(r, 2), "onClick"));
+        Assert.Empty(data.Locals);
+        Assert.Contains("klíč", Error(rt.Event(Fn(Body(r, 3), "onClick"))));
+    }
+
+    [Fact]
+    public void BadPluginsAreContained()
+    {
+        var data = new Memory();
+        Assert.Contains("neodpovídá", Assert.Throws<IOException>(() =>
+            new PluginRuntime(Package("for(;;);"), data, TimeSpan.FromMilliseconds(300))).Message);
+        Assert.Throws<IOException>(() => new PluginRuntime(Package("tohle není js"), data));
+        Assert.Throws<IOException>(() => new PluginRuntime(Package("System.IO.File.Exists('x')"), data));
+        using (var rt = new PluginRuntime(Package("var a = 1;"), data))
+            Assert.Contains("žádnou obrazovku", Error(rt.Render()));
+        using (var rt = new PluginRuntime(Package("function f(){return f()} notes.section(f)"), data))
+            Assert.ThrowsAny<IOException>(() => Error(rt.Render()) is { } e ? throw new IOException(e) : 0);
+        using (var rt = new PluginRuntime(Package("notes.section(function(){ return {nazev: String(notes.data.all('osoby'))} })", ""), data))
+            Assert.Contains("oprávnění", Error(rt.Render()));
+    }
+}

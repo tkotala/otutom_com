@@ -6,7 +6,9 @@ import com.otutom.notes.data.Group;
 import com.otutom.notes.data.Member;
 import com.otutom.notes.data.Message;
 import com.otutom.notes.data.Note;
+import com.otutom.notes.data.PluginRecord;
 import com.otutom.notes.net.Codec;
+import com.otutom.notes.net.PluginCodec;
 
 import java.lang.reflect.Method;
 import java.math.BigInteger;
@@ -377,6 +379,98 @@ public class GenCodecVectors {
             for (Codec.NoteSync s : Codec.decodeNoteSyncRequest(payload))
                 dec.add(m("notebookId", s.notebookId, "ids", new ArrayList<Object>(s.ids), "updated", new ArrayList<Object>(s.updated)));
             out.add(m("in", in, "payload", payload, "dec", dec));
+        }
+        return out;
+    }
+
+    static final String PL = "otutom.lide";
+
+    static PluginRecord plug(String col, String key, String json, long updated, boolean del, String an) {
+        return new PluginRecord(G1, PL, col, key, json, updated, del, idA, an);
+    }
+
+    static List<Object> pluginRecords() throws Exception {
+        List<Object> out = new ArrayList<>();
+        PluginRecord[] rs = {
+                plug("osoby", M1, "{\"jmeno\":\"Žofie Příkladná 🍞\"}", 1700000000000L, false, "Alice"),
+                plug("osoby", M1, "{\"jmeno\":\"Jiná\"}", 1700000000000L, false, "Alice"),
+                plug("clenstvi", M1 + ":" + M2, "zahodit", 1700000000001L, true, null),
+                plug(rep("k", 32), rep("Z", 100), rep("ž", 180_000), Long.MAX_VALUE, false, rep("😀", 20)),
+        };
+        Method can = PluginCodec.class.getDeclaredMethod("canonical", PluginRecord.class);
+        can.setAccessible(true);
+        for (PluginRecord r : rs) {
+            byte[] payload = PluginCodec.encode(r, pA);
+            PluginCodec.Data d = PluginCodec.decode(payload);
+            if (!PluginCodec.verify(d, Crypto.decodePublic(bA))) throw new IllegalStateException("plugin verify");
+            if (!Arrays.equals(PluginCodec.digest(r), PluginCodec.digest(d.record))) throw new IllegalStateException("plugin digest");
+            out.add(m("space", r.spaceId, "plugin", r.pluginId, "collection", r.collection, "key", r.key, "json", r.json,
+                    "updated", r.updated, "deleted", r.deleted, "authorId", r.authorId, "authorName", r.authorName,
+                    "decAuthorName", d.record.authorName, "canonical", (byte[]) can.invoke(null, r),
+                    "digest", PluginCodec.digest(r), "sig", d.signature, "payload", payload));
+        }
+        return out;
+    }
+
+    static List<Object> pluginSyncs() throws Exception {
+        List<PluginCodec.Known> plno = new ArrayList<>();
+        for (int i = 0; i < Protocol.MAX_PLUGIN_SYNC; i++) {
+            plno.add(new PluginCodec.Known("osoby/" + String.format("%032x", (long) i + 1), 1700000000000L + i, seq(i, 8)));
+        }
+        List<PluginCodec.Sync> list = L2(
+                new PluginCodec.Sync(G1, PL, "", "", new ArrayList<>()),
+                // Velké písmeno je v ASCII před malým: řazení nesmí záviset na jazyku.
+                new PluginCodec.Sync(G1, PL, "osoby/A", "osoby/c",
+                        L2(new PluginCodec.Known("osoby/Z", 5L, seq(1, 8)), new PluginCodec.Known("osoby/a", 6L, seq(200, 8)))),
+                new PluginCodec.Sync(G1, PL, "", plno.get(plno.size() - 1).position, plno));
+        List<Object> out = new ArrayList<>();
+        for (PluginCodec.Sync s : list) {
+            byte[] payload = PluginCodec.encodeSync(s);
+            if (PluginCodec.decodeSync(payload).known.size() != s.known.size()) throw new IllegalStateException("plugin sync");
+            List<Object> known = new ArrayList<>();
+            for (PluginCodec.Known k : s.known) known.add(m("position", k.position, "updated", k.updated, "digest", k.digest));
+            out.add(m("space", s.spaceId, "plugin", s.pluginId, "after", s.after, "until", s.until, "known", known, "payload", payload));
+        }
+        return out;
+    }
+
+    static byte[] plugRaw(String plugin, String col, String key, String json, long updated, int del) {
+        return dropType(new Wire.BufOut(0).u8(1).str(G1, 64).str(plugin, 64).str(col, 64).str(key, 120)
+                .lstr(json, 400_000).i64(updated).u8(del).str(idA, 64).str("Alice", 64).bytes(seq(3, 70)).finish());
+    }
+
+    static byte[] plugSyncRaw(String after, String until, int count, String... pos) {
+        Wire.BufOut b = new Wire.BufOut(0).u8(1).str(G1, 64).str(PL, 64).str(after, 255).str(until, 255).u16(count);
+        for (String p : pos) b.str(p, 255).i64(1).raw(seq(1, 8));
+        return dropType(b.finish());
+    }
+
+    /** Rámce, které musí obě strany odmítnout. */
+    static List<Object> pluginBad() throws Exception {
+        List<Object> out = new ArrayList<>();
+        byte[] ok = plugRaw(PL, "osoby", M1, "{}", 1, 0);
+        PluginCodec.decode(ok);
+        byte[][] data = {
+                plugRaw("Velke", "osoby", M1, "{}", 1, 0), plugRaw("a/b", "osoby", M1, "{}", 1, 0),
+                plugRaw(PL, "oso-by", M1, "{}", 1, 0), plugRaw(PL, rep("k", 33), M1, "{}", 1, 0),
+                plugRaw(PL, "osoby", "", "{}", 1, 0), plugRaw(PL, "osoby", "a\n", "{}", 1, 0),
+                plugRaw(PL, "osoby", rep("k", 101), "{}", 1, 0), plugRaw(PL, "osoby", M1, rep("x", 180_001), 1, 0),
+                plugRaw(PL, "osoby", M1, "{}", 0, 0), plugRaw(PL, "osoby", M1, "{}", 1, 1),
+                plugRaw(PL, "osoby", M1, "", 1, 2), Arrays.copyOf(ok, ok.length + 1), Arrays.copyOf(ok, ok.length - 1),
+        };
+        for (byte[] p : data) {
+            try { PluginCodec.decode(p); } catch (Exception e) { out.add(m("kind", "data", "payload", p)); continue; }
+            throw new IllegalStateException("plugin bad data " + out.size());
+        }
+        byte[][] sync = {
+                plugSyncRaw("osoby/b", "osoby/a", 0), plugSyncRaw("osoby/a", "osoby/a", 0), plugSyncRaw("osoby", "", 0),
+                plugSyncRaw("", "", 2, "osoby/b", "osoby/a"), plugSyncRaw("", "", 2, "osoby/a", "osoby/a"),
+                plugSyncRaw("osoby/b", "", 1, "osoby/a"), plugSyncRaw("", "osoby/a", 1, "osoby/b"),
+                plugSyncRaw("", "", 2001), plugSyncRaw("", "", 1),
+        };
+        for (byte[] p : sync) {
+            try { PluginCodec.decodeSync(p); } catch (Exception e) { out.add(m("kind", "sync", "payload", p)); continue; }
+            throw new IllegalStateException("plugin bad sync " + out.size());
         }
         return out;
     }
@@ -1074,6 +1168,9 @@ public class GenCodecVectors {
         root.put("syncs", syncs());
         root.put("notes", notes());
         root.put("noteSyncs", noteSyncs());
+        root.put("pluginRecords", pluginRecords());
+        root.put("pluginSyncs", pluginSyncs());
+        root.put("pluginBad", pluginBad());
         root.put("texts", texts());
         root.put("receipts", receipts());
         List<Object> ct = contacts();

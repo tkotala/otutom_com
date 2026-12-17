@@ -126,6 +126,7 @@ public sealed partial class Engine
         if (string.IsNullOrWhiteSpace(dir))
             dir = AppInfo.DataDir;
         _db = db ?? new DataDb(Path.Combine(dir!, "vatra.db"));
+        Plugins = new NotesOtuTom.Core.Plugins.PluginStore(Path.Combine(dir!, "doplnky"), AppInfo.VersionName, "windows");
         _ble = ble;
         _notifier = notifier;
     }
@@ -991,6 +992,12 @@ public sealed partial class Engine
                     break;
                 case Protocol.FileError:
                     HandleFileError(c, payload);
+                    break;
+                case Protocol.PluginData:
+                    HandlePluginData(c, payload);
+                    break;
+                case Protocol.PluginSyncRequest:
+                    HandlePluginSync(c, payload);
                     break;
                 default:
                     LogStore.Log(TAG, "Neznámý rámec " + type);
@@ -1875,6 +1882,7 @@ public sealed partial class Engine
         SyncGroups(c);
         SendMembersFor(c);
         SyncNotes(c);
+        SyncPlugins(c);
         SendAppInfo(c);
         RequestMissingDirect(c);
         ResendDeletes(peerId);

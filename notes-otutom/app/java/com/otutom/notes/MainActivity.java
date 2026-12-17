@@ -45,6 +45,7 @@ import com.otutom.notes.data.PendingRequest;
 import com.otutom.notes.media.AttachmentStore;
 import com.otutom.notes.net.Engine;
 import com.otutom.notes.net.NetInfo;
+import com.otutom.notes.plugin.PluginStore;
 import com.otutom.notes.service.NetService;
 import com.otutom.notes.service.Notifier;
 import com.otutom.notes.ui.CastPanel;
@@ -61,6 +62,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private static final int TAB_SETTINGS = 4;
     private static final int TAB_CAST = 5;
     private static final int REQ_CAST_FILE = 51;
+    static final int REQ_PLUGIN_FILE = 52;
+    static final int REQ_PLUGIN_DATA = 53;
+    private static final String STATE_PLUGIN = "plugin_data_for";
+    /** Doplněk, pro který se právě vybírá soubor s daty. */
+    String pluginDataFor;
     public static final String EXTRA_CAST = "cast";
     private CastPanel castPanel;
 
@@ -82,6 +88,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     private FrameLayout dockHost;
     private boolean wide;
     private LinearLayout drawerPanel;
+    private LinearLayout pluginSections;
     private TextView drawerName;
     private TextView drawerStatus;
     private ImageView lanIcon;
@@ -135,6 +142,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) pluginDataFor = savedInstanceState.getString(STATE_PLUGIN);
         app = App.get(this);
         prefs = app.prefs;
         notesNotebookId = prefs.lastNotebook();
@@ -155,6 +163,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt(STATE_TAB, tab);
+        out.putString(STATE_PLUGIN, pluginDataFor);
     }
 
     @Override
@@ -478,6 +487,12 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         updateDrawerStatus();
     }
 
+    /** Znovu postaví Nastavení, pokud je otevřené (změnil se seznam doplňků). */
+    void refreshSettings() {
+        updatePluginSections();
+        if (tab == TAB_SETTINGS) switchTab(TAB_SETTINGS);
+    }
+
     private void updateCastFab() {
         if (tab == TAB_CAST) fab.setVisibility(castPanel.running() ? View.VISIBLE : View.GONE);
     }
@@ -494,6 +509,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_PLUGIN_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            PluginSettings.install(this, data.getData());
+            return;
+        }
+        if (requestCode == REQ_PLUGIN_DATA && resultCode == RESULT_OK && data != null && data.getData() != null) {
+            PluginSettings.importData(this, pluginDataFor, data.getData());
+            return;
+        }
         if (requestCode != REQ_CAST_FILE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         // Systém mohl obrazovku mezitím zahodit a postavit znovu na jiné sekci.
         if (castPanel == null) switchTab(TAB_CAST);
@@ -1543,6 +1566,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                         prefs::setNoteBlockSpace)));
         box.addView(notesSection);
 
+        box.addView(Ui.section(this, getString(R.string.settings_plugins)));
+        box.addView(PluginSettings.card(this));
+
         // Úložiště a protokoly
         box.addView(Ui.section(this, getString(R.string.settings_security)));
         LinearLayout storage = Ui.card(this);
@@ -2049,7 +2075,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 });
     }
 
-    private LinearLayout valueRow(String title, String value, Runnable click) {
+    LinearLayout valueRow(String title, String value, Runnable click) {
         LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
@@ -2089,6 +2115,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                         engine.stop();
                         app.db.clearAll();
                         deleteTree(AttachmentStore.attachmentsDir(this));
+                        deleteTree(new File(getFilesDir(), "doplnky"));
                         prefs.reset();
                         IdentityStore.resetCache();
                         recreate();
@@ -2314,6 +2341,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         drawerPanel.addView(drawerItem(R.drawable.ic_groups, getString(R.string.nav_groups), TAB_GROUPS));
         drawerPanel.addView(drawerItem(R.drawable.ic_notes, getString(R.string.nav_notes), TAB_NOTES));
         drawerPanel.addView(drawerItem(R.drawable.ic_cast, getString(R.string.nav_cast), TAB_CAST));
+        pluginSections = Ui.linear(this, LinearLayout.VERTICAL);
+        drawerPanel.addView(pluginSections);
+        updatePluginSections();
         View spacer = new View(this);
         drawerPanel.addView(spacer, new LinearLayout.LayoutParams(1, 0, 1f));
         // Fronta a Nastavení dole, těsně nad semaforem LAN/BT.
@@ -2373,7 +2403,30 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
         }
     }
 
+    /** Sekce zapnutých doplňků; otevírají se jako samostatná obrazovka. */
+    private void updatePluginSections() {
+        if (pluginSections == null) return;
+        pluginSections.removeAllViews();
+        for (PluginStore.Installed p : app.plugins.list()) {
+            if (!p.enabled || p.pkg.section == null) continue;
+            LinearLayout row = drawerRow(R.drawable.ic_grid, p.pkg.section);
+            ((ImageView) row.getChildAt(0)).setColorFilter(0xFFB8C4CF);
+            row.setOnClickListener(v -> {
+                closeDrawer();
+                startActivity(new Intent(this, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, p.pkg.id));
+            });
+            pluginSections.addView(row);
+        }
+    }
+
     private LinearLayout drawerItem(int icon, String label, int index) {
+        LinearLayout row = drawerRow(icon, label);
+        row.setOnClickListener(v -> switchTab(index));
+        drawerItems.add(new DrawerItem(row, (ImageView) row.getChildAt(0), (TextView) row.getChildAt(1), index));
+        return row;
+    }
+
+    private LinearLayout drawerRow(int icon, String label) {
         LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(Ui.dp(this, 20), Ui.dp(this, 14), Ui.dp(this, 20), Ui.dp(this, 14));
@@ -2386,8 +2439,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tlp.leftMargin = Ui.dp(this, 18);
         row.addView(t, tlp);
-        row.setOnClickListener(v -> switchTab(index));
-        drawerItems.add(new DrawerItem(row, img, t, index));
         return row;
     }
 

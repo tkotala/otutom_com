@@ -863,11 +863,14 @@ public sealed partial class Engine
 
     // ------------------------------------------------------------------ verze aplikace
 
+    /// <summary>Verze hlášená ostatním; testy tu zkouší starší zařízení.</summary>
+    internal string ReportedVersion { get; set; } = AppInfo.VersionName;
+
     private void SendAppInfo(Connection c)
     {
         try
         {
-            byte[] payload = Payloads.EncodeAppInfo(AppInfo.VersionName, AppInfo.VersionCode);
+            byte[] payload = Payloads.EncodeAppInfo(ReportedVersion, AppInfo.VersionCode);
             c.Send(Protocol.AppInfo, payload);
         }
         catch (Exception t)
@@ -886,7 +889,10 @@ public sealed partial class Engine
         string? pid = c.PeerId;
         if (pid == null)
             return;
+        bool knewPlugins = SupportsPlugins(pid);
         _db.SetContactAppVersion(pid, d.VersionName);
+        if (!knewPlugins && SupportsPlugins(pid))
+            SendPluginInvites(pid);
         AutoSendUpdate(pid, d.VersionName);
         Bus.Post(Bus.REFRESH, null);
     }

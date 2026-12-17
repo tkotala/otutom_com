@@ -1224,6 +1224,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
         card.setBackground(Ui.rounded(this, Ui.GREEN_LIGHT, Ui.GREEN, 14, 1));
         card.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 12));
         card.addView(Ui.text(this, getString(inv.notebook() ? R.string.invite_card_notebook
+                : inv.pluginSpace() ? R.string.invite_card_plugin
                 : R.string.invite_card_group), 14, Ui.TEXT2, false));
         card.addView(Ui.text(this, inv.name == null ? "" : inv.name, 18, Ui.TEXT, true));
         card.addView(Ui.text(this, Ui.time(m.timestamp), 12, Ui.TEXT2, false));

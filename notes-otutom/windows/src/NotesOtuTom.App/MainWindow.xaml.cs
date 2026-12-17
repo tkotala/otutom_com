@@ -28,6 +28,7 @@ public partial class MainWindow : Window
     private const int TabNotes = 2;
     private const int TabQueue = 3;
     private const int TabSettings = 4;
+    private const int TabPlugin = 5;
 
     private readonly App _app;
     private readonly Engine _engine;
@@ -38,6 +39,9 @@ public partial class MainWindow : Window
     private int _tab = TabDevices;
     private ChatView? _chat;
     private NotesView? _notes;
+    private NotesOtuTom.App.Views.Plugins.PluginView? _pluginView;
+    private string? _pluginId;
+    private readonly List<(string Id, Button Button)> _pluginButtons = new();
     private Action? _fabAction;
     private Action<FrameworkElement>? _titleAction;
     private bool _narrow;
@@ -79,6 +83,7 @@ public partial class MainWindow : Window
         Fab.Content = new TextBlock { Text = "\uE710", FontFamily = IconFont, FontSize = 22, Foreground = Brushes.White };
         Fab.Click += (_, _) => _fabAction?.Invoke();
         MenuButton.Click += (_, _) => OpenDrawer();
+        BackButton.Click += (_, _) => _pluginView?.GoBack();
         DrawerScrim.MouseLeftButtonUp += (_, _) => CloseDrawer();
         HeaderTitleBox.MouseLeftButtonUp += (_, _) => _titleAction?.Invoke(HeaderTitleBox);
         SizeChanged += (_, _) => ApplyResponsiveLayout();
@@ -135,40 +140,59 @@ public partial class MainWindow : Window
         for (int i = 0; i < labels.Length; i++)
         {
             int index = i;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            content.Children.Add(new TextBlock
-            {
-                Text = icons[i],
-                FontFamily = IconFont,
-                FontSize = 20,
-                Width = 24,
-                Margin = new Thickness(0, 0, 18, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap
-            });
-            content.Children.Add(new TextBlock
-            {
-                Text = labels[i],
-                FontSize = 16,
-                Foreground = Brushes.White,
-                VerticalAlignment = VerticalAlignment.Center,
-                TextWrapping = TextWrapping.NoWrap
-            });
-            var b = new Button
-            {
-                Content = content,
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                FocusVisualStyle = null,
-                Style = (Style)FindResource("NavItemButton"),
-                Padding = new Thickness(20, 14, 20, 14)
-            };
-            System.Windows.Automation.AutomationProperties.SetName(b, labels[i]);
+            Button b = NavButton(icons[i], labels[i]);
             b.Click += (_, _) => SwitchTab(index);
             _navButtons[i] = b;
             // Jako Android: Fronta a Nastavení dole za oddělovačem.
             (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
         }
+        _pluginButtons.Clear();
+        foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
+        {
+            if (!p.Enabled || p.Package.Section is not { } section) continue;
+            Button b = NavButton("\uE74C", section);
+            b.Click += (_, _) =>
+            {
+                _pluginId = p.Package.Id;
+                SwitchTab(TabPlugin);
+            };
+            _pluginButtons.Add((p.Package.Id, b));
+            NavPanel.Children.Add(b);
+        }
         UpdateNavStatus();
+    }
+
+    private Button NavButton(string glyph, string text)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        content.Children.Add(new TextBlock
+        {
+            Text = glyph,
+            FontFamily = IconFont,
+            FontSize = 20,
+            Width = 24,
+            Margin = new Thickness(0, 0, 18, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.NoWrap
+        });
+        content.Children.Add(new TextBlock
+        {
+            Text = text,
+            FontSize = 16,
+            Foreground = Brushes.White,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.NoWrap
+        });
+        var b = new Button
+        {
+            Content = content,
+            HorizontalContentAlignment = HorizontalAlignment.Left,
+            FocusVisualStyle = null,
+            Style = (Style)FindResource("NavItemButton"),
+            Padding = new Thickness(20, 14, 20, 14)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(b, text);
+        return b;
     }
 
     private static readonly Brush NavSelectedBg = Frozen(Color.FromArgb(0x44, 0x7C, 0xB3, 0x42));
@@ -185,12 +209,12 @@ public partial class MainWindow : Window
 
     private void UpdateNavStyle()
     {
-        for (int i = 0; i < _navButtons.Length; i++)
+        foreach ((Button b, bool sel) in _navButtons.Select((b, i) => (b, i == _tab))
+                     .Concat(_pluginButtons.Select(x => (x.Button, _tab == TabPlugin && x.Id == _pluginId))))
         {
-            bool sel = i == _tab;
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
-            _navButtons[i].Background = sel ? NavSelectedBg : Brushes.Transparent;
-            if (_navButtons[i].Content is StackPanel sp && sp.Children.Count == 2
+            b.Background = sel ? NavSelectedBg : Brushes.Transparent;
+            if (b.Content is StackPanel sp && sp.Children.Count == 2
                 && sp.Children[0] is TextBlock icon && sp.Children[1] is TextBlock label)
             {
                 icon.Foreground = sel ? NavIconSelected : NavIcon;
@@ -224,8 +248,10 @@ public partial class MainWindow : Window
         HeaderBorder.Visibility = Visibility.Visible;
         ContentHost.Children.Clear();
         _notes = null;
+        ClosePlugin();
         _titleAction = null;
         HeaderTitleBox.Cursor = null;
+        HeaderTitleBox.ToolTip = null;
         HeaderSubtitle.Visibility = Visibility.Collapsed;
         HeaderInfo.Visibility = Visibility.Visible;
         SetFab(null, null);
@@ -261,6 +287,20 @@ public partial class MainWindow : Window
                 ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.QueueView(_engine)
                     { OpenConversation = (id, g) => OpenChat(id, g) });
                 break;
+            case TabPlugin:
+                if (_pluginId == null || _engine.Plugins.Get(_pluginId) is not { Enabled: true } plugin)
+                {
+                    SwitchTab(TabDevices);
+                    return;
+                }
+                HeaderInfo.Visibility = Visibility.Collapsed;
+                HeaderActions.Children.Clear();
+                HeaderTitle.Text = plugin.Package.Section;
+                _pluginView = new NotesOtuTom.App.Views.Plugins.PluginView(_engine, _prefs, plugin);
+                _pluginView.HeaderChanged += ApplyPluginHeader;
+                _pluginView.Failed += () => SwitchTab(TabSettings);
+                ContentHost.Children.Add(_pluginView);
+                break;
             default:
                 HeaderTitle.Text = "Nastavení";
                 HeaderInfo.ToolTip = "Profil, síť, přílohy a diagnostika.";
@@ -268,6 +308,30 @@ public partial class MainWindow : Window
                 ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.SettingsView(_engine));
                 break;
         }
+    }
+
+    private void ClosePlugin()
+    {
+        _pluginView?.Close();
+        _pluginView = null;
+        BackButton.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Lišta otevřené obrazovky doplňku.</summary>
+    private void ApplyPluginHeader()
+    {
+        if (_pluginView is not { } view) return;
+        HeaderTitle.Text = view.HeaderTitle;
+        HeaderSubtitle.Text = view.HeaderSubtitle;
+        HeaderSubtitle.Visibility = view.HeaderSubtitle.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = view.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
+        Action? title = view.TitleAction;
+        _titleAction = title == null ? null : _ => title();
+        HeaderTitleBox.Cursor = title == null ? null : Cursors.Hand;
+        HeaderActions.Children.Clear();
+        foreach ((string glyph, string label, Action run) in view.HeaderActions())
+            HeaderActions.Children.Add(HeaderIcon(glyph, label, run));
+        SetFab(view.Plus?.Label, view.Plus?.Run);
     }
 
     /// <summary>Lišta Poznámek z NotesView: „Sešit ▾“, počet a ikony jako Android.</summary>
@@ -1085,6 +1149,7 @@ public partial class MainWindow : Window
         HeaderBorder.Visibility = Visibility.Collapsed;
         SetFab(null, null);
         _notes = null;
+        ClosePlugin();
         ContentHost.Children.Clear();
         _chat = new ChatView(this, _engine, _prefs, _db, group, id);
         _chat.BackRequested += () =>
@@ -1312,6 +1377,7 @@ public partial class MainWindow : Window
     public void ReopenTab()
     {
         if (_chat != null || SubPageHost.Children.Count > 0) return;
+        BuildNav();   // mohla přibýt nebo zmizet sekce doplňku
         SwitchTab(_tab);
     }
 

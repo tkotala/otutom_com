@@ -5,12 +5,14 @@ import android.content.Context;
 
 import com.otutom.notes.data.Db;
 import com.otutom.notes.net.Engine;
+import com.otutom.notes.plugin.PluginStore;
 
 public final class App extends Application {
     private static App instance;
     public Prefs prefs;
     public Db db;
     public Engine engine;
+    public PluginStore plugins;
 
     @Override
     public void onCreate() {
@@ -21,6 +23,7 @@ public final class App extends Application {
         installCrashHandler();
         db = Db.get(this);
         engine = new Engine(this);
+        plugins = new PluginStore(new java.io.File(getFilesDir(), "doplnky"), versionName(this), "android");
         LogStore.log("App", versionLabel(this) + " připraven");
     }
 

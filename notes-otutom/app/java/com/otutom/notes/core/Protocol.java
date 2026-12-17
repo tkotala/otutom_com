@@ -58,6 +58,17 @@ public final class Protocol {
     public static final int FILE_END = 62;
     public static final int FILE_ERROR = 63;
 
+    /** Záznam doplňku podepsaný autorem (starší verze neznámý rámec přeskočí). */
+    public static final int PLUGIN_DATA = 64;
+    /** Známé verze záznamů doplňku v jednom úseku klíčů. */
+    public static final int PLUGIN_SYNC_REQUEST = 65;
+
+    public static final int MAX_PLUGIN_ID = 64;
+    public static final int MAX_PLUGIN_COLLECTION = 32;
+    public static final int MAX_PLUGIN_KEY = 100;
+    public static final int MAX_PLUGIN_JSON = 180_000;
+    public static final int MAX_PLUGIN_SYNC = 2000;
+
     public static final int MAX_TEXT = 8000;
     public static final int MAX_NOTE_TITLE = 200;
     /** Obsah poznámky včetně značek; strop kvůli rámci a synchronizaci. */

@@ -54,6 +54,17 @@ public static class Protocol
     public const int FileEnd = 62;
     public const int FileError = 63;
 
+    /// <summary>Záznam doplňku podepsaný autorem (starší verze neznámý rámec přeskočí).</summary>
+    public const int PluginData = 64;
+    /// <summary>Známé verze záznamů doplňku v jednom úseku klíčů.</summary>
+    public const int PluginSyncRequest = 65;
+
+    public const int MaxPluginId = 64;
+    public const int MaxPluginCollection = 32;
+    public const int MaxPluginKey = 100;
+    public const int MaxPluginJson = 180_000;
+    public const int MaxPluginSync = 2000;
+
     public const int MaxText = 8000;
     public const int MaxNoteTitle = 200;
     public const int MaxNoteContent = 180_000;

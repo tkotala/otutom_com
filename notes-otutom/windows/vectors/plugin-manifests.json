@@ -1,0 +1,217 @@
+[
+ {
+  "nazev": "úplný",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "bez nepovinných",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"vstup\": \"main.js\"}"
+ },
+ {
+  "nazev": "null nepovinné",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": null, \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": null, \"kolekce\": null}"
+ },
+ {
+  "nazev": "neznámé pole",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"navic\": [1, -2500.0, true, null, {}]}"
+ },
+ {
+  "nazev": "emoji v názvu",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé 👥\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "escape",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lid\\u00e9 \\ud83d\\udc65\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lid\\u00e9 \\ud83d\\udc65\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "verze o jednom čísle",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"7\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "poslední klíč platí",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"verze\":\"2.0\"}"
+ },
+ {
+  "nazev": "id velké",
+  "ok": false,
+  "manifest": "{\"id\": \"Otutom\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "id cesta",
+  "ok": false,
+  "manifest": "{\"id\": \"../x\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "id s koncem řádku",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\\n\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "id chybí",
+  "ok": false,
+  "manifest": "{\"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "id číslo",
+  "ok": false,
+  "manifest": "{\"id\": 5, \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "id dlouhé",
+  "ok": false,
+  "manifest": "{\"id\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "název prázdný",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "název dlouhý",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "název řídicí znak",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"ab\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "název mezera",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \" a\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "verze písmena",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.0a\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "verze pět čísel",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.3.4.5\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "verze arabské číslice",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"١\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "autor chybí",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "platformy prázdné",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "platformy text",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": \"android\", \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "oprávnění neznámé",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"sms\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "oprávnění dvakrát",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "vstup není v balíčku",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"jiny.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "sekce text",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": \"Lidé\", \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "kolekce dvakrát",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"a\", \"nazev\": \"A\"}, {\"id\": \"a\", \"nazev\": \"B\"}]}"
+ },
+ {
+  "nazev": "kolekce pomlčka",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"a-b\", \"nazev\": \"A\"}]}"
+ },
+ {
+  "nazev": "závislost neznámá",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"a\", \"nazev\": \"A\", \"vyzaduje\": [\"b\"]}]}"
+ },
+ {
+  "nazev": "závislost na sobě",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"a\", \"nazev\": \"A\", \"vyzaduje\": [\"a\"]}]}"
+ },
+ {
+  "nazev": "není objekt",
+  "ok": false,
+  "manifest": "[]"
+ },
+ {
+  "nazev": "prázdný",
+  "ok": false,
+  "manifest": ""
+ },
+ {
+  "nazev": "čárka navíc",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}],}"
+ },
+ {
+  "nazev": "text za koncem",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]} x"
+ },
+ {
+  "nazev": "bez uvozovek",
+  "ok": false,
+  "manifest": "{id:1}"
+ },
+ {
+  "nazev": "komentář",
+  "ok": false,
+  "manifest": "/* */{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "BOM",
+  "ok": false,
+  "manifest": "﻿{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "číslo s nulou",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"n\":01}"
+ },
+ {
+  "nazev": "půl znaku",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"\\ud83d\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "tabulátor v textu",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"Otu\tTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "cizí s id autora aplikace",
+  "ok": false,
+  "manifest": "{\"id\": \"otutom.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ }
+]

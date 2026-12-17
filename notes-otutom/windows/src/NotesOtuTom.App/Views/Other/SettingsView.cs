@@ -13,7 +13,7 @@ namespace NotesOtuTom.App.Views.Other;
 /// Nastavení podle Android obrazovky (MainActivity.buildSettings / Prefs.java):
 /// profil, identita, síť, vlastní adresy, limity příloh a diagnostické logy.
 /// </summary>
-public sealed class SettingsView : UserControl
+public sealed partial class SettingsView : UserControl
 {
     private readonly Engine _engine;
     private readonly Prefs _prefs;
@@ -47,6 +47,7 @@ public sealed class SettingsView : UserControl
             BuildCustomAddresses(panel);
         BuildAttachments(panel);
         BuildNotesSettings(panel);
+        BuildPlugins(panel);
         BuildDiagnostics(panel);
         BuildAbout(panel);
 
@@ -719,6 +720,8 @@ public sealed class SettingsView : UserControl
             _db.ClearAll();
             string dir = AttachmentStore.AttachmentsDir();
             if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            string plugins = Path.Combine(Path.GetDirectoryName(_prefs.FilePath) ?? AppInfo.DataDir, "doplnky");
+            if (Directory.Exists(plugins)) Directory.Delete(plugins, true);
             _prefs.Reset();
             IdentityStore.ResetCache();
             // Nové spuštění = úvodní průvodce jako po instalaci.

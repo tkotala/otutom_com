@@ -9,6 +9,7 @@ APP=../../app/java/com/otutom/notes
 CORE=$APP/core
 javac -encoding UTF-8 -d "$OUT" "$CORE"/Crypto.java "$CORE"/Wire.java "$CORE"/Protocol.java "$CORE"/Invite.java \
   "$APP"/data/Group.java "$APP"/data/Member.java "$APP"/data/Message.java "$APP"/data/Note.java "$APP"/net/Codec.java \
+  "$APP"/data/PluginRecord.java "$APP"/net/PluginCodec.java \
   GenVectors.java GenCodecVectors.java Verify.java VerifyCodec.java \
   "$CORE"/Spake2.java "$CORE"/Cast.java cast/GenCastVectors.java
 java -Dfile.encoding=UTF-8 -cp "$OUT" GenVectors vectors.json

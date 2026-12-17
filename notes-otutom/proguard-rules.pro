@@ -23,3 +23,7 @@
 -dontwarn com.google.zxing.**
 
 -printmapping build/mapping.txt
+
+# Most doplňků volá JavaScript podle názvu
+-keepattributes *Annotation*
+-keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }

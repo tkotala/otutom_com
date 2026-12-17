@@ -226,7 +226,7 @@ public static class Dialogs
     }
 
     public static bool Confirm(Window? owner, string title, string message, string positive = "OK",
-        string? negative = "Zrušit")
+        string? negative = "Zrušit", bool danger = false)
     {
         var shell = CreateShell(owner, title, 440);
         var win = shell.Window;
@@ -248,7 +248,7 @@ public static class Dialogs
             no.IsCancel = true;
             row.Children.Add(no);
         }
-        var yes = UiHelpers.Button(positive, UiHelpers.ActionButtonStyle(positive),
+        var yes = UiHelpers.Button(positive, danger ? "DangerButton" : UiHelpers.ActionButtonStyle(positive),
             (_, _) => SetResult(win, true));
         yes.IsDefault = true;
         yes.Margin = new Thickness(8, 0, 0, 0);

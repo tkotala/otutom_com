@@ -1,0 +1,109 @@
+// Společná vrstva doplňků (Android WebView i Windows Jint). Doplněk vidí jen objekt `notes`.
+// Hostitel dodá __host(text) -> text a volá __notes.render() a __notes.event(id, hodnota); obojí vrací JSON:
+// {obrazovka, cislo, zpet, ucinky, chyba}; cislo se mění s každou otevřenou obrazovkou. Funkce v popisu obrazovky se předávají jako {"$f": id}.
+(function (g) {
+  'use strict';
+  var call = g.__host;
+  // Síť doplňky nemají; WebView ji zakazuje i sám.
+  ['__host', 'RTCPeerConnection', 'webkitRTCPeerConnection', 'WebSocket', 'XMLHttpRequest', 'fetch', 'EventSource', 'Worker'].forEach(function (n) {
+    try { delete g[n]; } catch (e) { /* nejde smazat, přepíše se níže */ }
+    if (n in g) { try { Object.defineProperty(g, n, { value: undefined }); } catch (e) { g[n] = undefined; } }
+  });
+
+  var nextId = 1, screenHandlers = {}, dialogHandlers = {};
+  var stack = [], effects = [], screenNo = 0;
+
+  function screen(render) { return { f: render, no: ++screenNo }; }
+
+  function host() {
+    var r = JSON.parse(call(JSON.stringify(Array.prototype.slice.call(arguments))));
+    if (r.chyba) throw new Error(r.chyba);
+    return r.v;
+  }
+
+  /** Popis bez funkcí: každá se nahradí číslem a uloží do tabulky. */
+  function pack(v, table) {
+    if (typeof v === 'function') { var id = nextId++; table[id] = v; return { $f: id }; }
+    if (Array.isArray(v)) return v.filter(function (x) { return x !== null && x !== undefined && x !== false; })
+      .map(function (x) { return pack(x, table); });
+    if (v && typeof v === 'object') {
+      var o = {};
+      Object.keys(v).forEach(function (k) { if (v[k] !== undefined) o[k] = pack(v[k], table); });
+      return o;
+    }
+    return v;
+  }
+
+  function dialog(kind, options) {
+    dialogHandlers = {};
+    effects = effects.filter(function (e) { return e.druh === 'zprava'; });
+    effects.push({ druh: kind, data: pack(options, dialogHandlers) });
+  }
+
+  function result(error, keep) {
+    var out = { zpet: stack.length > 1, ucinky: effects };
+    effects = [];
+    if (error) out.chyba = String(error && error.message || error);
+    if (!keep) {
+      screenHandlers = {};
+      try {
+        if (!stack.length) throw new Error('Doplněk nemá žádnou obrazovku');
+        var top = stack[stack.length - 1];
+        out.cislo = top.no;
+        out.obrazovka = pack(top.f(), screenHandlers);
+      } catch (e) {
+        out.chyba = String(e && e.message || e);
+      }
+    }
+    return JSON.stringify(out);
+  }
+
+  var random = function () { return host('nahodne'); };
+
+  g.notes = Object.freeze({
+    /** Úvodní obrazovka sekce; funkce vrací {nazev, akce, obsah}. */
+    section: function (render) { stack = [screen(render)]; },
+    data: Object.freeze({
+      all: function (c) {
+        return host('vse', c).map(function (r) {
+          return { key: r.klic, value: JSON.parse(r.json), updated: r.zmeneno, author: r.autor };
+        });
+      },
+      get: function (c, key) { var j = host('cti', c, key); return j === null ? null : JSON.parse(j); },
+      put: function (c, key, value) { host('uloz', c, key, JSON.stringify(value)); return key; },
+      remove: function (c, key) { host('smaz', c, key); },
+      newKey: random
+    }),
+    /** Jen v tomto zařízení, nikam se neposílá (rozepsaný text, zvolené řazení). put(k, null) smaže. */
+    local: Object.freeze({
+      get: function (key) { var j = host('mistni_cti', key); return j === null ? null : JSON.parse(j); },
+      put: function (key, value) { host('mistni_uloz', key, value === undefined || value === null ? null : JSON.stringify(value)); }
+    }),
+    ui: Object.freeze({
+      open: function (render) { stack.push(screen(render)); },
+      replace: function (render) { stack[stack.length - 1] = screen(render); },
+      back: function () { if (stack.length > 1) stack.pop(); },
+      toast: function (text) { effects.push({ druh: 'zprava', data: String(text) }); },
+      /** {nazev, text, ano, nebezpecne, onAno} */
+      confirm: function (o) { dialog('dotaz', o); },
+      /** {nazev, polozky: [{text, onClick}]} */
+      menu: function (o) { dialog('nabidka', o); },
+      /** {nazev, hodnota, napoveda, vice, onAno(text)} */
+      prompt: function (o) { dialog('text', o); },
+      /** {nazev, hodnota: 'RRRR-MM-DD', onAno(datum)} */
+      date: function (o) { dialog('datum', o); }
+    })
+  });
+
+  Object.defineProperty(g, '__notes', { value: Object.freeze({
+    render: function () { return result(null, false); },
+    /** Obsluha, která vrátí false, obrazovku nepřekreslí (např. psaní do pole). */
+    event: function (id, value) {
+      if (id === 0) { if (stack.length > 1) stack.pop(); return result(null, false); }
+      var f = screenHandlers[id] || dialogHandlers[id];
+      // Klepnutí na starou podobu obrazovky: jen se překreslí.
+      if (!f) return result(null, false);
+      try { return result(null, f(value) === false); } catch (e) { return result(e, false); }
+    }
+  }) });
+})(typeof globalThis === 'undefined' ? window : globalThis);

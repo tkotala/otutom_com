@@ -1,0 +1,52 @@
+// runtime.js ve V8 (stejný engine jako Android WebView) proti hostiteli v Javě. Argumenty: třídy, balíček.
+const fs = require('fs'), vm = require('vm'), assert = require('assert'), { spawn, execFileSync } = require('child_process');
+const dir = fs.mkdtempSync(require('os').tmpdir() + '/doplnky-');
+execFileSync('mkfifo', [dir + '/in', dir + '/out']);
+const java = spawn('sh', ['-c', 'exec java -cp "$1" com.otutom.notes.plugin.PluginHostMain "$2" < "$3/in" > "$3/out"', 'sh', process.argv[2], process.argv[3], dir], { stdio: ['ignore', 'ignore', 'inherit'] });
+const w = fs.openSync(dir + '/in', 'w'), r = fs.openSync(dir + '/out', 'r');
+function host(t) {
+  fs.writeSync(w, t + '\n');
+  const parts = [], b = Buffer.alloc(65536);
+  do { const n = fs.readSync(r, b); if (!n) throw new Error('Java skončila'); parts.push(Buffer.from(b.subarray(0, n))); } while (parts[parts.length - 1].at(-1) !== 10);
+  return Buffer.concat(parts).toString('utf8');
+}
+try {
+  const ctx = vm.createContext({ __host: host, fetch() {}, WebSocket() {}, XMLHttpRequest() {} });
+  vm.runInContext(fs.readFileSync('app/assets/plugin/runtime.js', 'utf8'), ctx);
+  vm.runInContext(fs.readFileSync('windows/vectors/plugin-runtime.js', 'utf8'), ctx);
+  const ev = (f, v) => JSON.parse(vm.runInContext(`__notes.event(${typeof f === 'number' ? f : f.$f},${JSON.stringify(v === undefined ? null : v)})`, ctx));
+  const render = () => JSON.parse(vm.runInContext('__notes.render()', ctx));
+  let s = render(), body = () => s.obrazovka.obsah;
+  assert.equal(s.chyba, undefined);
+  assert.equal(body()[7].text, 'undefined,undefined,undefined,undefined');
+  s = ev(body()[2].onClick);
+  assert.equal(body()[8].polozky[0].text, 'Žofie 👩 "x"\u2028');
+  assert.match(body()[8].polozky[0].klic, /^[0-9a-f]{32}$/);
+  assert.equal(ev(body()[1].onChange, 'x').obrazovka, undefined);
+  s = ev(body()[0].onChange, 'nic\u2029\'"');
+  assert.equal(body()[8].polozky.length, 0);
+  s = ev(body()[0].onChange, '');
+  for (const [i, part] of [[3, 'schválně'], [4, 'kolekci jina'], [5, 'klíč'], [6, 'hodnota']]) {
+    s = ev(body()[i].onClick);
+    assert.ok(s.chyba.includes(part), s.chyba);
+  }
+  const stale = body()[2].onClick;
+  s = ev(body()[8].polozky[0].onClick);
+  assert.ok(s.zpet);
+  s = ev(stale);
+  s = ev(body()[0].onClick);
+  const d = s.ucinky[0];
+  assert.equal(d.druh, 'text');
+  render();
+  s = ev(d.data.onAno, 'Eva');
+  assert.equal(s.obrazovka.nazev, 'Eva');
+  assert.deepEqual(s.ucinky, [{ druh: 'zprava', data: 'Uloženo' }]);
+  s = ev(body()[1].onClick);
+  s = ev(s.ucinky[0].data.onAno);
+  assert.equal(s.zpet, false);
+  assert.equal(body()[8].polozky.length, 0);
+  console.log('doplnky-runtime: OK');
+} finally {
+  java.kill();
+  fs.rmSync(dir, { recursive: true });
+}

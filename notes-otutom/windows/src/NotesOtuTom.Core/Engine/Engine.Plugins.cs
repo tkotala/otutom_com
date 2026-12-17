@@ -1,0 +1,294 @@
+using System.IO;
+using NotesOtuTom.Core.Net;
+using DataContact = NotesOtuTom.Core.Data.Contact;
+using DataDb = NotesOtuTom.Core.Data.Db;
+using DataGroup = NotesOtuTom.Core.Data.Group;
+using DataMember = NotesOtuTom.Core.Data.Member;
+
+namespace NotesOtuTom.Core.Engine;
+
+// Data doplňků: ukládání, sdílení prostoru a synchronizace (vzor: Engine.java, oddíl „doplňky“).
+public sealed partial class Engine
+{
+    private const long PluginMaxAhead = 24L * 3600 * 1000;
+    private readonly object _pluginLock = new();
+    /// <summary>Nainstalované doplňky.</summary>
+    public NotesOtuTom.Core.Plugins.PluginStore Plugins { get; }
+    /// <summary>První verze, která umí data doplňků.</summary>
+    private const string PluginsSince = "0.9.10";
+
+    /// <summary>Umí druhé zařízení doplňky? Dokud se neohlásí jeho verze, odpověď je ne.</summary>
+    public bool SupportsPlugins(string peerId)
+        => !AppInfo.VersionOlder(_db.GetContactAppVersion(peerId), PluginsSince);
+
+    private void SendPluginInvites(string peerId)
+    {
+        foreach (DataGroup g in _db.GetGroups(2))
+        {
+            if (_db.GetMember(g.Id, peerId)?.Status == Protocol.MemberInvited)
+                SendGroupInvite(g.Id, peerId);
+        }
+    }
+
+    /// <summary>
+    /// Začne sdílet prostor doplňku. Dosud místní záznamy zůstanou platné (id prostoru se nemění)
+    /// a členové je dostanou po přijetí pozvánky.
+    /// </summary>
+    public DataGroup SharePluginSpace(string spaceId, string? name, List<string>? contactIds)
+    {
+        string n = name == null ? "" : name.Trim();
+        if (n.Length == 0 || !CodecUtil.IsHex32(spaceId))
+            throw new ArgumentException("Neplatný prostor doplňku");
+        if (_db.GetGroup(spaceId) != null)
+            throw new InvalidOperationException("Prostor už se sdílí");
+        if (n.Length > Protocol.MaxGroupName)
+            n = n[..Protocol.MaxGroupName];
+        IdentityStore.Identity id = EnsureIdentity();
+        long now = NowMillis();
+        _db.UpsertGroup(new DataGroup(spaceId, n, Crypto.Random(32), id.Id, _prefs.Name(),
+            now, null, 0, 0, 1, now, 2));
+        _db.UpsertMember(new DataMember(spaceId, id.Id, _prefs.Name(), id.Pub, Protocol.MemberJoined, now));
+        foreach (string pid in contactIds ?? new List<string>())
+        {
+            DataContact? ct = _db.GetContact(pid);
+            if (ct == null || !ct.Accepted())
+                continue;
+            _db.UpsertMember(new DataMember(spaceId, pid, ct.Name, ct.Pub, Protocol.MemberInvited, now));
+            SendGroupInvite(spaceId, pid);
+        }
+        Bus.Post(Bus.REFRESH, null);
+        return _db.GetGroup(spaceId)!;
+    }
+
+    /// <summary>
+    /// Uloží (nebo smaže) záznam doplňku a rozešle ho členům prostoru.
+    /// Prostor bez skupiny je jen místní a nikam se neposílá.
+    /// </summary>
+    public PluginRecord SavePluginRecord(string spaceId, string pluginId, string collection,
+        string key, string? json, bool deleted = false)
+    {
+        PluginRecord r = StorePluginRecord(spaceId, pluginId, collection, key, json, deleted, false)!;
+        Bus.Post(Bus.REFRESH, null);
+        return r;
+    }
+
+    /// <summary>
+    /// Uloží už ověřené záznamy ze souboru, stejný klíč přepíše. Shodné záznamy vynechá,
+    /// aby je opakované načtení znovu neposílalo. Vrací počet změněných.
+    /// </summary>
+    public int ImportPluginRecords(string spaceId, string pluginId, IEnumerable<NotesOtuTom.Core.Plugins.PluginImportRow> rows)
+    {
+        int changed = 0;
+        try
+        {
+            foreach (NotesOtuTom.Core.Plugins.PluginImportRow x in rows)
+                if (StorePluginRecord(spaceId, pluginId, x.Collection, x.Key, x.Json, false, true) != null) changed++;
+        }
+        finally
+        {
+            if (changed > 0) Bus.Post(Bus.REFRESH, null);
+        }
+        return changed;
+    }
+
+    /// <summary>null = skipSame a uložený záznam je stejný.</summary>
+    private PluginRecord? StorePluginRecord(string spaceId, string pluginId, string collection,
+        string key, string? json, bool deleted, bool skipSame)
+    {
+        IdentityStore.Identity id = EnsureIdentity();
+        DataGroup? g = _db.GetGroup(spaceId);
+        if (g != null)
+        {
+            DataMember? me = _db.GetMember(spaceId, id.Id);
+            if (!g.PluginSpace() || me == null || me.Status != Protocol.MemberJoined)
+                throw new InvalidOperationException("Nejste členem prostoru doplňku");
+        }
+        PluginRecord r;
+        byte[] payload;
+        try
+        {
+            lock (_pluginLock)
+            {
+                DataDb.PluginRow? old = _db.GetPluginRecord(spaceId, pluginId, collection + "/" + key);
+                if (skipSame && old is { Record.Deleted: false } && old.Record.Json == json) return null;
+                long updated = Math.Max(NowMillis(), old == null ? 0 : old.Record.Updated + 1);
+                payload = PluginCodec.Encode(new PluginRecord(spaceId, pluginId, collection, key,
+                    json, updated, deleted, id.Id, _prefs.Name()), id.Priv);
+                // Ukládá se přesně to, co uvidí ostatní (zkrácené jméno, UTF-8).
+                PluginData d = PluginCodec.Decode(payload);
+                r = d.Record;
+                _db.PutPluginRecord(r, PluginCodec.Digest(r), d.Signature);
+            }
+        }
+        catch (Exception e)
+        {
+            throw new InvalidOperationException("Záznam doplňku nelze uložit", e);
+        }
+        if (g != null)
+        {
+            foreach (DataMember m in _db.GetMembers(spaceId))
+            {
+                if (m.Status == Protocol.MemberJoined && m.PeerId != id.Id)
+                    SendEverywhere(m.PeerId, Protocol.PluginData, payload);
+            }
+        }
+        return r;
+    }
+
+    /// <summary>Smaže data doplňku v tomto zařízení; ze sdíleného prostoru zároveň odejde, ostatním data zůstanou.</summary>
+    public void DeletePluginSpace(string spaceId)
+    {
+        if (_db.GetGroup(spaceId) != null) LeaveGroup(spaceId);
+        else _db.DeleteGroup(spaceId);
+    }
+
+    /// <summary>Data nainstalovaného doplňku v jeho prostoru (podklad pro PluginRuntime).</summary>
+    public NotesOtuTom.Core.Plugins.IPluginData PluginData(NotesOtuTom.Core.Plugins.InstalledPlugin p) => new PluginSpaceData(this, p);
+
+    private sealed record PluginSpaceData(Engine Owner, NotesOtuTom.Core.Plugins.InstalledPlugin P) : NotesOtuTom.Core.Plugins.IPluginData
+    {
+        public IEnumerable<NotesOtuTom.Core.Plugins.PluginEntry> All(string collection)
+            => Owner._db.GetPluginCollection(P.SpaceId, P.Package.Id, collection).Select(r =>
+                new NotesOtuTom.Core.Plugins.PluginEntry(r.Record.Key, r.Record.Json, r.Record.Updated, r.Record.AuthorName));
+
+        public string? Get(string collection, string key)
+            => Owner._db.GetPluginRecord(P.SpaceId, P.Package.Id, collection + "/" + key)?.Record is { Deleted: false } r ? r.Json : null;
+
+        public void Put(string collection, string key, string? json)
+            => Owner.SavePluginRecord(P.SpaceId, P.Package.Id, collection, key, json, json == null);
+
+        public string? Local(string key) => Owner.Plugins.GetLocal(P.Package.Id, key);
+
+        public void SetLocal(string key, string? json) => Owner.Plugins.SetLocal(P.Package.Id, key, json);
+    }
+
+    private bool PluginPeerAllowed(string spaceId, string? peerId)
+    {
+        DataGroup? g = _db.GetGroup(spaceId);
+        if (g == null || peerId == null || !g.PluginSpace())
+            return false;
+        DataMember? me = _db.GetMember(spaceId, EnsureIdentity().Id);
+        DataMember? peer = _db.GetMember(spaceId, peerId);
+        return me != null && peer != null && me.Status == Protocol.MemberJoined
+            && peer.Status == Protocol.MemberJoined;
+    }
+
+    private void SyncPlugins(Connection c)
+    {
+        foreach (DataGroup g in _db.GetGroups(2))
+        {
+            if (PluginPeerAllowed(g.Id, c.PeerId))
+                SyncPluginSpace(c, g.Id);
+        }
+    }
+
+    /// <summary>Pošle přehled známých verzí; protistrana doplní novější a o chybějící si řekne.</summary>
+    private void SyncPluginSpace(Connection c, string spaceId)
+    {
+        try
+        {
+            foreach (string plugin in _db.GetPluginIds(spaceId))
+            {
+                string after = "";
+                while (true)
+                {
+                    List<DataDb.PluginRow> page = _db.GetPluginPage(spaceId, plugin, after, Protocol.MaxPluginSync);
+                    bool last = page.Count < Protocol.MaxPluginSync;
+                    string until = last ? "" : page[^1].Record.Position;
+                    var known = page.Select(r => new PluginKnown(r.Record.Position, r.Record.Updated, r.Digest)).ToList();
+                    if (!c.Send(Protocol.PluginSyncRequest, PluginCodec.EncodeSync(
+                            new PluginSync(spaceId, plugin, after, until, known))) || last)
+                        break;
+                    after = until;
+                }
+            }
+        }
+        catch (Exception t)
+        {
+            LogStore.Warn(TAG, "sync doplňků", t);
+        }
+    }
+
+    private void HandlePluginSync(Connection c, byte[] payload)
+    {
+        PluginSync s = PluginCodec.DecodeSync(payload);
+        DataMember? peer = _db.GetMember(s.SpaceId, c.PeerId ?? "");
+        if (peer != null && peer.Status == Protocol.MemberLeft)
+        {
+            NoticeLeftMember(s.SpaceId, c.PeerId);
+            return;
+        }
+        if (!PluginPeerAllowed(s.SpaceId, c.PeerId))
+            return;
+        var missing = s.Known.ToDictionary(k => k.Position, StringComparer.Ordinal);
+        var mine = new List<PluginKnown>();
+        bool want = false, whole = true, inside = true;
+        string after = s.After;
+        while (inside)
+        {
+            List<DataDb.PluginRow> page = _db.GetPluginPage(s.SpaceId, s.PluginId, after, Protocol.MaxPluginSync);
+            foreach (DataDb.PluginRow r in page)
+            {
+                string pos = r.Record.Position;
+                if (!s.Covers(pos))
+                {
+                    inside = false;
+                    break;
+                }
+                if (mine.Count < Protocol.MaxPluginSync)
+                    mine.Add(new PluginKnown(pos, r.Record.Updated, r.Digest));
+                else
+                    whole = false;
+                int cmp = missing.Remove(pos, out PluginKnown? k)
+                    ? PluginCodec.Compare(r.Record.Updated, r.Digest, k.Updated, k.Digest)
+                    : 1;
+                if (cmp > 0 && !c.Send(Protocol.PluginData, PluginCodec.EncodePayload(r.Record, r.Signature)))
+                    return;
+                if (cmp < 0)
+                    want = true;
+            }
+            if (page.Count < Protocol.MaxPluginSync)
+                break;
+            after = page[^1].Record.Position;
+        }
+        // Protistrana má něco novějšího: pošleme jí svůj stav téhož úseku.
+        // Ta už novější data od nás nečeká (odešla výše), takže výměna skončí.
+        if (want || missing.Count > 0)
+        {
+            string until = whole ? s.Until : mine[^1].Position;
+            c.Send(Protocol.PluginSyncRequest, PluginCodec.EncodeSync(
+                new PluginSync(s.SpaceId, s.PluginId, s.After, until, mine)));
+            if (!whole)
+                SyncPluginSpace(c, s.SpaceId);
+        }
+    }
+
+    private void HandlePluginData(Connection c, byte[] payload)
+    {
+        PluginData d = PluginCodec.Decode(payload);
+        PluginRecord r = d.Record;
+        if (!PluginPeerAllowed(r.SpaceId, c.PeerId))
+            return;
+        // Záznamy člena, který odešel, platí dál – předává je některý ze zbylých členů.
+        DataMember? author = _db.GetMember(r.SpaceId, r.AuthorId);
+        if (author?.Pub == null || author.Status == Protocol.MemberInvited)
+            return;
+        using var pub = Crypto.DecodePublic(author.Pub);
+        if (!PluginCodec.Verify(d, pub))
+        {
+            LogStore.Log(TAG, "neplatný podpis záznamu doplňku od " + NetInfo.ShortId(c.PeerId));
+            return;
+        }
+        // Čas daleko v budoucnosti by navždy přebil všechny další úpravy.
+        if (r.Updated > NowMillis() + PluginMaxAhead)
+        {
+            LogStore.Log(TAG, "záznam doplňku s časem v budoucnosti od " + NetInfo.ShortId(c.PeerId));
+            return;
+        }
+        bool changed;
+        lock (_pluginLock)
+            changed = _db.PutPluginRecord(r, PluginCodec.Digest(r), d.Signature);
+        if (changed)
+            Bus.Post(Bus.REFRESH, null);
+    }
+}

@@ -1,0 +1,76 @@
+# 05 – Data doplňků (od 0.9.10)
+
+Vzor: `PluginCodec.java`, `Engine.java` (oddíl „doplňky“). Windows: `PluginCodec.cs`, `Engine.Plugins.cs`.
+Vektory: `pluginRecords`, `pluginSyncs`, `pluginBad` v `windows/vectors/codec-vectors.json`.
+
+## Prostor
+- Data doplňku leží v prostoru (32 hex). Prostor bez skupiny je jen místní.
+- Sdílením vznikne skupina `kind = 2` se stejným id, takže dřívější podpisy platí dál. Pozvánky, členové, odchod
+  a odebrání jsou stejné jako u skupin a sešitů.
+- Pozvánka se pošle jen zařízení, které se v APP_INFO ohlásilo verzí 0.9.10 nebo novější; jinak počká.
+
+## PLUGIN_DATA = 64
+`u8 1 · str space · str plugin · str kolekce · str klíč · lstr json · i64 updated · u8 smazáno · str authorId ·
+str authorName · bytes podpis`. Podepisuje se `str "vatra/plugin/1"` a stejná pole bez podpisu.
+- plugin `[a-z0-9][a-z0-9.-]{0,63}`, kolekce `[a-z0-9_]{1,32}`, klíč `[A-Za-z0-9_.:-]{1,100}`, json nejvýš 180 000 znaků,
+  `updated > 0`. Co nevyhovuje, se odmítne, nic se nezkracuje (kromě jména autora). Smazaný záznam má prázdný json.
+- Otisk = prvních 8 bajtů SHA-256 podepisovaných dat. Platí vyšší `updated`, při shodě vyšší otisk (bajtově bez znaménka).
+- Přijme se jen od člena; autor musí být známý člen (i bývalý). Čas víc než 24 h v budoucnosti se odmítne.
+
+## PLUGIN_SYNC_REQUEST = 65
+`u8 1 · str space · str plugin · str after · str until · u16 počet · (str pozice · i64 updated · 8 B otisk)*`
+- Pozice = `kolekce/klíč`, řadí se podle ASCII. Žádost popisuje úsek `(after, until]`, prázdné = od začátku / do konce,
+  nejvýš 2000 záznamů, vzestupně bez opakování.
+- Příjemce pošle své novější nebo chybějící záznamy z úseku. Má-li protistrana něco novějšího, odpoví svou žádostí
+  o tentýž úsek, takže data doputují i k tomu, kdo zatím nemá nic.
+- Posílá se po spojení a po přijetí pozvánky (obě strany).
+
+## Balíček .notesplugin
+Vzor: `plugin/PluginPackage.java`, `plugin/PluginStore.java`; Windows `Plugins/`. Společné případy: `windows/vectors/plugin-manifests.json`.
+- Zip s `doplnek.json` (UTF-8 bez BOM, přísný JSON). Nejvýš 5 MB, rozbaleno 10 MB, 200 souborů; názvy jen malá písmena
+  bez diakritiky, číslice, `_ . -` a `/`. Balíček se nerozbaluje na disk.
+- Povinné: `id`, `nazev`, `verze`, `autor`, `minAplikace`, `platformy` (`android`, `windows`), `vstup` (soubor JS v balíčku).
+  Nepovinné: `popis`, `opravneni` (zatím jen `data`), `sekce.nazev`, `kolekce` (`id`, `nazev`, `vyzaduje`).
+  Neznámé pole se přeskočí, neznámé oprávnění balíček odmítne.
+- Stav vedle balíčku: zapnuto a prostor dat. Odinstalace bez smazání dat ho ponechá. Starší verzi nelze nainstalovat přes novější.
+- Dva druhy doplňků. **Od autora aplikace:** soubor `podpis` = ECDSA P-256/SHA-256 (DER) klíčem autora nad textem
+  `vatra/plugin-package/1\n` a řádky `název:sha256hex\n` všech ostatních souborů podle ASCII. **Cizí:** bez `podpis`.
+  Vadný podpis balíček odmítne. Id `otutom.*` smí mít právě jen podepsané, cizí tedy doplněk autora nenahradí.
+- Cizí: při instalaci i aktualizaci dotaz „Důvěřujete doplňku …? Není od autora aplikace.“, v Nastavení drobné upozornění.
+- Sestavení a podpis: `nastroje/doplnek.sh složka výstup.notesplugin [klíč]`. Vzorky: `windows/vectors/plugin-signed.json`
+  (testovací klíč). Soukromý klíč autora do repa nepatří.
+
+## Načtení dat ze souboru
+Nastavení → Doplňky → nabídka doplňku. Vzor `plugin/PluginImport.java`, Windows `Plugins/PluginImport.cs`, společné případy
+`windows/vectors/plugin-imports.json`.
+- JSON (UTF-8 bez BOM): `{"format": "notes-plugin-data/1", "plugin": id, "records": [{"collection", "key", "json": "text JSON"}]}`,
+  nejvýš 20 MB a 20 000 záznamů. Neznámé pole se přeskočí.
+- Celý soubor se ověří předem (doplněk, kolekce z manifestu, klíče, hodnoty, opakování); jediná chyba = nic se nenačte.
+- Stejný klíč se přepíše, i když je v doplňku novější úprava. Shodný záznam se vynechá, ostatní záznamy zůstanou.
+
+## Běh doplňku
+Společné `app/assets/plugin/runtime.js` (objekt `notes`); Android `PluginRuntime.java` (WebView bez sítě a souborů), Windows
+`PluginRuntime.cs` (Jint). Jediný most je `PluginHost`: jen kolekce z manifestu. Limit 10 s, pak se doplněk zastaví.
+- `notes.section(fn)`, `notes.data.all/get/put/remove/newKey`, `notes.ui.open/replace/back/toast/confirm/menu/prompt/date`.
+- Obrazovka je popis `{nazev, akce, obsah: [{typ, …}]}`, vykreslí ji aplikace nativně. Funkce se předají jako `{"$f": id}`,
+  klepnutí = `__notes.event(id, hodnota)`, id 0 = zpět. Obsluha, která vrátí `false`, nepřekresluje.
+- `notes.local.get/put` = místní hodnoty doplňku (rozepsaný text, řazení), nikam se neposílají, nejvýš 1 MB dohromady.
+- Odpověď: `{obrazovka?, cislo, zpet, ucinky: [{druh: zprava|dotaz|nabidka|text|datum, data}], chyba?}`.
+- Testy: `PluginRuntimeTests.cs` (Jint) a `tests/doplnky-runtime.js` (V8 + hostitel v Javě), stejný scénář `windows/vectors/plugin-runtime.js`.
+
+## Prvky obrazovky
+Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Společné: `klic` (totožnost prvku při překreslení),
+`barva` = `tlumena | varovani | nebezpeci | zelena`, `ikona` = jméno ze `PluginScreen.icon`.
+- Obrazovka: `nazev`, `podnazev`, `onNazev`, `plus {text, onClick}`, `akce [{text, ikona?, vybrano?, onClick}]` (bez ikony pod ⋮), `obsah`.
+- `nadpis {text}`, `text {text, styl: drobny|tucny|velky, znacky, onClick, onPodrzeni, onUkol(řádek)}` (`znacky` = zápis poznámek),
+  `tlacitko {text, ikona, styl: hlavni|nebezpecne, popisek, onClick}` (bez textu jen ikona), `oddelovac`, `prubeh {hodnota 0–1}`,
+  `prazdno {ikona, text, popis}`.
+- `pole {popisek, hodnota, napoveda, vice, ikona, onChange(text), onHotovo(text)}`, `datum {popisek, hodnota, mazat, onChange(RRRR-MM-DD nebo "")}`,
+  `vyber {popisek, hodnota, moznosti [{hodnota, text}], onChange}`, `zaskrtnuti {text, hodnota, onChange(bool)}`.
+- `stitky {posun, polozky [{text, ikona, vybrano, onClick}]}`, `zalozky {polozky [{text, vybrano, onClick}]}`, `karta {zvyraznit, onClick, obsah}`,
+  `radek {obsah}` (tlačítka podle textu, ostatní si dělí zbytek).
+- `seznam {polozky [{text, popis, avatar | ikona, znacky [{text, ikona, barva, onClick}], zaskrtnuto, onZaskrtnout(bool), vybrano,
+  preskrtnuto, akce {ikona, text, onClick}, onClick, onPodrzeni}]}`. Podržení = na Windows pravé tlačítko.
+- Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.
+- Překreslení: nezměněné prvky zůstávají, jiné `cislo` = nová obrazovka (posun se při návratu obnoví). Hodnota pole z popisu platí vždy,
+  jen se nepoužije odpověď starší než poslední napsaný znak. Neznámý prvek se ukáže jako upozornění na novější verzi.

@@ -1,0 +1,219 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using NotesOtuTom.App.Views.Notes;
+using NotesOtuTom.Core;
+using NotesOtuTom.Core.Engine;
+using NotesOtuTom.Core.Plugins;
+
+namespace NotesOtuTom.App.Views.Plugins;
+
+/// <summary>
+/// Sekce doplňku (PluginActivity.java): doplněk běží mimo vlákno okna, obrazovky vykreslí aplikace nativně.
+/// Hlavičku, akce a plovoucí tlačítko ukazuje MainWindow.
+/// </summary>
+internal sealed class PluginView : UserControl
+{
+    public event Action? HeaderChanged;
+    /// <summary>Doplněk neběží, sekci je třeba zavřít.</summary>
+    public event Action? Failed;
+
+    private readonly Engine _engine;
+    private readonly InstalledPlugin _plugin;
+    private readonly PluginScreen _screen;
+    private readonly ScrollViewer _scroll;
+    private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly Dictionary<int, double> _scrolls = new();
+    private readonly object _queueLock = new();
+    private Task _queue = Task.CompletedTask;
+    private PluginRuntime? _runtime;
+    private volatile bool _closed;
+    private JsonElement _shown;
+    private int _sent, _screenNo = -1;
+
+    public bool CanGoBack { get; private set; }
+
+    public PluginView(Engine engine, Prefs prefs, InstalledPlugin plugin)
+    {
+        (_engine, _plugin) = (engine, plugin);
+        // Dole místo, aby plovoucí tlačítko nezakrylo poslední řádek.
+        var content = new StackPanel { MaxWidth = 760, Margin = new Thickness(16, 16, 16, 88) };
+        _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
+        Content = _scroll;
+        FontSize = 16;
+        _screen = new PluginScreen(content, NoteStyle.FromPrefs(prefs), Fire);
+        _refresh.Tick += (_, _) =>
+        {
+            _refresh.Stop();
+            if (_screenNo >= 0) Run(r => r.Render());
+        };
+        using (JsonDocument loading = JsonDocument.Parse("""[{"typ":"prazdno","text":"Načítání…"}]"""))
+            _screen.Show(loading.RootElement.Clone(), 0, true);
+        Bus.Event += OnBus;
+        Run(r => r.Render());
+    }
+
+    public string HeaderTitle => PluginScreen.Str(_shown, "nazev") is { Length: > 0 } t ? t : _plugin.Package.Section ?? _plugin.Package.Name;
+    public string HeaderSubtitle => PluginScreen.Str(_shown, "podnazev");
+
+    /// <summary>Klepnutí na nadpis, null = nic nedělá.</summary>
+    public Action? TitleAction => PluginScreen.Fn(_shown, "onNazev") is >= 0 and var id ? () => Fire(id, null) : null;
+
+    public (string Label, Action Run)? Plus => PluginScreen.Get(_shown, "plus") is { ValueKind: JsonValueKind.Object } p
+        ? (PluginScreen.Str(p, "text"), () => Fire(PluginScreen.Fn(p, "onClick"), null)) : null;
+
+    /// <summary>Akce s ikonou jsou v liště, ostatní pod ⋯.</summary>
+    public IEnumerable<(string Glyph, string Label, Action Run)> HeaderActions()
+    {
+        List<JsonElement> all = PluginScreen.Maps(PluginScreen.Get(_shown, "akce"));
+        foreach (JsonElement x in all.Where(x => PluginScreen.Str(x, "ikona").Length > 0))
+            yield return (PluginScreen.Icon(PluginScreen.Str(x, "ikona")), PluginScreen.Str(x, "text"), () => Fire(PluginScreen.Fn(x, "onClick"), null));
+        List<JsonElement> more = all.Where(x => PluginScreen.Str(x, "ikona").Length == 0).ToList();
+        if (more.Count > 0) yield return ("\uE712", "Další volby", () => Menu(_plugin.Package.Name, more));
+    }
+
+    public void GoBack()
+    {
+        if (CanGoBack) Fire(0, null);
+    }
+
+    public void Close()
+    {
+        if (_closed) return;
+        _closed = true;
+        _refresh.Stop();
+        Bus.Event -= OnBus;
+        lock (_queueLock) _queue = _queue.ContinueWith(_ => _runtime?.Dispose(), TaskScheduler.Default);
+    }
+
+    private void OnBus(string kind, object? data)
+    {
+        if (kind != Bus.REFRESH) return;
+        // Hromadná synchronizace hlásí každý záznam zvlášť, překreslí se jednou.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (_closed) return;
+            _refresh.Stop();
+            _refresh.Start();
+        });
+    }
+
+    /// <summary>id -1 = popis funkci nemá, nic se neposílá.</summary>
+    private int Fire(int id, object? value) => id < 0 ? _sent : Run(r => r.Event(id, value));
+
+    /// <summary>Volání jdou po jednom v pořadí, v jakém vznikla; odpověď se zpracuje v okně.</summary>
+    private int Run(Func<PluginRuntime, JsonElement> call)
+    {
+        int no = ++_sent;
+        lock (_queueLock)
+        {
+            _queue = _queue.ContinueWith(_ =>
+            {
+                if (_closed) return;
+                try
+                {
+                    _runtime ??= new PluginRuntime(_plugin.Package, _engine.PluginData(_plugin));
+                    JsonElement r = call(_runtime);
+                    Dispatcher.BeginInvoke(() => OnResult(r, no));
+                }
+                catch (Exception e)
+                {
+                    Dispatcher.BeginInvoke(() => OnFailed(e.Message));
+                }
+            }, TaskScheduler.Default);
+        }
+        return no;
+    }
+
+    private void OnFailed(string message)
+    {
+        if (_closed) return;
+        Close();
+        LogStore.Log("Doplněk", _plugin.Package.Id + ": " + message);
+        Dialogs.Info(Window.GetWindow(this), _plugin.Package.Name, message);
+        Failed?.Invoke();
+    }
+
+    private void OnResult(JsonElement r, int no)
+    {
+        if (_closed) return;
+        CanGoBack = PluginScreen.Yes(r, "zpet");
+        JsonElement s = PluginScreen.Get(r, "obrazovka");
+        if (s.ValueKind == JsonValueKind.Object) ShowScreen(s, PluginScreen.Get(r, "cislo").GetInt32(), no);
+        string error = PluginScreen.Str(r, "chyba");
+        if (error.Length > 0)
+        {
+            LogStore.Log("Doplněk", _plugin.Package.Id + ": " + error);
+            Dialogs.Info(Window.GetWindow(this), _plugin.Package.Name, error);
+        }
+        foreach (JsonElement e in PluginScreen.Maps(PluginScreen.Get(r, "ucinky")))
+            if (!_closed) RunEffect(PluginScreen.Str(e, "druh"), PluginScreen.Get(e, "data"));
+    }
+
+    private void ShowScreen(JsonElement s, int screenNo, int answered)
+    {
+        bool fresh = screenNo != _screenNo;
+        if (fresh && _screenNo >= 0) _scrolls[_screenNo] = _scroll.VerticalOffset;
+        _shown = s;
+        _screen.Show(PluginScreen.Get(s, "obsah"), answered, fresh);
+        if (fresh)
+        {
+            _screenNo = screenNo;
+            _scrolls.Remove(screenNo, out double y);
+            _scroll.UpdateLayout();
+            _scroll.ScrollToVerticalOffset(y);
+        }
+        HeaderChanged?.Invoke();
+    }
+
+    private void Menu(string title, List<JsonElement> items)
+    {
+        int i = NoteDialogs.Choose(Window.GetWindow(this), title, items.Select(x => PluginScreen.Str(x, "text")).ToArray());
+        if (i >= 0) Fire(PluginScreen.Fn(items[i], "onClick"), null);
+    }
+
+    private void RunEffect(string kind, JsonElement m)
+    {
+        Window? win = Window.GetWindow(this);
+        string title = PluginScreen.Str(m, "nazev"), value = PluginScreen.Str(m, "hodnota");
+        int yes = PluginScreen.Fn(m, "onAno");
+        switch (kind)
+        {
+            case "zprava":
+                if (m.ValueKind == JsonValueKind.String) Bus.Toast(m.GetString()!);
+                break;
+            case "dotaz":
+            {
+                string ok = PluginScreen.Str(m, "ano") is { Length: > 0 } a ? a : "OK", no = PluginScreen.Str(m, "ne");
+                bool danger = PluginScreen.Yes(m, "nebezpecne");
+                if (no.Length == 0)
+                {
+                    if (Dialogs.Confirm(win, title, PluginScreen.Str(m, "text"), ok, danger: danger)) Fire(yes, null);
+                    break;
+                }
+                int c = Dialogs.Choice(win, title, PluginScreen.Str(m, "text"), ok, no, danger);
+                if (c == 1) Fire(yes, null);
+                else if (c == 0) Fire(PluginScreen.Fn(m, "onNe"), null);
+                break;
+            }
+            case "nabidka":
+                Menu(title, PluginScreen.Maps(PluginScreen.Get(m, "polozky")));
+                break;
+            case "text":
+            {
+                bool multi = PluginScreen.Yes(m, "vice");
+                string? t = Dialogs.Prompt(win, title, PluginScreen.Str(m, "napoveda"), value, multi);
+                if (t != null) Fire(yes, multi ? t.Replace("\r\n", "\n") : t.Trim());
+                break;
+            }
+            case "datum":
+                if (PluginScreen.PickDate(win, title, value) is { } d) Fire(yes, d);
+                break;
+            default:
+                LogStore.Log("Doplněk", _plugin.Package.Id + ": neznámý účinek " + kind);
+                break;
+        }
+    }
+}

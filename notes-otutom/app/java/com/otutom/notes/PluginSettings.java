@@ -1,0 +1,187 @@
+package com.otutom.notes;
+
+import android.content.Intent;
+import android.net.Uri;
+import android.view.View;
+import android.widget.LinearLayout;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.otutom.notes.data.Group;
+import com.otutom.notes.plugin.PluginImport;
+import com.otutom.notes.plugin.PluginPackage;
+import com.otutom.notes.plugin.PluginStore;
+import com.otutom.notes.ui.Dialogs;
+import com.otutom.notes.ui.MembersDialog;
+import com.otutom.notes.ui.Ui;
+
+/** Nastavení → Doplňky: seznam, instalace ze souboru, zapnutí, sdílení a odinstalace. */
+final class PluginSettings {
+    private interface Action { void run() throws Exception; }
+
+    private PluginSettings() {}
+
+    static View card(MainActivity a) {
+        LinearLayout card = Ui.card(a);
+        for (PluginStore.Installed p : App.get(a).plugins.list()) {
+            String info = p.pkg.version + " · " + p.pkg.author
+                    + (p.enabled ? "" : " · " + a.getString(R.string.plugin_off));
+            LinearLayout row = a.valueRow(p.pkg.name, info, () -> menu(a, p));
+            if (!p.pkg.byAuthor) {
+                ((LinearLayout) row.getChildAt(0)).addView(
+                        Ui.text(a, a.getString(R.string.plugin_foreign_note), 12, Ui.WARN, false));
+            }
+            card.addView(row);
+            card.addView(Ui.divider(a, Ui.DIVIDER, 1));
+        }
+        card.addView(a.valueRow(a.getString(R.string.plugin_install), null, () -> pick(a, MainActivity.REQ_PLUGIN_FILE)));
+        return card;
+    }
+
+    private static void pick(MainActivity a, int request) {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try {
+            a.startActivityForResult(i, request);
+        } catch (RuntimeException e) {
+            Ui.toast(a, a.getString(R.string.no_app_for_file));
+        }
+    }
+
+    static void install(MainActivity a, Uri uri) {
+        attempt(a, () -> {
+            byte[] zip = read(a, uri, PluginPackage.MAX_PACKAGE);
+            PluginPackage p = App.get(a).plugins.inspect(zip);
+            Dialogs.confirm(a,
+                    a.getString(p.byAuthor ? R.string.plugin_install_title : R.string.plugin_trust_title, p.name),
+                    p.byAuthor ? a.getString(R.string.plugin_install_msg, p.version)
+                            : a.getString(R.string.plugin_trust_msg, p.author, p.version),
+                    a.getString(p.byAuthor ? R.string.plugin_install_yes : R.string.plugin_trust_yes),
+                    () -> attempt(a, () -> {
+                        App.get(a).plugins.install(zip);
+                        Ui.toast(a, a.getString(R.string.plugin_installed, p.name));
+                        a.refreshSettings();
+                    }));
+        });
+    }
+
+    private static byte[] read(MainActivity a, Uri uri, int max) throws IOException {
+        try (InputStream in = a.getContentResolver().openInputStream(uri)) {
+            if (in == null) throw new IOException(a.getString(R.string.error));
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int r;
+            // O kousek víc než limit stačí, aby soubor odmítlo ověření.
+            while (out.size() <= max && (r = in.read(buf)) > 0) out.write(buf, 0, r);
+            return out.toByteArray();
+        }
+    }
+
+    /** Čtení i ukládání běží mimo hlavní vlákno: každý záznam se podepisuje. */
+    static void importData(MainActivity a, String pluginId, Uri uri) {
+        App app = App.get(a);
+        background(a, () -> {
+            PluginStore.Installed p = app.plugins.get(pluginId);
+            if (p == null) throw new IOException(a.getString(R.string.error));
+            List<PluginImport.Row> rows = PluginImport.read(read(a, uri, PluginImport.MAX_FILE), p.pkg);
+            String msg = a.getString(R.string.plugin_import_msg, rows.size());
+            if (app.db.getGroup(p.spaceId) != null) msg += "\n\n" + a.getString(R.string.plugin_import_shared);
+            String text = msg;
+            onUi(a, () -> Dialogs.confirm(a, a.getString(R.string.plugin_import_title, p.pkg.name), text,
+                    a.getString(R.string.plugin_import_yes), () -> background(a, () -> {
+                        int n = app.engine.importPluginRecords(p.spaceId, p.pkg.id, rows);
+                        onUi(a, () -> Ui.toast(a, a.getString(R.string.plugin_imported, n, rows.size() - n)));
+                    })));
+        });
+    }
+
+    private static void background(MainActivity a, Action r) {
+        new Thread(() -> {
+            try {
+                r.run();
+            } catch (Exception e) {
+                onUi(a, () -> error(a, e));
+            }
+        }, "notesotutom-plugin-import").start();
+    }
+
+    private static void onUi(MainActivity a, Runnable r) {
+        a.runOnUiThread(() -> {
+            if (!a.isFinishing() && !a.isDestroyed()) r.run();
+        });
+    }
+
+    private static void menu(MainActivity a, PluginStore.Installed p) {
+        App app = App.get(a);
+        List<String> labels = new ArrayList<>();
+        List<Action> actions = new ArrayList<>();
+        labels.add(a.getString(p.enabled ? R.string.plugin_turn_off : R.string.plugin_turn_on));
+        actions.add(() -> {
+            app.plugins.setEnabled(p.pkg.id, !p.enabled);
+            a.refreshSettings();
+        });
+        labels.add(a.getString(R.string.plugin_share));
+        actions.add(() -> {
+            if (app.db.getGroup(p.spaceId) == null) {
+                app.engine.sharePluginSpace(p.spaceId, p.pkg.name, null);
+            }
+            MembersDialog.show(a, p.spaceId);
+        });
+        if (p.pkg.permissions.contains("data")) {
+            labels.add(a.getString(R.string.plugin_import));
+            actions.add(() -> {
+                a.pluginDataFor = p.pkg.id;
+                pick(a, MainActivity.REQ_PLUGIN_DATA);
+            });
+        }
+        for (Group g : app.db.getGroups(2)) {
+            if (g.id.equals(p.spaceId) || !app.db.getPluginIds(g.id).contains(p.pkg.id)) continue;
+            String label = a.getString(R.string.plugin_use_shared, g.name);
+            labels.add(label);
+            actions.add(() -> Dialogs.confirm(a, label, a.getString(R.string.plugin_use_shared_msg),
+                    a.getString(R.string.plugin_use), () -> attempt(a, () -> {
+                        app.plugins.setSpace(p.pkg.id, g.id);
+                        a.refreshSettings();
+                    })));
+        }
+        labels.add(a.getString(R.string.plugin_uninstall));
+        actions.add(() -> new Dialogs.Builder(a)
+                .setTitle(a.getString(R.string.plugin_uninstall) + " „" + p.pkg.name + "“")
+                .setMessage(R.string.plugin_uninstall_msg)
+                .setDanger(true)
+                .setPositiveButton(R.string.plugin_delete_data, (d, w) -> uninstall(a, p, true))
+                .setNeutralButton(R.string.plugin_keep_data, (d, w) -> uninstall(a, p, false))
+                .setNegativeButton(R.string.cancel, null)
+                .show());
+        new Dialogs.Builder(a)
+                .setTitle(p.pkg.name)
+                .setItems(labels.toArray(new String[0]), (d, which) -> attempt(a, actions.get(which)))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private static void uninstall(MainActivity a, PluginStore.Installed p, boolean data) {
+        attempt(a, () -> {
+            App app = App.get(a);
+            app.plugins.uninstall(p.pkg.id, data);
+            if (data) app.engine.deletePluginSpace(p.spaceId);
+            a.refreshSettings();
+        });
+    }
+
+    private static void attempt(MainActivity a, Action r) {
+        try {
+            r.run();
+        } catch (Exception e) {
+            error(a, e);
+        }
+    }
+
+    private static void error(MainActivity a, Exception e) {
+        Dialogs.info(a, a.getString(R.string.settings_plugins),
+                e.getMessage() == null ? a.getString(R.string.error) : e.getMessage());
+    }
+}

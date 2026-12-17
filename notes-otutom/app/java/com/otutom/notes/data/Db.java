@@ -19,9 +19,25 @@ import java.util.TreeSet;
 
 import com.otutom.notes.core.Protocol;
 
+import com.otutom.notes.net.PluginCodec;
+
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 8;
+    private static final int VERSION = 9;
+
+    /** Data doplňků; pos = kolekce/klíč (pořadí úseků synchronizace). */
+    private static final String PLUGIN_DATA_SQL = "CREATE TABLE IF NOT EXISTS plugin_data(" +
+            "space_id TEXT NOT NULL," +
+            "plugin_id TEXT NOT NULL," +
+            "pos TEXT NOT NULL," +
+            "json TEXT NOT NULL," +
+            "updated INTEGER NOT NULL," +
+            "deleted INTEGER NOT NULL DEFAULT 0," +
+            "author_id TEXT NOT NULL," +
+            "author_name TEXT NOT NULL," +
+            "digest BLOB NOT NULL," +
+            "sig BLOB NOT NULL," +
+            "PRIMARY KEY(space_id, plugin_id, pos))";
     private static Db instance;
 
     public static synchronized Db get(Context ctx) {
@@ -161,6 +177,7 @@ public final class Db extends SQLiteOpenHelper {
         db.execSQL("CREATE TABLE note_payloads(" +
                 "note_id TEXT PRIMARY KEY," +
                 "payload BLOB NOT NULL)");
+        db.execSQL(PLUGIN_DATA_SQL);
     }
 
     @Override
@@ -245,6 +262,7 @@ public final class Db extends SQLiteOpenHelper {
                 db.execSQL("UPDATE notes SET base_updated=updated");
             }
         }
+        if (oldVersion < 9) db.execSQL(PLUGIN_DATA_SQL);
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
@@ -562,6 +580,7 @@ public final class Db extends SQLiteOpenHelper {
         db.delete("note_payloads", "note_id IN (SELECT id FROM notes WHERE notebook_id=?)",
                 new String[]{id});
         db.delete("notes", "notebook_id=?", new String[]{id});
+        db.delete("plugin_data", "space_id=?", new String[]{id});
     }
 
     // ---------------- členové skupiny ----------------
@@ -1740,6 +1759,7 @@ public final class Db extends SQLiteOpenHelper {
             db.delete("notes", null, null);
             db.delete("note_tags", null, null);
             db.delete("note_payloads", null, null);
+            db.delete("plugin_data", null, null);
             db.delete("contact_meta", null, null);
             db.setTransactionSuccessful();
         } finally {
@@ -1953,6 +1973,10 @@ public final class Db extends SQLiteOpenHelper {
         public boolean notebook() {
             return kind == 1;
         }
+
+        public boolean pluginSpace() {
+            return kind == 2;
+        }
     }
 
     private static final String INVITE_COLS = "group_id,peer_id,msg_id,name,kind,payload,updated,state";
@@ -2027,6 +2051,101 @@ public final class Db extends SQLiteOpenHelper {
             return c.moveToFirst() ? c.getBlob(0) : null;
         } finally {
             c.close();
+        }
+    }
+
+    // ---------------- data doplňků ----------------
+
+    /**
+     * Uloží podepsaný záznam, jen když je novější než uložený (čas, při shodě otisk).
+     * Vrací false, pokud se nic nezměnilo.
+     */
+    public synchronized boolean putPluginRecord(PluginRecord r, byte[] digest, byte[] sig) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            try (Cursor c = db.rawQuery("SELECT updated, digest FROM plugin_data " +
+                    "WHERE space_id=? AND plugin_id=? AND pos=?",
+                    new String[]{r.spaceId, r.pluginId, r.position()})) {
+                if (c.moveToFirst() && PluginCodec.compare(r.updated, digest,
+                        c.getLong(0), c.getBlob(1)) <= 0) return false;
+            }
+            ContentValues v = new ContentValues();
+            v.put("space_id", r.spaceId);
+            v.put("plugin_id", r.pluginId);
+            v.put("pos", r.position());
+            v.put("json", r.json);
+            v.put("updated", r.updated);
+            v.put("deleted", r.deleted ? 1 : 0);
+            v.put("author_id", r.authorId);
+            v.put("author_name", r.authorName);
+            v.put("digest", digest);
+            v.put("sig", sig);
+            db.insertWithOnConflict("plugin_data", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            db.setTransactionSuccessful();
+            return true;
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public synchronized PluginRow getPluginRecord(String spaceId, String pluginId, String position) {
+        List<PluginRow> l = pluginRows("space_id=? AND plugin_id=? AND pos=?",
+                new String[]{spaceId, pluginId, position}, 1);
+        return l.isEmpty() ? null : l.get(0);
+    }
+
+    /** Platné (nesmazané) záznamy jedné kolekce. */
+    public synchronized List<PluginRow> getPluginCollection(String spaceId, String pluginId, String collection) {
+        // '0' je v ASCII hned za '/', takže rozsah pokryje právě tuto kolekci a využije klíč tabulky.
+        return pluginRows("space_id=? AND plugin_id=? AND pos>? AND pos<? AND deleted=0",
+                new String[]{spaceId, pluginId, collection + "/", collection + "0"}, -1);
+    }
+
+    /** Záznamy včetně smazaných za pozicí after, vzestupně (stránka synchronizace). */
+    public synchronized List<PluginRow> getPluginPage(String spaceId, String pluginId, String after, int limit) {
+        return pluginRows("space_id=? AND plugin_id=? AND pos>?",
+                new String[]{spaceId, pluginId, after}, limit);
+    }
+
+    /** Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované). */
+    public synchronized List<String> getPluginIds(String spaceId) {
+        List<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT DISTINCT plugin_id FROM plugin_data WHERE space_id=? ORDER BY plugin_id",
+                new String[]{spaceId})) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
+    private List<PluginRow> pluginRows(String where, String[] args, int limit) {
+        List<PluginRow> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT space_id, plugin_id, pos, json, updated, deleted, author_id, author_name, digest, sig " +
+                        "FROM plugin_data WHERE " + where + " ORDER BY pos"
+                        + (limit > 0 ? " LIMIT " + limit : ""), args)) {
+            while (c.moveToNext()) {
+                String pos = c.getString(2);
+                int i = pos.indexOf('/');
+                out.add(new PluginRow(new PluginRecord(c.getString(0), c.getString(1),
+                        pos.substring(0, i), pos.substring(i + 1), c.getString(3), c.getLong(4),
+                        c.getInt(5) == 1, c.getString(6), c.getString(7)), c.getBlob(8), c.getBlob(9)));
+            }
+        }
+        return out;
+    }
+
+    /** Uložený záznam s otiskem a podpisem autora (pro přeposlání beze změny). */
+    public static final class PluginRow {
+        public final PluginRecord record;
+        public final byte[] digest;
+        public final byte[] signature;
+
+        PluginRow(PluginRecord record, byte[] digest, byte[] signature) {
+            this.record = record;
+            this.digest = digest;
+            this.signature = signature;
         }
     }
 

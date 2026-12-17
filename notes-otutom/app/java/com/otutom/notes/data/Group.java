@@ -12,7 +12,7 @@ public final class Group {
     public final int unread;
     public final int memberCount;
     public final long membersUpdated;
-    /** 0 = chatová skupina, 1 = poznámkový sešit. */
+    /** 0 = chatová skupina, 1 = poznámkový sešit, 2 = prostor doplňku. */
     public final int kind;
 
     public Group(String id, String name, byte[] key, String creatorId, String creatorName,
@@ -40,4 +40,6 @@ public final class Group {
     }
 
     public boolean notebook() { return kind == 1; }
+
+    public boolean pluginSpace() { return kind == 2; }
 }

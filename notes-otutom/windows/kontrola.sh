@@ -32,6 +32,10 @@ if [ "${1:-}" != "--rychle" ]; then
   git -C .. checkout -q -- windows/vectors/vectors.json windows/vectors/codec-vectors.json 2>/dev/null || true
 fi
 
+krok "Doplňky (balíčky v Javě)"
+if bash ../tests/doplnky.sh >/tmp/kontrola-doplnky.log 2>&1; then echo "  OK"; else
+  echo "  CHYBA (viz /tmp/kontrola-doplnky.log)"; tail -5 /tmp/kontrola-doplnky.log | sed 's/^/  /'; VYSL=1; fi
+
 krok "Vysílání (uzel a webový klient)"
 if bash ../tests/cast.sh >/tmp/kontrola-cast.log 2>&1; then echo "  OK"; else
   echo "  CHYBA (viz /tmp/kontrola-cast.log)"; tail -5 /tmp/kontrola-cast.log | sed 's/^/  /'; VYSL=1; fi

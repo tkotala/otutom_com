@@ -11,7 +11,7 @@ namespace NotesOtuTom.Core.Data;
 /// </summary>
 public sealed class Db : IDisposable
 {
-    private const int VERSION = 8;
+    private const int VERSION = 9;
     private const long INVITE_TTL_MS = 7L * 24 * 3600 * 1000;
     private const long UNCONFIRMED_TTL_MS = 7L * 24 * 60 * 60 * 1000;
     private const long DELETED_TTL_MS = 30L * 24 * 60 * 60 * 1000;
@@ -139,7 +139,20 @@ public sealed class Db : IDisposable
             "updated INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS note_payloads(" +
             "note_id TEXT PRIMARY KEY," +
-            "payload BLOB NOT NULL)"
+            "payload BLOB NOT NULL)",
+        // Data doplňků; pos = kolekce/klíč (pořadí úseků synchronizace).
+        "CREATE TABLE IF NOT EXISTS plugin_data(" +
+            "space_id TEXT NOT NULL," +
+            "plugin_id TEXT NOT NULL," +
+            "pos TEXT NOT NULL," +
+            "json TEXT NOT NULL," +
+            "updated INTEGER NOT NULL," +
+            "deleted INTEGER NOT NULL DEFAULT 0," +
+            "author_id TEXT NOT NULL," +
+            "author_name TEXT NOT NULL," +
+            "digest BLOB NOT NULL," +
+            "sig BLOB NOT NULL," +
+            "PRIMARY KEY(space_id, plugin_id, pos))"
     };
 
     private readonly SqliteConnection _conn;
@@ -678,6 +691,7 @@ public sealed class Db : IDisposable
             ExecNonQuery("DELETE FROM note_payloads WHERE note_id IN " +
                 "(SELECT id FROM notes WHERE notebook_id=$id)", null, ("$id", id));
             ExecNonQuery("DELETE FROM notes WHERE notebook_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM plugin_data WHERE space_id=$id", null, ("$id", id));
         }
     }
 
@@ -1981,6 +1995,7 @@ public sealed class Db : IDisposable
             ExecNonQuery("DELETE FROM notes", tx);
             ExecNonQuery("DELETE FROM note_tags", tx);
             ExecNonQuery("DELETE FROM note_payloads", tx);
+            ExecNonQuery("DELETE FROM plugin_data", tx);
             ExecNonQuery("DELETE FROM contact_meta", tx);
             tx.Commit();
         }
@@ -2281,6 +2296,85 @@ public sealed class Db : IDisposable
                 "SELECT payload FROM note_payloads WHERE note_id=$id", null, ("$id", noteId));
             using SqliteDataReader r = cmd.ExecuteReader();
             return r.Read() ? GetBlobOrNull(r, 0) : null;
+        }
+    }
+
+    // ---------------- data doplňků ----------------
+
+    /// <summary>Uložený záznam s otiskem a podpisem autora (pro přeposlání beze změny).</summary>
+    public sealed record PluginRow(PluginRecord Record, byte[] Digest, byte[] Signature);
+
+    /// <summary>
+    /// Uloží podepsaný záznam, jen když je novější než uložený (čas, při shodě otisk).
+    /// Vrací false, pokud se nic nezměnilo.
+    /// </summary>
+    public bool PutPluginRecord(PluginRecord r, byte[] digest, byte[] sig)
+    {
+        lock (_sync)
+        {
+            PluginRow? old = GetPluginRecord(r.SpaceId, r.PluginId, r.Position);
+            if (old is not null && PluginCodec.Compare(r.Updated, digest, old.Record.Updated, old.Digest) <= 0)
+                return false;
+            MarkWrite();
+            ExecNonQuery("INSERT OR REPLACE INTO plugin_data" +
+                "(space_id,plugin_id,pos,json,updated,deleted,author_id,author_name,digest,sig) " +
+                "VALUES($space,$plugin,$pos,$json,$updated,$deleted,$author,$name,$digest,$sig)", null,
+                ("$space", r.SpaceId), ("$plugin", r.PluginId), ("$pos", r.Position), ("$json", r.Json),
+                ("$updated", r.Updated), ("$deleted", r.Deleted ? 1 : 0), ("$author", r.AuthorId),
+                ("$name", r.AuthorName), ("$digest", digest), ("$sig", sig));
+            return true;
+        }
+    }
+
+    public PluginRow? GetPluginRecord(string spaceId, string pluginId, string position)
+        => PluginRows("space_id=$space AND plugin_id=$plugin AND pos=$pos", 1,
+            ("$space", spaceId), ("$plugin", pluginId), ("$pos", position)).FirstOrDefault();
+
+    /// <summary>Platné (nesmazané) záznamy jedné kolekce.</summary>
+    public List<PluginRow> GetPluginCollection(string spaceId, string pluginId, string collection)
+        // '0' je v ASCII hned za '/', takže rozsah pokryje právě tuto kolekci a využije klíč tabulky.
+        => PluginRows("space_id=$space AND plugin_id=$plugin AND pos>$from AND pos<$to AND deleted=0", -1,
+            ("$space", spaceId), ("$plugin", pluginId), ("$from", collection + "/"), ("$to", collection + "0"));
+
+    /// <summary>Záznamy včetně smazaných za pozicí after, vzestupně (stránka synchronizace).</summary>
+    public List<PluginRow> GetPluginPage(string spaceId, string pluginId, string after, int limit)
+        => PluginRows("space_id=$space AND plugin_id=$plugin AND pos>$after", limit,
+            ("$space", spaceId), ("$plugin", pluginId), ("$after", after));
+
+    /// <summary>Doplňky, které mají v prostoru nějaká data (i když tu nejsou nainstalované).</summary>
+    public List<string> GetPluginIds(string spaceId)
+    {
+        lock (_sync)
+        {
+            var output = new List<string>();
+            using SqliteCommand cmd = NewCommand(
+                "SELECT DISTINCT plugin_id FROM plugin_data WHERE space_id=$space ORDER BY plugin_id",
+                null, ("$space", spaceId));
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read()) output.Add(r.GetString(0));
+            return output;
+        }
+    }
+
+    private List<PluginRow> PluginRows(string where, int limit, params (string, object?)[] args)
+    {
+        lock (_sync)
+        {
+            var output = new List<PluginRow>();
+            using SqliteCommand cmd = NewCommand(
+                "SELECT space_id,plugin_id,pos,json,updated,deleted,author_id,author_name,digest,sig " +
+                "FROM plugin_data WHERE " + where + " ORDER BY pos" +
+                (limit > 0 ? " LIMIT " + limit.ToString(CultureInfo.InvariantCulture) : ""), null, args);
+            using SqliteDataReader r = cmd.ExecuteReader();
+            while (r.Read())
+            {
+                string pos = r.GetString(2);
+                int i = pos.IndexOf('/');
+                output.Add(new PluginRow(new PluginRecord(r.GetString(0), r.GetString(1), pos[..i], pos[(i + 1)..],
+                    r.GetString(3), r.GetInt64(4), r.GetInt64(5) == 1, r.GetString(6), r.GetString(7)),
+                    r.GetFieldValue<byte[]>(8), r.GetFieldValue<byte[]>(9)));
+            }
+            return output;
         }
     }
 

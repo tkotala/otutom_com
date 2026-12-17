@@ -1,6 +1,7 @@
 import com.otutom.notes.core.Crypto;
 import com.otutom.notes.core.Invite;
 import com.otutom.notes.net.Codec;
+import com.otutom.notes.net.PluginCodec;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +63,8 @@ public class VerifyCodec {
                 return Arrays.equals(b, Codec.encodeSyncRequest(g, k));
             }
             case "notesync": return Arrays.equals(b, Codec.encodeNoteSyncRequest(Codec.decodeNoteSyncRequest(b)));
+            case "plugin": return PluginCodec.verify(PluginCodec.decode(b), pub);
+            case "pluginsync": return Arrays.equals(b, PluginCodec.encodeSync(PluginCodec.decodeSync(b)));
             default: throw new IllegalArgumentException(kind);
         }
     }

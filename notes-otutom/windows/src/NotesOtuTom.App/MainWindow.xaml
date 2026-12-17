@@ -79,6 +79,10 @@
                         <Button x:Name="MenuButton" Style="{StaticResource IconButton}" Visibility="Collapsed"
                                 FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE700;" FontSize="18"
                                 Margin="-10,0,8,0" ToolTip="Menu" AutomationProperties.Name="Menu" />
+                        <!-- Zpět uvnitř sekce doplňku -->
+                        <Button x:Name="BackButton" Style="{StaticResource IconButton}" Visibility="Collapsed"
+                                FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Content="&#xE72B;" FontSize="18"
+                                Margin="-10,0,8,0" ToolTip="Zpět" AutomationProperties.Name="Zpět" />
                         <StackPanel x:Name="HeaderTitleBox" VerticalAlignment="Center" Background="Transparent">
                             <StackPanel Orientation="Horizontal">
                                 <emoji:TextBlock x:Name="HeaderTitle" Text="Zařízení" FontSize="22" TextWrapping="NoWrap"

@@ -13,8 +13,11 @@
   <ItemGroup>
     <!-- Stránka Vysílání je společná s Androidem (app/assets/cast). -->
     <EmbeddedResource Include="..\..\..\app\assets\cast\*" LogicalName="cast/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\app\assets\plugin\*" LogicalName="plugin/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <!-- JavaScript doplňků bez nativních závislostí. -->
+    <PackageReference Include="Jint" Version="4.18.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
   </ItemGroup>
 </Project>
