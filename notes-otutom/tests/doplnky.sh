@@ -21,3 +21,5 @@ node tests/doplnky-chrome.js "$OUT/c" "$OUT/d.notesplugin" "$@"
 # Sekce Úkoly: stejné případy jako v C#.
 javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/Json.java app/java/com/otutom/notes/tasks/{Agenda,QuietHours,Task,TaskTime,TaskTree}.java tests/TasksTest.java
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.tasks.TasksTest windows/vectors/tasks.json
+javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/Json.java app/java/com/otutom/notes/plugin/RssFeed.java tests/RssTest.java
+java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.plugin.RssTest windows/vectors/rss

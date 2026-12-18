@@ -23,11 +23,16 @@ public static class Agenda
             foreach (bool remind in new[] { false, true })
             {
                 if ((remind ? t.Remind : t.Due) is not { } time) continue;
-                if (remind ? time.Date < today : DateOnly.FromDateTime(time.Shown(false)) < today)
-                    // Opakovaný úkol s prošlým termínem je zpožděný (od 0.9.25): splnění ho posune za dnešek.
-                    (remind || time.Repeat != null ? late : carried).Add(new AgendaRow(null, t, remind));
+                bool past = remind ? time.Date < today : DateOnly.FromDateTime(time.Shown(false)) < today;
+                // Opakovaný úkol s prošlým termínem je zpožděný (od 0.9.25): splnění ho posune za dnešek.
+                if (past) (remind || time.Repeat != null ? late : carried).Add(new AgendaRow(null, t, remind));
+                // Opakovaný úkol je v Agendě jen jednou (uživatel 18. 12.): zpožděný Po termínu, jinak v nejbližším dni.
+                if (past && time.Repeat != null) continue;
                 foreach (DateOnly d in time.Days(remind, today, days))
+                {
                     byDay[d.DayNumber - today.DayNumber].Add(new AgendaRow(d, t, remind));
+                    if (time.Repeat != null) break;
+                }
             }
         }
         // Celodenní se řadí za ty s hodinou téhož dne.

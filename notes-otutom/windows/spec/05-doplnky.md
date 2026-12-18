@@ -100,6 +100,10 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   bunky: ['text' | {text, barva, tucne}]}], kRadku, onChange([radek, sloupec, text])}`. Bez `onChange` jen ke čtení. Buňka se odešle, když z ní
   uživatel odejde; Enter přejde o řádek níž. Před každou jinou událostí aplikace rozepsanou buňku uloží přes `__notes.commit` (bez překreslení),
   proto `onChange` nesmí spoléhat na stav, který si zapamatoval při vykreslení.
+- Od 0.9.26: `notes.rss.fetch(url, hotovo)` s oprávněním `rss`: účinek `rss {adresa, onHotovo}`, aplikace stáhne jen https (nejvýš 5 MB, 20 s,
+  přesměrování mimo https = chyba), rozebere `RssFeed` (RSS 2.0/Atom, bez DTD; vektory `windows/vectors/rss`) a pošle text JSON
+  `{ok, nazev, polozky: [{guid, titulek, odkaz, souhrn, autor, obrazek, publikovano}]}` / `{ok: false, chyba}`. Obsluha přežije překreslení. Ikona `obnovit`.
+- Od 0.9.26: `text` `radku` = nejvýš tolik řádků, zbytek se zkrátí „…“ (starší verze vlastnost nezná a ukáže celý text).
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.

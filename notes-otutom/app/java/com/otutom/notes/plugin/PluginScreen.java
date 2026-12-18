@@ -163,6 +163,7 @@ public final class PluginScreen {
             case "nastaveni": return R.drawable.ic_settings;
             case "zpet": return R.drawable.ic_undo;
             case "kopirovat": return R.drawable.ic_copy;
+            case "obnovit": return R.drawable.ic_refresh;
             case "odeslat": return R.drawable.ic_send;
             default: return R.drawable.ic_info;
         }
@@ -341,6 +342,12 @@ public final class PluginScreen {
                     p.noteHeadingSpace(), p.noteBlockSpace())));
             t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, p.noteFontSp());
             taskTouch(n, t);
+        }
+        // radku (od 0.9.26): nejvýš tolik řádků, zbytek „…“.
+        Object lines = s.get("radku");
+        if (lines instanceof Number && ((Number) lines).intValue() > 0) {
+            t.setMaxLines(((Number) lines).intValue());
+            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         }
         if ("citat".equals(style)) {
             // Svislý pruh vlevo jako u citované zprávy.

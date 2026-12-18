@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:atom="http://www.w3.org/2005/Atom">
+   <channel>
+      <title>JW.ORG – Co je nového</title>
+      <link>https://www.jw.org/cs/co-je-noveho/rss/WhatsNewWebArticles/feed.xml</link>
+      <atom:link href="https://www.jw.org/cs/co-je-noveho/rss/WhatsNewWebArticles/feed.xml" rel="self" type="application/rss+xml" />
+      <description><![CDATA[Podívejte se, jaké články se v poslední době objevily na oficiálních stránkách svědků Jehovových.]]></description>
+
+      
+      <item>
+         <guid isPermaLink="false">edd3f2478af2239a712a8c38a32cd62e</guid>
+         <title>TISKOVÉ ZPRÁVY | Ukrajinský Nejvyšší soud propustil bratra, který odmítl nastoupit do armády</title>
+         <link>https://www.jw.org/cs/zpravy/zeme/ukrajina/Ukrajinsk%C3%BD-Nejvy%C5%A1%C5%A1%C3%AD-soud-propustil-bratra-kter%C3%BD-odm%C3%ADtl-nastoupit-do-arm%C3%A1dy/</link>
+         
+            <description><![CDATA[
+               <img src="https://cms-imgp.jw-cdn.org/img/p/702026197/univ/art/702026197_univ_sqs_sm.jpg" width="75" height="75" style="float: left; padding: 0 10px 10px 0;" alt="" />
+               <p style="display: block; float: left; min-width: 150px;"></p>
+            ]]></description>
+         
+         <pubDate>Wed, 16 Dec 2026 00:00:00 +0000</pubDate>
+      </item>
+      
+      <item>
+         <guid isPermaLink="false">f6f995a8ef55a623711bd07da7e8b819</guid>
+         <title>STRÁŽNÁ VĚŽ – STUDIJNÍ VYDÁNÍ | Biblická postava: Buď pro bratry a sestry občerstvením jako Stefanas</title>
+         <link>https://www.jw.org/cs/knihovna/casopisy/strazna-vez-studijni-brezen-2027/Biblick%C3%A1-postava-Bu%C4%8F-pro-bratry-a-sestry-ob%C4%8Derstven%C3%ADm-jako-Stefanas/</link>
+         
+            <description><![CDATA[Jaký vliv měl na apoštola Pavla Stefanas a co se od něho můžeme naučit?]]></description>
+         
+         <pubDate>Tue, 15 Dec 2026 00:00:00 +0000</pubDate>
+      </item>
+      
+      <item>
+         <guid isPermaLink="false">eae70fbc74f89a5724a5f73369134ec5</guid>
+         <title>STRÁŽNÁ VĚŽ – STUDIJNÍ VYDÁNÍ | Březen 2027</title>
+         <link>https://www.jw.org/cs/knihovna/casopisy/strazna-vez-studijni-brezen-2027/</link>
+         
+            <description><![CDATA[
+               <img src="https://cms-imgp.jw-cdn.org/img/p/2027320/univ/art/2027320_univ_sqs_sm.jpg" width="75" height="75" style="float: left; padding: 0 10px 10px 0;" alt="" />
+               <p style="display: block; float: left; min-width: 150px;">V tomto čísle jsou studijní články na období od 3. května do 6. června 2027.</p>
+            ]]></description>
+         
+         <pubDate>Tue, 15 Dec 2026 00:00:00 +0000</pubDate>
+      </item>
+   </channel>
+</rss>

@@ -440,6 +440,51 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                 .setNegativeButton(R.string.cancel, null).show();
     }
 
+    /**
+     * notes.rss.fetch (od 0.9.26): jen s oprávněním „rss“ a jen https; stáhne nejvýš 5 MB za 20 s mimo hlavní vlákno,
+     * rozebere (RssFeed) a pošle doplňku JSON jako text. Doplněk sám síť nemá.
+     */
+    private void fetchRss(String url, int done) {
+        if (done < 0) return;
+        if (!plugin.pkg.permissions.contains("rss") || !url.startsWith("https://")) {
+            fire(done, com.otutom.notes.plugin.RssFeed.error("Doplněk nemá oprávnění RSS nebo adresa není https."));
+            return;
+        }
+        new Thread(() -> {
+            String out;
+            java.net.HttpURLConnection c = null;
+            try {
+                c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                c.setConnectTimeout(15_000);
+                c.setReadTimeout(20_000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent", "NotesOtuTom/" + App.versionName(this) + " (RSS)");
+                c.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+                int code = c.getResponseCode();
+                if (!c.getURL().getProtocol().equals("https")) out = com.otutom.notes.plugin.RssFeed.error("Kanál přesměroval mimo https.");
+                else if (code / 100 != 2) out = com.otutom.notes.plugin.RssFeed.error("Server odpověděl " + code + ".");
+                else {
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    try (java.io.InputStream in = c.getInputStream()) {
+                        byte[] buf = new byte[16384];
+                        for (int n; (n = in.read(buf)) > 0; ) {
+                            b.write(buf, 0, n);
+                            if (b.size() > com.otutom.notes.plugin.RssFeed.MAX_BYTES) throw new java.io.IOException("Kanál je větší než 5 MB.");
+                        }
+                    }
+                    out = com.otutom.notes.plugin.RssFeed.parse(b.toByteArray());
+                }
+            } catch (java.io.IOException | RuntimeException e) {
+                out = com.otutom.notes.plugin.RssFeed.error(e.getMessage() != null && e.getMessage().contains("5 MB") ? e.getMessage() : "Kanál se nepodařilo stáhnout.");
+                LogStore.log("Doplněk", plugin.pkg.id + ": RSS " + e);
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            String result = out;
+            runOnUiThread(() -> { if (!isFinishing()) fire(done, result); });
+        }, "rss").start();
+    }
+
     private void openLink(String url) {
         if (!plugin.pkg.permissions.contains("odkazy") || !url.startsWith("https://")) {
             LogStore.log("Doplněk", plugin.pkg.id + ": odkaz nepovolen");
@@ -468,6 +513,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }
         if (!(data instanceof Map)) return;
         Map<?, ?> m = (Map<?, ?>) data;
+        if ("rss".equals(kind)) {
+            fetchRss(PluginScreen.str(m, "adresa"), PluginScreen.fn(m, "onHotovo"));
+            return;
+        }
         String title = PluginScreen.str(m, "nazev");
         int yes = PluginScreen.fn(m, "onAno");
         switch (kind) {

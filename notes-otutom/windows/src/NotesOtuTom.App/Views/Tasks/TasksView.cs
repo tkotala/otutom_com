@@ -34,6 +34,8 @@ internal sealed class TasksView : UserControl
     private string _space;
     private bool _pending;
     private DateTime _drawn;
+    /// <summary>Kreslí se řádek Agendy pro den po dnešku: bez červené.</summary>
+    private bool _noLate;
 
     public event Action? HeaderChanged;
 
@@ -256,7 +258,10 @@ internal sealed class TasksView : UserControl
                 continue;
             }
             (TaskProject p, string title) = from[r.Task];
+            // Zpoždění svítí červeně jen „Po termínu“ a dnes, v dalších dnech už ne (uživatel 18. 12.).
+            _noLate = r.Day is { } day && day > DateOnly.FromDateTime(DateTime.Today);
             Row(p.Space, r.Task, 0, false, title, p.Name, r.Remind);
+            _noLate = false;
         }
     }
 
@@ -322,8 +327,8 @@ internal sealed class TasksView : UserControl
         var col = new StackPanel { Margin = new Thickness(project == null ? 2 : 16, 7, 8, 7), Opacity = dim ? 0.5 : 1 };
         col.Children.Add(Title(t, shown));
         if (project != null) Meta(col, TaskUi.Folder, project, "Text2Brush");
-        if (t.Due != null && (project == null || !remind)) Meta(col, TaskUi.Calendar, TaskUi.Format(t.Due), Late(t, t.Due));
-        if (t.Remind != null && (project == null || remind)) Meta(col, TaskUi.Alarm, TaskUi.Format(t.Remind), Late(t, t.Remind));
+        if (t.Due != null && (project == null || !remind)) Meta(col, TaskUi.Calendar, TaskUi.Format(t.Due), _noLate ? "Text2Brush" : Late(t, t.Due));
+        if (t.Remind != null && (project == null || remind)) Meta(col, TaskUi.Alarm, TaskUi.Format(t.Remind), _noLate ? "Text2Brush" : Late(t, t.Remind));
         if (t.Closed != null) Meta(col, TaskUi.Check, TaskUi.Format(t.Closed), "Text2Brush");
         if (project == null && t.Text.Length > 0 && !closed)
         {

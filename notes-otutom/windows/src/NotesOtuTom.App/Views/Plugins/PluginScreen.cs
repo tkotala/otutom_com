@@ -136,6 +136,7 @@ internal sealed class PluginScreen
         "nastaveni" => "\uE713",
         "zpet" => "\uE7A7",
         "kopirovat" => "\uE8C8",
+        "obnovit" => "\uE72C",
         "odeslat" => "\uE724",
         _ => "\uE946"
     };
@@ -338,6 +339,14 @@ internal sealed class PluginScreen
         FrameworkElement v = Yes(s, "znacky") ? Markup(n)
             : Label(Str(s, "text"), style == "drobny" ? 14 : style == "velky" ? 20 : 16, Tone(s, "TextBrush"), style is "tucny" or "velky");
         if (Yes(s, "vpravo") && v is TextBlock tb) { tb.TextAlignment = TextAlignment.Right; tb.HorizontalAlignment = HorizontalAlignment.Right; }
+        // radku (od 0.9.26): nejvýš tolik řádků, zbytek „…“.
+        if (Get(s, "radku") is { ValueKind: JsonValueKind.Number } lines && lines.GetDouble() >= 1 && v is TextBlock lt)
+        {
+            lt.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
+            lt.LineHeight = Math.Round(lt.FontSize * 1.4);
+            lt.MaxHeight = lt.LineHeight * Math.Floor(lines.GetDouble());
+            lt.TextTrimming = TextTrimming.WordEllipsis;
+        }
         if (style == "citat")
         {
             // Svislý pruh vlevo jako u citované zprávy.

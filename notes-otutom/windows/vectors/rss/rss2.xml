@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>RSS 2</title>
+<item><title>EST čas</title><link>https://example.org/b1</link><pubDate>Mon, 7 Dec 26 9:05 EST</pubDate><dc:creator>Petr</dc:creator>
+<enclosure url="https://example.org/b1.png" type="image/png" length="1"/><content:encoded><![CDATA[<p>Obsah</p>]]></content:encoded></item>
+<item><guid>g2</guid><title>Bez odkazu</title><description>Text &amp; další</description><pubDate>nesmysl</pubDate></item>
+<item><description>bez titulku a guidu</description></item>
+</channel></rss>

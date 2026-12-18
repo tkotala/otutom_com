@@ -18,6 +18,7 @@ Společné případy: `windows/vectors/tasks.json` (`tests/TasksTest.java`, `Tas
   (`TaskTime.alarmAfter`, vektory `opakovane`).
 - Splnění opakovaného úkolu posune časy a stav nechá. Bez opakovače zapíše DONE a uzavření.
 - Agenda: 7 dní ze všech projektů, jen nesplněné. Prošlé upozornění i prošlý termín opakovaného úkolu (od 0.9.25) jsou v „Po termínu“, jiný prošlý termín u dneška.
+  Opakovaný úkol je jen jednou (od 0.9.26): zpožděný Po termínu, jinak v nejbližším dni; červeně jen Po termínu a dnes.
 - Upozorňuje jen `up`: v daný čas, celodenní v 9:00. Ručně zadaný minulý čas neupozorní, zmeškaný při vypnutém zařízení ano.
   Android drží v systému jen nejbližší budík, Windows kontroluje každých 10 s.
 - Noční klid (od 0.9.25, Nastavení): předvolba `quiet_hours` = pravidla `dny HH:MM-HH:MM` oddělená `;`, dny bity po=1 … ne=64,

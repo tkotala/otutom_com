@@ -344,6 +344,53 @@ internal sealed class PluginView : UserControl
         if (i >= 0) items[i].Run();
     }
 
+    private static readonly System.Net.Http.HttpClient Http = new(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = true, MaxAutomaticRedirections = 5 })
+    {
+        Timeout = TimeSpan.FromSeconds(20)
+    };
+
+    /// <summary>
+    /// notes.rss.fetch (od 0.9.26, jako PluginActivity.fetchRss): jen s oprávněním „rss“ a jen https, nejvýš 5 MB za 20 s,
+    /// rozbor RssFeed a doplňku se pošle JSON jako text. Doplněk sám síť nemá.
+    /// </summary>
+    private async void FetchRss(string url, int done)
+    {
+        if (done < 0) return;
+        if (!_plugin.Package.Permissions.Contains("rss") || !url.StartsWith("https://", StringComparison.Ordinal) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+        {
+            Fire(done, RssFeed.Error("Doplněk nemá oprávnění RSS nebo adresa není https."));
+            return;
+        }
+        string result;
+        try
+        {
+            result = await System.Threading.Tasks.Task.Run(async () =>
+            {
+                using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, uri);
+                req.Headers.TryAddWithoutValidation("User-Agent", "NotesOtuTom/" + AppInfo.VersionName + " (RSS)");
+                req.Headers.TryAddWithoutValidation("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+                using var res = await Http.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
+                if (res.RequestMessage?.RequestUri?.Scheme != "https") return RssFeed.Error("Kanál přesměroval mimo https.");
+                if (!res.IsSuccessStatusCode) return RssFeed.Error("Server odpověděl " + (int)res.StatusCode + ".");
+                await using Stream s = await res.Content.ReadAsStreamAsync();
+                var b = new MemoryStream();
+                byte[] buf = new byte[16384];
+                for (int n; (n = await s.ReadAsync(buf)) > 0;)
+                {
+                    b.Write(buf, 0, n);
+                    if (b.Length > RssFeed.MaxBytes) return RssFeed.Error("Kanál je větší než 5 MB.");
+                }
+                return RssFeed.Parse(b.ToArray());
+            });
+        }
+        catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException)
+        {
+            LogStore.Log("Doplněk", _plugin.Package.Id + ": RSS " + e.Message);
+            result = RssFeed.Error("Kanál se nepodařilo stáhnout.");
+        }
+        if (!_closed) Fire(done, result);
+    }
+
     private void OpenLink(string url)
     {
         if (!_plugin.Package.Permissions.Contains("odkazy") || !url.StartsWith("https://", StringComparison.Ordinal)
@@ -373,6 +420,9 @@ internal sealed class PluginView : UserControl
                 break;
             case "odkaz":
                 OpenLink(m.ValueKind == JsonValueKind.String ? m.GetString()! : "");
+                break;
+            case "rss":
+                FetchRss(PluginScreen.Str(m, "adresa"), PluginScreen.Fn(m, "onHotovo"));
                 break;
             case "dotaz":
             {

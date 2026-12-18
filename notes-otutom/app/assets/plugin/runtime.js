@@ -10,7 +10,7 @@
     if (n in g) { try { Object.defineProperty(g, n, { value: undefined }); } catch (e) { g[n] = undefined; } }
   });
 
-  var nextId = 1, screenHandlers = {}, dialogHandlers = {}, cellHandlers = [];
+  var nextId = 1, screenHandlers = {}, dialogHandlers = {}, rssHandlers = {}, cellHandlers = [];
   var stack = [], effects = [], screenNo = 0, settingsRender = null;
 
   function screen(render) { return { f: render, no: ++screenNo }; }
@@ -57,6 +57,8 @@
         var top = stack[stack.length - 1];
         out.cislo = top.no;
         out.obrazovka = pack(top.f(), screenHandlers);
+        // Účinky z vykreslení (např. notes.rss.fetch při otevření, od 0.9.26) jdou ven hned.
+        if (effects.length) { out.ucinky = out.ucinky.concat(effects); effects = []; }
       } catch (e) {
         out.chyba = String(e && e.message || e);
       }
@@ -67,7 +69,7 @@
   var random = function () { return host('nahodne'); };
 
   function handler(id) {
-    var f = screenHandlers[id] || dialogHandlers[id];
+    var f = screenHandlers[id] || dialogHandlers[id] || rssHandlers[id];
     for (var i = 0; !f && i < cellHandlers.length; i++) if (cellHandlers[i][0] === id) f = cellHandlers[i][1];
     return f;
   }
@@ -77,6 +79,20 @@
     section: function (render) { stack = [screen(render)]; },
     /** Obrazovka nastavení doplňku (od 0.9.25); aplikace ji otevře z ⋮ i z Nastavení → Doplňky. */
     settings: function (render) { settingsRender = render; },
+    /**
+     * Kanál RSS/Atom (od 0.9.26, oprávnění „rss“): aplikace stáhne https adresu a zavolá hotovo(vysledek) s objektem
+     * {ok, nazev, polozky: [{guid, titulek, odkaz, souhrn, autor, obrazek, publikovano}]} nebo {ok: false, chyba}. Jinou síť doplněk nemá.
+     */
+    rss: Object.freeze({
+      fetch: function (url, hotovo) {
+        // Odpověď přijde později: obsluha přežije překreslení i dialogy (nejvýš 20 čekajících).
+        var id = nextId++;
+        rssHandlers[id] = function (t) { delete rssHandlers[id]; return hotovo(JSON.parse(t)); };
+        var ids = Object.keys(rssHandlers);
+        if (ids.length > 20) delete rssHandlers[ids[0]];
+        effects.push({ druh: 'rss', data: { adresa: String(url), onHotovo: { $f: id } } });
+      }
+    }),
     data: Object.freeze({
       all: function (c) {
         return host('vse', c).map(function (r) {

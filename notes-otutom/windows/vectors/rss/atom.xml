@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Zkušební &amp; Atom</title>
+  <entry>
+    <id>urn:uuid:1</id>
+    <title type="html">První &lt;b&gt;článek&lt;/b&gt;</title>
+    <link rel="self" href="https://example.org/self"/>
+    <link rel="alternate" href="https://example.org/a1"/>
+    <author><name>Jana Nováková</name></author>
+    <published>2026-12-17T08:30:00+01:00</published>
+    <summary type="html">&lt;p&gt;Krátký&amp;nbsp;souhrn s &lt;a href="x"&gt;odkazem&lt;/a&gt;.&lt;/p&gt;</summary>
+    <media:thumbnail url="https://example.org/a1.jpg"/>
+  </entry>
+  <entry>
+    <title>Bez id</title>
+    <link href="https://example.org/a2"/>
+    <updated>2026-12-16T10:00:00Z</updated>
+  </entry>
+  <entry><title>Bez data a odkazu</title><id>x3</id></entry>
+</feed>

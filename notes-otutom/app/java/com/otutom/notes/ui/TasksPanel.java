@@ -258,7 +258,10 @@ public final class TasksPanel {
                 continue;
             }
             TaskStore.Project p = from.get(r.task);
+            // Zpoždění svítí červeně jen „Po termínu“ a dnes, v dalších dnech už ne (uživatel 18. 12.).
+            noLate = r.day != null && r.day.isAfter(LocalDate.now());
             row(new Item(p.space, r.task, 0, false, "a" + n++), titles.get(r.task), p.name, r.remind);
+            noLate = false;
         }
     }
 
@@ -348,8 +351,11 @@ public final class TasksPanel {
 
     private int indent(int level) { return Ui.dp(a, 10 + Math.min(level, 12) * 22); }
 
+    /** Kreslí se řádek Agendy pro den po dnešku: bez červené. */
+    private boolean noLate;
+
     private int late(Task t, TaskTime time) {
-        return !t.done() && (time.time == null ? time.date.isBefore(LocalDate.now()) : time.start().isBefore(LocalDateTime.now())) ? Ui.DANGER : Ui.TEXT2;
+        return !noLate && !t.done() && (time.time == null ? time.date.isBefore(LocalDate.now()) : time.start().isBefore(LocalDateTime.now())) ? Ui.DANGER : Ui.TEXT2;
     }
 
     private CharSequence title(Task t, String shown) {
