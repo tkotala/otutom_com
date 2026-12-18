@@ -363,6 +363,8 @@ public final class SideMenu {
         for (PluginStore.Installed p : app.plugins.list()) {
             if (!p.enabled || p.pkg.section == null) continue;
             LinearLayout row = row(sectionIcon(p.pkg.sectionIcon), p.pkg.section);
+            SvgDrawable own = SvgDrawable.of(p.pkg.sectionSvg);
+            if (own != null) ((ImageView) row.getChildAt(0)).setImageDrawable(own);
             ((ImageView) row.getChildAt(0)).setColorFilter(0xFFB8C4CF);
             if (p.pkg.id.equals(host.plugin())) row.setBackground(Ui.round(0x447CB342, 0));
             row.setOnClickListener(v -> {

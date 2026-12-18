@@ -93,6 +93,9 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   preskrtnuto, akce {ikona, text, onClick}, onClick, onPodrzeni}]}`. Podržení = na Windows pravé tlačítko.
 - `notes.ui.link(url)` (od 0.9.12, oprávnění `odkazy`) otevře odkaz mimo aplikaci, jen `https://`. Účinek `odkaz`, data = adresa.
 - Od 0.9.19: `sekce.ikona` = ikona v menu: `kniha`, `ruce`, `kalendar`, `film`, od 0.9.21 `usmev` (😃) (jiná nebo žádná = obecná ikona doplňku).
+- Od 0.9.27: `sekce.svg` = vlastní ikona sekce, soubor v balíčku (např. `ikona.svg`, nejvýš 32 kB): `viewBox` + 1–20 prvků `path d`
+  (jen čísla a příkazy MLHVCSQTAZ), `fill-rule="evenodd"` kdekoli = sudý–lichý, jinak nonzero; barvy pomíjí, obarví ji aplikace.
+  Neplatný soubor = balíček se nenačte. Starší aplikace klíč pomíjí, proto nechat i `sekce.ikona`. `SvgIcon.java/.cs`, `SvgDrawable`, `PluginIcons`.
 - Od 0.9.17: obrazovka `nahore`, `dole` = prvky pevně nad a pod posuvným obsahem, `odKonce` = chat (otevře se u konce a drží tam, dokud uživatel
   neodroluje; při čtení starších drží první viditelný prvek; hodnota může být číslo, jeho změna skočí na konec). `text` styl `citat`, `karta` `onPodrzeni`, `pole` `nizke` (víceřádkové od jednoho řádku,
   na Windows odešle Ctrl + Enter přes `onHotovo`), ikony `kopirovat`, `odeslat`. `notes.ui.copy(text)` = schránka, účinek `kopie`.

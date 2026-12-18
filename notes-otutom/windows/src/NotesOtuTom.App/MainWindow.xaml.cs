@@ -182,7 +182,7 @@ public partial class MainWindow : Window
         {
             if (!p.Enabled || p.Package.Section is not { } section) continue;
             Button b = NavButton("\uE74C", section);
-            if (Views.Plugins.PluginIcons.Get(p.Package.SectionIcon, UiHelpers.Brush("TextBrush")) is { } icon
+            if (Views.Plugins.PluginIcons.Get(p.Package, UiHelpers.Brush("TextBrush")) is { } icon
                 && b.Content is StackPanel row && row.Children[0] is TextBlock glyph)
             {
                 icon.Margin = glyph.Margin;

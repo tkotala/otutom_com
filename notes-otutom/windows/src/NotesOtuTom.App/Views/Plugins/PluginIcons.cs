@@ -12,6 +12,25 @@ internal static class PluginIcons
         ["film"] = "m160-800 80 160h120l-80-160h80l80 160h120l-80-160h80l80 160h120l-80-160h120q33 0 56.5 23.5T880-720v480q0 33-23.5 56.5T800-160H160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800Zm0 240v320h640v-320H160Zm0 0v320-320Z",
     };
 
+    /// <summary>Ikona sekce: vlastní SVG z balíčku (sekce.svg, od 0.9.27), jinak vestavěná podle sekce.ikona.</summary>
+    public static System.Windows.FrameworkElement? Get(NotesOtuTom.Core.Plugins.PluginPackage p, System.Windows.Media.Brush brush)
+    {
+        if (p.SectionSvg is not { } svg) return Get(p.SectionIcon, brush);
+        try
+        {
+            // F0/F1 = pravidlo výplně v zápisu WPF (výchozí je tam EvenOdd, v SVG nonzero).
+            var group = new System.Windows.Media.GeometryGroup { FillRule = svg.EvenOdd ? System.Windows.Media.FillRule.EvenOdd : System.Windows.Media.FillRule.Nonzero };
+            foreach (string d in svg.Paths) group.Children.Add(System.Windows.Media.Geometry.Parse((svg.EvenOdd ? "F0 " : "F1 ") + d));
+            var path = new System.Windows.Shapes.Path { Data = group, Fill = brush, RenderTransform = new System.Windows.Media.TranslateTransform(-svg.X, -svg.Y) };
+            var canvas = new System.Windows.Controls.Canvas { Width = svg.Width, Height = svg.Height, Children = { path } };
+            return new System.Windows.Controls.Viewbox { Width = 20, Height = 20, Child = canvas };
+        }
+        catch (Exception e) when (e is FormatException or InvalidOperationException)
+        {
+            return Get(p.SectionIcon, brush);
+        }
+    }
+
     /// <summary>Ikona 20×20 v barvě textu; null = doplněk vlastní ikonu nemá nebo ji tato verze nezná.</summary>
     public static System.Windows.FrameworkElement? Get(string? name, System.Windows.Media.Brush brush)
     {

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 javac -encoding UTF-8 --release 11 -Xlint:-options -d "$OUT/c" app/java/com/otutom/notes/core/*.java \
-  app/java/com/otutom/notes/plugin/Plugin{Package,Store,Host,Import}.java \
+  app/java/com/otutom/notes/plugin/{PluginPackage,PluginStore,PluginHost,PluginImport,SvgIcon}.java \
   tests/PluginStoreTest.java tests/PluginHostMain.java tests/PluginPageMain.java
 java -Dfile.encoding=UTF-8 -cp "$OUT/c" com.otutom.notes.plugin.PluginStoreTest \
   windows/vectors/plugin-manifests.json windows/vectors/plugin-signed.json "$OUT" windows/vectors/plugin-imports.json
@@ -23,3 +23,5 @@ javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/Json.java app/jav
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.tasks.TasksTest windows/vectors/tasks.json
 javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/Json.java app/java/com/otutom/notes/plugin/RssFeed.java tests/RssTest.java
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.plugin.RssTest windows/vectors/rss
+javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/plugin/SvgIcon.java tests/SvgIconTest.java
+java -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.plugin.SvgIconTest

@@ -39,6 +39,9 @@ public sealed class PluginPackage
     public string? Section { get; }
     /// <summary>Ikona sekce (kniha, ruce, usmev, kalendar, film), "" = obecná.</summary>
     public string SectionIcon { get; } = "";
+
+    /// <summary>Vlastní ikona sekce ze souboru balíčku (sekce.svg, od 0.9.27); null = podle SectionIcon.</summary>
+    public SvgIcon? SectionSvg { get; }
     public IReadOnlyList<string> Platforms { get; }
     public IReadOnlyList<string> Permissions { get; }
     public IReadOnlyList<PluginCollection> Collections { get; }
@@ -70,6 +73,8 @@ public sealed class PluginPackage
         {
             Section = sec.ValueKind == JsonValueKind.Object ? Text(sec, "nazev", 60, true) : throw Bad("sekce");
             SectionIcon = Text(sec, "ikona", 30, false);
+            string svg = Text(sec, "svg", 100, false);
+            if (svg.Length > 0) SectionSvg = SvgIcon.Read(files.TryGetValue(svg, out byte[]? b) ? b : null);
         }
         Collections = ReadCollections(Field(m, "kolekce"));
     }

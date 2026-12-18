@@ -58,6 +58,8 @@ public final class PluginPackage {
     public final String section;
     /** Ikona sekce (kniha, ruce, usmev, kalendar, film), "" = obecná. */
     public final String sectionIcon;
+    /** Vlastní ikona sekce ze souboru balíčku (sekce.svg, od 0.9.27); null = podle sectionIcon. */
+    public final SvgIcon sectionSvg;
     public final List<String> platforms;
     public final List<String> permissions;
     public final List<Collection> collections;
@@ -90,6 +92,8 @@ public final class PluginPackage {
         if (sec != null && !(sec instanceof Map)) throw bad("sekce");
         section = sec == null ? null : text((Map<?, ?>) sec, "nazev", 60, true);
         sectionIcon = sec == null ? "" : text((Map<?, ?>) sec, "ikona", 30, false);
+        String svg = sec == null ? "" : text((Map<?, ?>) sec, "svg", 100, false);
+        sectionSvg = svg.isEmpty() ? null : SvgIcon.read(files.get(svg));
         collections = Collections.unmodifiableList(collections(m.get("kolekce")));
     }
 
