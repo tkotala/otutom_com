@@ -572,7 +572,8 @@ internal sealed class TasksView : UserControl
     private void Add(string parent, string? next, bool after)
     {
         string space = _space;
-        Edit(space, new TaskItem(TaskStore.NewId()), n =>
+        // Výchozí termín Dnes (od 0.9.28, jako Android); v dialogu Termín ho jde změnit nebo zrušit.
+        Edit(space, new TaskItem(TaskStore.NewId(), Due: new TaskTime(DateOnly.FromDateTime(DateTime.Today))), n =>
         {
             _folded.Remove(parent);
             _store.Save(space, _store.Tree(space).Place(new[] { n }, parent, next, after));

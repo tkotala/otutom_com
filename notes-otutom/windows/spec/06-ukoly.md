@@ -25,6 +25,7 @@ Společné případy: `windows/vectors/tasks.json` (`tests/TasksTest.java`, `Tas
   konec před začátkem = přes půlnoc, stejné časy = celý den (`QuietHours.release`, vektory `klid`). V klidu se neukáže nic (zprávy, žádosti,
   úkoly; párování ano) a poslední kontrola úkolů se neposune, takže po konci klidu přijde, co mezitím mělo přijít; oznámení zpráv se zadrží.
 - Nový úkol (od 0.9.25): formulář bez voleb stavu, pod textem tlačítka Termín a Upozornění.
+  Od 0.9.28 má nový úkol výchozí termín Dnes (i v projektu); tlačítko Smazat v dialogu Termín ho zruší.
 - Tlačítka po přejetí (od 0.9.25, `ui/TaskSwipe.java`, Windows `Views/Tasks/TaskSwipe.cs`): předvolby `task_swipe_{project|agenda}_{left|right}`
   = jména akcí oddělená mezerou (done due remind postpone edit show new-above new-under new-below move-up move-down move-left move-right delete).
   Android: jediná vybraná akce proběhne hned po přejetí, žádná = přejetí nic nedělá. Windows: sada „doprava“ na řádku pod myší, obě sady v nabídce

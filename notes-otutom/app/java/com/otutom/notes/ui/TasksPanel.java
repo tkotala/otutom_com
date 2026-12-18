@@ -600,7 +600,8 @@ public final class TasksPanel {
 
     private void add(Task near, String parent, String next, boolean after) {
         String in = space;
-        edit(in, blank(null), n -> {
+        // Výchozí termín Dnes (od 0.9.28, uživatel 18. 12.); v dialogu Termín ho jde změnit nebo zrušit.
+        edit(in, blank(TaskTime.parse(LocalDate.now().toString())), n -> {
             if (near != null) folded.remove(parent);
             store.save(in, store.tree(in).place(Collections.singletonList(n), parent, next, after));
         });
