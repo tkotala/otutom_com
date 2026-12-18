@@ -71,12 +71,12 @@ internal sealed class TaskTimeDialog
             if (iso != null) _date = DateOnly.ParseExact(iso, "yyyy-MM-dd", CultureInfo.InvariantCulture);
         });
         _body.Children.Add(day);
-        var quick = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 6, 0, 6) };
+        var quick = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 6) };
         foreach ((string label, int plus) in new[] { ("Dnes", 0), ("Zítra", 1), ("Za týden", 7) })
         {
             DateOnly d = DateOnly.FromDateTime(DateTime.Today).AddDays(plus);
             Button b = Pill(label, d == _date, () => _date = d);
-            b.Margin = new Thickness(plus == 0 ? 0 : 3, 0, plus == 7 ? 0 : 3, 0);
+            b.Margin = new Thickness(plus == 0 ? 0 : 4, 0, plus == 7 ? 0 : 4, 0);
             quick.Children.Add(b);
         }
         _body.Children.Add(quick);

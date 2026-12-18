@@ -2240,6 +2240,144 @@ public sealed partial class Engine
             {
                 LogStore.Warn(TAG, "opakování potvrzení", t);
             }
+            try
+            {
+                SweepQueue();
+            }
+            catch (Exception t)
+            {
+                LogStore.Warn(TAG, "průchod frontou", t);
+            }
+        }
+    }
+
+    /// <summary>Co je potřeba udělat, aby zpráva z Fronty odešla (pravděpodobná příčina); jako QueueRows.hint na Androidu.</summary>
+    public string? QueueHint(DataMessage m)
+    {
+        if (m.Incoming || (m.State != Protocol.StateQueued && m.State != Protocol.StateFailed))
+            return null;
+        if (m.Group)
+        {
+            if (m.GroupId == null)
+                return null;
+            string selfId = EnsureIdentity().Id;
+            var invited = new List<string>();
+            var offline = new List<string>();
+            int joined = 0, online = 0;
+            foreach (DataMember mem in _db.GetMembers(m.GroupId))
+            {
+                if (string.Equals(mem.PeerId, selfId, StringComparison.Ordinal))
+                    continue;
+                if (mem.Status == Protocol.MemberInvited)
+                    invited.Add(HintName(mem.PeerId));
+                else if (mem.Status == Protocol.MemberJoined)
+                {
+                    joined++;
+                    if (IsOnline(mem.PeerId) || HasBleConnection(mem.PeerId))
+                        online++;
+                    else
+                        offline.Add(HintName(mem.PeerId));
+                }
+            }
+            if (joined == 0 && invited.Count > 0)
+                return "Čeká, až " + string.Join(", ", invited) + " přijme pozvánku do skupiny (na druhém zařízení v chatu nebo v doplňku). Pak odejde sama.";
+            if (joined == 0)
+                return "Ve skupině zatím není nikdo další – pozvi člena nebo počkej, až pozvánku přijme.";
+            if (online == 0)
+                return string.Join(", ", offline) + " teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.";
+            return QueueHintAuto;
+        }
+        var c = m.PeerId == null ? null : _db.GetContact(m.PeerId);
+        if (c == null || c.Removed())
+            return "Kontakt byl odebrán – zprávu už nelze doručit, můžeš ji smazat.";
+        if (!c.Accepted())
+            return c.Name + " ještě nepřijal(a) žádost o kontakt. Po přijetí zpráva odejde sama.";
+        if (!IsOnline(m.PeerId) && !HasBleConnection(m.PeerId))
+        {
+            if (!LanReady() && !BtReady())
+                return "Na tomto počítači je vypnutá Wi-Fi/LAN i Bluetooth. Zapni aspoň jedno, zpráva pak odejde sama.";
+            return c.Name + " teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.";
+        }
+        return QueueHintAuto;
+    }
+
+    private const string QueueHintAuto = "Spojení je, odesílá se automaticky (každých 15 s). Pokud zůstává, druhé zařízení zprávu nepotvrdilo – zkontroluj na něm aplikaci.";
+
+    private string HintName(string peerId)
+    {
+        var c = _db.GetContact(peerId);
+        return c == null ? NetInfo.ShortId(peerId) : c.Name;
+    }
+
+    private long _lastQueueSweep;
+    private int _queueSweepRound;
+
+    /// <summary>
+    /// Každých 15 s projde Frontu (čeká / selhalo) a zprávy bez běžícího opakování
+    /// zkusí odeslat po otevřených spojeních; jednou za minutu naplánuje připojení.
+    /// Dřív čekaly až na nové navázání spojení nebo ruční „Znovu odeslat“.
+    /// </summary>
+    private void SweepQueue()
+    {
+        long now = NowMillis();
+        if (now - _lastQueueSweep < 15_000L)
+            return;
+        _lastQueueSweep = now;
+        bool connect = (_queueSweepRound++ % 4) == 0;
+        List<DataMessage> queued = _db.GetOutgoingQueueAll(200);
+        if (queued.Count == 0)
+            return;
+        string selfId = EnsureIdentity().Id;
+        int sentCount = 0;
+        for (int i = queued.Count - 1; i >= 0; i--)
+        {
+            DataMessage m = queued[i];
+            if (_receiptRetries.ContainsKey(m.Id))
+                continue;
+            bool sent = false;
+            if (m.Group)
+            {
+                if (m.GroupId == null)
+                    continue;
+                byte[] payload = EncodePostPayload(m);
+                foreach (DataMember mem in _db.GetMembers(m.GroupId))
+                {
+                    if (mem.Status != Protocol.MemberJoined
+                        || string.Equals(mem.PeerId, selfId, StringComparison.Ordinal))
+                        continue;
+                    if (_db.HasPostReceipt(m.Id, mem.PeerId))
+                        continue;
+                    if (SendEverywhere(mem.PeerId, Protocol.GroupPost, payload))
+                        sent = true;
+                    else if (connect)
+                        EnsureConnected(mem.PeerId);
+                }
+            }
+            else
+            {
+                if (m.PeerId == null)
+                    continue;
+                var ct = _db.GetContact(m.PeerId);
+                if (ct == null || !ct.Accepted())
+                    continue;
+                sent = SendEverywhere(m.PeerId, Protocol.Text, TextPayload(m));
+                if (!sent && connect)
+                    EnsureConnected(m.PeerId);
+            }
+            if (sent)
+            {
+                DataMessage? cur = _db.GetMessage(m.Id);
+                if (cur != null && (cur.State == Protocol.StateQueued
+                    || cur.State == Protocol.StateFailed))
+                    _db.UpdateMessageState(m.Id, Protocol.StateSent);
+                ScheduleReceiptRetry(m.Id);
+                sentCount++;
+            }
+        }
+        if (sentCount > 0)
+        {
+            LogStore.Log(TAG, "fronta: automaticky odesláno " + sentCount + " z " + queued.Count);
+            Bus.Post(Bus.REFRESH, null);
         }
     }
 

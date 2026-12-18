@@ -261,6 +261,19 @@ public sealed class QueueView : UserControl
             });
         }
 
+        string? hint = _engine.QueueHint(m);
+        if (!string.IsNullOrEmpty(hint))
+        {
+            col.Children.Add(new TextBlock
+            {
+                Text = hint,
+                FontSize = 14,
+                Foreground = UiHelpers.Brush("TextBrush"),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 3, 0, 0)
+            });
+        }
+
         string preview = Db.Preview(m);
         if (string.IsNullOrWhiteSpace(preview))
             preview = "Soubor";

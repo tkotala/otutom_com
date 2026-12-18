@@ -1704,8 +1704,53 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         box.addView(about);
 
         scroll.addView(box);
-        return scroll;
+
+        // Hledání v Nastavení: filtruje karty a řádky (bez diakritiky a velikosti písmen).
+        LinearLayout wrap = Ui.linear(this, LinearLayout.VERTICAL);
+        wrap.setBackgroundColor(Ui.BG);
+        EditText search = Ui.singleLineInput(this, getString(R.string.settings_search_hint));
+        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0);
+        search.setCompoundDrawablePadding(Ui.dp(this, 8));
+        if (search.getCompoundDrawablesRelative()[0] != null) {
+            search.getCompoundDrawablesRelative()[0].setTint(Ui.TEXT2);
+        }
+        search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        sp.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 4));
+        wrap.addView(search, sp);
+        wrap.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        com.otutom.notes.ui.SettingsFilter filter = new com.otutom.notes.ui.SettingsFilter(box);
+        TextView none = Ui.text(this, getString(R.string.settings_search_none), 16, Ui.TEXT2, false);
+        none.setGravity(Gravity.CENTER);
+        none.setPadding(0, Ui.dp(this, 24), 0, 0);
+        none.setVisibility(View.GONE);
+        box.addView(none, 0);
+        Runnable applyFilter = () -> {
+            filter.apply(settingsQuery);
+            boolean any = false;
+            for (int i = 1; i < box.getChildCount(); i++) {
+                if (box.getChildAt(i).getVisibility() == View.VISIBLE) { any = true; break; }
+            }
+            none.setVisibility(any ? View.GONE : View.VISIBLE);
+        };
+        search.setText(settingsQuery);
+        if (!settingsQuery.isEmpty()) applyFilter.run();
+        search.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
+            @Override public void afterTextChanged(android.text.Editable e) {
+                settingsQuery = e.toString();
+                applyFilter.run();
+                scroll.scrollTo(0, 0);
+            }
+        });
+        return wrap;
     }
+
+    /** Text hledání v Nastavení; zůstává i po přestavění obrazovky. */
+    private String settingsQuery = "";
 
     private String startScreenLabel() {
         int v = prefs.startScreen();
@@ -1746,25 +1791,13 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     /** Volba velikosti písma 80–200 % po deseti procentech. */
     private void showFontDialog() {
-        final int[] values = new int[13];
-        String[] items = new String[values.length];
-        int selected = 0;
-        for (int i = 0; i < values.length; i++) {
-            values[i] = 80 + i * 10;
-            items[i] = getString(R.string.font_size_value, values[i]);
-            if (values[i] == prefs.fontPercent()) selected = i;
-        }
-        new Dialogs.Builder(this)
-                .setTitle(R.string.settings_font_size)
-                .setSingleChoiceItems(items, selected, (d, which) -> {
-                    d.dismiss();
-                    prefs.setFontPercent(values[which]);
-                    Ui.toast(this, getString(R.string.settings_font_changed));
-                    pendingTab = tab;
-                    recreate();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+        SideMenu.showFontDialog(this, this::fontChanged);
+    }
+
+    /** Po změně velikosti písma postaví obrazovku znovu a vrátí se na stejnou sekci. */
+    public void fontChanged() {
+        pendingTab = tab;
+        recreate();
     }
 
     private void showStartScreenDialog() {

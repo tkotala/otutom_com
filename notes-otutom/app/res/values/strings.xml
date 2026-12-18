@@ -406,6 +406,15 @@
     <string name="queue_sending">Odesílá se</string>
     <string name="queue_failed">Odeslání se nezdařilo</string>
     <string name="queue_retry">Znovu odeslat</string>
+    <string name="settings_search_hint">Hledat v nastavení</string>
+    <string name="settings_search_none">Nic neodpovídá hledanému textu.</string>
+    <string name="queue_hint_invite">Čeká, až %1$s přijme pozvánku do skupiny (na druhém zařízení v chatu nebo v doplňku). Pak odejde sama.</string>
+    <string name="queue_hint_nobody">Ve skupině zatím není nikdo další – pozvi člena nebo počkej, až pozvánku přijme.</string>
+    <string name="queue_hint_offline">%1$s teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.</string>
+    <string name="queue_hint_no_net">Na tomto zařízení je vypnutá Wi-Fi/LAN i Bluetooth. Zapni aspoň jedno, zpráva pak odejde sama.</string>
+    <string name="queue_hint_pending">%1$s ještě nepřijal(a) žádost o kontakt. Po přijetí zpráva odejde sama.</string>
+    <string name="queue_hint_removed">Kontakt byl odebrán – zprávu už nelze doručit, můžeš ji smazat.</string>
+    <string name="queue_hint_auto">Spojení je, odesílá se automaticky (každých 15 s). Pokud zůstává, druhé zařízení zprávu nepotvrdilo – zkontroluj na něm aplikaci.</string>
     <string name="queue_retry_done">Zpráva byla znovu zařazena do fronty.</string>
     <string name="queue_delete_q">Smazat tuto zprávu z fronty i z tohoto zařízení?</string>
     <string name="queue_message_count">Ve frontě: %1$d</string>

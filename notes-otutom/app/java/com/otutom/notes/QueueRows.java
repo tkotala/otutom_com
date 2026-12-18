@@ -70,6 +70,12 @@ final class QueueRows {
         TextView toView = Ui.text(a, to, 13, Ui.TEXT2, false);
         toView.setPadding(0, Ui.dp(a, 3), 0, 0);
         col.addView(toView);
+        String hint = hint(a, app, m);
+        if (hint != null) {
+            TextView hv = Ui.text(a, hint, 14, Ui.TEXT, false);
+            hv.setPadding(0, Ui.dp(a, 4), 0, 0);
+            col.addView(hv);
+        }
 
         for (Engine.TransferProgress p : app.engine.outgoingTransfers()) {
             if (!p.messageId.equals(m.id)) continue;
@@ -92,6 +98,61 @@ final class QueueRows {
             row.setGravity(Gravity.CENTER_VERTICAL);
             col.addView(row);
         }
+    }
+
+    /**
+     * Co je potřeba udělat, aby zpráva odešla (pravděpodobná příčina).
+     * Fronta se zkouší odeslat sama každých 15 s.
+     */
+    static String hint(Activity a, App app, Message m) {
+        if (m.incoming || (m.state != Protocol.STATE_QUEUED && m.state != Protocol.STATE_FAILED)) {
+            return null;
+        }
+        if (m.group) {
+            if (m.groupId == null) return null;
+            String selfId = com.otutom.notes.IdentityStore.get(a).id;
+            List<String> invited = new ArrayList<>();
+            List<String> offline = new ArrayList<>();
+            int joined = 0, online = 0;
+            for (Member mem : app.db.getMembers(m.groupId)) {
+                if (mem.peerId.equals(selfId)) continue;
+                if (mem.status == Protocol.MEMBER_INVITED) {
+                    invited.add(peerName(app, mem.peerId));
+                } else if (mem.status == Protocol.MEMBER_JOINED) {
+                    joined++;
+                    if (app.engine.isOnline(mem.peerId) || app.engine.hasBleConnection(mem.peerId)) {
+                        online++;
+                    } else {
+                        offline.add(peerName(app, mem.peerId));
+                    }
+                }
+            }
+            if (joined == 0 && !invited.isEmpty()) {
+                return a.getString(R.string.queue_hint_invite, join(invited));
+            }
+            if (joined == 0) return a.getString(R.string.queue_hint_nobody);
+            if (online == 0) return a.getString(R.string.queue_hint_offline, join(offline));
+            return a.getString(R.string.queue_hint_auto);
+        }
+        Contact c = m.peerId == null ? null : app.db.getContact(m.peerId);
+        if (c == null || c.removed()) return a.getString(R.string.queue_hint_removed);
+        if (!c.accepted()) return a.getString(R.string.queue_hint_pending, c.name);
+        if (!app.engine.isOnline(m.peerId) && !app.engine.hasBleConnection(m.peerId)) {
+            if (!app.engine.lanReady() && !app.engine.btReady()) {
+                return a.getString(R.string.queue_hint_no_net);
+            }
+            return a.getString(R.string.queue_hint_offline, c.name);
+        }
+        return a.getString(R.string.queue_hint_auto);
+    }
+
+    private static String join(List<String> names) {
+        StringBuilder b = new StringBuilder();
+        for (String n : names) {
+            if (b.length() > 0) b.append(", ");
+            b.append(n);
+        }
+        return b.toString();
     }
 
     private static String peerName(App app, String peerId) {

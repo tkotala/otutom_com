@@ -164,6 +164,15 @@ public partial class MainWindow : Window
             _navButtons[i] = b;
             // Jako Android: Fronta a Nastavení dole za oddělovačem.
             (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
+            if (i == 3)
+            {
+                // Mezi Frontou a Nastavením: Velikost písma (stejná nabídka 80–200 % jako v Nastavení).
+                Button font = NavButton("\uE8D2", "Velikost písma");
+                font.Click += (_, _) => ShowFontDialog();
+                if (font.Content is StackPanel fsp && fsp.Children[0] is TextBlock fglyph)
+                    fglyph.Foreground = NavIcon;
+                NavPanelBottom.Children.Add(font);
+            }
         }
         _tasksButton = NavButton(NotesOtuTom.App.Views.Tasks.TaskUi.Nav, "Úkoly");
         _tasksButton.Click += (_, _) => SwitchTab(TabTasks);
@@ -189,6 +198,19 @@ public partial class MainWindow : Window
             NavPanel.Children.Add(b);
         }
         UpdateNavStatus();
+    }
+
+    private void ShowFontDialog()
+    {
+        var values = Enumerable.Range(0, 13).Select(i => 80 + i * 10).ToList();
+        int selected = values.IndexOf(_prefs.FontPercent());
+        int pick = Views.Dialogs.Pick(this, "Velikost písma", values.Select(v => v + " %").ToList(), selected);
+        if (pick < 0 || pick == selected) return;
+        _prefs.SetFontPercent(values[pick]);
+        foreach (Window w in Application.Current.Windows)
+            App.ApplyFontScale(w);
+        Bus.Toast("Velikost písma změněna");
+        if (_tab == 4) SwitchTab(4);
     }
 
     private Button NavButton(string glyph, string text)

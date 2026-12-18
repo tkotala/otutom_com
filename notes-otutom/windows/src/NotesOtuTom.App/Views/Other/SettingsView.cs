@@ -51,12 +51,60 @@ public sealed partial class SettingsView : UserControl
         BuildDiagnostics(panel);
         BuildAbout(panel);
 
-        Content = new ScrollViewer
+        var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Content = panel
         };
+
+        // Hledání v Nastavení (jako Android): filtruje karty a řádky bez diakritiky a velikosti písmen.
+        var filter = new SettingsFilter(panel);
+        var none = new TextBlock
+        {
+            Text = "Nic neodpovídá hledanému textu.",
+            FontSize = 16,
+            Foreground = UiHelpers.Brush("Text2Brush"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            Margin = new Thickness(0, 24, 0, 0),
+            Visibility = Visibility.Collapsed
+        };
+        var search = new TextBox
+        {
+            FontSize = 16,
+            Padding = new Thickness(30, 6, 8, 6),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Background = UiHelpers.Brush("CardBrush"),
+            Foreground = UiHelpers.Brush("TextBrush"),
+            BorderBrush = UiHelpers.Brush("DividerBrush"),
+            ToolTip = "Hledat v nastavení"
+        };
+        var placeholder = new TextBlock
+        {
+            Text = "🔍  Hledat v nastavení",
+            FontSize = 16,
+            Foreground = UiHelpers.Brush("Text2Brush"),
+            IsHitTestVisible = false,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(10, 0, 0, 0)
+        };
+        search.TextChanged += (_, _) =>
+        {
+            placeholder.Text = search.Text.Length == 0 ? "🔍  Hledat v nastavení" : "🔍";
+            bool any = filter.Apply(search.Text);
+            none.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+            scroll.ScrollToTop();
+        };
+        var searchBox = new Grid { Margin = new Thickness(20, 12, 20, 4) };
+        searchBox.Children.Add(search);
+        searchBox.Children.Add(placeholder);
+        var top = new DockPanel { LastChildFill = true };
+        DockPanel.SetDock(searchBox, Dock.Top);
+        top.Children.Add(searchBox);
+        DockPanel.SetDock(none, Dock.Top);
+        top.Children.Add(none);
+        top.Children.Add(scroll);
+        Content = top;
 
         UpdateLimits();
         UpdateStorage();

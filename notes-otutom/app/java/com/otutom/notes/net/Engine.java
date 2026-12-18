@@ -2321,6 +2321,70 @@ public final class Engine implements Connection.Host {
             } catch (Throwable t) {
                 Log.w(TAG, "opakování potvrzení", t);
             }
+            try {
+                sweepQueue();
+            } catch (Throwable t) {
+                Log.w(TAG, "průchod frontou", t);
+            }
+        }
+    }
+
+    private long lastQueueSweep;
+    private int queueSweepRound;
+
+    /**
+     * Každých 15 s projde Frontu (čeká / selhalo) a zprávy, které právě
+     * nemají běžící opakování, zkusí odeslat po otevřených spojeních.
+     * Dřív zůstaly čekat až do dalšího navázání spojení nebo ručního
+     * „Znovu odeslat“ (opakování po 16 pokusech skončí, spojení přitom trvá).
+     * Jednou za minutu se pro adresáta i naplánuje připojení.
+     */
+    private void sweepQueue() {
+        long now = System.currentTimeMillis();
+        if (now - lastQueueSweep < 15_000L) return;
+        lastQueueSweep = now;
+        boolean connect = (queueSweepRound++ % 4) == 0;
+        List<Message> queued = app.db.getOutgoingQueueAll(200);
+        if (queued.isEmpty()) return;
+        String selfId = IdentityStore.get(ctx).id;
+        int sentCount = 0;
+        for (int i = queued.size() - 1; i >= 0; i--) {   // nejstarší první
+            Message m = queued.get(i);
+            if (receiptRetries.containsKey(m.id)) continue;
+            boolean sent = false;
+            if (m.group) {
+                if (m.groupId == null) continue;
+                byte[] payload;
+                try {
+                    payload = Codec.encodePostPayload(m);
+                } catch (Exception e) {
+                    continue;
+                }
+                for (Member mem : app.db.getMembers(m.groupId)) {
+                    if (mem.status != Protocol.MEMBER_JOINED || mem.peerId.equals(selfId)) continue;
+                    if (app.db.hasPostReceipt(m.id, mem.peerId)) continue;
+                    if (sendEverywhere(mem.peerId, Protocol.GROUP_POST, payload)) sent = true;
+                    else if (connect) ensureConnected(mem.peerId);
+                }
+            } else {
+                Contact ct = app.db.getContact(m.peerId);
+                if (ct == null || !ct.accepted()) continue;
+                sent = sendEverywhere(m.peerId, Protocol.TEXT, textPayload(m));
+                if (!sent && connect) ensureConnected(m.peerId);
+            }
+            if (sent) {
+                Message cur = app.db.getMessage(m.id);
+                if (cur != null && (cur.state == Protocol.STATE_QUEUED
+                        || cur.state == Protocol.STATE_FAILED)) {
+                    app.db.updateMessageState(m.id, Protocol.STATE_SENT);
+                }
+                scheduleReceiptRetry(m.id);
+                sentCount++;
+            }
+        }
+        if (sentCount > 0) {
+            LogStore.log(TAG, "fronta: automaticky odesláno " + sentCount + " z " + queued.size());
+            Bus.post(Bus.REFRESH, null);
         }
     }
 

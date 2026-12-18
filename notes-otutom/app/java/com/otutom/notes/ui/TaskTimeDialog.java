@@ -107,7 +107,11 @@ public final class TaskTimeDialog {
         quick(quick, R.string.task_today, 0);
         quick(quick, R.string.task_tomorrow, 1);
         quick(quick, R.string.task_next_week, 7);
-        body.addView(quick, fill());
+        // Mezera mezi řádky tlačítek (Den / Dnes, Zítra, Za týden) a mezi tlačítky v řádku.
+        LinearLayout.LayoutParams qlp = fill();
+        qlp.topMargin = Ui.dp(a, 8);
+        qlp.bottomMargin = Ui.dp(a, 4);
+        body.addView(quick, qlp);
         row(a.getString(R.string.task_time), hm(time), hasTime, true, () -> pick(time, t -> {
             time = t;
             hasTime = true;
@@ -135,7 +139,9 @@ public final class TaskTimeDialog {
             date = d;
             render();
         });
-        row.addView(b, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        if (row.getChildCount() > 0) lp.leftMargin = Ui.dp(a, 8);
+        row.addView(b, lp);
     }
 
     private LinearLayout.LayoutParams fill() {

@@ -65,6 +65,9 @@ public final class SideMenu {
     private TextView status;
     private ImageView lanIcon;
     private ImageView btIcon;
+    /** Semafor v zasunutém pruhu: obě ikony pod sebou, v rozbaleném menu mizí. */
+    private LinearLayout railNet;
+    private ImageView railLan, railBt;
     private static boolean netStateKnown;
     private static boolean lastLanOn;
     private static boolean lastBtOn;
@@ -261,8 +264,20 @@ public final class SideMenu {
         sections.addView(pluginSections);
         updatePlugins();
         // Fronta a Nastavení dole, těsně nad semaforem LAN/BT.
-        panel.addView(Ui.divider(a, 0xFF33475C, 1));
+        // Zelený oddělovač: pod ním obecné volby (Fronta, Velikost písma, Nastavení).
+        View sep = Ui.divider(a, Ui.GREEN, 2);
+        LinearLayout.LayoutParams seplp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 2));
+        seplp.topMargin = Ui.dp(a, 6);
+        seplp.bottomMargin = Ui.dp(a, 4);
+        seplp.leftMargin = Ui.dp(a, 8);
+        seplp.rightMargin = Ui.dp(a, 8);
+        panel.addView(sep, seplp);
         panel.addView(item(R.drawable.ic_queue, a.getString(R.string.nav_queue), MainActivity.TAB_QUEUE));
+        LinearLayout font = row(R.drawable.ic_font_size, a.getString(R.string.settings_font_size));
+        ((ImageView) font.getChildAt(0)).setColorFilter(0xFFB8C4CF);
+        font.setOnClickListener(v -> showFontDialog());
+        panel.addView(font);
         panel.addView(item(R.drawable.ic_settings, a.getString(R.string.nav_settings), MainActivity.TAB_SETTINGS));
         updateSelection();
 
@@ -295,7 +310,30 @@ public final class SideMenu {
         btlp.leftMargin = Ui.dp(a, 7);
         net.addView(btLabel, btlp);
         fade.add(btLabel);
-        panel.addView(net);
+        fade.add(lanIcon);
+        // V pruhu (44 dp) se celý řádek nevejde: ikony LAN a BT pod sebou,
+        // po rozbalení menu se prolnou do běžného řádku.
+        railNet = Ui.linear(a, LinearLayout.VERTICAL);
+        railNet.setGravity(Gravity.CENTER_HORIZONTAL);
+        railNet.setPadding(0, Ui.dp(a, 8), 0, 0);
+        railLan = new ImageView(a);
+        railLan.setImageResource(R.drawable.ic_wifi);
+        railLan.setContentDescription(a.getString(R.string.net_lan));
+        railNet.addView(railLan, new LinearLayout.LayoutParams(Ui.dp(a, 20), Ui.dp(a, 20)));
+        railBt = new ImageView(a);
+        railBt.setImageResource(R.drawable.ic_bluetooth);
+        railBt.setContentDescription(a.getString(R.string.net_ble));
+        LinearLayout.LayoutParams rbp = new LinearLayout.LayoutParams(Ui.dp(a, 20), Ui.dp(a, 20));
+        rbp.topMargin = Ui.dp(a, 6);
+        railNet.addView(railBt, rbp);
+        FrameLayout netBox = new FrameLayout(a);
+        netBox.addView(net, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL));
+        netBox.addView(railNet, new FrameLayout.LayoutParams(railWidth,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START));
+        railNet.setAlpha(0f);
+        panel.addView(netBox);
 
         TextView footer = Ui.text(a, App.versionLabel(a) + "\nGPLv3",
                 11, 0xFF8FA3B5, false);
@@ -401,6 +439,38 @@ public final class SideMenu {
         return row;
     }
 
+    /** Velikost písma 80–200 % (stejná nabídka jako v Nastavení); po změně se obrazovka postaví znovu. */
+    public void showFontDialog() {
+        showFontDialog(a, () -> {
+            close();
+            if (a instanceof MainActivity) ((MainActivity) a).fontChanged();
+            else a.recreate();
+        });
+    }
+
+    public static void showFontDialog(Activity a, Runnable changed) {
+        App app = (App) a.getApplication();
+        final int[] values = new int[13];
+        String[] labels = new String[values.length];
+        int selected = 0;
+        for (int i = 0; i < values.length; i++) {
+            values[i] = 80 + i * 10;
+            labels[i] = a.getString(R.string.font_size_value, values[i]);
+            if (values[i] == app.prefs.fontPercent()) selected = i;
+        }
+        new Dialogs.Builder(a)
+                .setTitle(R.string.settings_font_size)
+                .setSingleChoiceItems(labels, selected, (d, which) -> {
+                    d.dismiss();
+                    if (values[which] == app.prefs.fontPercent()) return;
+                    app.prefs.setFontPercent(values[which]);
+                    Ui.toast(a, a.getString(R.string.settings_font_changed));
+                    changed.run();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
     private LinearLayout row(int icon, String label) {
         LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -470,10 +540,12 @@ public final class SideMenu {
             panel.setTranslationX(0f);
             panel.setClipBounds(new Rect(0, 0, visibleWidth(), 100000));
             for (View v : fade) v.setAlpha(shown);
+            if (railNet != null) railNet.setAlpha(1f - shown);
         } else {
             panel.setClipBounds(null);
             panel.setTranslationX(-panelWidth() * (1f - shown));
             for (View v : fade) v.setAlpha(1f);
+            if (railNet != null) railNet.setAlpha(0f);
         }
         scrim.setAlpha(shown);
         scrim.setVisibility(shown > 0f ? View.VISIBLE : View.GONE);
@@ -627,6 +699,10 @@ public final class SideMenu {
         boolean blet = app.engine.btReady();
         lanIcon.setColorFilter(lan ? Ui.GREEN : 0xFF8FA3B5);
         btIcon.setColorFilter(blet ? Ui.GREEN : 0xFF8FA3B5);
+        if (railLan != null) {
+            railLan.setColorFilter(lan ? Ui.GREEN : 0xFF8FA3B5);
+            railBt.setColorFilter(blet ? Ui.GREEN : 0xFF8FA3B5);
+        }
         if (!netStateKnown || lan != lastLanOn || blet != lastBtOn) {
             netStateKnown = true;
             lastLanOn = lan;
