@@ -436,6 +436,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         menu.close();
         if (t == TAB_DEVICES) {
             bar.setTitle(getString(R.string.contacts), null);
+            // Vysílání a Fronta (dřív v menu) jsou v liště Zařízení.
+            bar.addAction(this, R.drawable.ic_cast, getString(R.string.nav_cast), () -> switchTab(TAB_CAST));
+            bar.addAction(this, R.drawable.ic_queue, getString(R.string.nav_queue), () -> switchTab(TAB_QUEUE));
             fab.setVisibility(View.VISIBLE);
             fab.setImageResource(R.drawable.ic_add);
             fab.setContentDescription(getString(R.string.add_contact));
@@ -498,7 +501,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         fab.setVisibility(tasksPanel.selecting() ? View.GONE : View.VISIBLE);
         bar.actions.removeAllViews();
         bar.setTitle(tasksPanel.title(), null);
-        if (tasksPanel.agenda()) return;
+        if (tasksPanel.agenda()) {
+            bar.addAction(this, R.drawable.ic_more, getString(R.string.task_settings), tasksPanel::settings);
+            return;
+        }
         bar.addAction(this, R.drawable.ic_device_add, getString(R.string.plugin_share), tasksPanel::shareProject);
         bar.addAction(this, R.drawable.ic_unfold, getString(R.string.task_fold_all), tasksPanel::foldAll);
         bar.addAction(this, R.drawable.ic_more, getString(R.string.task_project_menu), tasksPanel::projectMenu);
@@ -1547,13 +1553,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                         Ui.toast(this, getString(R.string.service_stopped));
                     }
                 }));
-        // Adresy patří k zařízením (detail zařízení). Zde zůstávají jen staré
-        // vlastní adresy, které se nepodařilo přiřadit – dokud je uživatel nesmaže.
-        if (!prefs.customAddresses().isEmpty()) {
-            network.addView(Ui.divider(this, Ui.DIVIDER, 1));
-            network.addView(valueRow(getString(R.string.own_addresses_legacy),
-                    customAddressesSummary(), this::showCustomAddresses));
-        }
+        // Moje obvyklé IP (od 0.9.25 vždy vidět): zkoušejí se první a předávají se druhým zařízením.
+        network.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        network.addView(valueRow(getString(R.string.own_addresses_legacy),
+                customAddressesSummary(), this::showCustomAddresses));
         box.addView(network);
 
         // Přílohy – zvlášť strop pro obrázky a zvlášť pro ostatní soubory
@@ -1610,6 +1613,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                         prefs.noteBlockSpace(), 0, 50, false,
                         prefs::setNoteBlockSpace)));
         box.addView(notesSection);
+
+        // Noční klid (od 0.9.25)
+        box.addView(Ui.section(this, getString(R.string.quiet_title)));
+        box.addView(QuietSettings.card(this));
 
         box.addView(Ui.section(this, getString(R.string.settings_plugins)));
         box.addView(PluginSettings.card(this));
@@ -2023,7 +2030,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     private String customAddressesSummary() {
         List<String> addresses = prefs.customAddresses();
-        if (addresses.isEmpty()) return getString(R.string.unavailable);
+        if (addresses.isEmpty()) return getString(R.string.custom_addresses_none);
         String count = addresses.size() == 1
                 ? getString(R.string.custom_addresses_one)
                 : getString(R.string.custom_addresses_count, addresses.size());

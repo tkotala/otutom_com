@@ -120,6 +120,30 @@ public sealed class PluginRuntimeTests
     }
 
     [Fact]
+    public void SettingsScreen()
+    {
+        var data = new Memory();
+        const string code = """
+            notes.section(function () { return { nazev: 'A', obsah: [] }; });
+            notes.settings(function () { return { nazev: 'Nastavení', obsah: [] }; });
+            """;
+        using var rt = new PluginRuntime(Package(code, ""), data);
+        JsonElement r = rt.Render();
+        Assert.True(r.GetProperty("nastaveni").GetBoolean());
+        r = rt.Settings();
+        Assert.Equal("Nastavení", r.GetProperty("obrazovka").GetProperty("nazev").GetString());
+        Assert.False(r.GetProperty("nastaveni").GetBoolean());
+        Assert.True(r.GetProperty("zpet").GetBoolean());
+        // Podruhé se nastavení nevnoří.
+        Assert.True(rt.Settings().GetProperty("zpet").GetBoolean());
+        r = rt.Event(0);
+        Assert.Equal("A", r.GetProperty("obrazovka").GetProperty("nazev").GetString());
+        Assert.True(r.GetProperty("nastaveni").GetBoolean());
+        using var bez = new PluginRuntime(Package("notes.section(function(){ return {nazev: 'B', obsah: []} })", ""), data);
+        Assert.False(bez.Render().TryGetProperty("nastaveni", out _));
+    }
+
+    [Fact]
     public void BadPluginsAreContained()
     {
         var data = new Memory();

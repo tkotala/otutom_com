@@ -77,6 +77,13 @@ public final class TasksTest {
         for (Object o : list(v.get("upozorneni"))) {
             eq(list(o).get(1), TaskTime.parse((String) list(o).get(0)).alarm().toString(), "upozornění " + o);
         }
+        for (Object o : list(v.get("opakovane"))) {
+            LocalDateTime t = TaskTime.parse((String) list(o).get(0)).alarmAfter(LocalDateTime.parse((String) list(o).get(1)));
+            eq(list(o).get(2), t == null ? null : t.toString(), "opakované upozornění " + o);
+        }
+        for (Object o : list(v.get("klid"))) {
+            eq(list(o).get(2), QuietHours.parse((String) list(o).get(0)).release(LocalDateTime.parse((String) list(o).get(1))).toString(), "klid " + o);
+        }
         for (Object o : list(v.get("zapis"))) {
             String s = (String) list(o).get(0);
             Task t = task("x", Map.of()).withSource(s, now);
@@ -85,6 +92,11 @@ public final class TasksTest {
         }
         for (Object o : list(v.get("stav"))) {
             eq(task("x", list(o).get(2)).toJson(), task("x", list(o).get(0)).withState((String) list(o).get(1), now).toJson(), "stav " + o);
+        }
+        for (Object o : list(v.get("odlozeni"))) {
+            List<?> c = list(o);
+            eq(task("x", c.get(4)).toJson(), task("x", c.get(0)).postponed(((Number) c.get(1)).longValue(), ((Number) c.get(2)).intValue(),
+                    LocalDateTime.parse((String) c.get(3))).toJson(), "odložení " + o);
         }
         for (Object o : list(v.get("presuny"))) {
             List<Task> all = outline((String) list(o).get(0));

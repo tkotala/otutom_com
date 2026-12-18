@@ -162,11 +162,11 @@ public partial class MainWindow : Window
             Button b = NavButton(icons[i], labels[i]);
             b.Click += (_, _) => SwitchTab(index);
             _navButtons[i] = b;
-            // Jako Android: Fronta a Nastavení dole za oddělovačem.
-            (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
+            // Jako Android: Nastavení dole za oddělovačem; Fronta je od 0.9.25 ikonou v liště Zařízení (méně položek v menu).
+            if (i != TabQueue) (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
             if (i == 3)
             {
-                // Mezi Frontou a Nastavením: Velikost písma (stejná nabídka 80–200 % jako v Nastavení).
+                // Nad Nastavením: Velikost písma (stejná nabídka 80–200 % jako v Nastavení).
                 Button font = NavButton("\uE8D2", "Velikost písma");
                 font.Click += (_, _) => ShowFontDialog();
                 if (font.Content is StackPanel fsp && fsp.Children[0] is TextBlock fglyph)
@@ -260,7 +260,7 @@ public partial class MainWindow : Window
 
     private void UpdateNavStyle()
     {
-        foreach ((Button b, bool sel) in _navButtons.Select((b, i) => (b, i == _tab)).Append((_tasksButton!, _tab == TabTasks))
+        foreach ((Button b, bool sel) in _navButtons.Select((b, i) => (b, i == (_tab == TabQueue ? TabDevices : _tab))).Append((_tasksButton!, _tab == TabTasks))
                      .Concat(_pluginButtons.Select(x => (x.Button, _tab == TabPlugin && x.Id == _pluginId))))
         {
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
@@ -385,6 +385,14 @@ public partial class MainWindow : Window
     {
         SwitchTab(TabTasks);
         _tasks?.Reveal(space, id);
+    }
+
+    /// <summary>Nastavení → Doplňky → Nastavení doplňku: sekce doplňku otevřená rovnou v jeho nastavení.</summary>
+    public void OpenPluginSettings(string id)
+    {
+        _pluginId = id;
+        SwitchTab(TabPlugin);
+        _pluginView?.OpenSettingsOnStart();
     }
 
     /// <summary>Soubor doplňku z Průzkumníka, ze Sdílet nebo přetažený do okna.</summary>
@@ -649,6 +657,8 @@ public partial class MainWindow : Window
         HeaderTitle.Text = "Zařízení";
         HeaderInfo.ToolTip = "Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.";
         HeaderActions.Children.Clear();
+        // Fronta (dřív v menu) je v liště Zařízení, jako v Androidu.
+        HeaderActions.Children.Add(HeaderIcon("\uE8AB", "Fronta zpráv", () => SwitchTab(TabQueue)));
         SetFab("Přidat zařízení", () => OpenAddDeviceWindow());
 
         var scroll = new ScrollViewer

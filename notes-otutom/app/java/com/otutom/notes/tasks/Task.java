@@ -1,6 +1,7 @@
 package com.otutom.notes.tasks;
 
 import java.io.IOException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -47,6 +48,34 @@ public final class Task {
 
     public Task times(TaskTime due, TaskTime remind) {
         return new Task(id, title, text, parent, order, state, priority, tags, due, remind, closed);
+    }
+
+    /**
+     * Odložit (od 0.9.25): upozornění, jinak termín, se posune o minutes od pozdějšího z jeho času a teď,
+     * nebo o days od pozdějšího z jeho dne a dneška (čas zůstane). Druhý čas se posune stejně, celodenní jen o celé dny.
+     * Úkol bez časů dostane upozornění.
+     */
+    public Task postponed(long minutes, int days, LocalDateTime now) {
+        LocalDateTime n = now.truncatedTo(java.time.temporal.ChronoUnit.MINUTES);
+        TaskTime main = remind != null ? remind : due;
+        if (main == null) {
+            TaskTime r = days > 0 ? new TaskTime(n.toLocalDate().plusDays(days), null, null, null, 0, 'd', 0, 'd')
+                    : new TaskTime(n.plusMinutes(minutes).toLocalDate(), n.plusMinutes(minutes).toLocalTime(), null, null, 0, 'd', 0, 'd');
+            return times(due, r);
+        }
+        LocalDateTime to;
+        if (days > 0) {
+            LocalDate d = main.date.isBefore(n.toLocalDate()) ? n.toLocalDate() : main.date;
+            to = d.plusDays(days).atTime(main.start().toLocalTime());
+        } else {
+            to = (main.time == null || main.start().isBefore(n) ? n : main.start()).plusMinutes(minutes);
+        }
+        long moved = java.time.temporal.ChronoUnit.MINUTES.between(main.start(), to);
+        TaskTime nm = main.plusMinutes(moved);
+        long dayMoved = java.time.temporal.ChronoUnit.DAYS.between(main.date, nm.date);
+        TaskTime other = main == remind ? due : null;
+        if (other != null) other = other.time == null ? other.plusMinutes(dayMoved * 1440) : other.plusMinutes(moved);
+        return main == remind ? times(other, nm) : times(nm, remind);
     }
 
     /** První řádek jako v Org: „TODO [#A] Název :štítek1:štítek2:“, další řádky jsou text. */

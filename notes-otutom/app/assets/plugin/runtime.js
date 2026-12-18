@@ -11,9 +11,11 @@
   });
 
   var nextId = 1, screenHandlers = {}, dialogHandlers = {}, cellHandlers = [];
-  var stack = [], effects = [], screenNo = 0;
+  var stack = [], effects = [], screenNo = 0, settingsRender = null;
 
   function screen(render) { return { f: render, no: ++screenNo }; }
+
+  function inSettings() { return stack.some(function (x) { return x.nast; }); }
 
   function host() {
     var r = JSON.parse(call(JSON.stringify(Array.prototype.slice.call(arguments))));
@@ -44,6 +46,8 @@
 
   function result(error, keep) {
     var out = { zpet: stack.length > 1, ucinky: effects };
+    // Nastavení doplňku (od 0.9.25): aplikace ho nabídne pod ⋮, dokud v něm uživatel není.
+    if (settingsRender) out.nastaveni = !inSettings();
     effects = [];
     if (error) out.chyba = String(error && error.message || error);
     if (!keep) {
@@ -71,6 +75,8 @@
   g.notes = Object.freeze({
     /** Úvodní obrazovka sekce; funkce vrací {nazev, akce, obsah}. */
     section: function (render) { stack = [screen(render)]; },
+    /** Obrazovka nastavení doplňku (od 0.9.25); aplikace ji otevře z ⋮ i z Nastavení → Doplňky. */
+    settings: function (render) { settingsRender = render; },
     data: Object.freeze({
       all: function (c) {
         return host('vse', c).map(function (r) {
@@ -109,6 +115,11 @@
 
   Object.defineProperty(g, '__notes', { value: Object.freeze({
     render: function () { return result(null, false); },
+    /** Otevře nastavení doplňku nad aktuální obrazovkou; zpět se vrátí, kde uživatel byl. */
+    settings: function () {
+      if (settingsRender && !inSettings()) { var x = screen(settingsRender); x.nast = true; stack.push(x); }
+      return result(null, false);
+    },
     /** Obsluha, která vrátí false, obrazovku nepřekreslí (např. psaní do pole). */
     event: function (id, value) {
       if (id === 0) { if (stack.length > 1) stack.pop(); return result(null, false); }

@@ -11,13 +11,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Čas úkolu v zápisu Org bez závorek: „2026-12-17 19:39-20:00 .+1w -1d“.
- * Opakovač: + přičte jednou, ++ přičítá do budoucna, .+ počítá ode dneška. „-1d“ = posun zobrazení.
+ * Čas úkolu v zápisu Org bez závorek: „2026-12-17 19:39-20:00 .+1w -1d ~5m“.
+ * Opakovač: + přičte jednou, ++ přičítá do budoucna, .+ počítá ode dneška (od 0.9.25 aplikace zapisuje jen ++).
+ * „-1d“ = posun zobrazení. „~5m“ (od 0.9.25, mimo Org) = upozornění se opakuje každých 5 min (s/m/h), dokud úkol není splněn.
  */
 public final class TaskTime {
     private static final Pattern FORM = Pattern.compile(
             "(\\d{4})-(\\d{2})-(\\d{2})(?: (\\d{1,2}):(\\d{2})(?:-(\\d{1,2}):(\\d{2}))?)?"
-                    + "(?: (\\+\\+|\\.\\+|\\+)(\\d{1,3})([hdwmy]))?(?: -(\\d{1,3})([hdwmy]))?");
+                    + "(?: (\\+\\+|\\.\\+|\\+)(\\d{1,3})([hdwmy]))?(?: -(\\d{1,3})([hdwmy]))?(?: ~(\\d{1,3})([smh]))?");
 
     public final LocalDate date;
     /** null = celý den. */
@@ -29,8 +30,16 @@ public final class TaskTime {
     /** 0 = bez posunu. */
     public final int shift;
     public final char shiftUnit;
+    /** Opakované upozornění: každých nag jednotek nagUnit (s, m = minuty, h); 0 = jednou. */
+    public final int nag;
+    public final char nagUnit;
 
     public TaskTime(LocalDate date, LocalTime time, LocalTime end, String repeat, int every, char everyUnit, int shift, char shiftUnit) {
+        this(date, time, end, repeat, every, everyUnit, shift, shiftUnit, 0, 'm');
+    }
+
+    public TaskTime(LocalDate date, LocalTime time, LocalTime end, String repeat, int every, char everyUnit, int shift, char shiftUnit,
+                    int nag, char nagUnit) {
         this.date = date;
         this.time = time;
         this.end = time == null ? null : end;
@@ -39,6 +48,28 @@ public final class TaskTime {
         this.everyUnit = this.repeat == null ? 'd' : everyUnit;
         this.shift = shift;
         this.shiftUnit = shift == 0 ? 'd' : shiftUnit;
+        this.nag = nag;
+        this.nagUnit = nag == 0 ? 'm' : nagUnit;
+    }
+
+    public TaskTime withNag(int n, char unit) {
+        return new TaskTime(date, time, end, repeat, every, everyUnit, shift, shiftUnit, n, unit);
+    }
+
+    /** Délka opakování upozornění v sekundách, nejméně 10 s; 0 = neopakuje se. */
+    public long nagSeconds() {
+        if (nag == 0) return 0;
+        return Math.max(10, nag * (nagUnit == 'h' ? 3600L : nagUnit == 's' ? 1L : 60L));
+    }
+
+    /** První upozornění po after (výslovně později), s opakováním ~; null = už žádné. */
+    public LocalDateTime alarmAfter(LocalDateTime after) {
+        LocalDateTime a = alarm();
+        if (a.isAfter(after)) return a;
+        long step = nagSeconds();
+        if (step == 0) return null;
+        long k = ChronoUnit.SECONDS.between(a, after) / step + 1;
+        return a.plusSeconds(k * step);
     }
 
     /** null = prázdný nebo neplatný zápis. */
@@ -51,7 +82,8 @@ public final class TaskTime {
                     m.group(4) == null ? null : LocalTime.of(n(m, 4), n(m, 5)),
                     m.group(6) == null ? null : LocalTime.of(n(m, 6), n(m, 7)),
                     m.group(8), m.group(9) == null ? 0 : n(m, 9), m.group(10) == null ? 'd' : m.group(10).charAt(0),
-                    m.group(11) == null ? 0 : n(m, 11), m.group(12) == null ? 'd' : m.group(12).charAt(0));
+                    m.group(11) == null ? 0 : n(m, 11), m.group(12) == null ? 'd' : m.group(12).charAt(0),
+                    m.group(13) == null ? 0 : n(m, 13), m.group(14) == null ? 'm' : m.group(14).charAt(0));
         } catch (DateTimeException e) {
             return null;
         }
@@ -66,6 +98,7 @@ public final class TaskTime {
         if (end != null) b.append('-').append(hm(end));
         if (repeat != null) b.append(' ').append(repeat).append(every).append(everyUnit);
         if (shift != 0) b.append(" -").append(shift).append(shiftUnit);
+        if (nag != 0) b.append(" ~").append(nag).append(nagUnit);
         return b.toString();
     }
 
@@ -74,6 +107,14 @@ public final class TaskTime {
     }
 
     public LocalDateTime start() { return date.atTime(time == null ? LocalTime.MIDNIGHT : time); }
+
+    /** Posun o minuty; celodenní zůstane celodenní, jen když jde o celé dny. */
+    public TaskTime plusMinutes(long m) {
+        LocalDateTime t = start().plusMinutes(m);
+        boolean timed = time != null || m % 1440 != 0;
+        return new TaskTime(t.toLocalDate(), timed ? t.toLocalTime() : null, end == null ? null : end.plusMinutes(m),
+                repeat, every, everyUnit, shift, shiftUnit, nag, nagUnit);
+    }
 
     static LocalDateTime plus(LocalDateTime t, long n, char unit) {
         switch (unit) {
@@ -101,7 +142,7 @@ public final class TaskTime {
         LocalTime e = end == null ? null : end.plusMinutes(ChronoUnit.MINUTES.between(time, t.toLocalTime()));
         // Hodinový opakovač potřebuje čas i u celodenního úkolu, jinak by se neposunul.
         LocalTime s = time == null && everyUnit != 'h' ? null : t.toLocalTime();
-        return new TaskTime(t.toLocalDate(), s, e, repeat, every, everyUnit, shift, shiftUnit);
+        return new TaskTime(t.toLocalDate(), s, e, repeat, every, everyUnit, shift, shiftUnit, nag, nagUnit);
     }
 
     /** Začátek s posunem zobrazení: předstih (early) dřív, zpoždění později. */

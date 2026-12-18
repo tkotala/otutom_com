@@ -28,6 +28,10 @@ final class PluginSettings {
 
     static View card(MainActivity a) {
         LinearLayout card = Ui.card(a);
+        // Úkoly jsou vestavěné: jen jejich nastavení (od 0.9.25).
+        card.addView(a.valueRow(a.getString(R.string.nav_tasks), a.getString(R.string.plugin_builtin),
+                () -> com.otutom.notes.ui.TaskSwipe.settings(a, null)));
+        card.addView(Ui.divider(a, Ui.DIVIDER, 1));
         for (PluginStore.Installed p : App.get(a).plugins.list()) {
             String info = p.pkg.version + " · " + p.pkg.author
                     + (p.enabled ? "" : " · " + a.getString(R.string.plugin_off));
@@ -196,6 +200,11 @@ final class PluginSettings {
             app.plugins.setEnabled(p.pkg.id, !p.enabled);
             a.refreshSettings();
         });
+        if (p.enabled && app.prefs.pluginHasSettings(p.pkg.id)) {
+            labels.add(a.getString(R.string.plugin_settings));
+            actions.add(() -> a.startActivity(new Intent(a, PluginActivity.class)
+                    .putExtra(PluginActivity.EXTRA_PLUGIN, p.pkg.id).putExtra(PluginActivity.EXTRA_SETTINGS, true)));
+        }
         sharing(a, p, a::refreshSettings, labels, actions);
         if (p.pkg.permissions.contains("data")) {
             labels.add(a.getString(R.string.plugin_import));

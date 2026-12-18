@@ -122,15 +122,43 @@ public final class Notifier {
                 .setTimeoutAfter(10 * 60_000L)
                 .setCategory(Notification.CATEGORY_SOCIAL)
                 .setColor(Color.rgb(124, 179, 66));
-        notify(ctx, ("pair:" + peerId).hashCode(), b.build());
+        // Párování dělá uživatel právě teď: Noční klid ho nezdrží.
+        post(ctx, ("pair:" + peerId).hashCode(), b.build());
     }
 
     public static void cancel(Context ctx, String key) {
         NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (key != null) synchronized (HELD) { HELD.remove(key.hashCode()); }
         if (nm != null && key != null) nm.cancel(key.hashCode());
     }
 
+    /** Oznámení zadržená v Nočním klidu (id → oznámení); po jeho konci je ukáže TaskReminders.run. */
+    private static final java.util.LinkedHashMap<Integer, Notification> HELD = new java.util.LinkedHashMap<>();
+
+    /** Konec Nočního klidu: zadržená oznámení ven. */
+    public static void flushHeld(Context ctx) {
+        java.util.List<java.util.Map.Entry<Integer, Notification>> out;
+        synchronized (HELD) {
+            out = new java.util.ArrayList<>(HELD.entrySet());
+            HELD.clear();
+        }
+        for (java.util.Map.Entry<Integer, Notification> e : out) post(ctx, e.getKey(), e.getValue());
+    }
+
     private static void notify(Context ctx, int id, Notification n) {
+        com.otutom.notes.tasks.QuietHours q = com.otutom.notes.tasks.QuietHours.parse(com.otutom.notes.App.get(ctx).prefs.quietHours());
+        if (q.quiet(java.time.LocalDateTime.now())) {
+            synchronized (HELD) {
+                HELD.remove(id);
+                HELD.put(id, n);
+            }
+            com.otutom.notes.service.TaskReminders.changed(ctx);
+            return;
+        }
+        post(ctx, id, n);
+    }
+
+    private static void post(Context ctx, int id, Notification n) {
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.notify(id, n);

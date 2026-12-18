@@ -183,6 +183,18 @@ public sealed class Prefs
         System.Globalization.DateTimeStyles.None, out DateTime d) ? d : null;
     public void SetTaskReminded(DateTime at) => SetString("task_reminded", at.ToString("s", System.Globalization.CultureInfo.InvariantCulture));
 
+    /// <summary>Noční klid (QuietHours): pravidla „dny HH:MM-HH:MM“ oddělená „;“.</summary>
+    public string QuietHours() => GetString("quiet_hours", "") ?? "";
+    public void SetQuietHours(string v) => SetString("quiet_hours", v);
+
+    /// <summary>Tlačítka po přejetí úkolu (TaskSwipe): jména akcí oddělená mezerou.</summary>
+    public string TaskSwipe(string key, string def) => GetString("task_swipe_" + key, def) ?? def;
+    public void SetTaskSwipe(string key, string v) => SetString("task_swipe_" + key, v);
+
+    /// <summary>Doplněk při posledním běhu nabídl vlastní nastavení (notes.settings, od 0.9.25).</summary>
+    public bool PluginHasSettings(string id) => GetBool("plugin_settings_" + id, false);
+    public void SetPluginHasSettings(string id, bool has) => SetBool("plugin_settings_" + id, has);
+
     /// <summary>Jednorázové příznaky (migrace, úklidy).</summary>
     public bool Flag(string key) => GetBool("flag_" + (key ?? ""), false);
     public void SetFlag(string key) => SetBool("flag_" + (key ?? ""), true);

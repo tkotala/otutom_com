@@ -12,6 +12,8 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Collections;
 
@@ -19,10 +21,15 @@ import com.otutom.notes.App;
 import com.otutom.notes.LogStore;
 import com.otutom.notes.MainActivity;
 import com.otutom.notes.R;
+import com.otutom.notes.tasks.QuietHours;
 import com.otutom.notes.tasks.Task;
 import com.otutom.notes.tasks.TaskStore;
 
-/** Upozornění úkolů: v systému je vždy jen nejbližší budík, ostatní se dopočítají z databáze. */
+/**
+ * Upozornění úkolů: v systému je vždy jen nejbližší budík, ostatní se dopočítají z databáze.
+ * Opakované upozornění (TaskTime ~5m) zní, dokud úkol není splněn. V Nočním klidu (QuietHours) se nic neukáže
+ * a čas poslední kontroly se neposune: po konci klidu se ukáže, co mezitím přišlo, i zadržená oznámení zpráv (Notifier).
+ */
 public final class TaskReminders extends BroadcastReceiver {
     private static final String FIRE = "com.otutom.notes.TASK_FIRE", DONE = "com.otutom.notes.TASK_DONE",
             SNOOZE = "com.otutom.notes.TASK_SNOOZE", AGAIN = "com.otutom.notes.TASK_AGAIN";
@@ -52,16 +59,26 @@ public final class TaskReminders extends BroadcastReceiver {
             App app = App.get(c);
             long now = System.currentTimeMillis(), last = app.prefs.taskReminded(), next = Long.MAX_VALUE;
             if (last == 0 || last > now) last = now;
-            TaskStore store = new TaskStore(c);
-            for (TaskStore.Project p : store.projects()) {
-                for (Task t : store.tasks(p.space)) {
-                    if (t.done() || t.remind == null) continue;
-                    long at = t.remind.alarm().atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
-                    if (at > now) next = Math.min(next, at);
-                    else if (at > last) show(c, p, t);
+            QuietHours quiet = QuietHours.parse(app.prefs.quietHours());
+            LocalDateTime nowT = time(now), free = quiet.release(nowT);
+            if (free.isAfter(nowT)) {
+                // Noční klid: nic neukázat, poslední kontrolu nechat; probudit se na jeho konci.
+                next = millis(free);
+            } else {
+                LocalDateTime lastT = time(last);
+                TaskStore store = new TaskStore(c);
+                for (TaskStore.Project p : store.projects()) {
+                    for (Task t : store.tasks(p.space)) {
+                        if (t.done() || t.remind == null) continue;
+                        LocalDateTime due = t.remind.alarmAfter(lastT);
+                        if (due != null && !due.isAfter(nowT)) show(c, p, t);
+                        LocalDateTime after = t.remind.alarmAfter(nowT);
+                        if (after != null) next = Math.min(next, millis(quiet.release(after)));
+                    }
                 }
+                app.prefs.setTaskReminded(now);
+                Notifier.flushHeld(c);
             }
-            app.prefs.setTaskReminded(now);
             AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
             PendingIntent pi = PendingIntent.getBroadcast(c, 0, new Intent(c, TaskReminders.class).setAction(FIRE), flags());
             am.cancel(pi);
@@ -70,6 +87,10 @@ public final class TaskReminders extends BroadcastReceiver {
             LogStore.warn("Úkoly", "upozornění", t);
         }
     }
+
+    private static LocalDateTime time(long ms) { return LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault()).withNano(0); }
+
+    private static long millis(LocalDateTime t) { return t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); }
 
     private static void alarm(AlarmManager am, long at, PendingIntent pi) {
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
@@ -131,7 +152,10 @@ public final class TaskReminders extends BroadcastReceiver {
         Task t = store.task(space, key.substring(i + 1));
         TaskStore.Project p = store.project(space);
         if (AGAIN.equals(in.getAction())) {
-            if (t != null && p != null && !t.done() && t.remind != null) show(c, p, t);
+            if (t == null || p == null || t.done() || t.remind == null) return;
+            LocalDateTime nowT = time(System.currentTimeMillis()), free = QuietHours.parse(App.get(c).prefs.quietHours()).release(nowT);
+            if (free.isAfter(nowT)) alarm((AlarmManager) c.getSystemService(Context.ALARM_SERVICE), millis(free), action(c, AGAIN, space, t.id));
+            else show(c, p, t);
             return;
         }
         manager(c).cancel(key, 0);

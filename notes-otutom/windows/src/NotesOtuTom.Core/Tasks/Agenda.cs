@@ -24,7 +24,8 @@ public static class Agenda
             {
                 if ((remind ? t.Remind : t.Due) is not { } time) continue;
                 if (remind ? time.Date < today : DateOnly.FromDateTime(time.Shown(false)) < today)
-                    (remind ? late : carried).Add(new AgendaRow(null, t, remind));
+                    // Opakovaný úkol s prošlým termínem je zpožděný (od 0.9.25): splnění ho posune za dnešek.
+                    (remind || time.Repeat != null ? late : carried).Add(new AgendaRow(null, t, remind));
                 foreach (DateOnly d in time.Days(remind, today, days))
                     byDay[d.DayNumber - today.DayNumber].Add(new AgendaRow(d, t, remind));
             }

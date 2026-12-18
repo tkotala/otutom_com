@@ -11,11 +11,23 @@ Společné případy: `windows/vectors/tasks.json` (`tests/TasksTest.java`, `Tas
 - Pořadí je text `[0-9a-z]*` řazený bajtově; vložení mezi dva sourozence mění jen vkládaný úkol. Chybějící rodič = kořen, kruh se rozpojí u nejmenšího id.
 
 ## Čas
-`RRRR-MM-DD[ HH:MM[-HH:MM]][ opakovač][ -posun]`, opakovač `+`, `++` nebo `.+` s číslem a `h d w m y`. Posun je u upozornění předstih, u termínu zpoždění.
+`RRRR-MM-DD[ HH:MM[-HH:MM]][ opakovač][ -posun][ ~opakované upozornění]`, opakovač `+`, `++` nebo `.+` s číslem a `h d w m y`. Posun je u upozornění předstih, u termínu zpoždění.
+- Od 0.9.25 aplikace zapisuje jen opakovač `++` (dialog volbu režimu nemá); `+` a `.+` ze starších záznamů dál fungují.
+  Dialog nemá čas ukončení ani zpoždění, uložené hodnoty zůstanou. Posun termínu dělá akce Odložit (`Task.postponed`, vektory `odlozeni`).
+- `~N[smh]` (od 0.9.25, jen u upozornění, mimo Org): po prvním upozornění znovu každých N s/min/h (nejméně 10 s), dokud úkol není splněn
+  (`TaskTime.alarmAfter`, vektory `opakovane`).
 - Splnění opakovaného úkolu posune časy a stav nechá. Bez opakovače zapíše DONE a uzavření.
-- Agenda: 7 dní ze všech projektů, jen nesplněné. Prošlé upozornění je v „Po termínu“, prošlý termín u dneška.
+- Agenda: 7 dní ze všech projektů, jen nesplněné. Prošlé upozornění i prošlý termín opakovaného úkolu (od 0.9.25) jsou v „Po termínu“, jiný prošlý termín u dneška.
 - Upozorňuje jen `up`: v daný čas, celodenní v 9:00. Ručně zadaný minulý čas neupozorní, zmeškaný při vypnutém zařízení ano.
-  Android drží v systému jen nejbližší budík, Windows kontroluje každých 15 s.
+  Android drží v systému jen nejbližší budík, Windows kontroluje každých 10 s.
+- Noční klid (od 0.9.25, Nastavení): předvolba `quiet_hours` = pravidla `dny HH:MM-HH:MM` oddělená `;`, dny bity po=1 … ne=64,
+  konec před začátkem = přes půlnoc, stejné časy = celý den (`QuietHours.release`, vektory `klid`). V klidu se neukáže nic (zprávy, žádosti,
+  úkoly; párování ano) a poslední kontrola úkolů se neposune, takže po konci klidu přijde, co mezitím mělo přijít; oznámení zpráv se zadrží.
+- Nový úkol (od 0.9.25): formulář bez voleb stavu, pod textem tlačítka Termín a Upozornění.
+- Tlačítka po přejetí (od 0.9.25, `ui/TaskSwipe.java`, Windows `Views/Tasks/TaskSwipe.cs`): předvolby `task_swipe_{project|agenda}_{left|right}`
+  = jména akcí oddělená mezerou (done due remind postpone edit show new-above new-under new-below move-up move-down move-left move-right delete).
+  Android: jediná vybraná akce proběhne hned po přejetí, žádná = přejetí nic nedělá. Windows: sada „doprava“ na řádku pod myší, obě sady v nabídce
+  pravého tlačítka. Odložit nabídne +15 min, +1 h, +3 h, zítra, týden, vlastní čas. Nastavení Úkolů: ⋮ v Agendě, menu projektu, Nastavení → Doplňky → Úkoly.
 - Sbalení a otevřený projekt jsou jen místní.
 - Nahoře jsou dvě pilulky: Agenda a projekt (otevřený, v Agendě naposledy otevřený). Od dvou projektů má pilulka projektu šipku, která otevře okno se seznamem; nový projekt se pak zakládá tam (od 0.9.16).
 

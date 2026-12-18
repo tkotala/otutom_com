@@ -259,21 +259,19 @@ public final class SideMenu {
         sections.addView(item(R.drawable.ic_chat, a.getString(R.string.nav_groups), MainActivity.TAB_GROUPS));
         sections.addView(item(R.drawable.ic_notes, a.getString(R.string.nav_notes), MainActivity.TAB_NOTES));
         sections.addView(item(R.drawable.ic_list_check, a.getString(R.string.nav_tasks), MainActivity.TAB_TASKS));
-        sections.addView(item(R.drawable.ic_cast, a.getString(R.string.nav_cast), MainActivity.TAB_CAST));
+        // Vysílání a Fronta jsou od 0.9.25 ikonami v liště Zařízení (uživatel 18. 12.: méně položek v menu).
         pluginSections = Ui.linear(a, LinearLayout.VERTICAL);
         sections.addView(pluginSections);
         updatePlugins();
         // Fronta a Nastavení dole, těsně nad semaforem LAN/BT.
-        // Zelený oddělovač: pod ním obecné volby (Fronta, Velikost písma, Nastavení).
+        // Zelený oddělovač: pod ním obecné volby (Velikost písma, Nastavení).
         View sep = Ui.divider(a, Ui.GREEN, 2);
         LinearLayout.LayoutParams seplp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(a, 2));
         seplp.topMargin = Ui.dp(a, 6);
         seplp.bottomMargin = Ui.dp(a, 4);
-        seplp.leftMargin = Ui.dp(a, 8);
-        seplp.rightMargin = Ui.dp(a, 8);
+        // Čára přes celou šířku menu (uživatel 18. 12.).
         panel.addView(sep, seplp);
-        panel.addView(item(R.drawable.ic_queue, a.getString(R.string.nav_queue), MainActivity.TAB_QUEUE));
         LinearLayout font = row(R.drawable.ic_font_size, a.getString(R.string.settings_font_size));
         ((ImageView) font.getChildAt(0)).setColorFilter(0xFFB8C4CF);
         font.setOnClickListener(v -> showFontDialog());
@@ -490,7 +488,10 @@ public final class SideMenu {
     /** Zvýrazní v draweru sekci odpovídající právě otevřené obrazovce. */
     private void updateSelection() {
         for (Item item : items) {
-            boolean selected = item.index == host.tab();
+            int tab = host.tab();
+            // Vysílání a Fronta se otevírají ze Zařízení.
+            if (tab == MainActivity.TAB_CAST || tab == MainActivity.TAB_QUEUE) tab = MainActivity.TAB_DEVICES;
+            boolean selected = item.index == tab;
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona (5,6:1) na zeleném
             // podkladu; dřív zelená na zelené (1,7:1) nebyla čitelná.
             item.icon.setColorFilter(selected ? 0xFFC5E1A5 : 0xFFB8C4CF);

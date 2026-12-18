@@ -16,6 +16,10 @@ public sealed partial class SettingsView
     {
         panel.Children.Add(OtherUi.Section("Doplňky"));
         var box = new StackPanel();
+        // Úkoly jsou vestavěné: jen jejich nastavení (od 0.9.25).
+        box.Children.Add(OtherUi.ActionRow("Úkoly", "Vestavěné · klepnutím otevřete nastavení",
+            () => NotesOtuTom.App.Views.Tasks.TaskSwipe.Settings(Window.GetWindow(this), _prefs, () => { })));
+        box.Children.Add(OtherUi.Divider());
         foreach (InstalledPlugin p in _engine.Plugins.List())
         {
             string info = p.Package.Version + " · " + p.Package.Author + (p.Enabled ? "" : " · vypnuto");
@@ -103,6 +107,8 @@ public sealed partial class SettingsView
                 Reopen();
             })
         };
+        if (p.Enabled && _prefs.PluginHasSettings(p.Package.Id))
+            items.Add(("Nastavení doplňku", () => (win as MainWindow)?.OpenPluginSettings(p.Package.Id)));
         items.AddRange(PluginSharing.Items(win, _engine, p, Reopen));
         if (p.Package.Permissions.Contains("data")) items.Add(("Načíst data ze souboru", () => ImportPluginData(p)));
         items.Add(("Odinstalovat", () =>

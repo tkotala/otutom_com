@@ -85,6 +85,9 @@ public final class PluginRuntime {
     /** Překreslí (například po příchodu dat z jiného zařízení). */
     public void render() { evaluate("__notes.render()"); }
 
+    /** Otevře obrazovku nastavení doplňku (notes.settings), pokud ji má. */
+    public void settings() { evaluate("__notes.settings()"); }
+
     /** Událost z obrazovky; id 0 = zpět, jsonValue = hodnota jako JSON. */
     public void event(int id, String jsonValue) {
         evaluate("__notes.event(" + id + "," + jsonValue.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029") + ")");

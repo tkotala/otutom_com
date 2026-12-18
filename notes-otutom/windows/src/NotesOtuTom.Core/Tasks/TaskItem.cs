@@ -39,6 +39,34 @@ public sealed record TaskItem(string Id, string Title = "", string Text = "", st
         return to == State ? r : r.WithState(to, now);
     }
 
+    /// <summary>Odložit (vzor Task.postponed): upozornění, jinak termín, o minuty od pozdějšího z jeho času a teď,
+    /// nebo o dny od pozdějšího z jeho dne a dneška. Druhý čas stejně, celodenní jen o celé dny. Bez časů vznikne upozornění.</summary>
+    public TaskItem Postponed(long minutes, int days, DateTime now)
+    {
+        DateTime n = new(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0);
+        TaskTime? main = Remind ?? Due;
+        if (main == null)
+        {
+            DateTime at = n.AddMinutes(minutes);
+            TaskTime r = days > 0 ? new TaskTime(DateOnly.FromDateTime(n).AddDays(days))
+                : new TaskTime(DateOnly.FromDateTime(at), TimeOnly.FromDateTime(at));
+            return this with { Remind = r };
+        }
+        DateTime to;
+        if (days > 0)
+        {
+            DateOnly d = main.Date < DateOnly.FromDateTime(n) ? DateOnly.FromDateTime(n) : main.Date;
+            to = d.AddDays(days).ToDateTime(TimeOnly.FromDateTime(main.Start()));
+        }
+        else to = (main.Time == null || main.Start() < n ? n : main.Start()).AddMinutes(minutes);
+        long moved = (long)(to - main.Start()).TotalMinutes;
+        TaskTime nm = main.PlusMinutes(moved);
+        long dayMoved = nm.Date.DayNumber - main.Date.DayNumber;
+        if (main != Remind) return this with { Due = nm };
+        TaskTime? other = Due == null ? null : Due.Time == null ? Due.PlusMinutes(dayMoved * 1440) : Due.PlusMinutes(moved);
+        return this with { Due = other, Remind = nm };
+    }
+
     /// <summary>
     /// Splnění opakovaného úkolu posune jeho časy a stav nechá, jinak se zapíše, kdy byl uzavřen.
     /// Termín bez opakovače vedle opakovaného upozornění se zruší.

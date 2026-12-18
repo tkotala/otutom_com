@@ -39,7 +39,7 @@
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom">
                     <!-- Zelený oddělovač: pod ním obecné volby (Fronta, Velikost písma, Nastavení), jako Android. -->
-                    <Border Height="2" Background="#7CB342" Margin="8,6,8,4" />
+                    <Border Height="2" Background="#7CB342" Margin="0,6,0,4" />
                     <StackPanel x:Name="NavPanelBottom" Margin="0,4,0,4" />
                     <StackPanel Orientation="Horizontal" Margin="20,12,20,4">
                         <TextBlock x:Name="LanIcon" Text="&#xE701;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"

@@ -78,7 +78,11 @@ public sealed class TaskStore
     }
 }
 
-/// <summary>Upozornění úkolů: každých pár vteřin ukáže ta, jejichž čas od poslední kontroly přišel (i po spuštění aplikace).</summary>
+/// <summary>
+/// Upozornění úkolů: každých pár vteřin ukáže ta, jejichž čas od poslední kontroly přišel (i po spuštění aplikace).
+/// Opakované upozornění (TaskTime ~5m) zní, dokud úkol není splněn. V Nočním klidu se nic neukáže a poslední kontrola
+/// se neposune: po jeho konci se ukáže, co mezitím přišlo (jako TaskReminders.java).
+/// </summary>
 public sealed class TaskReminders
 {
     public static readonly TimeSpan SnoozeTime = TimeSpan.FromMinutes(5);
@@ -120,6 +124,7 @@ public sealed class TaskReminders
         {
             DateTime last = _last ?? _engine.Prefs.TaskReminded() ?? now;
             if (last > now) last = now;
+            if (QuietHours.Parse(_engine.Prefs.QuietHours()).Quiet(now)) return;
             bool shown = false;
             var store = new TaskStore(_engine);
             foreach (TaskProject p in store.Projects())
@@ -127,10 +132,9 @@ public sealed class TaskReminders
                 foreach (TaskItem t in store.All(p.Space))
                 {
                     if (t.Done || t.Remind == null) continue;
-                    DateTime at = t.Remind.Alarm();
                     bool again = _snoozed.TryGetValue((p.Space, t.Id), out DateTime s) && s <= now;
                     if (again) _snoozed.Remove((p.Space, t.Id));
-                    if (!again && (at <= last || at > now)) continue;
+                    if (!again && !(t.Remind.AlarmAfter(last) is { } at && at <= now)) continue;
                     shown = true;
                     _show(p, t);
                 }

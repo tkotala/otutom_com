@@ -21,11 +21,15 @@ import java.util.function.Consumer;
 import com.otutom.notes.R;
 import com.otutom.notes.tasks.TaskTime;
 
-/** Nastavení termínu nebo upozornění: den, čas, čas ukončení, opakovač a posun. */
+/**
+ * Nastavení termínu nebo upozornění: den, čas, opakovač; u upozornění předstih a opakované upozornění.
+ * Od 0.9.25 bez času ukončení a zpoždění (posun řeší Odložit po přejetí) a opakovač jen v jednom režimu „++“:
+ * po splnění se přičítá, dokud termín není v budoucnu. Dřívější čas ukončení a posun úkolu zůstanou, jak byly.
+ */
 public final class TaskTimeDialog {
     private static final String[] DAYS = {"po", "út", "st", "čt", "pá", "so", "ne"};
     private static final char[] UNITS = {'h', 'd', 'w', 'm', 'y'};
-    private static final String[] REPEATS = {"+", "++", ".+"};
+    private static final char[] NAG_UNITS = {'s', 'm', 'h'};
 
     private final Activity a;
     private final boolean remind;
@@ -33,9 +37,9 @@ public final class TaskTimeDialog {
     private LocalDate date;
     private LocalTime time, end;
     private String repeat;
-    private int every, shift;
-    private char everyUnit, shiftUnit;
-    private boolean hasTime, hasEnd, hasRepeat, hasShift;
+    private int every, shift, nag;
+    private char everyUnit, shiftUnit, nagUnit;
+    private boolean hasTime, hasEnd, hasRepeat, hasShift, hasNag;
     private LinearLayout body;
     private Dialogs.Box box;
 
@@ -50,12 +54,15 @@ public final class TaskTimeDialog {
         hasEnd = t != null && t.end != null;
         end = hasEnd ? t.end : time;
         hasRepeat = t != null && t.repeat != null;
-        repeat = hasRepeat ? t.repeat : ".+";
+        repeat = "++";
         every = hasRepeat ? t.every : 1;
         everyUnit = hasRepeat ? t.everyUnit : 'w';
         hasShift = t != null && t.shift != 0;
         shift = hasShift ? t.shift : 1;
         shiftUnit = hasShift ? t.shiftUnit : 'd';
+        hasNag = t != null && t.nag != 0;
+        nag = hasNag ? t.nag : 5;
+        nagUnit = hasNag ? t.nagUnit : 'm';
     }
 
     /** done dostane nový čas, nebo null při smazání. */
@@ -75,7 +82,8 @@ public final class TaskTimeDialog {
     }
 
     private TaskTime value() {
-        return new TaskTime(date, hasTime ? time : null, hasTime && hasEnd ? end : null, hasRepeat ? repeat : null, every, everyUnit, hasShift ? shift : 0, shiftUnit);
+        return new TaskTime(date, hasTime ? time : null, hasTime && hasEnd ? end : null, hasRepeat ? repeat : null, every, everyUnit, hasShift ? shift : 0, shiftUnit,
+                remind && hasNag ? nag : 0, nagUnit);
     }
 
     private void open(boolean existing) {
@@ -116,12 +124,35 @@ public final class TaskTimeDialog {
             time = t;
             hasTime = true;
         }), on -> hasTime = on);
-        row(a.getString(R.string.task_end), hm(end), hasEnd, hasTime, () -> pick(end, t -> {
-            end = t;
-            hasEnd = true;
-        }), on -> hasEnd = on);
-        row(a.getString(R.string.task_repeat), repeat + every + everyUnit, hasRepeat, true, () -> interval(true), on -> hasRepeat = on);
-        row(a.getString(remind ? R.string.task_early : R.string.task_delay), "-" + shift + shiftUnit, hasShift, true, () -> interval(false), on -> hasShift = on);
+        row(a.getString(R.string.task_repeat), "+" + every + everyUnit, hasRepeat, true, () -> interval(true), on -> hasRepeat = on);
+        if (!remind) return;
+        row(a.getString(R.string.task_early), "-" + shift + shiftUnit, hasShift, true, () -> interval(false), on -> hasShift = on);
+        row(a.getString(R.string.task_nag), "~" + nag + (nagUnit == 'm' ? " min" : " " + nagUnit), hasNag, true, this::nag, on -> hasNag = on);
+    }
+
+    /** Opakované upozornění: po prvním upozornění znovu každých n s/min/h, dokud úkol není splněn. */
+    private void nag() {
+        char[] unit = {nagUnit};
+        LinearLayout v = Ui.linear(a, LinearLayout.VERTICAL);
+        int pad = Ui.dp(a, 20);
+        v.setPadding(pad, 0, pad, 0);
+        v.addView(Ui.text(a, a.getString(R.string.task_nag_hint), 14, Ui.TEXT2, false));
+        EditText n = Ui.input(a, "5", InputType.TYPE_CLASS_NUMBER);
+        n.setText(String.valueOf(nag));
+        LinearLayout.LayoutParams lp = fill();
+        lp.topMargin = Ui.dp(a, 10);
+        v.addView(n, lp);
+        choice(v, a.getResources().getStringArray(R.array.task_nag_units), new String(NAG_UNITS).indexOf(unit[0]), i -> unit[0] = NAG_UNITS[i]);
+        new Dialogs.Builder(a).setTitle(R.string.task_nag).setView(v)
+                .setPositiveButton(R.string.task_set, (d, w) -> {
+                    String s = n.getText().toString();
+                    nag = s.isEmpty() || s.length() > 3 ? 5 : Math.max(1, Integer.parseInt(s));
+                    nagUnit = unit[0];
+                    if (nagUnit == 's' && nag < 10) nag = 10;
+                    hasNag = true;
+                    render();
+                })
+                .setNegativeButton(R.string.cancel, null).show();
     }
 
     private static String hm(LocalTime t) { return String.format(java.util.Locale.ROOT, "%02d:%02d", t.getHour(), t.getMinute()); }
@@ -187,34 +218,22 @@ public final class TaskTimeDialog {
 
     /** Opakovač (druh, počet, jednotka) nebo posun (počet, jednotka). */
     private void interval(boolean repeater) {
-        String[] kind = {repeat};
         char[] unit = {repeater ? everyUnit : shiftUnit};
         LinearLayout v = Ui.linear(a, LinearLayout.VERTICAL);
         int pad = Ui.dp(a, 20);
         v.setPadding(pad, 0, pad, 0);
-        if (repeater) {
-            TextView hint = Ui.text(a, "", 14, Ui.TEXT2, false);
-            String[] hints = a.getResources().getStringArray(R.array.task_repeat_hints);
-            choice(v, REPEATS, index(REPEATS, kind[0]), i -> {
-                kind[0] = REPEATS[i];
-                hint.setText(hints[i]);
-            });
-            v.addView(hint);
-        } else {
-            v.addView(Ui.text(a, a.getString(remind ? R.string.task_early_hint : R.string.task_delay_hint), 14, Ui.TEXT2, false));
-        }
+        v.addView(Ui.text(a, a.getString(repeater ? R.string.task_repeat_hint : R.string.task_early_hint), 14, Ui.TEXT2, false));
         EditText n = Ui.input(a, "1", InputType.TYPE_CLASS_NUMBER);
         n.setText(String.valueOf(repeater ? every : shift));
         LinearLayout.LayoutParams lp = fill();
         lp.topMargin = Ui.dp(a, 10);
         v.addView(n, lp);
         choice(v, a.getResources().getStringArray(R.array.task_units), new String(UNITS).indexOf(unit[0]), i -> unit[0] = UNITS[i]);
-        new Dialogs.Builder(a).setTitle(repeater ? R.string.task_repeat : remind ? R.string.task_early : R.string.task_delay).setView(v)
+        new Dialogs.Builder(a).setTitle(repeater ? R.string.task_repeat : R.string.task_early).setView(v)
                 .setPositiveButton(R.string.task_set, (d, w) -> {
                     String s = n.getText().toString();
                     int count = s.isEmpty() || s.length() > 3 ? 1 : Math.max(1, Integer.parseInt(s));
                     if (repeater) {
-                        repeat = kind[0];
                         every = count;
                         everyUnit = unit[0];
                         hasRepeat = true;
@@ -226,11 +245,6 @@ public final class TaskTimeDialog {
                     render();
                 })
                 .setNegativeButton(R.string.cancel, null).show();
-    }
-
-    private static int index(String[] l, String s) {
-        for (int i = 0; i < l.length; i++) if (l[i].equals(s)) return i;
-        return 0;
     }
 
     private void choice(LinearLayout to, String[] labels, int at, Consumer<Integer> set) {

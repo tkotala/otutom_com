@@ -42,11 +42,11 @@ public sealed partial class SettingsView : UserControl
         BuildStartScreen(panel);
         BuildIdentity(panel);
         BuildNetwork(panel);
-        // Jako Android: adresy patří k zařízením; zde jen staré vlastní adresy, dokud je uživatel nesmaže.
-        if (_prefs.CustomAddresses().Count > 0)
-            BuildCustomAddresses(panel);
+        // Moje obvyklé IP (od 0.9.25 vždy vidět): zkoušejí se první a předávají se druhým zařízením.
+        BuildCustomAddresses(panel);
         BuildAttachments(panel);
         BuildNotesSettings(panel);
+        BuildQuiet(panel);
         BuildPlugins(panel);
         BuildDiagnostics(panel);
         BuildAbout(panel);
@@ -429,9 +429,10 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildCustomAddresses(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Vlastní adresy"));
+        panel.Children.Add(OtherUi.Section("Moje obvyklé IP"));
         panel.Children.Add(UiHelpers.Hint(
-            "Adresy tohoto zařízení pro pozvánky a spojení. Ostatní je zkoušejí přednostně."));
+            "Adresy, na kterých toto zařízení bývá (např. Tailscale 100.x nebo pevná IP doma). Při připojování se zkoušejí první "
+            + "a předávají se druhým zařízením při párování a v místní síti."));
 
         var box = new StackPanel();
         box.Children.Add(new TextBlock
@@ -460,7 +461,7 @@ public sealed partial class SettingsView : UserControl
         {
             _addressesPanel.Children.Add(new TextBlock
             {
-                Text = "Zatím žádné vlastní adresy.",
+                Text = "Zatím žádné. Přidejte IP adresu, hostname nebo host:port.",
                 FontSize = 14,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 Margin = new Thickness(0, 8, 0, 8)

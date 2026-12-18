@@ -227,8 +227,13 @@ public final class PluginScreen {
             // Hodnota z doplňku platí vždy, jen ne dřív, než odpoví na poslední napsaný znak.
             if (answered >= n.lastSent && !n.edit.getText().toString().equals(value)) {
                 n.setting = true;
+                // Rozepsané slovo klávesnice by se po přepsání vrátilo (např. po „Založit“ zůstal název v poli).
+                android.view.inputmethod.BaseInputConnection.removeComposingSpans(n.edit.getText());
                 n.edit.setText(value);
                 n.edit.setSelection(n.edit.getText().length());
+                android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
+                        a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                if (imm != null && n.edit.hasFocus()) imm.restartInput(n.edit);
                 n.setting = false;
             }
             return true;
@@ -554,7 +559,10 @@ public final class PluginScreen {
             d.setBounds(0, 0, size, size);
             d.setTint(t.getCurrentTextColor());
             t.setCompoundDrawables(d, null, null, null);
-            t.setCompoundDrawablePadding(Ui.dp(a, 5));
+            // Pilulka jen s ikonou (např. nastavení štítků) zůstane kulatá a souměrná.
+            boolean bare = str(s, "text").isEmpty();
+            t.setCompoundDrawablePadding(bare ? 0 : Ui.dp(a, 5));
+            if (bare) t.setContentDescription(str(s, "ikona"));
         }
         return t;
     }

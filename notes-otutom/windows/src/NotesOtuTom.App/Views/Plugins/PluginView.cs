@@ -173,6 +173,7 @@ internal sealed class PluginView : UserControl
             if (icons.Count < MaxIcons) yield return (MainWindow.DeviceAddIcon, "Sdílet se zařízeními", Share);
             else more.Add(("Sdílet se zařízeními", Share));
         }
+        if (HasSettings) more.Add(("Nastavení", OpenSettings));
         if (more.Count > 0) yield return ("\uE712", "Další volby", () => Menu(_plugin.Package.Name, more));
     }
 
@@ -254,6 +255,14 @@ internal sealed class PluginView : UserControl
     {
         if (_closed) return;
         CanGoBack = PluginScreen.Yes(r, "zpet");
+        HasSettings = PluginScreen.Yes(r, "nastaveni");
+        bool has = PluginScreen.Get(r, "nastaveni").ValueKind != JsonValueKind.Undefined;
+        if (has != _prefs.PluginHasSettings(_plugin.Package.Id)) _prefs.SetPluginHasSettings(_plugin.Package.Id, has);
+        if (HasSettings && _openSettings)
+        {
+            _openSettings = false;
+            OpenSettings();
+        }
         JsonElement s = PluginScreen.Get(r, "obrazovka");
         if (s.ValueKind == JsonValueKind.Object) ShowScreen(s, PluginScreen.Get(r, "cislo").GetInt32(), no);
         string error = PluginScreen.Str(r, "chyba");
@@ -309,6 +318,20 @@ internal sealed class PluginView : UserControl
 
     /// <summary>Odstup prvku od horního okraje viditelné části.</summary>
     private double Top(FrameworkElement x) => x.IsDescendantOf(_scroll) ? x.TransformToAncestor(_scroll).Transform(new Point(0, 0)).Y : 0;
+
+    /// <summary>Doplněk má vlastní nastavení (notes.settings) a uživatel v něm právě není.</summary>
+    public bool HasSettings { get; private set; }
+
+    private bool _openSettings;
+
+    /// <summary>Z Nastavení → Doplňky: po spuštění rovnou otevře nastavení doplňku.</summary>
+    public void OpenSettingsOnStart() => _openSettings = true;
+
+    public void OpenSettings()
+    {
+        CommitCells();
+        Run(r => r.Settings());
+    }
 
     private void Share() => PluginSharing.Show(Window.GetWindow(this), _engine, _plugin, () => SpaceChanged?.Invoke());
 

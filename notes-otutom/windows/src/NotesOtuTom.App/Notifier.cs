@@ -4,16 +4,33 @@ using WinForms = System.Windows.Forms;
 
 namespace NotesOtuTom.App;
 
-/// <summary>Windows oznámení přes balón NotifyIcon.</summary>
+/// <summary>Windows oznámení přes balón NotifyIcon. V Nočním klidu se zadrží a ukážou po jeho konci (FlushHeld).</summary>
 public sealed class Notifier : INotifier
 {
     private readonly Func<WinForms.NotifyIcon?> _tray;
     private readonly Dispatcher _dispatcher;
+    private readonly Func<string> _quiet;
+    private readonly List<(string Title, string Text)> _held = new();
 
-    public Notifier(Func<WinForms.NotifyIcon?> tray, Dispatcher dispatcher)
+    public Notifier(Func<WinForms.NotifyIcon?> tray, Dispatcher dispatcher, Func<string> quiet)
     {
         _tray = tray;
         _dispatcher = dispatcher;
+        _quiet = quiet;
+    }
+
+    /// <summary>Po konci Nočního klidu: zadržená oznámení ven (balón ukáže jen jedno, víc se sečte).</summary>
+    public void FlushHeld()
+    {
+        List<(string Title, string Text)> held;
+        lock (_held)
+        {
+            if (_held.Count == 0 || NotesOtuTom.Core.Tasks.QuietHours.Parse(_quiet()).Quiet(DateTime.Now)) return;
+            held = new(_held);
+            _held.Clear();
+        }
+        if (held.Count == 1) Balloon(held[0].Title, held[0].Text, WinForms.ToolTipIcon.Info, true);
+        else Balloon("Během Nočního klidu", $"Oznámení: {held.Count} · poslední: {held[^1].Title}", WinForms.ToolTipIcon.Info, true);
     }
 
     public void Init()
@@ -51,7 +68,7 @@ public sealed class Notifier : INotifier
     {
         string shown = string.IsNullOrWhiteSpace(name) ? NetInfoShort(peerId) : name!;
         Balloon("Párování zařízení",
-            $"Zařízení {shown} chce spárovat. Otevřete NotesOtuTom.", WinForms.ToolTipIcon.Info);
+            $"Zařízení {shown} chce spárovat. Otevřete NotesOtuTom.", WinForms.ToolTipIcon.Info, true);
     }
 
     public void Cancel(string? key)
@@ -59,8 +76,14 @@ public sealed class Notifier : INotifier
         // Balónová oznámení Windows nelze spolehlivě rušit podle klíče.
     }
 
-    private void Balloon(string title, string text, WinForms.ToolTipIcon icon)
+    /// <summary>now = i v Nočním klidu (párování dělá uživatel právě teď).</summary>
+    private void Balloon(string title, string text, WinForms.ToolTipIcon icon, bool now = false)
     {
+        if (!now && NotesOtuTom.Core.Tasks.QuietHours.Parse(_quiet()).Quiet(DateTime.Now))
+        {
+            lock (_held) _held.Add((title, text));
+            return;
+        }
         Post(() =>
         {
             WinForms.NotifyIcon? tray = _tray();

@@ -31,6 +31,8 @@ import com.otutom.notes.ui.Ui;
 /** Sekce doplňku: spustí ho, jeho obrazovky vykreslí nativně a vrací mu klepnutí. */
 public final class PluginActivity extends BaseActivity implements Bus.Listener, PluginRuntime.Callback {
     public static final String EXTRA_PLUGIN = "plugin";
+    /** Z Nastavení → Doplňky: po spuštění rovnou otevře nastavení doplňku. */
+    public static final String EXTRA_SETTINGS = "settings";
     private static final int MAX_WIDTH_DP = 760;
     /** Víc ikon by na telefonu nenechalo místo názvu. */
     private static final int MAX_ICONS = 2;
@@ -52,6 +54,8 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private Map<?, ?> shown = new HashMap<>();
     private int screenNo = -1;
     private boolean canGoBack;
+    // Doplněk má vlastní nastavení a uživatel v něm právě není.
+    private boolean hasSettings, openSettings;
     // První odpověď přijde na spuštění, které se nikam neposílá.
     private int sent = 1;
     private int answered;
@@ -65,6 +69,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             return;
         }
         if (adoptShared()) plugin = App.get(this).plugins.get(plugin.pkg.id);
+        openSettings = getIntent().getBooleanExtra(EXTRA_SETTINGS, false);
         buildUi();
         offerShared();
         Map<String, Object> loading = new HashMap<>();
@@ -255,6 +260,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     public void onResult(Map<?, ?> r) {
         answered++;
         canGoBack = PluginScreen.yes(r, "zpet");
+        hasSettings = PluginScreen.yes(r, "nastaveni");
+        App app = App.get(this);
+        if (r.containsKey("nastaveni") != app.prefs.pluginHasSettings(plugin.pkg.id))
+            app.prefs.setPluginHasSettings(plugin.pkg.id, r.containsKey("nastaveni"));
         Object s = r.get("obrazovka");
         if (s instanceof Map) show((Map<?, ?>) s, r.get("cislo") instanceof Double ? ((Double) r.get("cislo")).intValue() : 0);
         String error = PluginScreen.str(r, "chyba");
@@ -263,6 +272,17 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             Dialogs.info(this, plugin.pkg.name, error);
         }
         for (Map<?, ?> e : PluginScreen.maps(r.get("ucinky"))) effect(PluginScreen.str(e, "druh"), e.get("data"));
+        if (hasSettings && openSettings) {
+            openSettings = false;
+            openSettings();
+        }
+    }
+
+    private void openSettings() {
+        if (runtime == null) return;
+        commitCells();
+        sent++;
+        runtime.settings();
     }
 
     @Override
@@ -341,9 +361,12 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             if (bar.actions.getChildCount() < MAX_ICONS) bar.addAction(this, R.drawable.ic_device_add, share, this::share);
             else more.add(shareItem);
         }
+        Map<String, Object> settingsItem = Collections.singletonMap("text", getString(R.string.settings));
+        if (hasSettings) more.add(settingsItem);
         if (more.isEmpty()) return;
         bar.addAction(this, R.drawable.ic_more, getString(R.string.plugin_more), () -> menu(plugin.pkg.name, more, i -> {
             if (more.get(i) == shareItem) share();
+            else if (more.get(i) == settingsItem) openSettings();
             else fire(PluginScreen.fn(more.get(i), "onClick"), null);
         }));
     }

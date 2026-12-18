@@ -78,7 +78,7 @@ public partial class App : Application
         Theme.Apply(Prefs);
 
         _tray = CreateTrayIcon();
-        _notifier = new Notifier(() => _tray, Dispatcher);
+        _notifier = new Notifier(() => _tray, Dispatcher, () => Prefs.QuietHours());
 
         if (!Prefs.Onboarded())
         {
@@ -130,9 +130,13 @@ public partial class App : Application
             })));
         _reminderTimer = new Timer(_ =>
         {
-            try { Engine.Reminders?.Check(); }
+            try
+            {
+                Engine.Reminders?.Check();
+                _notifier?.FlushHeld();
+            }
             catch (Exception ex) { LogStore.Warn("Úkoly", "upozornění", ex); }
-        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15));
+        }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
         if (PluginArg(e.Args) is { } file)
         {
             ShowMainWindow();

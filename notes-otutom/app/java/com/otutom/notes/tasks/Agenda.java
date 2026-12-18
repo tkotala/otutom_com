@@ -22,7 +22,8 @@ public final class Agenda {
 
     private Agenda() {}
 
-    /** Zmeškané upozornění je Po termínu, zmeškaný termín se přenáší na dnešek. Opakované úkoly jsou v každém svém dni. */
+    /** Zmeškané upozornění a zmeškaný termín opakovaného úkolu jsou Po termínu, jiný zmeškaný termín se přenáší na dnešek.
+     *  Opakované úkoly jsou v každém svém dni. */
     public static List<Row> of(List<Task> tasks, LocalDate today, int days) {
         List<Row> late = new ArrayList<>(), carried = new ArrayList<>();
         List<List<Row>> byDay = new ArrayList<>();
@@ -34,7 +35,8 @@ public final class Agenda {
                 TaskTime time = remind ? t.remind : t.due;
                 if (time == null) continue;
                 if (remind ? time.date.isBefore(today) : time.shown(false).toLocalDate().isBefore(today)) {
-                    (remind ? late : carried).add(new Row(null, t, remind));
+                    // Opakovaný úkol s prošlým termínem je zpožděný (od 0.9.25): splnění ho posune za dnešek.
+                    (remind || time.repeat != null ? late : carried).add(new Row(null, t, remind));
                 }
                 for (LocalDate d : time.days(remind, today, days)) {
                     byDay.get((int) (d.toEpochDay() - today.toEpochDay())).add(new Row(d, t, remind));

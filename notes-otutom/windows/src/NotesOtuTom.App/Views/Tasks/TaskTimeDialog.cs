@@ -5,25 +5,25 @@ using NotesOtuTom.Core.Tasks;
 
 namespace NotesOtuTom.App.Views.Tasks;
 
-/// <summary>Nastavení termínu nebo upozornění: den, čas, čas ukončení, opakovač a posun (TaskTimeDialog.java).</summary>
+/// <summary>
+/// Nastavení termínu nebo upozornění: den, čas, opakovač; u upozornění předstih a opakované upozornění (TaskTimeDialog.java).
+/// Od 0.9.25 bez času ukončení a zpoždění a opakovač jen v režimu „++“; dřívější čas ukončení a posun zůstanou.
+/// </summary>
 internal sealed class TaskTimeDialog
 {
     private const string Units = "hdwmy";
     private static readonly string[] UnitNames = { "h", "den", "týden", "měsíc", "rok" };
-    private static readonly string[] Repeats = { "+", "++", ".+" };
-    private static readonly string[] RepeatHints =
-    {
-        "Po splnění přičte dobu k termínu", "Po splnění přičítá dobu, dokud termín není v budoucnu", "Po splnění přičte dobu k dnešku"
-    };
+    private const string NagUnits = "smh";
+    private static readonly string[] NagUnitNames = { "s", "min", "h" };
 
     private readonly Window? _owner;
     private readonly bool _remind;
     private DateOnly _date;
     private TimeOnly _time, _end;
     private string _repeat;
-    private int _every, _shift;
-    private char _everyUnit, _shiftUnit;
-    private bool _hasTime, _hasEnd, _hasRepeat, _hasShift;
+    private int _every, _shift, _nag;
+    private char _everyUnit, _shiftUnit, _nagUnit;
+    private bool _hasTime, _hasEnd, _hasRepeat, _hasShift, _hasNag;
     private readonly StackPanel _body = new();
 
     private TaskTimeDialog(Window? owner, bool remind, TaskTime? t)
@@ -37,12 +37,15 @@ internal sealed class TaskTimeDialog
         _hasEnd = t?.End != null;
         _end = t?.End ?? _time;
         _hasRepeat = t?.Repeat != null;
-        _repeat = t?.Repeat ?? ".+";
+        _repeat = "++";
         _every = _hasRepeat ? t!.Every : 1;
         _everyUnit = _hasRepeat ? t!.EveryUnit : 'w';
         _hasShift = t is { Shift: not 0 };
         _shift = _hasShift ? t!.Shift : 1;
         _shiftUnit = _hasShift ? t!.ShiftUnit : 'd';
+        _hasNag = t is { Nag: not 0 };
+        _nag = _hasNag ? t!.Nag : 5;
+        _nagUnit = _hasNag ? t!.NagUnit : 'm';
     }
 
     /// <summary>false = zrušeno; result null = smazat čas.</summary>
@@ -56,7 +59,7 @@ internal sealed class TaskTimeDialog
     }
 
     private TaskTime Value() => new(_date, _hasTime ? _time : null, _hasTime && _hasEnd ? _end : null, _hasRepeat ? _repeat : null, _every, _everyUnit,
-        _hasShift ? _shift : 0, _shiftUnit);
+        _hasShift ? _shift : 0, _shiftUnit, _remind && _hasNag ? _nag : 0, _nagUnit);
 
     private void Render()
     {
@@ -81,9 +84,29 @@ internal sealed class TaskTimeDialog
         }
         _body.Children.Add(quick);
         Row("Čas", TaskTime.Hm(_time), _hasTime, true, () => Pick(ref _time, ref _hasTime, "Čas"), on => _hasTime = on);
-        Row("Čas ukončení", TaskTime.Hm(_end), _hasEnd, _hasTime, () => Pick(ref _end, ref _hasEnd, "Čas ukončení"), on => _hasEnd = on);
-        Row("Opakovač", _repeat + _every + _everyUnit, _hasRepeat, true, () => Interval(true), on => _hasRepeat = on);
-        Row(_remind ? "Předstih" : "Zpoždění", "-" + _shift + _shiftUnit, _hasShift, true, () => Interval(false), on => _hasShift = on);
+        Row("Opakovač", "+" + _every + _everyUnit, _hasRepeat, true, () => Interval(true), on => _hasRepeat = on);
+        if (!_remind) return;
+        Row("Předstih", "-" + _shift + _shiftUnit, _hasShift, true, () => Interval(false), on => _hasShift = on);
+        Row("Opakovat upozornění", "~" + _nag + (_nagUnit == 'm' ? " min" : " " + _nagUnit), _hasNag, true, Nag, on => _hasNag = on);
+    }
+
+    /// <summary>Opakované upozornění: po prvním upozornění znovu každých n s/min/h, dokud úkol není splněn.</summary>
+    private void Nag()
+    {
+        char unit = _nagUnit;
+        var v = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
+        v.Children.Add(TaskUi.Label("Od prvního upozornění zazní znovu po této době, dokud úkol nesplníte.", 14, "Text2Brush"));
+        var n = new TextBox
+        {
+            Text = _nag.ToString(CultureInfo.InvariantCulture), MaxLength = 3, Margin = new Thickness(0, 10, 0, 6),
+            Style = (Style)Application.Current.FindResource("InputBox")
+        };
+        v.Children.Add(n);
+        Choice(v, NagUnitNames, NagUnits.IndexOf(unit), i => unit = NagUnits[i]);
+        if (Dialogs.Form(Window.GetWindow(_body) ?? _owner, "Opakovat upozornění", v, "Nastavit") != 1) return;
+        int count = int.TryParse(n.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int x) ? Math.Max(1, x) : 5;
+        if (unit == 's' && count < 10) count = 10;
+        (_nag, _nagUnit, _hasNag) = (count, unit, true);
     }
 
     private Button Pill(string text, bool on, Action run)
@@ -126,19 +149,11 @@ internal sealed class TaskTimeDialog
     /// <summary>Opakovač (druh, počet, jednotka) nebo posun (počet, jednotka).</summary>
     private void Interval(bool repeater)
     {
-        string kind = _repeat;
         char unit = repeater ? _everyUnit : _shiftUnit;
         var v = new StackPanel { Margin = new Thickness(0, 0, 0, 12) };
-        TextBlock hint = TaskUi.Label(_remind ? "O kolik dřív upozornit a ukázat v Agendě" : "O kolik později ukázat v Agendě", 14, "Text2Brush");
-        if (repeater)
-        {
-            Choice(v, Repeats, Array.IndexOf(Repeats, kind), i =>
-            {
-                kind = Repeats[i];
-                hint.Text = RepeatHints[i];
-            });
-        }
-        v.Children.Add(hint);
+        v.Children.Add(TaskUi.Label(repeater
+            ? "Po splnění se doba přičítá, dokud termín není v budoucnu. Zmeškané dny jsou v Agendě Po termínu a jedno splnění je splní všechny."
+            : "O kolik dřív upozornit a ukázat v Agendě", 14, "Text2Brush"));
         var n = new TextBox
         {
             Text = (repeater ? _every : _shift).ToString(CultureInfo.InvariantCulture), MaxLength = 3, Margin = new Thickness(0, 10, 0, 6),
@@ -146,9 +161,9 @@ internal sealed class TaskTimeDialog
         };
         v.Children.Add(n);
         Choice(v, UnitNames, Units.IndexOf(unit), i => unit = Units[i]);
-        if (Dialogs.Form(Window.GetWindow(_body) ?? _owner, repeater ? "Opakovač" : _remind ? "Předstih" : "Zpoždění", v, "Nastavit") != 1) return;
+        if (Dialogs.Form(Window.GetWindow(_body) ?? _owner, repeater ? "Opakovač" : "Předstih", v, "Nastavit") != 1) return;
         int count = int.TryParse(n.Text, NumberStyles.None, CultureInfo.InvariantCulture, out int x) ? Math.Max(1, x) : 1;
-        if (repeater) (_repeat, _every, _everyUnit, _hasRepeat) = (kind, count, unit, true);
+        if (repeater) (_every, _everyUnit, _hasRepeat) = (count, unit, true);
         else (_shift, _shiftUnit, _hasShift) = (count, unit, true);
     }
 

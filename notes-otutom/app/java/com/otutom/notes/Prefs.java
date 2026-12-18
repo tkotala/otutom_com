@@ -106,6 +106,14 @@ public final class Prefs {
         sp.edit().putString("last_notebook", id).apply();
     }
 
+    /** Noční klid (QuietHours): pravidla „dny HH:MM-HH:MM“ oddělená „;“. */
+    public String quietHours() { return sp.getString("quiet_hours", ""); }
+    public void setQuietHours(String v) { sp.edit().putString("quiet_hours", v).apply(); }
+
+    /** Tlačítka po přejetí úkolu (TaskSwipe): jména akcí oddělená mezerou. */
+    public String taskSwipe(String key, String def) { return sp.getString("task_swipe_" + key, def); }
+    public void setTaskSwipe(String key, String v) { sp.edit().putString("task_swipe_" + key, v).apply(); }
+
     /** Otevřený projekt úkolů, "" = Agenda. */
     public String tasksProject() { return sp.getString("tasks_project", ""); }
     public void setTasksProject(String space) { sp.edit().putString("tasks_project", space).apply(); }
@@ -121,6 +129,10 @@ public final class Prefs {
     /** Do kdy už se na úkoly upozornilo. */
     public long taskReminded() { return sp.getLong("task_reminded", 0); }
     public void setTaskReminded(long at) { sp.edit().putLong("task_reminded", at).apply(); }
+
+    /** Doplněk při posledním běhu nabídl vlastní nastavení (notes.settings, od 0.9.25). */
+    public boolean pluginHasSettings(String id) { return sp.getBoolean("plugin_settings_" + id, false); }
+    public void setPluginHasSettings(String id, boolean has) { sp.edit().putBoolean("plugin_settings_" + id, has).apply(); }
 
     /** Jednorázové příznaky (migrace, úklidy). */
     public boolean flag(String key) {

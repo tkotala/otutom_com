@@ -229,6 +229,13 @@
 
     <!-- Nastavení -->
     <string name="settings">Nastavení</string>
+    <string name="plugin_settings">Nastavení doplňku</string>
+    <string name="quiet_title">Noční klid</string>
+    <string name="quiet_add">Přidat období</string>
+    <string name="quiet_none">V klidu se upozornění pozastaví a ukážou se po jeho konci</string>
+    <string name="quiet_hint">Zprávy, žádosti i upozornění úkolů se v tomto období neukážou; doručí se po jeho konci. Když je „do“ dřív než „od“, období trvá přes půlnoc.</string>
+    <string name="quiet_no_days">Vyberte aspoň jeden den.</string>
+    <string name="plugin_builtin">Vestavěné · klepnutím otevřete nastavení</string>
     <string name="settings_profile">Profil</string>
     <string name="settings_name">Jméno</string>
     <string name="settings_name_hint">Vaše jméno</string>
@@ -243,17 +250,17 @@
     <string name="settings_tailscale">Vlastní adresy</string>
     <string name="settings_tailscale_desc">Adresy tohoto zařízení pro pozvánky a spojení. Ostatní je zkoušejí přednostně.</string>
     <string name="settings_tailscale_hint">např. telefon.tailnet.ts.net nebo 100.64.0.10</string>
-    <string name="custom_addresses_title">Vlastní adresy</string>
+    <string name="custom_addresses_title">Moje obvyklé IP</string>
     <string name="custom_addresses_hint">Zadejte hostname, IP adresu nebo host:port.</string>
     <string name="custom_addresses_add">Přidat adresu</string>
-    <string name="custom_addresses_none">Zatím žádné vlastní adresy.</string>
+    <string name="custom_addresses_none">Zatím žádné</string>
     <string name="custom_addresses_count">%1$d adres</string>
     <string name="custom_addresses_one">1 adresa</string>
     <string name="custom_addresses_invalid">Neplatná adresa.</string>
     <string name="custom_addresses_exists">Adresa už je v seznamu.</string>
     <string name="custom_addresses_added">Adresa přidána</string>
     <string name="custom_addresses_removed">Adresa odebrána</string>
-    <string name="custom_addresses_priority">Adresy seřaďte podle priority. První se zkouší jako první.</string>
+    <string name="custom_addresses_priority">Adresy, na kterých toto zařízení bývá (např. Tailscale 100.x nebo pevná IP doma). Při připojování se zkoušejí první, v tomto pořadí, a předávají se druhým zařízením při párování a v místní síti.</string>
     <string name="settings_attachments">Přílohy</string>
     <string name="settings_attachments_hint">Strop pro odesílané přílohy. Obrázky se nad limit automaticky zmenší do JPEG; ostatní soubory nad limit se odmítnou. Bez jednotky se zadává MB.</string>
     <string name="settings_attachment_images">Limit obrázků</string>
@@ -624,7 +631,7 @@
     <string name="addr_trying">zkouší se</string>
     <string name="addr_failed">nedostupná</string>
     <string name="device_info_more">Otisk klíče</string>
-    <string name="own_addresses_legacy">Moje adresy (starší)</string>
+    <string name="own_addresses_legacy">Moje obvyklé IP</string>
     <string name="note_conflict_suffix">(souběžná úprava – %1$s)</string>
     <string name="add_member">Přidat člena</string>
     <string name="pair_code_ok">✓ Kód sedí – dokončuji…</string>
@@ -713,16 +720,16 @@
     <string name="task_tomorrow">Zítra</string>
     <string name="task_next_week">Za týden</string>
     <string name="task_time">Čas</string>
-    <string name="task_end">Čas ukončení</string>
     <string name="task_repeat">Opakovač</string>
     <string name="task_early">Předstih</string>
-    <string name="task_delay">Zpoždění</string>
     <string name="task_early_hint">O kolik dřív upozornit a ukázat v Agendě</string>
-    <string name="task_delay_hint">O kolik později ukázat v Agendě</string>
-    <string-array name="task_repeat_hints">
-        <item>Po splnění přičte dobu k termínu</item>
-        <item>Po splnění přičítá dobu, dokud termín není v budoucnu</item>
-        <item>Po splnění přičte dobu k dnešku</item>
+    <string name="task_repeat_hint">Po splnění se doba přičítá, dokud termín není v budoucnu. Zmeškané dny jsou v Agendě Po termínu a jedno splnění je splní všechny.</string>
+    <string name="task_nag">Opakovat upozornění</string>
+    <string name="task_nag_hint">Od prvního upozornění zazní znovu po této době, dokud úkol nesplníte.</string>
+    <string-array name="task_nag_units">
+        <item>s</item>
+        <item>min</item>
+        <item>h</item>
     </string-array>
     <string-array name="task_units">
         <item>h</item>
@@ -741,6 +748,21 @@
     <string name="task_new_under">Nový vnořený</string>
     <string name="task_new_below">Nový pod</string>
     <string name="task_show">Ukázat v projektu</string>
+    <string name="task_postpone">Odložit</string>
+    <string name="task_postpone_15m">O 15 minut</string>
+    <string name="task_postpone_1h">O hodinu</string>
+    <string name="task_postpone_3h">O 3 hodiny</string>
+    <string name="task_postpone_1d">Na zítra</string>
+    <string name="task_postpone_7d">O týden</string>
+    <string name="task_postpone_custom">Vybrat čas…</string>
+    <string name="task_settings">Nastavení úkolů</string>
+    <string name="task_swipe_title">Tlačítka po přejetí</string>
+    <string name="task_swipe_hint">Vyberte, co se ukáže po přejetí úkolu. Když vyberete jen jedno tlačítko, akce proběhne hned.</string>
+    <string name="task_swipe_project_left">Projekt – přejetí doleva</string>
+    <string name="task_swipe_project_right">Projekt – přejetí doprava</string>
+    <string name="task_swipe_agenda_left">Agenda – přejetí doleva</string>
+    <string name="task_swipe_agenda_right">Agenda – přejetí doprava</string>
+    <string name="task_swipe_none">Nic – přejetí nic nedělá</string>
     <string name="task_fold">Sbalit</string>
     <string name="task_unfold">Rozbalit</string>
     <string name="task_fold_all">Sbalit nebo rozbalit vše</string>

@@ -32,6 +32,9 @@ public sealed class PluginRuntime : IDisposable
     public JsonElement Render() => Guard(() => _js.Evaluate("__notes.render()").AsString());
 
     /// <summary>Událost z obrazovky; id 0 = zpět, hodnota je text, číslo, bool nebo null.</summary>
+    /// <summary>Otevře obrazovku nastavení doplňku (notes.settings), pokud ji má.</summary>
+    public JsonElement Settings() => Guard(() => _js.Evaluate("__notes.settings()").AsString());
+
     public JsonElement Event(int id, object? value = null)
         => Guard(() => _js.Evaluate($"__notes.event({id},{JsonSerializer.Serialize(value)})").AsString());
 

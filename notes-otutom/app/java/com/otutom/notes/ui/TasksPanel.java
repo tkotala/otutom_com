@@ -281,7 +281,7 @@ public final class TasksPanel {
     private void row(Item it, String shown, String project, boolean remind) {
         Task t = it.task;
         boolean dim = t.done() || t.tags.contains("ARCHIVE"), fold = project == null && (it.parent || !t.text.isEmpty()), closed = folded.contains(t.id);
-        SwipeRow row = new SwipeRow(it);
+        SwipeRow row = new SwipeRow(it, project != null);
         row.setTag(it.key);
         if (selected.contains(t.id)) row.setBackgroundColor(Ui.GREEN_LIGHT);
         LinearLayout line = Ui.linear(a, LinearLayout.HORIZONTAL);
@@ -404,20 +404,63 @@ public final class TasksPanel {
     private View actions(Item it, boolean inAgenda) {
         LinearLayout r = Ui.linear(a, LinearLayout.HORIZONTAL);
         r.setPadding(Ui.dp(a, 6), 0, Ui.dp(a, 6), 0);
-        List<String> one = Collections.singletonList(it.task.id);
-        if (!openLeft) {
-            round(r, R.drawable.ic_check, null, R.string.task_done, () -> toggle(it.space, one));
-            round(r, R.drawable.ic_calendar, null, R.string.task_due, () -> time(it.space, one, false));
-            round(r, R.drawable.ic_alarm, null, R.string.task_remind, () -> time(it.space, one, true));
-        } else if (inAgenda) {
-            round(r, R.drawable.ic_folder, null, R.string.task_show, () -> reveal(it.space, it.task.id));
-        } else {
-            round(r, R.drawable.ic_trash, null, R.string.delete, () -> delete(one));
-            round(r, 0, "+↑", R.string.task_new_above, () -> add(it.task, tree.parentOf(it.task.id), it.task.id, false));
-            round(r, 0, "+↳", R.string.task_new_under, () -> add(it.task, it.task.id, null, true));
-            round(r, 0, "+↓", R.string.task_new_below, () -> add(it.task, tree.parentOf(it.task.id), it.task.id, true));
-        }
+        for (TaskSwipe.Action x : TaskSwipe.chosen(a, inAgenda, openLeft)) round(r, x.icon, x.glyph, x.label, () -> run(it, x.id));
         return r;
+    }
+
+    /** Akce z tlačítek po přejetí (TaskSwipe). */
+    private void run(Item it, String action) {
+        List<String> one = Collections.singletonList(it.task.id);
+        switch (action) {
+            case "done": toggle(it.space, one); break;
+            case "due": time(it.space, one, false); break;
+            case "remind": time(it.space, one, true); break;
+            case "postpone": postpone(it); break;
+            case "edit": edit(it.space, it.task, null); break;
+            case "show": reveal(it.space, it.task.id); break;
+            case "new-above": add(it.task, tree.parentOf(it.task.id), it.task.id, false); break;
+            case "new-under": add(it.task, it.task.id, null, true); break;
+            case "new-below": add(it.task, tree.parentOf(it.task.id), it.task.id, true); break;
+            case "move-up": moveOne(it, TaskTree.Move.UP); break;
+            case "move-down": moveOne(it, TaskTree.Move.DOWN); break;
+            case "move-left": moveOne(it, TaskTree.Move.LEFT); break;
+            case "move-right": moveOne(it, TaskTree.Move.RIGHT); break;
+            case "delete": delete(it.space, one); break;
+            default: break;
+        }
+    }
+
+    private void moveOne(Item it, TaskTree.Move how) {
+        TaskTree t = store.tree(it.space);
+        List<Task> changed = t.move(Collections.singletonList(it.task.id), how);
+        for (Task x : changed) if (x.id.equals(it.task.id)) folded.remove(x.parent);
+        store.save(it.space, changed);
+        saveFolds();
+        refresh();
+    }
+
+    /** Odložit: upozornění i termín o stejný čas (Task.postponed), nebo vlastní čas upozornění. */
+    private void postpone(Item it) {
+        String in = it.space, id = it.task.id;
+        long[] minutes = {15, 60, 180, 0, 0};
+        int[] days = {0, 0, 0, 1, 7};
+        String[] names = {a.getString(R.string.task_postpone_15m), a.getString(R.string.task_postpone_1h), a.getString(R.string.task_postpone_3h),
+                a.getString(R.string.task_postpone_1d), a.getString(R.string.task_postpone_7d), a.getString(R.string.task_postpone_custom)};
+        new Dialogs.Builder(a).setTitle(it.task.title).setItems(names, (d, w) -> {
+            if (w == names.length - 1) {
+                time(in, Collections.singletonList(id), true);
+                return;
+            }
+            Task x = store.task(in, id);
+            if (x == null) return;
+            store.save(in, Collections.singletonList(x.postponed(minutes[w], days[w], LocalDateTime.now())));
+            refresh();
+        }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    /** Nastavení Úkolů (⋮ v liště i Nastavení → Doplňky). */
+    public void settings() {
+        TaskSwipe.settings(a, this::refresh);
     }
 
     private void round(LinearLayout to, int icon, String text, int desc, Runnable run) {
@@ -454,7 +497,7 @@ public final class TasksPanel {
         tool(R.drawable.ic_arrow_right, R.string.task_right, () -> move(TaskTree.Move.RIGHT));
         tool(R.drawable.ic_check, R.string.task_done, () -> toggle(space, new ArrayList<>(selected)));
         tool(R.drawable.ic_calendar, R.string.task_due, () -> time(space, new ArrayList<>(selected), false));
-        tool(R.drawable.ic_trash, R.string.delete, () -> delete(new ArrayList<>(selected)));
+        tool(R.drawable.ic_trash, R.string.delete, () -> delete(space, new ArrayList<>(selected)));
         tool(R.drawable.ic_close, R.string.cancel, this::back);
     }
 
@@ -490,11 +533,11 @@ public final class TasksPanel {
         });
     }
 
-    private void delete(List<String> ids) {
+    private void delete(String in, List<String> ids) {
+        TaskTree tr = in.equals(space) ? tree : store.tree(in);
         List<Task> all = new ArrayList<>();
-        for (Task t : tree.top(ids)) all.addAll(tree.subtree(t.id));
+        for (Task t : tr.top(ids)) all.addAll(tr.subtree(t.id));
         if (all.isEmpty()) return;
-        String in = space;
         Dialogs.confirm(a, a.getString(R.string.task_delete), all.size() == 1 ? a.getString(R.string.task_delete_one, all.get(0).title)
                 : a.getString(R.string.task_delete_many, all.size()), a.getString(R.string.delete), () -> {
             store.delete(in, all);
@@ -575,8 +618,30 @@ public final class TasksPanel {
         e.setText(t.source());
         e.setSelection(e.getText().length());
         v.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        // Nový úkol (od 0.9.25): bez voleb stavu, pod textem jen Termín a Upozornění.
+        TaskTime[] times = {t.due, t.remind};
         LinearLayout states = Ui.linear(a, LinearLayout.HORIZONTAL);
-        for (String s : Arrays.asList("", Task.TODO, Task.NEXT, Task.DONE)) {
+        if (create != null) {
+            for (int k = 0; k < 2; k++) {
+                boolean remind = k == 1;
+                TextView c = Ui.text(a, "", 14, Ui.GREEN_DARK, true);
+                Runnable label = () -> c.setText(a.getString(remind ? R.string.task_remind : R.string.task_due)
+                        + (times[remind ? 1 : 0] == null ? "" : ": " + TaskTimeDialog.format(times[remind ? 1 : 0])));
+                label.run();
+                c.setGravity(Gravity.CENTER);
+                c.setMinHeight(Ui.dp(a, 42));
+                c.setPadding(Ui.dp(a, 6), 0, Ui.dp(a, 6), 0);
+                c.setBackground(Ui.round(Ui.GREEN_LIGHT, Ui.dp(a, 10)));
+                c.setOnClickListener(x -> TaskTimeDialog.show(a, remind, times[remind ? 1 : 0], tt -> {
+                    times[remind ? 1 : 0] = tt;
+                    label.run();
+                }));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                lp.setMargins(Ui.dp(a, 2), Ui.dp(a, 10), Ui.dp(a, 2), 0);
+                states.addView(c, lp);
+            }
+        }
+        for (String s : create != null ? Collections.<String>emptyList() : Arrays.asList("", Task.TODO, Task.NEXT, Task.DONE)) {
             TextView c = Ui.text(a, s.isEmpty() ? a.getString(R.string.task_no_state) : s, 14, Ui.GREEN_DARK, true);
             c.setGravity(Gravity.CENTER);
             c.setMinHeight(Ui.dp(a, 42));
@@ -598,6 +663,7 @@ public final class TasksPanel {
                     Task now = create == null ? store.task(in, t.id) : t;
                     if (now == null) now = t;
                     Task n = now.withSource(e.getText().toString(), LocalDateTime.now());
+                    if (create != null) n = n.times(times[0], times[1]);
                     if (n.title.isEmpty()) {
                         Ui.toast(a, a.getString(R.string.task_no_title));
                         return;
@@ -652,7 +718,11 @@ public final class TasksPanel {
         boolean shared = app.db.getGroup(p.space) != null;
         String remove = a.getString(shared ? R.string.task_project_leave : R.string.task_project_delete);
         new Dialogs.Builder(a).setTitle(p.name)
-                .setItems(new String[]{a.getString(R.string.task_project_rename), a.getString(R.string.plugin_share), remove}, (d, which) -> {
+                .setItems(new String[]{a.getString(R.string.task_project_rename), a.getString(R.string.plugin_share), remove, a.getString(R.string.task_settings)}, (d, which) -> {
+                    if (which == 3) {
+                        settings();
+                        return;
+                    }
                     if (which == 0) {
                         Dialogs.prompt(a, a.getString(R.string.task_project_rename), a.getString(R.string.task_project_hint), p.name, false, false, name -> {
                             if (!name.isEmpty()) store.rename(p.space, cut(name));
@@ -675,13 +745,15 @@ public final class TasksPanel {
     /** Řádek s čarami úrovní, který pozná vodorovné přejetí. */
     private final class SwipeRow extends FrameLayout implements SideMenu.Swipeable {
         private final Item it;
+        private final boolean agenda;
         private final Paint guide = new Paint();
         private final int slop = ViewConfiguration.get(a).getScaledTouchSlop();
         private float x0, y0;
 
-        SwipeRow(Item it) {
+        SwipeRow(Item it, boolean agenda) {
             super(a);
             this.it = it;
+            this.agenda = agenda;
             guide.setColor(Ui.DIVIDER);
             guide.setStrokeWidth(Ui.dp(a, 1));
             setWillNotDraw(false);
@@ -717,8 +789,17 @@ public final class TasksPanel {
         public boolean onTouchEvent(MotionEvent e) {
             if (e.getActionMasked() == MotionEvent.ACTION_UP && swiping(e)) {
                 boolean left = e.getX() < x0;
+                boolean closing = openRow.equals(it.key) && openLeft != left;
+                List<TaskSwipe.Action> on = TaskSwipe.chosen(a, agenda, left);
+                // Jediné tlačítko proběhne hned, bez ikon; žádné = přejetí nic nedělá.
+                if (!closing && on.size() <= 1) {
+                    openRow = "";
+                    refresh();
+                    if (on.size() == 1) run(it, on.get(0).id);
+                    return true;
+                }
                 // Přejetí zpět otevřené ikony zavře.
-                openRow = openRow.equals(it.key) && openLeft != left ? "" : it.key;
+                openRow = closing ? "" : it.key;
                 openLeft = left;
                 refresh();
             }

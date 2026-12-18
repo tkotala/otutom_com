@@ -76,7 +76,11 @@ internal sealed class TasksView : UserControl
 
     public IEnumerable<(string Glyph, string Label, Action Run)> HeaderActions()
     {
-        if (InAgenda) yield break;
+        if (InAgenda)
+        {
+            yield return (TaskUi.More, "Nastavení úkolů", Settings);
+            yield break;
+        }
         yield return (MainWindow.DeviceAddIcon, "Sdílet se zařízeními", ShareProject);
         yield return (TaskUi.Unfold, "Sbalit nebo rozbalit vše", FoldAll);
         yield return (TaskUi.More, "Možnosti projektu", () =>
@@ -310,10 +314,8 @@ internal sealed class TasksView : UserControl
             line.Children.Add(f);
         }
         var hover = new StackPanel { Orientation = Orientation.Horizontal, Visibility = Visibility.Hidden };
-        string[] one = { t.Id };
-        hover.Children.Add(TaskUi.IconButton(TaskUi.Check, "Splněno", () => Toggle(space, one)));
-        hover.Children.Add(TaskUi.IconButton(TaskUi.Calendar, "Termín", () => Time(space, one, false)));
-        hover.Children.Add(TaskUi.IconButton(TaskUi.Alarm, "Upozornění", () => Time(space, one, true)));
+        foreach (TaskSwipe.Action x in TaskSwipe.Chosen(_engine.Prefs, project != null, false))
+            hover.Children.Add(TaskSwipe.Button(x, () => Run(space, t, x.Id)));
         DockPanel.SetDock(hover, Dock.Right);
         line.Children.Add(hover);
 
@@ -404,23 +406,75 @@ internal sealed class TasksView : UserControl
             i.Click += (_, _) => run();
             menu.Items.Add(i);
         }
-        string[] one = { t.Id };
-        Item("Splněno", () => Toggle(space, one));
-        Item("Termín", () => Time(space, one, false));
-        Item("Upozornění", () => Time(space, one, true));
-        menu.Items.Add(new Separator());
-        if (agenda) Item("Ukázat v projektu", () => Reveal(space, t.Id));
-        else
+        // Sada „doprava“, pak „doleva“ (TaskSwipe), bez opakování.
+        var seen = new HashSet<string>();
+        foreach (bool left in new[] { false, true })
         {
-            Item("Nový nad", () => Add(_tree.ParentOf(t.Id), t.Id, false));
-            Item("Nový vnořený", () => Add(t.Id, null, true));
-            Item("Nový pod", () => Add(_tree.ParentOf(t.Id), t.Id, true));
-            menu.Items.Add(new Separator());
-            Item(_selected.Contains(t.Id) ? "Zrušit výběr" : "Vybrat a přesouvat", () => Select(t.Id));
-            Item("Smazat", () => Delete(one));
+            List<TaskSwipe.Action> set = TaskSwipe.Chosen(_engine.Prefs, agenda, left).Where(x => seen.Add(x.Id)).ToList();
+            if (set.Count > 0 && menu.Items.Count > 0) menu.Items.Add(new Separator());
+            foreach (TaskSwipe.Action x in set) Item(x.Label, () => Run(space, t, x.Id));
         }
+        if (!agenda)
+        {
+            if (menu.Items.Count > 0) menu.Items.Add(new Separator());
+            Item(_selected.Contains(t.Id) ? "Zrušit výběr" : "Vybrat a přesouvat", () => Select(t.Id));
+        }
+        menu.Items.Add(new Separator());
+        Item("Nastavení úkolů", Settings);
         menu.IsOpen = true;
     }
+
+    /// <summary>Akce z tlačítek po přejetí (TaskSwipe).</summary>
+    private void Run(string space, TaskItem t, string action)
+    {
+        string[] one = { t.Id };
+        switch (action)
+        {
+            case "done": Toggle(space, one); break;
+            case "due": Time(space, one, false); break;
+            case "remind": Time(space, one, true); break;
+            case "postpone": Postpone(space, t); break;
+            case "edit": Edit(space, t); break;
+            case "show": Reveal(space, t.Id); break;
+            case "new-above": Add(_tree.ParentOf(t.Id), t.Id, false); break;
+            case "new-under": Add(t.Id, null, true); break;
+            case "new-below": Add(_tree.ParentOf(t.Id), t.Id, true); break;
+            case "move-up": MoveOne(space, t.Id, TaskMove.UP); break;
+            case "move-down": MoveOne(space, t.Id, TaskMove.DOWN); break;
+            case "move-left": MoveOne(space, t.Id, TaskMove.LEFT); break;
+            case "move-right": MoveOne(space, t.Id, TaskMove.RIGHT); break;
+            case "delete": Delete(space, one); break;
+        }
+    }
+
+    private void MoveOne(string space, string id, TaskMove how)
+    {
+        List<TaskItem> changed = _store.Tree(space).Move(new HashSet<string> { id }, how);
+        foreach (TaskItem x in changed)
+            if (x.Id == id) _folded.Remove(x.Parent);
+        _store.Save(space, changed);
+        SaveFolds();
+    }
+
+    /// <summary>Odložit: upozornění i termín o stejný čas (TaskItem.Postponed), nebo vlastní čas upozornění.</summary>
+    private void Postpone(string space, TaskItem t)
+    {
+        long[] minutes = { 15, 60, 180, 0, 0 };
+        int[] days = { 0, 0, 0, 1, 7 };
+        int w = NoteDialogs.Choose(Window.GetWindow(this), t.Title, new[] { "O 15 minut", "O hodinu", "O 3 hodiny", "Na zítra", "O týden", "Vybrat čas…" });
+        if (w < 0) return;
+        if (w == 5)
+        {
+            Time(space, new[] { t.Id }, true);
+            return;
+        }
+        if (_store.Get(space, t.Id) is not { } x) return;
+        _store.Save(space, new[] { x.Postponed(minutes[w], days[w], DateTime.Now) });
+        Refresh();
+    }
+
+    /// <summary>Nastavení Úkolů (⋮ v liště, menu projektu, Nastavení → Doplňky).</summary>
+    public void Settings() => TaskSwipe.Settings(Window.GetWindow(this), _engine.Prefs, Refresh);
 
     /// <summary>Dolní lišta vybraných úkolů: posuny, splnění, časy a smazání.</summary>
     private void DrawTools()
@@ -434,7 +488,7 @@ internal sealed class TasksView : UserControl
         p.Children.Add(TaskUi.IconButton(TaskUi.Right, "O úroveň níž (Alt + →)", () => Move(TaskMove.RIGHT)));
         p.Children.Add(TaskUi.IconButton(TaskUi.Check, "Splněno", () => Toggle(_space, _selected.ToArray())));
         p.Children.Add(TaskUi.IconButton(TaskUi.Calendar, "Termín", () => Time(_space, _selected.ToArray(), false)));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Trash, "Smazat", () => Delete(_selected.ToArray()), "DangerBrush"));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Trash, "Smazat", () => Delete(_space, _selected.ToArray()), "DangerBrush"));
         p.Children.Add(TaskUi.IconButton(TaskUi.Close, "Zrušit výběr (Esc)", Unselect));
         _toolsBar.Child = p;
     }
@@ -463,10 +517,10 @@ internal sealed class TasksView : UserControl
         Refresh();
     }
 
-    private void Delete(IReadOnlyList<string> ids)
+    private void Delete(string space, IReadOnlyList<string> ids)
     {
-        string space = _space;
-        List<TaskItem> all = _tree.Top(ids).SelectMany(t => _tree.Subtree(t.Id)).ToList();
+        TaskTree tree = space == _space ? _tree : _store.Tree(space);
+        List<TaskItem> all = tree.Top(ids).SelectMany(t => tree.Subtree(t.Id)).ToList();
         if (all.Count == 0 || !Dialogs.Confirm(Window.GetWindow(this), "Smazat úkol",
                 all.Count == 1 ? $"Smazat „{all[0].Title}“?" : $"Smazat úkoly i s podúkoly (celkem {all.Count})?", "Smazat")) return;
         _store.Delete(space, all);
@@ -533,7 +587,27 @@ internal sealed class TasksView : UserControl
         System.Windows.Automation.AutomationProperties.SetName(box, "Název úkolu, na dalších řádcích text");
         body.Children.Add(box);
         var states = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 8) };
-        foreach (string s in new[] { "", TaskItem.StateTodo, TaskItem.StateNext, TaskItem.StateDone })
+        // Nový úkol (od 0.9.25): bez voleb stavu, pod textem jen Termín a Upozornění.
+        TaskTime?[] times = { t.Due, t.Remind };
+        if (create != null)
+        {
+            foreach (bool remind in new[] { false, true })
+            {
+                int k = remind ? 1 : 0;
+                string Label() => (remind ? "Upozornění" : "Termín") + (times[k] is { } x ? ": " + TaskUi.Format(x) : "");
+                Button b = UiHelpers.Button(Label(), "SecondaryButton", null);
+                b.Click += (_, _) =>
+                {
+                    if (!TaskTimeDialog.Show(Window.GetWindow(body), remind, times[k], out TaskTime? picked)) return;
+                    times[k] = picked;
+                    b.Content = Label();
+                };
+                b.Padding = new Thickness(4, 8, 4, 8);
+                b.Margin = new Thickness(2, 0, 2, 0);
+                states.Children.Add(b);
+            }
+        }
+        foreach (string s in create != null ? Array.Empty<string>() : new[] { "", TaskItem.StateTodo, TaskItem.StateNext, TaskItem.StateDone })
         {
             Button b = UiHelpers.Button(s.Length == 0 ? "bez stavu" : s, "SecondaryButton", (_, _) =>
             {
@@ -554,6 +628,7 @@ internal sealed class TasksView : UserControl
         // Mezitím mohla přijít změna z jiného zařízení: upravuje se aktuální záznam.
         TaskItem current = create == null ? _store.Get(space, t.Id) ?? t : t;
         TaskItem n = current.WithSource(box.Text, DateTime.Now);
+        if (create != null) n = n with { Due = times[0], Remind = times[1] };
         if (n.Title.Length == 0)
         {
             Bus.Toast("Zadejte název.");
@@ -595,7 +670,7 @@ internal sealed class TasksView : UserControl
         Window? win = Window.GetWindow(this);
         bool shared = _engine.Db.GetGroup(p.Space) != null;
         string remove = shared ? "Opustit projekt" : "Smazat projekt";
-        switch (NoteDialogs.Choose(win, p.Name, new[] { "Přejmenovat projekt", "Sdílet se zařízeními", remove }))
+        switch (NoteDialogs.Choose(win, p.Name, new[] { "Přejmenovat projekt", "Sdílet se zařízeními", remove, "Nastavení úkolů" }))
         {
             case 0:
                 string? name = Dialogs.Prompt(win, "Přejmenovat projekt", "Název projektu", p.Name)?.Trim();
@@ -611,6 +686,9 @@ internal sealed class TasksView : UserControl
                         : $"Smazat projekt {p.Name} i se všemi úkoly?", "Smazat")) return;
                 _engine.DeletePluginSpace(p.Space);
                 Open("");
+                break;
+            case 3:
+                Settings();
                 break;
         }
     }

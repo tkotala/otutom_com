@@ -53,6 +53,10 @@ public sealed class TasksTests
         foreach (JsonElement c in Cases("cas")) Assert.Equal(c[1].GetString(), TaskTime.Parse(c[0].GetString())?.ToString());
         foreach (JsonElement c in Cases("dalsi")) Assert.Equal(c[2].GetString(), TaskTime.Parse(c[0].GetString())!.Next(When(c[1].GetString()!))?.ToString());
         foreach (JsonElement c in Cases("upozorneni")) Assert.Equal(When(c[1].GetString()!), TaskTime.Parse(c[0].GetString())!.Alarm());
+        foreach (JsonElement c in Cases("opakovane"))
+            Assert.Equal(c[2].GetString() is { } w ? When(w) : null, TaskTime.Parse(c[0].GetString())!.AlarmAfter(When(c[1].GetString()!)));
+        foreach (JsonElement c in Cases("klid"))
+            Assert.Equal(When(c[2].GetString()!), QuietHours.Parse(c[0].GetString()).Release(When(c[1].GetString()!)));
     }
 
     [Fact]
@@ -76,6 +80,13 @@ public sealed class TasksTests
         }
         foreach (JsonElement c in Cases("stav"))
             Assert.Equal(Item("x", c[2]).ToJson(), Item("x", c[0]).WithState(c[1].GetString()!, Now).ToJson());
+    }
+
+    [Fact]
+    public void PostponeMatchesJava()
+    {
+        foreach (JsonElement c in Cases("odlozeni"))
+            Assert.Equal(Item("x", c[4]).ToJson(), Item("x", c[0]).Postponed(c[1].GetInt32(), c[2].GetInt32(), When(c[3].GetString()!)).ToJson());
     }
 
     [Fact]

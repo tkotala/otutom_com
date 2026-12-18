@@ -69,6 +69,9 @@ Společné `app/assets/plugin/runtime.js` (objekt `notes`); Android `PluginRunti
 - `notes.section(fn)`, `notes.data.all/get/put/remove/newKey`, `notes.ui.open/replace/back/toast/confirm/menu/prompt/date`.
 - Obrazovka je popis `{nazev, akce, obsah: [{typ, …}]}`, vykreslí ji aplikace nativně. Funkce se předají jako `{"$f": id}`,
   klepnutí = `__notes.event(id, hodnota)`, id 0 = zpět. Obsluha, která vrátí `false`, nepřekresluje.
+- `notes.settings(fn)` (od 0.9.25) = obrazovka nastavení doplňku. Odpověď pak má `nastaveni: true` (nabídnout) / `false` (už v něm je);
+  aplikace ji ukáže pod ⋮ v sekci doplňku a v Nastavení → Doplňky → doplněk → Nastavení doplňku (Android si to pamatuje v `plugin_settings_<id>`).
+  `__notes.settings()` ji otevře nad aktuální obrazovkou, zpět vrátí, kde uživatel byl. Test: `PluginRuntimeTests.SettingsScreen`.
 - `notes.local.get/put` = místní hodnoty doplňku (rozepsaný text, řazení), nikam se neposílají, nejvýš 1 MB dohromady.
 - Odpověď: `{obrazovka?, cislo, zpet, ucinky: [{druh: zprava|dotaz|nabidka|text|datum, data}], chyba?}`.
 - Stránka WebView má CSP `default-src 'none'; script-src 'unsafe-eval'`: kód doplňku se spouští z textu, nic jiného se nenačte.
