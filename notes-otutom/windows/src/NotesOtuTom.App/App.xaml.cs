@@ -128,6 +128,12 @@ public partial class App : Application
                 ShowMainWindow();
                 MainWin?.OpenTask(space, id);
             })));
+        Engine.Reminders.ShowPlugin = (p, r) => Dispatcher.BeginInvoke(() =>
+            NotesOtuTom.App.Views.Tasks.ReminderWindow.AddPlugin(p, r, id =>
+            {
+                ShowMainWindow();
+                MainWin?.OpenPlugin(id);
+            }));
         _reminderTimer = new Timer(_ =>
         {
             try

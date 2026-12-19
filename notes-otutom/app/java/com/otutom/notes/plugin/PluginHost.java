@@ -62,6 +62,16 @@ public final class PluginHost {
             store.setLocal(key(r, 1), json);
             return "null";
         }
+        // Denní upozornění (od 0.9.29, PluginReminder): nastavení jen v tomto zařízení.
+        if (op.equals("upozorneni_cti")) {
+            if (!pkg.permissions.contains("upozorneni")) throw new IOException("Doplněk nemá oprávnění k upozorněním");
+            String j = store.local(PluginReminder.LOCAL_KEY);
+            return j == null || PluginReminder.parse(j) == null ? "null" : j;
+        }
+        if (op.equals("upozorneni_uloz")) {
+            store.setLocal(PluginReminder.LOCAL_KEY, PluginReminder.normalize(pkg, r.size() > 1 ? (String) r.get(1) : null));
+            return "null";
+        }
         if (!pkg.permissions.contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
         String c = (String) r.get(1);
         boolean known = false;

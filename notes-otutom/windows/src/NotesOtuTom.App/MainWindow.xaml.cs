@@ -387,6 +387,13 @@ public partial class MainWindow : Window
         _tasks?.Reveal(space, id);
     }
 
+    /// <summary>Klepnutí na denní upozornění doplňku: jeho sekce.</summary>
+    public void OpenPlugin(string id)
+    {
+        _pluginId = id;
+        SwitchTab(TabPlugin);
+    }
+
     /// <summary>Nastavení → Doplňky → Nastavení doplňku: sekce doplňku otevřená rovnou v jeho nastavení.</summary>
     public void OpenPluginSettings(string id)
     {

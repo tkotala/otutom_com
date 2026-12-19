@@ -88,6 +88,8 @@ public sealed class TaskReminders
     public static readonly TimeSpan SnoozeTime = TimeSpan.FromMinutes(5);
     private readonly Engine.Engine _engine;
     private readonly Action<TaskProject, TaskItem> _show;
+    /// <summary>Denní upozornění doplňku (od 0.9.29); zapojí ho okno aplikace.</summary>
+    public Action<NotesOtuTom.Core.Plugins.InstalledPlugin, NotesOtuTom.Core.Plugins.PluginReminder>? ShowPlugin { get; set; }
     private readonly Dictionary<(string Space, string Id), DateTime> _snoozed = new();
     private DateTime? _last;
 
@@ -118,6 +120,26 @@ public sealed class TaskReminders
         _engine.Prefs.SetTaskReminded(now);
     }
 
+    /// <summary>Denní upozornění doplňků (PluginReminder): ukáže to, jehož dnešní čas nastal od last a záznam dnes chybí.</summary>
+    private bool Plugins(DateTime last, DateTime now)
+    {
+        bool shown = false;
+        foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
+        {
+            if (!p.Enabled || !p.Package.Permissions.Contains("upozorneni")) continue;
+            if (NotesOtuTom.Core.Plugins.PluginReminder.Parse(_engine.Plugins.GetLocal(p.Package.Id, NotesOtuTom.Core.Plugins.PluginReminder.LocalKey)) is not { } r) continue;
+            try
+            {
+                if (r.DueBetween(last, now) is not { } due) continue;
+                if (NotesOtuTom.Core.Plugins.PluginReminder.DoneOn(_engine.PluginData(p).All(r.Collection).Select(x => x.Json), DateOnly.FromDateTime(due))) continue;
+                shown = true;
+                ShowPlugin?.Invoke(p, r);
+            }
+            catch (Exception ex) { NotesOtuTom.Core.Engine.LogStore.Warn("Doplňky", "upozornění " + p.Package.Id, ex); }
+        }
+        return shown;
+    }
+
     internal void Check(DateTime now)
     {
         lock (_snoozed)
@@ -139,6 +161,7 @@ public sealed class TaskReminders
                     _show(p, t);
                 }
             }
+            shown |= Plugins(last, now);
             Remember(now, shown);
         }
     }

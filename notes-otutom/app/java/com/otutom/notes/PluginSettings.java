@@ -28,10 +28,6 @@ final class PluginSettings {
 
     static View card(MainActivity a) {
         LinearLayout card = Ui.card(a);
-        // Úkoly jsou vestavěné: jen jejich nastavení (od 0.9.25).
-        card.addView(a.valueRow(a.getString(R.string.nav_tasks), a.getString(R.string.plugin_builtin),
-                () -> com.otutom.notes.ui.TaskSwipe.settings(a, null)));
-        card.addView(Ui.divider(a, Ui.DIVIDER, 1));
         for (PluginStore.Installed p : App.get(a).plugins.list()) {
             String info = p.pkg.version + " · " + p.pkg.author
                     + (p.enabled ? "" : " · " + a.getString(R.string.plugin_off));

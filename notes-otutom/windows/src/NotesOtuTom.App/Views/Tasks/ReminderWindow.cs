@@ -88,4 +88,50 @@ internal sealed class ReminderWindow : Window
         if (!win.IsVisible) win.Show();
         System.Media.SystemSounds.Asterisk.Play();
     }
+
+    /// <summary>Denní upozornění doplňku (od 0.9.29): klepnutí otevře jeho sekci.</summary>
+    public static void AddPlugin(NotesOtuTom.Core.Plugins.InstalledPlugin p, NotesOtuTom.Core.Plugins.PluginReminder r, Action<string> open)
+    {
+        _open ??= new ReminderWindow();
+        ReminderWindow win = _open;
+        string key = "doplnek/" + p.Package.Id;
+        foreach (FrameworkElement old in win._items.Children.OfType<FrameworkElement>().Where(x => Equals(x.Tag, key)).ToList()) win._items.Children.Remove(old);
+
+        var body = new StackPanel();
+        var card = UiHelpers.DialogCard(body, new Thickness(16, 12, 12, 12), new Thickness(12, 6, 12, 10));
+        card.Tag = key;
+        void Done()
+        {
+            win._items.Children.Remove(card);
+            if (win._items.Children.Count == 0) win.Close();
+        }
+        var head = new DockPanel();
+        Button x = TaskUi.IconButton(TaskUi.Close, "Zavřít", Done, "Text2Brush");
+        DockPanel.SetDock(x, Dock.Right);
+        head.Children.Add(x);
+        FrameworkElement icon = TaskUi.Icon(TaskUi.Alarm, 20, UiHelpers.Brush("AccentDarkBrush"));
+        icon.Margin = new Thickness(0, 0, 10, 0);
+        DockPanel.SetDock(icon, Dock.Left);
+        head.Children.Add(icon);
+        var text = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent };
+        text.Children.Add(TaskUi.Label(r.Title.Length == 0 ? p.Package.Name : r.Title, 16, "TextBrush", true));
+        if (r.Text.Length > 0) text.Children.Add(TaskUi.Label(r.Text, 14, "Text2Brush"));
+        text.MouseLeftButtonUp += (_, _) =>
+        {
+            Done();
+            open(p.Package.Id);
+        };
+        head.Children.Add(text);
+        body.Children.Add(head);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(UiHelpers.Button("Otevřít", "PrimaryButton", (_, _) =>
+        {
+            Done();
+            open(p.Package.Id);
+        }));
+        body.Children.Add(row);
+        win._items.Children.Add(card);
+        if (!win.IsVisible) win.Show();
+        System.Media.SystemSounds.Asterisk.Play();
+    }
 }

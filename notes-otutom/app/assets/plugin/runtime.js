@@ -93,6 +93,14 @@
         effects.push({ druh: 'rss', data: { adresa: String(url), onHotovo: { $f: id } } });
       }
     }),
+    /**
+     * Denní upozornění (od 0.9.29, oprávnění „upozorneni“): {cas: 'HH:MM', nazev, text, kolekce}. Aplikace ho v čas ukáže,
+     * jen když kolekce nemá záznam s dnešním polem datum ('RRRR-MM-DD'). set(null) vypne. Platí jen v tomto zařízení.
+     */
+    reminder: Object.freeze({
+      get: function () { return host('upozorneni_cti'); },
+      set: function (o) { host('upozorneni_uloz', o === undefined || o === null ? null : JSON.stringify(o)); }
+    }),
     data: Object.freeze({
       all: function (c) {
         return host('vse', c).map(function (r) {

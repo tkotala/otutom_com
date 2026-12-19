@@ -161,7 +161,10 @@ public final class PluginRuntime {
             public String local(String key) { return app.plugins.getLocal(p.pkg.id, key); }
 
             @Override
-            public void setLocal(String key, String json) throws IOException { app.plugins.setLocal(p.pkg.id, key, json); }
+            public void setLocal(String key, String json) throws IOException {
+                app.plugins.setLocal(p.pkg.id, key, json);
+                if (PluginReminder.LOCAL_KEY.equals(key)) com.otutom.notes.service.TaskReminders.changed(app);
+            }
         };
     }
 

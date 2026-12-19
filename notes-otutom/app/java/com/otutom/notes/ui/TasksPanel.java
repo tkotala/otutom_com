@@ -464,7 +464,7 @@ public final class TasksPanel {
         }).setNegativeButton(R.string.cancel, null).show();
     }
 
-    /** Nastavení Úkolů (⋮ v liště i Nastavení → Doplňky). */
+    /** Nastavení Úkolů (⋮ v liště i Nastavení → Úkoly). */
     public void settings() {
         TaskSwipe.settings(a, this::refresh);
     }

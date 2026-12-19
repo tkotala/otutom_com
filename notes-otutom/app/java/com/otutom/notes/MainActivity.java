@@ -65,6 +65,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     public static final int TAB_TASKS = 6;
     /** Klepnutí na upozornění úkolu. */
     public static final String ACTION_TASK = "com.otutom.notes.TASK";
+    /** Denní upozornění doplňku (od 0.9.29): data doplnek:<id> otevře jeho sekci. */
+    public static final String ACTION_PLUGIN = "com.otutom.notes.PLUGIN";
     private static final int REQ_CAST_FILE = 51;
     static final int REQ_PLUGIN_FILE = 52;
     static final int REQ_PLUGIN_DATA = 53;
@@ -1614,6 +1616,13 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                         prefs::setNoteBlockSpace)));
         box.addView(notesSection);
 
+        // Úkoly jsou základní funkce, ne doplněk (od 0.9.29 vlastní oddíl).
+        box.addView(Ui.section(this, getString(R.string.nav_tasks)));
+        LinearLayout tasksCard = Ui.card(this);
+        tasksCard.addView(valueRow(getString(R.string.task_swipe_title), getString(R.string.task_settings_desc),
+                () -> com.otutom.notes.ui.TaskSwipe.settings(this, null)));
+        box.addView(tasksCard);
+
         // Noční klid (od 0.9.25)
         box.addView(Ui.section(this, getString(R.string.quiet_title)));
         box.addView(QuietSettings.card(this));
@@ -2476,6 +2485,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             it.setAction(null);
             switchTab(TAB_TASKS);
             if (k.length == 2) tasksPanel.reveal(k[0], k[1]);
+        }
+        if (ACTION_PLUGIN.equals(it.getAction()) && it.getData() != null && prefs.onboarded()) {
+            String id = it.getData().getSchemeSpecificPart();
+            it.setAction(null);
+            if (App.get(this).plugins.get(id) != null) openPlugin(id);
         }
         // Sdílený nebo otevřený soubor doplňku.
         if ((Intent.ACTION_SEND.equals(it.getAction()) || Intent.ACTION_VIEW.equals(it.getAction())) && prefs.onboarded()

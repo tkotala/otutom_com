@@ -12,14 +12,20 @@ namespace NotesOtuTom.App.Views.Other;
 // Nastavení → Doplňky (PluginSettings.java): seznam, instalace ze souboru, zapnutí, sdílení a odinstalace.
 public sealed partial class SettingsView
 {
+    /// <summary>Úkoly jsou základní funkce, ne doplněk (od 0.9.29 vlastní oddíl).</summary>
+    private void BuildTasks(StackPanel panel)
+    {
+        panel.Children.Add(OtherUi.Section("Úkoly"));
+        var box = new StackPanel();
+        box.Children.Add(OtherUi.ActionRow("Tlačítka po přejetí", "Co se ukáže u úkolu v projektu a v Agendě",
+            () => NotesOtuTom.App.Views.Tasks.TaskSwipe.Settings(Window.GetWindow(this), _prefs, () => { })));
+        panel.Children.Add(OtherUi.Card(box));
+    }
+
     private void BuildPlugins(StackPanel panel)
     {
         panel.Children.Add(OtherUi.Section("Doplňky"));
         var box = new StackPanel();
-        // Úkoly jsou vestavěné: jen jejich nastavení (od 0.9.25).
-        box.Children.Add(OtherUi.ActionRow("Úkoly", "Vestavěné · klepnutím otevřete nastavení",
-            () => NotesOtuTom.App.Views.Tasks.TaskSwipe.Settings(Window.GetWindow(this), _prefs, () => { })));
-        box.Children.Add(OtherUi.Divider());
         foreach (InstalledPlugin p in _engine.Plugins.List())
         {
             string info = p.Package.Version + " · " + p.Package.Author + (p.Enabled ? "" : " · vypnuto");

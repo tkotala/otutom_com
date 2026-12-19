@@ -235,7 +235,6 @@
     <string name="quiet_none">V klidu se upozornění pozastaví a ukážou se po jeho konci</string>
     <string name="quiet_hint">Zprávy, žádosti i upozornění úkolů se v tomto období neukážou; doručí se po jeho konci. Když je „do“ dřív než „od“, období trvá přes půlnoc.</string>
     <string name="quiet_no_days">Vyberte aspoň jeden den.</string>
-    <string name="plugin_builtin">Vestavěné · klepnutím otevřete nastavení</string>
     <string name="settings_profile">Profil</string>
     <string name="settings_name">Jméno</string>
     <string name="settings_name_hint">Vaše jméno</string>
@@ -757,6 +756,7 @@
     <string name="task_postpone_custom">Vybrat čas…</string>
     <string name="task_settings">Nastavení úkolů</string>
     <string name="task_swipe_title">Tlačítka po přejetí</string>
+    <string name="task_settings_desc">Co se ukáže po přejetí úkolu v projektu a v Agendě</string>
     <string name="task_swipe_hint">Vyberte, co se ukáže po přejetí úkolu. Když vyberete jen jedno tlačítko, akce proběhne hned.</string>
     <string name="task_swipe_project_left">Projekt – přejetí doleva</string>
     <string name="task_swipe_project_right">Projekt – přejetí doprava</string>

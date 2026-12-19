@@ -478,7 +478,7 @@ internal sealed class TasksView : UserControl
         Refresh();
     }
 
-    /// <summary>Nastavení Úkolů (⋮ v liště, menu projektu, Nastavení → Doplňky).</summary>
+    /// <summary>Nastavení Úkolů (⋮ v liště, menu projektu, Nastavení → Úkoly).</summary>
     public void Settings() => TaskSwipe.Settings(Window.GetWindow(this), _engine.Prefs, Refresh);
 
     /// <summary>Dolní lišta vybraných úkolů: posuny, splnění, časy a smazání.</summary>

@@ -46,6 +46,7 @@ public sealed partial class SettingsView : UserControl
         BuildCustomAddresses(panel);
         BuildAttachments(panel);
         BuildNotesSettings(panel);
+        BuildTasks(panel);
         BuildQuiet(panel);
         BuildPlugins(panel);
         BuildDiagnostics(panel);

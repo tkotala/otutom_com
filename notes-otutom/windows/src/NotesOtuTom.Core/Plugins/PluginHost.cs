@@ -52,6 +52,21 @@ public sealed class PluginHost
             _data.SetLocal(Key(r, 1), value);
             return null;
         }
+        // Denní upozornění (od 0.9.29, PluginReminder): nastavení jen v tomto zařízení.
+        if (op == "upozorneni_cti")
+        {
+            if (!_pkg.Permissions.Contains("upozorneni")) throw new IOException("Doplněk nemá oprávnění k upozorněním");
+            string? j = _data.Local(PluginReminder.LocalKey);
+            if (j == null || PluginReminder.Parse(j) == null) return null;
+            using JsonDocument d = JsonDocument.Parse(j);
+            return d.RootElement.Clone();
+        }
+        if (op == "upozorneni_uloz")
+        {
+            string? value = r.GetArrayLength() > 1 && r[1].ValueKind == JsonValueKind.String ? r[1].GetString() : null;
+            _data.SetLocal(PluginReminder.LocalKey, PluginReminder.Normalize(_pkg, value));
+            return null;
+        }
         if (!_pkg.Permissions.Contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
         string? c = r[1].GetString();
         if (c == null || _pkg.Collections.All(x => x.Id != c)) throw new IOException("Doplněk nemá kolekci " + c);

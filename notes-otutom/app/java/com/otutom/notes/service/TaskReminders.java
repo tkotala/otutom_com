@@ -15,18 +15,23 @@ import android.os.Looper;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.List;
 
 import com.otutom.notes.App;
 import com.otutom.notes.LogStore;
 import com.otutom.notes.MainActivity;
 import com.otutom.notes.R;
+import com.otutom.notes.data.Db;
+import com.otutom.notes.plugin.PluginReminder;
+import com.otutom.notes.plugin.PluginStore;
 import com.otutom.notes.tasks.QuietHours;
 import com.otutom.notes.tasks.Task;
 import com.otutom.notes.tasks.TaskStore;
 
 /**
- * Upozornění úkolů: v systému je vždy jen nejbližší budík, ostatní se dopočítají z databáze.
+ * Upozornění úkolů a denní upozornění doplňků (od 0.9.29): v systému je vždy jen nejbližší budík, ostatní se dopočítají z databáze.
  * Opakované upozornění (TaskTime ~5m) zní, dokud úkol není splněn. V Nočním klidu (QuietHours) se nic neukáže
  * a čas poslední kontroly se neposune: po konci klidu se ukáže, co mezitím přišlo, i zadržená oznámení zpráv (Notifier).
  */
@@ -76,6 +81,7 @@ public final class TaskReminders extends BroadcastReceiver {
                         if (after != null) next = Math.min(next, millis(quiet.release(after)));
                     }
                 }
+                next = Math.min(next, plugins(c, app, lastT, nowT));
                 app.prefs.setTaskReminded(now);
                 Notifier.flushHeld(c);
             }
@@ -86,6 +92,43 @@ public final class TaskReminders extends BroadcastReceiver {
         } catch (Throwable t) {
             LogStore.warn("Úkoly", "upozornění", t);
         }
+    }
+
+    /** Denní upozornění doplňků (PluginReminder): ukáže, co nastalo od lastT, a vrátí nejbližší další čas. */
+    private static long plugins(Context c, App app, LocalDateTime lastT, LocalDateTime nowT) {
+        long next = Long.MAX_VALUE;
+        for (PluginStore.Installed p : app.plugins.list()) {
+            if (!p.enabled || !p.pkg.permissions.contains("upozorneni")) continue;
+            PluginReminder r = PluginReminder.parse(app.plugins.getLocal(p.pkg.id, PluginReminder.LOCAL_KEY));
+            if (r == null) continue;
+            try {
+                LocalDateTime due = r.dueBetween(lastT, nowT);
+                if (due != null) {
+                    List<String> rows = new ArrayList<>();
+                    for (Db.PluginRow x : app.db.getPluginCollection(p.spaceId, p.pkg.id, r.collection)) rows.add(x.record.json);
+                    if (!PluginReminder.doneOn(rows, due.toLocalDate())) showPlugin(c, p, r);
+                }
+            } catch (Throwable t) {
+                LogStore.warn("Doplňky", "upozornění " + p.pkg.id, t);
+            }
+            next = Math.min(next, millis(QuietHours.parse(app.prefs.quietHours()).release(r.nextAfter(nowT))));
+        }
+        return next;
+    }
+
+    private static void showPlugin(Context c, PluginStore.Installed p, PluginReminder r) {
+        PendingIntent open = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class).setAction(MainActivity.ACTION_PLUGIN)
+                .setData(Uri.fromParts("doplnek", p.pkg.id, null)), flags());
+        Notification.Builder b = new Notification.Builder(c, Notifier.CH_TASKS)
+                .setSmallIcon(R.drawable.ic_alarm)
+                .setContentTitle(r.title.isEmpty() ? p.pkg.name : r.title)
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setColor(0xFF7CB342);
+        if (!r.text.isEmpty()) b.setContentText(r.text);
+        Notifier.init(c);
+        manager(c).notify("doplnek/" + p.pkg.id, 0, b.build());
     }
 
     private static LocalDateTime time(long ms) { return LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), ZoneId.systemDefault()).withNano(0); }
