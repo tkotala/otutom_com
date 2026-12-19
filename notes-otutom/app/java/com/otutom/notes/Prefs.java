@@ -1,5 +1,6 @@
 package com.otutom.notes;
 
+import com.otutom.notes.core.MenuLayout;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.Configuration;
@@ -27,6 +28,10 @@ public final class Prefs {
     private static final String K_PLAIN = "identity_plain";
     private static final String K_START = "start_screen";
     private static final String K_LAST_TAB = "last_tab";
+    private static final String K_MENU_ORDER = "menu_poradi";
+    private static final String K_MENU_HIDDEN = "menu_skryte";
+    private static final String K_START_KEY = "uvod";
+    private static final String K_LAST_KEY = "posledni_sekce";
     private static final String K_FONT = "font_percent";
     private static final String K_THEME = "theme";
     private static final String K_LIMIT_IMAGE = "attachment_limit_image";
@@ -227,30 +232,29 @@ public final class Prefs {
         sp.edit().putBoolean(K_DIAGNOSTICS, b).apply();
     }
 
-    /**
-     * Výchozí obrazovka: 0 = Kontakty, 1 = Skupiny, 2 = Poslední.
-     * Poslední znamená naposledy použitou hlavní obrazovku.
-     */
-    public int startScreen() {
-        int v = sp.getInt(K_START, 0);
-        return v < 0 || v > 2 ? 0 : v;
-    }
+    /** Pořadí položek menu (MenuLayout), prázdné = výchozí. */
+    public String menuOrder() { return sp.getString(K_MENU_ORDER, ""); }
+    public void setMenuOrder(String v) { sp.edit().putString(K_MENU_ORDER, v).apply(); }
+    public String menuHidden() { return sp.getString(K_MENU_HIDDEN, ""); }
+    public void setMenuHidden(String v) { sp.edit().putString(K_MENU_HIDDEN, v).apply(); }
 
-    public void setStartScreen(int screen) {
-        sp.edit().putInt(K_START, Math.max(0, Math.min(2, screen))).apply();
+    /** Úvodní obrazovka: klíč MenuLayout nebo „posledni“; ze starého čísla 0/1/2 se převede. */
+    public String startKey() {
+        String v = sp.getString(K_START_KEY, null);
+        if (v != null) return v;
+        int old = sp.getInt(K_START, 0);
+        return old == 1 ? MenuLayout.GROUPS : old == 2 ? MenuLayout.LAST : MenuLayout.DEVICES;
     }
+    public void setStartKey(String v) { sp.edit().putString(K_START_KEY, v).apply(); }
 
-    public int lastTab() {
-        int v = sp.getInt(K_LAST_TAB, 0);
-        return v == 1 ? 1 : 0;
+    /** Naposledy otevřená obrazovka (klíč MenuLayout). */
+    public String lastKey() {
+        String v = sp.getString(K_LAST_KEY, null);
+        if (v != null) return v;
+        return sp.getInt(K_LAST_TAB, 0) == 1 ? MenuLayout.GROUPS : MenuLayout.DEVICES;
     }
-
-    public void setLastTab(int tab) {
-        sp.edit().putInt(K_LAST_TAB, tab == 1 ? 1 : 0).apply();
-    }
-
-    public int effectiveStartScreen() {
-        return startScreen() == 2 ? lastTab() : startScreen();
+    public void setLastKey(String v) {
+        if (!v.equals(sp.getString(K_LAST_KEY, null))) sp.edit().putString(K_LAST_KEY, v).apply();
     }
 
     /** Velikost písma v procentech, po krocích 10 od 80 do 200. */

@@ -27,3 +27,5 @@ javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/plugin/SvgIcon.java te
 java -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.plugin.SvgIconTest
 javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/*.java app/java/com/otutom/notes/plugin/{PluginPackage,PluginReminder,SvgIcon}.java tests/PluginReminderTest.java
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.plugin.PluginReminderTest windows/vectors/plugin-reminder.json
+javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/{Json,MenuLayout}.java tests/MenuLayoutTest.java
+java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.core.MenuLayoutTest windows/vectors/menu-layout.json

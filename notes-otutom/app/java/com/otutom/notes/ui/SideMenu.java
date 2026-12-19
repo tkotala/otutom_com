@@ -1,5 +1,6 @@
 package com.otutom.notes.ui;
 
+import com.otutom.notes.core.MenuLayout;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Rect;
@@ -60,7 +61,8 @@ public final class SideMenu {
     public FrameLayout overlay;
     public LinearLayout panel;
     public int width;
-    private LinearLayout pluginSections;
+    /** Položky nad zelenou čarou (posouvají se) a pod ní; pořadí a skrytí podle Nastavení (MenuLayout). */
+    private LinearLayout topSections, bottomSections;
     private TextView name;
     private TextView status;
     private ImageView lanIcon;
@@ -255,14 +257,7 @@ public final class SideMenu {
         ScrollView scroll = new ScrollView(a);
         scroll.addView(sections);
         panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        sections.addView(item(R.drawable.ic_devices, a.getString(R.string.nav_contacts), MainActivity.TAB_DEVICES));
-        sections.addView(item(R.drawable.ic_chat, a.getString(R.string.nav_groups), MainActivity.TAB_GROUPS));
-        sections.addView(item(R.drawable.ic_notes, a.getString(R.string.nav_notes), MainActivity.TAB_NOTES));
-        sections.addView(item(R.drawable.ic_list_check, a.getString(R.string.nav_tasks), MainActivity.TAB_TASKS));
-        // Vysílání a Fronta jsou od 0.9.25 ikonami v liště Zařízení (uživatel 18. 12.: méně položek v menu).
-        pluginSections = Ui.linear(a, LinearLayout.VERTICAL);
-        sections.addView(pluginSections);
-        updatePlugins();
+        topSections = sections;
         // Fronta a Nastavení dole, těsně nad semaforem LAN/BT.
         // Zelený oddělovač: pod ním obecné volby (Velikost písma, Nastavení).
         View sep = Ui.divider(a, Ui.GREEN, 2);
@@ -272,11 +267,9 @@ public final class SideMenu {
         seplp.bottomMargin = Ui.dp(a, 4);
         // Čára přes celou šířku menu (uživatel 18. 12.).
         panel.addView(sep, seplp);
-        LinearLayout font = row(R.drawable.ic_font_size, a.getString(R.string.settings_font_size));
-        ((ImageView) font.getChildAt(0)).setColorFilter(0xFFB8C4CF);
-        font.setOnClickListener(v -> showFontDialog());
-        panel.addView(font);
-        panel.addView(item(R.drawable.ic_settings, a.getString(R.string.nav_settings), MainActivity.TAB_SETTINGS));
+        bottomSections = Ui.linear(a, LinearLayout.VERTICAL);
+        panel.addView(bottomSections);
+        updatePlugins();
         updateSelection();
 
         // Semafor spojení: dvě jednobarevné ikony. Neaktivní šedá,
@@ -357,22 +350,104 @@ public final class SideMenu {
         }
     }
 
-    /** Sekce zapnutých doplňků; otevírají se jako samostatná obrazovka. */
+    /** Položky menu v uloženém pořadí (sekce, doplňky, Velikost písma, Nastavení); volá se i po změně doplňků. */
     public void updatePlugins() {
-        pluginSections.removeAllViews();
-        for (PluginStore.Installed p : app.plugins.list()) {
-            if (!p.enabled || p.pkg.section == null) continue;
-            LinearLayout row = row(sectionIcon(p.pkg.sectionIcon), p.pkg.section);
-            SvgDrawable own = SvgDrawable.of(p.pkg.sectionSvg);
-            if (own != null) ((ImageView) row.getChildAt(0)).setImageDrawable(own);
-            ((ImageView) row.getChildAt(0)).setColorFilter(0xFFB8C4CF);
-            if (p.pkg.id.equals(host.plugin())) row.setBackground(Ui.round(0x447CB342, 0));
+        topSections.removeAllViews();
+        bottomSections.removeAllViews();
+        items.clear();
+        List<MenuLayout.Entry> l = layout(app);
+        for (MenuLayout.Entry e : MenuLayout.visible(l, false)) topSections.addView(entryRow(e));
+        for (MenuLayout.Entry e : MenuLayout.visible(l, true)) bottomSections.addView(entryRow(e));
+        updateSelection();
+    }
+
+    /** Položky menu podle Nastavení se zapnutými doplňky, které mají sekci. */
+    public static List<MenuLayout.Entry> layout(App app) {
+        List<String> ids = new ArrayList<>();
+        for (PluginStore.Installed p : app.plugins.list()) if (p.enabled && p.pkg.section != null) ids.add(p.pkg.id);
+        return MenuLayout.resolve(app.prefs.menuOrder(), app.prefs.menuHidden(), ids);
+    }
+
+    /** Klíč MenuLayout pro sekci hlavní obrazovky (Vysílání a Fronta patří k Zařízením). */
+    public static String keyOf(int tab) {
+        switch (tab) {
+            case MainActivity.TAB_GROUPS: return MenuLayout.GROUPS;
+            case MainActivity.TAB_NOTES: return MenuLayout.NOTES;
+            case MainActivity.TAB_TASKS: return MenuLayout.TASKS;
+            case MainActivity.TAB_SETTINGS: return MenuLayout.SETTINGS;
+            default: return MenuLayout.DEVICES;
+        }
+    }
+
+    /** Sekce hlavní obrazovky pro klíč, -1 = doplněk nebo nic. */
+    public static int tabOf(String key) {
+        switch (key) {
+            case MenuLayout.DEVICES: return MainActivity.TAB_DEVICES;
+            case MenuLayout.GROUPS: return MainActivity.TAB_GROUPS;
+            case MenuLayout.NOTES: return MainActivity.TAB_NOTES;
+            case MenuLayout.TASKS: return MainActivity.TAB_TASKS;
+            case MenuLayout.SETTINGS: return MainActivity.TAB_SETTINGS;
+            default: return -1;
+        }
+    }
+
+    /** Název položky menu (i pro Nastavení → Menu). */
+    public static String label(Activity a, App app, String key) {
+        switch (key) {
+            case MenuLayout.DEVICES: return a.getString(R.string.nav_contacts);
+            case MenuLayout.GROUPS: return a.getString(R.string.nav_groups);
+            case MenuLayout.NOTES: return a.getString(R.string.nav_notes);
+            case MenuLayout.TASKS: return a.getString(R.string.nav_tasks);
+            case MenuLayout.FONT: return a.getString(R.string.settings_font_size);
+            case MenuLayout.SETTINGS: return a.getString(R.string.nav_settings);
+            case MenuLayout.LINE: return a.getString(R.string.menu_line);
+            default:
+                PluginStore.Installed p = app.plugins.get(key.substring(MenuLayout.PLUGIN.length()));
+                return p != null && p.pkg.section != null ? p.pkg.section : key;
+        }
+    }
+
+    /** Ikona položky menu; doplněk s vlastní ikonou (sekce.svg) ji dostane jako Drawable. */
+    public static android.graphics.drawable.Drawable icon(Activity a, App app, String key) {
+        int res;
+        switch (key) {
+            case MenuLayout.DEVICES: res = R.drawable.ic_devices; break;
+            case MenuLayout.GROUPS: res = R.drawable.ic_chat; break;
+            case MenuLayout.NOTES: res = R.drawable.ic_notes; break;
+            case MenuLayout.TASKS: res = R.drawable.ic_list_check; break;
+            case MenuLayout.FONT: res = R.drawable.ic_font_size; break;
+            case MenuLayout.SETTINGS: res = R.drawable.ic_settings; break;
+            default:
+                PluginStore.Installed p = app.plugins.get(key.substring(Math.min(key.length(), MenuLayout.PLUGIN.length())));
+                if (p == null) { res = R.drawable.ic_grid; break; }
+                SvgDrawable own = SvgDrawable.of(p.pkg.sectionSvg);
+                if (own != null) return own;
+                res = sectionIcon(p.pkg.sectionIcon);
+        }
+        return a.getDrawable(res).mutate();
+    }
+
+    private LinearLayout entryRow(MenuLayout.Entry e) {
+        LinearLayout row = row(R.drawable.ic_grid, label(a, app, e.key));
+        ImageView img = (ImageView) row.getChildAt(0);
+        img.setImageDrawable(icon(a, app, e.key));
+        img.setColorFilter(0xFFB8C4CF);
+        if (MenuLayout.FONT.equals(e.key)) {
+            row.setOnClickListener(v -> showFontDialog());
+            return row;
+        }
+        if (e.isPlugin()) {
+            String id = e.pluginId();
             row.setOnClickListener(v -> {
                 close();
-                host.openPlugin(p.pkg.id);
+                host.openPlugin(id);
             });
-            pluginSections.addView(row);
+        } else {
+            int tab = tabOf(e.key);
+            row.setOnClickListener(v -> host.openTab(tab));
         }
+        items.add(new Item(row, img, (TextView) row.getChildAt(1), e.key));
+        return row;
     }
 
     /** Ikona sekce doplňku podle manifestu (sekce.ikona). */
@@ -432,13 +507,6 @@ public final class SideMenu {
         return rail ? (int) (railWidth + (panelWidth() - railWidth) * shown) : panelWidth();
     }
 
-    private LinearLayout item(int icon, String label, int index) {
-        LinearLayout row = row(icon, label);
-        row.setOnClickListener(v -> host.openTab(index));
-        items.add(new Item(row, (ImageView) row.getChildAt(0), (TextView) row.getChildAt(1), index));
-        return row;
-    }
-
     /** Velikost písma 80–200 % (stejná nabídka jako v Nastavení); po změně se obrazovka postaví znovu. */
     public void showFontDialog() {
         showFontDialog(a, () -> {
@@ -489,11 +557,10 @@ public final class SideMenu {
 
     /** Zvýrazní v draweru sekci odpovídající právě otevřené obrazovce. */
     private void updateSelection() {
+        String sel = host.plugin() != null ? MenuLayout.PLUGIN + host.plugin()
+                : host.tab() >= 0 ? keyOf(host.tab()) : null;
         for (Item item : items) {
-            int tab = host.tab();
-            // Vysílání a Fronta se otevírají ze Zařízení.
-            if (tab == MainActivity.TAB_CAST || tab == MainActivity.TAB_QUEUE) tab = MainActivity.TAB_DEVICES;
-            boolean selected = item.index == tab;
+            boolean selected = item.key.equals(sel);
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona (5,6:1) na zeleném
             // podkladu; dřív zelená na zelené (1,7:1) nebyla čitelná.
             item.icon.setColorFilter(selected ? 0xFFC5E1A5 : 0xFFB8C4CF);
@@ -509,13 +576,13 @@ public final class SideMenu {
         final LinearLayout row;
         final ImageView icon;
         final TextView label;
-        final int index;
+        final String key;
 
-        Item(LinearLayout row, ImageView icon, TextView label, int index) {
+        Item(LinearLayout row, ImageView icon, TextView label, String key) {
             this.row = row;
             this.icon = icon;
             this.label = label;
-            this.index = index;
+            this.key = key;
         }
     }
 

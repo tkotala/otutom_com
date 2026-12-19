@@ -385,7 +385,15 @@
     <string name="settings_start_hint">Obrazovka, která se otevře po spuštění NotesOtuTom.</string>
     <string name="start_contacts">Zařízení</string>
     <string name="start_groups">Skupiny</string>
-    <string name="start_last">Poslední</string>
+    <string name="start_last">Poslední otevřená</string>
+    <string name="settings_menu">Menu a úvodní obrazovka</string>
+    <string name="settings_menu_hint">Klepnutím na položku ji nastavíte jako úvodní obrazovku (domeček). Okem položku v menu skryjete, šipkami změníte pořadí, i přes zelenou čáru.</string>
+    <string name="menu_line">Zelená čára</string>
+    <string name="menu_show">Ukázat v menu</string>
+    <string name="menu_hide">Skrýt v menu</string>
+    <string name="menu_up">Posunout nahoru</string>
+    <string name="menu_down">Posunout dolů</string>
+    <string name="menu_start">Úvodní obrazovka</string>
     <string name="settings_appearance">Vzhled</string>
     <string name="settings_appearance_hint">Barevné téma a velikost textů pro celou aplikaci.</string>
     <string name="settings_theme">Barevné téma</string>

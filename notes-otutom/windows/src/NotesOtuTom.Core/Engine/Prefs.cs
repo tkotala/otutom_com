@@ -33,6 +33,10 @@ public sealed class Prefs
     private const string KPlain = "identity_plain";
     private const string KStart = "start_screen";
     private const string KLastTab = "last_tab";
+    private const string KMenuOrder = "menu_poradi";
+    private const string KMenuHidden = "menu_skryte";
+    private const string KStartKey = "uvod";
+    private const string KLastKey = "posledni_sekce";
     private const string KFont = "font_percent";
     private const string KTheme = "theme";
     private const string KLimitImage = "attachment_limit_image";
@@ -320,27 +324,26 @@ public sealed class Prefs
     public bool DiagnosticsEnabled() => GetBool(KDiagnostics, true);
     public void SetDiagnosticsEnabled(bool value) => SetBool(KDiagnostics, value);
 
-    /// <summary>
-    /// Výchozí obrazovka: 0 = Kontakty, 1 = Skupiny, 2 = Poslední.
-    /// Poslední znamená naposledy použitou hlavní obrazovku.
-    /// </summary>
-    public int StartScreen()
+    /// <summary>Pořadí položek menu (MenuLayout), prázdné = výchozí.</summary>
+    public string MenuOrder() => GetString(KMenuOrder, "") ?? "";
+    public void SetMenuOrder(string value) => SetString(KMenuOrder, value);
+    public string MenuHidden() => GetString(KMenuHidden, "") ?? "";
+    public void SetMenuHidden(string value) => SetString(KMenuHidden, value);
+
+    /// <summary>Úvodní obrazovka: klíč MenuLayout nebo „posledni“; ze starého čísla 0/1/2 se převede.</summary>
+    public string StartKey()
     {
-        int value = GetInt(KStart, 0);
-        return value < 0 || value > 2 ? 0 : value;
+        if (GetString(KStartKey, null) is { } v) return v;
+        return GetInt(KStart, 0) switch { 1 => MenuLayout.Groups, 2 => MenuLayout.Last, _ => MenuLayout.Devices };
     }
+    public void SetStartKey(string value) => SetString(KStartKey, value);
 
-    public void SetStartScreen(int screen) => SetInt(KStart, Math.Max(0, Math.Min(2, screen)));
-
-    public int LastTab()
+    /// <summary>Naposledy otevřená obrazovka (klíč MenuLayout).</summary>
+    public string LastKey() => GetString(KLastKey, null) ?? (GetInt(KLastTab, 0) == 1 ? MenuLayout.Groups : MenuLayout.Devices);
+    public void SetLastKey(string value)
     {
-        int value = GetInt(KLastTab, 0);
-        return value == 1 ? 1 : 0;
+        if (GetString(KLastKey, null) != value) SetString(KLastKey, value);
     }
-
-    public void SetLastTab(int tab) => SetInt(KLastTab, tab == 1 ? 1 : 0);
-
-    public int EffectiveStartScreen() => StartScreen() == 2 ? LastTab() : StartScreen();
 
     /// <summary>Velikost písma v procentech, po krocích 10 od 80 do 200.</summary>
     public int FontPercent()

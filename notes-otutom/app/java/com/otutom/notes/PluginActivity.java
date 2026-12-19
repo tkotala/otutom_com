@@ -69,6 +69,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             return;
         }
         if (adoptShared()) plugin = App.get(this).plugins.get(plugin.pkg.id);
+        App.get(this).prefs.setLastKey(com.otutom.notes.core.MenuLayout.PLUGIN + plugin.pkg.id);
         openSettings = getIntent().getBooleanExtra(EXTRA_SETTINGS, false);
         buildUi();
         offerShared();

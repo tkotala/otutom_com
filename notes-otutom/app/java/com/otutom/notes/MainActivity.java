@@ -25,6 +25,7 @@ import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -36,6 +37,8 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+
+import com.otutom.notes.core.MenuLayout;
 import java.util.Map;
 
 import com.otutom.notes.data.Contact;
@@ -131,6 +134,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        coldStart = savedInstanceState == null;
         if (savedInstanceState != null) pluginDataFor = savedInstanceState.getString(STATE_PLUGIN);
         app = App.get(this);
         prefs = app.prefs;
@@ -147,6 +151,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             showOnboarding();
         }
     }
+
+    /** První spuštění aktivity (ne obnova po otočení / změně písma): jen tehdy se otevře úvodní doplněk. */
+    private boolean coldStart;
 
     @Override
     protected void onSaveInstanceState(Bundle out) {
@@ -379,7 +386,22 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         menu.setContent(shellRow);
         applyWideLayout();
         setContentView(root);
-        switchTab(prefs.effectiveStartScreen());
+        // Úvodní obrazovka podle Nastavení → Menu; doplněk se otevře nad první viditelnou sekcí.
+        List<MenuLayout.Entry> layout = SideMenu.layout(App.get(this));
+        String startKey = MenuLayout.start(layout, prefs.startKey(), prefs.lastKey());
+        int startTab = SideMenu.tabOf(startKey);
+        if (startTab < 0) {
+            startTab = MainActivity.TAB_SETTINGS;
+            for (MenuLayout.Entry e : layout) {
+                if (!e.hidden && e.isScreen() && SideMenu.tabOf(e.key) >= 0) { startTab = SideMenu.tabOf(e.key); break; }
+            }
+        }
+        switchTab(startTab);
+        if (startKey.startsWith(MenuLayout.PLUGIN) && pendingTab < 0 && coldStart
+                && getIntent() != null && getIntent().getAction() != null && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
+            openPlugin(startKey.substring(MenuLayout.PLUGIN.length()));
+        }
+        coldStart = false;
         if (pendingTab >= 0) {
             int t = pendingTab;
             pendingTab = -1;
@@ -428,7 +450,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     private void switchTab(int t) {
         if (content == null) return;
-        if (t == TAB_DEVICES || t == TAB_GROUPS) prefs.setLastTab(t);
+        if (t != TAB_SETTINGS) prefs.setLastKey(SideMenu.keyOf(t));
         tab = t;
         content.removeAllViews();
         bar.actions.removeAllViews();
@@ -1466,17 +1488,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 getString(R.string.font_size_value, prefs.fontPercent()), this::showFontDialog));
         box.addView(appearance);
 
-        // Výchozí obrazovka
-        box.addView(Ui.section(this, getString(R.string.settings_start_screen)));
-        LinearLayout start = Ui.card(this);
-        TextView startHint = Ui.text(this, getString(R.string.settings_start_hint),
-                12, Ui.TEXT2, false);
-        startHint.setLineSpacing(Ui.dp(this, 2), 1f);
-        start.addView(startHint);
-        start.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        start.addView(valueRow(getString(R.string.settings_start_screen),
-                startScreenLabel(), this::showStartScreenDialog));
-        box.addView(start);
+        // Menu a úvodní obrazovka (0.9.30): pořadí, skrytí a úvodní obrazovka v jednom seznamu jako v menu.
+        box.addView(Ui.section(this, getString(R.string.settings_menu)));
+        LinearLayout menuCard = Ui.card(this);
+        buildMenuCard(menuCard);
+        box.addView(menuCard);
         box.addView(Ui.section(this, getString(R.string.settings_my_id)));
         LinearLayout identity = Ui.card(this);
         IdentityStore.Identity id = IdentityStore.get(this);
@@ -1768,15 +1784,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     /** Text hledání v Nastavení; zůstává i po přestavění obrazovky. */
     private String settingsQuery = "";
 
-    private String startScreenLabel() {
-        int v = prefs.startScreen();
-        if (v == 1) return getString(R.string.start_groups);
-        if (v == 2) return getString(R.string.start_last) + " – "
-                + (prefs.lastTab() == 1 ? getString(R.string.start_groups)
-                : getString(R.string.start_contacts));
-        return getString(R.string.start_contacts);
-    }
-
     private String themeLabel() {
         String t = prefs.theme();
         if (Prefs.THEME_LIGHT.equals(t)) return getString(R.string.theme_light);
@@ -1816,18 +1823,106 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         recreate();
     }
 
-    private void showStartScreenDialog() {
-        String[] items = {getString(R.string.start_contacts), getString(R.string.start_groups),
-                getString(R.string.start_last)};
-        new Dialogs.Builder(this)
-                .setTitle(R.string.settings_start_screen)
-                .setSingleChoiceItems(items, prefs.startScreen(), (d, which) -> {
-                    prefs.setStartScreen(which);
-                    d.dismiss();
-                    switchTab(TAB_SETTINGS);
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+    /**
+     * Seznam všech položek menu (nad čarou i pod ní): klepnutí = úvodní obrazovka, oko = skrýt,
+     * šipky = pořadí. Překresluje jen kartu, aby se Nastavení neposunulo.
+     */
+    private void buildMenuCard(LinearLayout card) {
+        card.removeAllViews();
+        App app = App.get(this);
+        List<MenuLayout.Entry> l = SideMenu.layout(app);
+        String start = prefs.startKey();
+        String shown = MenuLayout.start(l, start, prefs.lastKey());
+        Runnable changed = () -> {
+            buildMenuCard(card);
+            menu.updatePlugins();
+        };
+        TextView hint = Ui.text(this, getString(R.string.settings_menu_hint), 13, Ui.TEXT2, false);
+        hint.setLineSpacing(Ui.dp(this, 2), 1f);
+        card.addView(hint);
+        card.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        // Poslední otevřená obrazovka (dřív volba „Poslední“).
+        boolean last = MenuLayout.LAST.equals(start);
+        LinearLayout lastRow = menuRow(last ? R.drawable.ic_home : 0, null,
+                getString(R.string.start_last) + (last ? " – " + SideMenu.label(this, app, shown) : ""), false);
+        lastRow.setOnClickListener(v -> {
+            prefs.setStartKey(MenuLayout.LAST);
+            changed.run();
+        });
+        card.addView(lastRow);
+        for (int i = 0; i < l.size(); i++) {
+            MenuLayout.Entry e = l.get(i);
+            LinearLayout row;
+            if (MenuLayout.LINE.equals(e.key)) {
+                row = Ui.linear(this, LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(Ui.dp(this, 34), Ui.dp(this, 6), 0, Ui.dp(this, 6));
+                View line = Ui.divider(this, Ui.GREEN, 2);
+                row.addView(line, new LinearLayout.LayoutParams(0, Ui.dp(this, 2), 1f));
+                row.setContentDescription(getString(R.string.menu_line));
+            } else {
+                boolean isStart = !last && e.key.equals(shown);
+                row = menuRow(isStart ? R.drawable.ic_home : 0, SideMenu.icon(this, app, e.key),
+                        SideMenu.label(this, app, e.key), e.hidden);
+                if (e.isScreen()) row.setOnClickListener(v -> {
+                    prefs.setStartKey(e.key);
+                    changed.run();
+                });
+                if (MenuLayout.canHide(e.key)) {
+                    row.addView(Ui.iconButton(this, e.hidden ? R.drawable.ic_visibility_off : R.drawable.ic_visibility,
+                            getString(e.hidden ? R.string.menu_show : R.string.menu_hide), Ui.TEXT2, 44, v -> {
+                                prefs.setMenuHidden(MenuLayout.setHidden(prefs.menuHidden(), e.key, !e.hidden));
+                                changed.run();
+                            }));
+                } else {
+                    row.addView(Ui.hspace(this, 44));
+                }
+            }
+            int at = i;
+            ImageButton up = Ui.iconButton(this, R.drawable.ic_arrow_up, getString(R.string.menu_up), Ui.TEXT2, 44, v -> {
+                prefs.setMenuOrder(MenuLayout.move(l, e.key, -1));
+                changed.run();
+            });
+            ImageButton down = Ui.iconButton(this, R.drawable.ic_arrow_down, getString(R.string.menu_down), Ui.TEXT2, 44, v -> {
+                prefs.setMenuOrder(MenuLayout.move(l, e.key, 1));
+                changed.run();
+            });
+            up.setEnabled(at > 0);
+            up.setAlpha(at > 0 ? 1f : 0.3f);
+            down.setEnabled(at < l.size() - 1);
+            down.setAlpha(at < l.size() - 1 ? 1f : 0.3f);
+            row.addView(up);
+            row.addView(down);
+            card.addView(row);
+        }
+    }
+
+    /** Řádek seznamu menu: značka úvodní obrazovky, ikona, název (skrytý šedě). */
+    private LinearLayout menuRow(int mark, android.graphics.drawable.Drawable icon, String label, boolean hidden) {
+        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(Ui.dp(this, 48));
+        row.setBackground(Ui.selectableRow(this));
+        ImageView m = new ImageView(this);
+        if (mark != 0) {
+            m.setImageResource(mark);
+            m.setColorFilter(Ui.GREEN);
+            m.setContentDescription(getString(R.string.menu_start));
+        }
+        row.addView(m, new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22)));
+        if (icon != null) {
+            ImageView ic = new ImageView(this);
+            ic.setImageDrawable(icon);
+            ic.setColorFilter(hidden ? Ui.TEXT2 : Ui.TEXT);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(this, 22), Ui.dp(this, 22));
+            ilp.leftMargin = Ui.dp(this, 12);
+            row.addView(ic, ilp);
+        }
+        TextView t = Ui.text(this, label, 16, hidden ? Ui.TEXT2 : Ui.TEXT, false);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        tlp.leftMargin = Ui.dp(this, 12);
+        row.addView(t, tlp);
+        return row;
     }
 
     private void showNoteFontDialog() {

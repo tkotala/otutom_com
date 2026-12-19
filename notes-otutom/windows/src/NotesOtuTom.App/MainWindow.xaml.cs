@@ -36,15 +36,14 @@ public partial class MainWindow : Window
     private readonly Prefs _prefs;
     private readonly Db _db;
 
-    private readonly Button[] _navButtons = new Button[5];
+    /// <summary>Položky menu, které otevírají sekci (klíč MenuLayout → tlačítko).</summary>
+    private readonly List<(string Key, Button Button)> _navItems = new();
     private int _tab = TabDevices;
     private ChatView? _chat;
     private NotesView? _notes;
     private NotesOtuTom.App.Views.Tasks.TasksView? _tasks;
-    private Button? _tasksButton;
     private NotesOtuTom.App.Views.Plugins.PluginView? _pluginView;
     private string? _pluginId;
-    private readonly List<(string Id, Button Button)> _pluginButtons = new();
     private Action? _fabAction;
     private Action<FrameworkElement>? _titleAction;
     private bool _narrow;
@@ -112,8 +111,8 @@ public partial class MainWindow : Window
             if (DrawerOverlay.Visibility == Visibility.Visible) { CloseDrawer(); e.Handled = true; }
             else if (SubPageHost.Children.Count > 0) { CloseSubPage(); e.Handled = true; }
         };
-        int start = _prefs.EffectiveStartScreen();
-        SwitchTab(start is 0 or 1 ? start : TabDevices);
+        // Úvodní obrazovka podle Nastavení → Menu (i doplněk).
+        OpenKey(MenuLayout.Start(Views.Other.MenuItems.Layout(_engine), _prefs.StartKey(), _prefs.LastKey()));
 
         Closing += (_, e) =>
         {
@@ -148,57 +147,73 @@ public partial class MainWindow : Window
     private static readonly System.Windows.Media.FontFamily IconFont =
         new("Segoe Fluent Icons, Segoe MDL2 Assets");
 
+    /// <summary>Položky menu v pořadí z Nastavení → Menu: nad zelenou čarou a pod ní (jako Android).</summary>
     private void BuildNav()
     {
-        string[] labels = { "Zařízení", "Skupiny", "Poznámky", "Fronta", "Nastavení" };
-        // Systémové ikony Windows 11 (Segoe Fluent Icons), na Windows 10 Segoe MDL2 Assets –
-        // stejné kódy: Devices, Chat, QuickNote, Switch, Setting.
-        string[] icons = { "\uE772", "\uE8F2", "\uE70B", "\uE8AB", "\uE713" };
         NavPanel.Children.Clear();
         NavPanelBottom.Children.Clear();
-        for (int i = 0; i < labels.Length; i++)
+        _navItems.Clear();
+        List<MenuLayout.Entry> layout = Views.Other.MenuItems.Layout(_engine);
+        foreach (bool below in new[] { false, true })
+        foreach (MenuLayout.Entry e in MenuLayout.Visible(layout, below))
         {
-            int index = i;
-            Button b = NavButton(icons[i], labels[i]);
-            b.Click += (_, _) => SwitchTab(index);
-            _navButtons[i] = b;
-            // Jako Android: Nastavení dole za oddělovačem; Fronta je od 0.9.25 ikonou v liště Zařízení (méně položek v menu).
-            if (i != TabQueue) (i < 3 ? NavPanel : NavPanelBottom).Children.Add(b);
-            if (i == 3)
-            {
-                // Nad Nastavením: Velikost písma (stejná nabídka 80–200 % jako v Nastavení).
-                Button font = NavButton("\uE8D2", "Velikost písma");
-                font.Click += (_, _) => ShowFontDialog();
-                if (font.Content is StackPanel fsp && fsp.Children[0] is TextBlock fglyph)
-                    fglyph.Foreground = NavIcon;
-                NavPanelBottom.Children.Add(font);
-            }
-        }
-        _tasksButton = NavButton(NotesOtuTom.App.Views.Tasks.TaskUi.Nav, "Úkoly");
-        _tasksButton.Click += (_, _) => SwitchTab(TabTasks);
-        NavPanel.Children.Add(_tasksButton);
-        _pluginButtons.Clear();
-        foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
-        {
-            if (!p.Enabled || p.Package.Section is not { } section) continue;
-            Button b = NavButton("\uE74C", section);
-            if (Views.Plugins.PluginIcons.Get(p.Package, UiHelpers.Brush("TextBrush")) is { } icon
-                && b.Content is StackPanel row && row.Children[0] is TextBlock glyph)
+            Button b = NavButton(Views.Other.MenuItems.Glyph(e.Key), Views.Other.MenuItems.Label(_engine, e.Key));
+            if (e.IsPlugin && b.Content is StackPanel row && row.Children[0] is TextBlock glyph
+                && _engine.Plugins.Get(e.PluginId!) is { } p
+                && Views.Plugins.PluginIcons.Get(p.Package, UiHelpers.Brush("TextBrush")) is { } icon)
             {
                 icon.Margin = glyph.Margin;
                 icon.Width = icon.Height = 22;
                 row.Children[0] = icon;
             }
-            b.Click += (_, _) =>
+            string key = e.Key;
+            if (key == MenuLayout.Font)
             {
-                _pluginId = p.Package.Id;
-                SwitchTab(TabPlugin);
-            };
-            _pluginButtons.Add((p.Package.Id, b));
-            NavPanel.Children.Add(b);
+                b.Click += (_, _) => ShowFontDialog();
+                if (b.Content is StackPanel fsp && fsp.Children[0] is TextBlock fglyph)
+                    fglyph.Foreground = NavIcon;
+            }
+            else
+            {
+                b.Click += (_, _) => OpenKey(key);
+                _navItems.Add((key, b));
+            }
+            (below ? NavPanelBottom : NavPanel).Children.Add(b);
         }
         UpdateNavStatus();
+        UpdateNavStyle();
     }
+
+    /// <summary>Otevře položku menu podle klíče MenuLayout.</summary>
+    private void OpenKey(string key)
+    {
+        if (key.StartsWith(MenuLayout.Plugin, StringComparison.Ordinal))
+        {
+            _pluginId = key[MenuLayout.Plugin.Length..];
+            SwitchTab(TabPlugin);
+        }
+        else SwitchTab(TabOf(key));
+    }
+
+    private static int TabOf(string key) => key switch
+    {
+        MenuLayout.Groups => TabGroups,
+        MenuLayout.Notes => TabNotes,
+        MenuLayout.Tasks => TabTasks,
+        MenuLayout.Settings => TabSettings,
+        _ => TabDevices
+    };
+
+    /// <summary>Klíč MenuLayout otevřené sekce (Fronta patří k Zařízením).</summary>
+    private string CurrentKey() => _tab switch
+    {
+        TabPlugin => MenuLayout.Plugin + _pluginId,
+        TabGroups => MenuLayout.Groups,
+        TabNotes => MenuLayout.Notes,
+        TabTasks => MenuLayout.Tasks,
+        TabSettings => MenuLayout.Settings,
+        _ => MenuLayout.Devices
+    };
 
     private void ShowFontDialog()
     {
@@ -260,9 +275,10 @@ public partial class MainWindow : Window
 
     private void UpdateNavStyle()
     {
-        foreach ((Button b, bool sel) in _navButtons.Select((b, i) => (b, i == (_tab == TabQueue ? TabDevices : _tab))).Append((_tasksButton!, _tab == TabTasks))
-                     .Concat(_pluginButtons.Select(x => (x.Button, _tab == TabPlugin && x.Id == _pluginId))))
+        string current = CurrentKey();
+        foreach ((string key, Button b) in _navItems)
         {
+            bool sel = key == current;
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
             b.Background = sel ? NavSelectedBg : Brushes.Transparent;
             if (b.Content is StackPanel sp && sp.Children.Count == 2
@@ -294,8 +310,8 @@ public partial class MainWindow : Window
         CloseAllSubPages();
         CloseDrawer();
         _tab = tab;
-        if (tab == TabDevices || tab == TabGroups)
-            _prefs.SetLastTab(tab);
+        if (tab != TabSettings && (tab != TabPlugin || _pluginId != null))
+            _prefs.SetLastKey(tab == TabPlugin ? MenuLayout.Plugin + _pluginId : CurrentKey());
         HeaderBorder.Visibility = Visibility.Visible;
         ContentHost.Children.Clear();
         _notes = null;

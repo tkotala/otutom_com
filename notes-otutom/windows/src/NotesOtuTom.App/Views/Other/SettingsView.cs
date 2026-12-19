@@ -236,22 +236,129 @@ public sealed partial class SettingsView : UserControl
 
     // ------------------------------------------------------------------ výchozí obrazovka
 
-    private static readonly string[] StartLabels = { "Zařízení", "Skupiny", "Poslední" };
-
+    /// <summary>
+    /// Menu a úvodní obrazovka (0.9.30, jako Android): všechny položky menu nad čarou i pod ní;
+    /// klepnutí = úvodní obrazovka, oko = skrýt, šipky = pořadí. Překresluje se jen karta.
+    /// </summary>
     private void BuildStartScreen(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Výchozí obrazovka"));
+        panel.Children.Add(OtherUi.Section("Menu a úvodní obrazovka"));
         var box = new StackPanel();
-        box.Children.Add(HintRow("Obrazovka, která se otevře po spuštění NotesOtuTom."));
-        box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Výchozí obrazovka", StartLabels[_prefs.StartScreen()], () =>
-        {
-            int pick = Dialogs.Pick(Window.GetWindow(this), "Výchozí obrazovka", StartLabels, _prefs.StartScreen());
-            if (pick < 0) return;
-            _prefs.SetStartScreen(pick);
-            Reopen();
-        }));
+        FillMenuBox(box);
         panel.Children.Add(OtherUi.Card(box));
+    }
+
+    private void FillMenuBox(StackPanel box)
+    {
+        box.Children.Clear();
+        List<MenuLayout.Entry> l = MenuItems.Layout(_engine);
+        string start = _prefs.StartKey();
+        string shown = MenuLayout.Start(l, start, _prefs.LastKey());
+        bool last = start == MenuLayout.Last;
+        void Changed()
+        {
+            FillMenuBox(box);
+            (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.PluginsChanged();
+        }
+        box.Children.Add(HintRow("Klepnutím na položku ji nastavíte jako úvodní obrazovku (domeček). Okem položku v menu skryjete, šipkami změníte pořadí, i přes zelenou čáru."));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(MenuRow(last, null, "Poslední otevřená" + (last ? " – " + MenuItems.Label(_engine, shown) : ""), false, () =>
+        {
+            _prefs.SetStartKey(MenuLayout.Last);
+            Changed();
+        }, null));
+        for (int i = 0; i < l.Count; i++)
+        {
+            MenuLayout.Entry e = l[i];
+            var tools = new StackPanel { Orientation = Orientation.Horizontal };
+            if (MenuLayout.CanHide(e.Key))
+                tools.Children.Add(NotesOtuTom.App.Views.Tasks.TaskUi.IconButton(e.Hidden ? "\uED1A" : "\uE890", e.Hidden ? "Ukázat v menu" : "Skrýt v menu", () =>
+                {
+                    _prefs.SetMenuHidden(MenuLayout.SetHidden(_prefs.MenuHidden(), e.Key, !e.Hidden));
+                    Changed();
+                }, "Text2Brush"));
+            else
+                tools.Children.Add(new Border { Width = 38 });
+            Button up = NotesOtuTom.App.Views.Tasks.TaskUi.IconButton("\uE74A", "Posunout nahoru", () =>
+            {
+                _prefs.SetMenuOrder(MenuLayout.Move(l, e.Key, -1));
+                Changed();
+            }, "Text2Brush");
+            Button down = NotesOtuTom.App.Views.Tasks.TaskUi.IconButton("\uE74B", "Posunout dolů", () =>
+            {
+                _prefs.SetMenuOrder(MenuLayout.Move(l, e.Key, 1));
+                Changed();
+            }, "Text2Brush");
+            up.IsEnabled = i > 0;
+            up.Opacity = i > 0 ? 1 : 0.3;
+            down.IsEnabled = i < l.Count - 1;
+            down.Opacity = i < l.Count - 1 ? 1 : 0.3;
+            tools.Children.Add(up);
+            tools.Children.Add(down);
+            if (e.Key == MenuLayout.Line)
+            {
+                var line = new Grid();
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                var bar = new Border { Height = 2, Background = new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0x42)), Margin = new Thickness(34, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+                System.Windows.Automation.AutomationProperties.SetName(bar, "Zelená čára");
+                line.Children.Add(bar);
+                tools.Children.RemoveAt(0);
+                tools.Children.Insert(0, new Border { Width = 38 });
+                Grid.SetColumn(tools, 1);
+                line.Children.Add(tools);
+                box.Children.Add(line);
+                continue;
+            }
+            string key = e.Key;
+            box.Children.Add(MenuRow(!last && key == shown, key, MenuItems.Label(_engine, key), e.Hidden,
+                e.IsScreen ? () => { _prefs.SetStartKey(key); Changed(); } : null, tools));
+        }
+    }
+
+    /// <summary>Řádek seznamu menu: domeček u úvodní obrazovky, ikona, název (skrytý šedě), nástroje vpravo.</summary>
+    private Border MenuRow(bool isStart, string? key, string label, bool hidden, Action? click, FrameworkElement? tools)
+    {
+        var grid = new Grid { MinHeight = 44 };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        if (isStart)
+        {
+            var home = new TextBlock { Text = "\uE80F", FontFamily = MenuItems.IconFont, FontSize = 18, Foreground = UiHelpers.Brush("AccentBrush"), VerticalAlignment = VerticalAlignment.Center };
+            System.Windows.Automation.AutomationProperties.SetName(home, "Úvodní obrazovka");
+            grid.Children.Add(home);
+        }
+        if (key != null)
+        {
+            FrameworkElement icon = MenuItems.Icon(_engine, key, UiHelpers.Brush(hidden ? "Text2Brush" : "TextBrush"), 20);
+            icon.Margin = new Thickness(12, 0, 0, 0);
+            icon.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(icon, 1);
+            grid.Children.Add(icon);
+        }
+        var text = new TextBlock { Text = label, FontSize = 16, Foreground = UiHelpers.Brush(hidden ? "Text2Brush" : "TextBrush"), Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+        Grid.SetColumn(text, 2);
+        grid.Children.Add(text);
+        if (tools != null)
+        {
+            tools.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(tools, 3);
+            grid.Children.Add(tools);
+        }
+        var row = new Border { Background = Brushes.Transparent, Child = grid };
+        if (click != null)
+        {
+            row.Cursor = System.Windows.Input.Cursors.Hand;
+            row.MouseLeftButtonUp += (_, ev) =>
+            {
+                if (ev.Handled) return;
+                click();
+                ev.Handled = true;
+            };
+        }
+        return row;
     }
 
     // ------------------------------------------------------------------ poznámky
