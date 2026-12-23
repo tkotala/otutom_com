@@ -1920,6 +1920,7 @@ public sealed partial class Engine
         {
             LogStore.Warn(TAG, "fronta zpráv", t);
         }
+        SendOwedHistory(c);
         FlushQueuedGroupPosts(c);
         SendGroupInvitesFor(c);
         SyncGroups(c);

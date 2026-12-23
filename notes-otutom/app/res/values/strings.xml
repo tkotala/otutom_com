@@ -819,6 +819,12 @@
     <string name="plugin_use_shared">Použít sdílená data „%1$s“</string>
     <string name="plugin_use_shared_msg">Doplněk začne pracovat s těmito sdílenými daty. Jeho dosavadní data zůstanou uložená, ale přestanou se zobrazovat.</string>
     <string name="plugin_use">Použít</string>
+    <string name="import_messages">Import zpráv</string>
+    <string name="import_messages_title">Importovat do skupiny „%1$s“?</string>
+    <string name="import_messages_msg">Zpráv v souboru: %1$d\n\nUloží se pod vaším jménem s původním datem a dostanou je i ostatní členové skupiny. Zprávy, které už tu jsou, se nezdvojí.</string>
+    <string name="import_messages_yes">Importovat</string>
+    <string name="import_messages_done">Importováno: %1$d, už tu bylo: %2$d</string>
+    <string name="import_messages_deleted">, dřív smazané: %1$d</string>
     <string name="plugin_import">Načíst data ze souboru</string>
     <string name="plugin_import_title">Načíst data do doplňku „%1$s“?</string>
     <string name="plugin_import_msg">Záznamů v souboru: %1$d\n\nZáznamy, které už v doplňku jsou, se přepíšou podle souboru.</string>

@@ -1733,7 +1733,7 @@ public final class Db extends SQLiteOpenHelper {
         s = s.trim().replace('\n', ' ').replace('\r', ' ');
         while (s.contains("  ")) s = s.replace("  ", " ");
         if (s.isEmpty()) return null;
-        if (s.length() > 32) s = s.substring(0, 32).trim();
+        if (s.length() > 64) s = s.substring(0, 64).trim();
         return s.isEmpty() ? null : s;
     }
 

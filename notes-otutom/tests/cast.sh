@@ -11,6 +11,10 @@ export DOTNET="${DOTNET:-$HOME/.dotnet/dotnet}"
 if [ "${1:-}" != "--bez-prohlizece" ]; then
   "$DOTNET" build windows/tests/CastHost -c Release -nologo -v q -o "$OUT/cs" > "$OUT/cs.log" & CS=$!
 fi
+# Dočasné složky uzlů (Java, C#, Chrome) jen v $OUT, který trap smaže i po přerušení; dřív zůstávaly v /tmp.
+# Až po spuštění dotnet build: s TMPDIR v $OUT už od buildu padal test limitů (CastHubTest.limits, 22. 12.).
+mkdir "$OUT/tmp"
+export TMPDIR="$OUT/tmp"
 node tests/cast-vektory.js & VEKTORY=$!
 java -cp "$OUT" com.otutom.notes.cast.CastHubTest
 wait $VEKTORY

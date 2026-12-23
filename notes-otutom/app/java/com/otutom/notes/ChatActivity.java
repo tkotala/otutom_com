@@ -31,6 +31,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import com.otutom.notes.core.MessageImport;
 import com.otutom.notes.core.Protocol;
 import com.otutom.notes.data.Contact;
 import com.otutom.notes.data.Group;
@@ -51,6 +52,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     public static final String EXTRA_SCROLL = "scroll";
 
     private static final int REQ_PICK = 2001;
+    private static final int REQ_IMPORT = 2002;
 
     private App app;
     private Prefs prefs;
@@ -696,9 +698,13 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_PICK || resultCode != RESULT_OK || data == null) return;
+        if ((requestCode != REQ_PICK && requestCode != REQ_IMPORT) || resultCode != RESULT_OK || data == null) return;
         Uri uri = data.getData();
         if (uri == null) return;
+        if (requestCode == REQ_IMPORT) {
+            importMessages(uri);
+            return;
+        }
         prepareAttachment(uri, false);
     }
 
@@ -1036,7 +1042,8 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     private void groupMenu() {
         String[] items = {getString(R.string.group_members), getString(R.string.invite_members),
                 getString(R.string.select_messages), getString(R.string.clear_chat),
-                getString(R.string.rename_group), getString(R.string.leave_group)};
+                getString(R.string.rename_group), getString(R.string.import_messages),
+                getString(R.string.leave_group)};
         new Dialogs.Builder(this)
                 .setTitle(groupObj.name)
                 .setItems(items, (d, which) -> {
@@ -1045,6 +1052,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                     else if (which == 1) inviteMember();
                     else if (which == 2) startSelection(null);
                     else if (which == 3) clearChat();
+                    else if (which == 5) pickImport();
                     else Dialogs.confirm(this, getString(R.string.leave_group),
                             getString(R.string.leave_group_q, groupObj.name),
                             getString(R.string.leave_group), () -> {
@@ -1053,6 +1061,62 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                             });
                 })
                 .show();
+    }
+
+    private void pickImport() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("*/*"), REQ_IMPORT);
+        } catch (Exception e) {
+            Ui.toast(this, getString(R.string.no_app_for_file));
+        }
+    }
+
+    /** Čtení i ukládání běží mimo hlavní vlákno: každá zpráva se podepisuje. */
+    private void importMessages(Uri uri) {
+        importThread(() -> {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException(getString(R.string.error));
+                byte[] buf = new byte[65536];
+                int r;
+                // O kousek víc než limit stačí, aby soubor odmítlo ověření.
+                while (out.size() <= MessageImport.MAX_FILE && (r = in.read(buf)) > 0) out.write(buf, 0, r);
+            }
+            List<MessageImport.Item> items = MessageImport.read(out.toByteArray());
+            onImportUi(() -> Dialogs.confirm(this, getString(R.string.import_messages_title, groupObj.name),
+                    getString(R.string.import_messages_msg, items.size()), getString(R.string.import_messages_yes), () -> {
+                        Ui.toast(this, getString(R.string.loading));
+                        importThread(() -> {
+                            Engine.ImportResult r = engine.importMessages(convId, items);
+                            onImportUi(() -> {
+                                reload(false);
+                                Ui.toast(this, getString(R.string.import_messages_done, r.added, r.same)
+                                        + (r.deleted > 0 ? getString(R.string.import_messages_deleted, r.deleted) : ""));
+                            });
+                        });
+                    }));
+        });
+    }
+
+    private interface ImportStep { void run() throws Exception; }
+
+    private void importThread(ImportStep r) {
+        new Thread(() -> {
+            try {
+                r.run();
+            } catch (Exception | OutOfMemoryError e) {
+                onImportUi(() -> new Dialogs.Builder(this).setTitle(R.string.import_messages)
+                        .setMessage(e instanceof Exception && e.getMessage() != null ? e.getMessage() : getString(R.string.error))
+                        .setPositiveButton(R.string.ok, null).show());
+            }
+        }, "notesotutom-import").start();
+    }
+
+    private void onImportUi(Runnable r) {
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) r.run();
+        });
     }
 
     /** Menu přímého chatu: informace o kontaktu, výběr zpráv, vyčištění. */

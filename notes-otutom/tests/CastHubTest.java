@@ -35,8 +35,26 @@ public final class CastHubTest {
         }
     }
 
+    /**
+     * Dočasná složka uzlu: v $TMPDIR (cast.sh ho míří do své složky, kterou maže), jinak v /tmp;
+     * smaže se i s obsahem při každém konci JVM (i po výjimce nebo Ctrl+C), dřív zůstávaly stovky cast-* v /tmp.
+     */
+    private static File tempDir(String prefix) throws IOException {
+        String base = System.getenv("TMPDIR");
+        File dir = (base != null && new File(base).isDirectory()
+                ? Files.createTempDirectory(new File(base).toPath(), prefix) : Files.createTempDirectory(prefix)).toFile();
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> deleteTree(dir)));
+        return dir;
+    }
+
+    private static void deleteTree(File f) {
+        File[] l = f.isDirectory() && !Files.isSymbolicLink(f.toPath()) ? f.listFiles() : null;
+        if (l != null) for (File x : l) deleteTree(x);
+        f.delete();
+    }
+
     private static CastHub hub(String name) throws IOException {
-        File dir = Files.createTempDirectory("cast-" + name).toFile();
+        File dir = tempDir("cast-" + name);
         CastHub h = new CastHub(name, "test", dir, f -> Files.readAllBytes(new File("app/assets/cast", f).toPath()),
                 new CastHub.Listener() {
                     @Override public void onCastChanged() { }

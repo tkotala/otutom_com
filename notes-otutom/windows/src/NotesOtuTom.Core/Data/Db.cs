@@ -1967,7 +1967,7 @@ public sealed class Db : IDisposable
         s = JavaTrim(s).Replace('\n', ' ').Replace('\r', ' ');
         while (s.Contains("  ")) s = s.Replace("  ", " ");
         if (s.Length == 0) return null;
-        if (s.Length > 32) s = JavaTrim(s.Substring(0, 32));
+        if (s.Length > 64) s = JavaTrim(s.Substring(0, 64));
         return s.Length == 0 ? null : s;
     }
 

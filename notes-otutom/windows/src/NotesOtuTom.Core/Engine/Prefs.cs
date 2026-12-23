@@ -199,6 +199,19 @@ public sealed class Prefs
     public bool PluginHasSettings(string id) => GetBool("plugin_settings_" + id, false);
     public void SetPluginHasSettings(string id, bool has) => SetBool("plugin_settings_" + id, has);
 
+    private readonly object _debtLock = new();
+    /// <summary>Členové („skupina:zařízení“), kterým je po importu zpráv ještě potřeba dodat historii skupiny.</summary>
+    public HashSet<string> HistoryDebts()
+        => new((GetString("history_debts", "") ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries), StringComparer.Ordinal);
+    public void SetHistoryDebt(string key, bool owed)
+    {
+        lock (_debtLock)
+        {
+            HashSet<string> s = HistoryDebts();
+            if (owed ? s.Add(key) : s.Remove(key)) SetString("history_debts", string.Join(' ', s));
+        }
+    }
+
     /// <summary>Jednorázové příznaky (migrace, úklidy).</summary>
     public bool Flag(string key) => GetBool("flag_" + (key ?? ""), false);
     public void SetFlag(string key) => SetBool("flag_" + (key ?? ""), true);

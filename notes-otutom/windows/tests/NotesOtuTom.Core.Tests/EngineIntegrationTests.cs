@@ -114,6 +114,36 @@ public class EngineIntegrationTests
     }
 
     [Fact]
+    public void Imported_Messages_Reach_Member_Silently_And_Only_Once()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        var group = h.A.CreateGroup("Deník", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(group.Id) != null, "B nedostal pozvánku do skupiny");
+        Assert.True(h.B.AnswerGroupInvite(group.Id, true));
+        WaitFor(() => h.A.Db.GetMember(group.Id, h.IdB)?.Status == Protocol.MemberJoined, "A nevidí B jako člena");
+
+        string tag = "štítek delší než třicet dva znaků – celý";
+        // Víc než jedna dávka běžné synchronizace (100).
+        var items = Enumerable.Range(1, 150).Select(i => new MessageImportItem("k" + i, 1_700_000_000_000 + i, "stará zpráva " + i,
+            new List<string> { tag }, i == 1 ? new byte[] { 1, 2, 3 } : null, i == 1 ? "f.jpg" : null, i == 1 ? "image/jpeg" : null)).ToList();
+        Assert.Equal((150, 0, 0), h.A.ImportMessages(group.Id, items));
+        WaitFor(() => h.B.Db.GetMessages(true, group.Id, 500).Count == 150, "B nedostal celý import");
+        var got = h.B.Db.GetMessages(true, group.Id, 500);
+        Assert.Equal(1_700_000_000_001, got[0].Timestamp);
+        Assert.Equal("f.jpg", got[0].AttachmentName);
+        Assert.DoesNotContain(h.NotifierB.Snapshot(), e => e.Contains("stará zpráva", StringComparison.Ordinal));
+        WaitFor(() => h.A.Prefs.HistoryDebts().Count == 0, "dluh historie zůstal");
+
+        // Opakovaně nic nepřibude, smazaná zpráva se nevrátí a druhé zařízení si doplní jen štítky.
+        h.A.DeleteMessages(new List<NotesOtuTom.Core.Data.Message> { h.A.Db.GetMessage(MessageImport.Id(group.Id, "k2", false))! }, false);
+        WaitFor(() => h.A.Db.IsMessageDeleted(MessageImport.Id(group.Id, "k2", false)), "zpráva se nesmazala");
+        Assert.Equal((0, 149, 1), h.A.ImportMessages(group.Id, items));
+        Assert.Equal((0, 150, 0), h.B.ImportMessages(group.Id, items));
+        Assert.Equal(tag, Assert.Single(h.B.Db.GetTags(MessageImport.Id(group.Id, "k5", false))));
+    }
+
+    [Fact]
     public void Notebook_Note_Is_Synchronized_To_Shared_Member()
     {
         using var h = Harness.Start();

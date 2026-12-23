@@ -1402,6 +1402,9 @@ public sealed class ChatView : UserControl
             menu.Items.Add(selectG);
             menu.Items.Add(clear);
             menu.Items.Add(rename);
+            var import = new MenuItem { Header = "Import zpráv" };
+            import.Click += (_, _) => ImportMessages();
+            menu.Items.Add(import);
             menu.Items.Add(leave);
         }
         else
@@ -1420,6 +1423,37 @@ public sealed class ChatView : UserControl
             menu.Items.Add(clear);
         }
         return menu;
+    }
+
+    /// <summary>Čtení i ukládání běží mimo vlákno okna: každá zpráva se podepisuje.</summary>
+    private async void ImportMessages()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Import zpráv",
+            Filter = "Zprávy (*.json)|*.json|Všechny soubory (*.*)|*.*"
+        };
+        Window? win = Window.GetWindow(this);
+        if (dlg.ShowDialog(win) != true) return;
+        string group = _convId;
+        try
+        {
+            List<MessageImportItem> items = await Task.Run(() =>
+            {
+                if (new System.IO.FileInfo(dlg.FileName).Length > MessageImport.MaxFile)
+                    throw new System.IO.IOException("Soubor se zprávami je příliš velký");
+                return MessageImport.Read(System.IO.File.ReadAllBytes(dlg.FileName));
+            });
+            if (!Dialogs.Confirm(win, $"Importovat do skupiny „{_groupObj?.Name}“?", $"Zpráv v souboru: {items.Count}\n\n"
+                + "Uloží se pod vaším jménem s původním datem a dostanou je i ostatní členové skupiny. "
+                + "Zprávy, které už tu jsou, se nezdvojí.", "Importovat")) return;
+            var (added, same, deleted) = await Task.Run(() => _engine.ImportMessages(group, items));
+            Bus.Toast($"Importováno: {added}, už tu bylo: {same}" + (deleted > 0 ? $", dřív smazané: {deleted}" : ""));
+        }
+        catch (Exception e)
+        {
+            Dialogs.Info(win, "Import zpráv", e.Message);
+        }
     }
 
     private void RenameGroup()

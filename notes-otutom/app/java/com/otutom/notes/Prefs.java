@@ -139,6 +139,15 @@ public final class Prefs {
     public boolean pluginHasSettings(String id) { return sp.getBoolean("plugin_settings_" + id, false); }
     public void setPluginHasSettings(String id, boolean has) { sp.edit().putBoolean("plugin_settings_" + id, has).apply(); }
 
+    /** Členové („skupina:zařízení“), kterým je po importu zpráv ještě potřeba dodat historii skupiny. */
+    public synchronized java.util.Set<String> historyDebts() {
+        return new java.util.HashSet<>(sp.getStringSet("history_debts", java.util.Collections.emptySet()));
+    }
+    public synchronized void setHistoryDebt(String key, boolean owed) {
+        java.util.Set<String> s = historyDebts();
+        if (owed ? s.add(key) : s.remove(key)) sp.edit().putStringSet("history_debts", s).apply();
+    }
+
     /** Jednorázové příznaky (migrace, úklidy). */
     public boolean flag(String key) {
         return sp.getBoolean("flag_" + key, false);

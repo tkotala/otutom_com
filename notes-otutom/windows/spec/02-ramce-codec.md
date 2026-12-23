@@ -1061,3 +1061,13 @@ Relevantní k rámcování / `Wire` / kodeku:
 4. **CryptoSession / podpis** (`CoreTest.java:37-67`):
    - ECDH shared secret obou stran stejný; HKDF-SHA256 s libovolným `salt = Crypto.random(16)` a `info = UTF-8("info")` vrací 32bajtový klíč; AES-256-GCM s `nonce = random(12)`, AAD `{0x01}` roundtrip; tamper odmítnut; ECDSA podpis ověřen správným klíčem a odmítnut jiným; `Wire.deriveSession` vrací dva klíče po 32 bajtech.
    - Poznámka: `CoreTest` také testuje QR pozvánku (`Invite.create/parse`) – to je jiná část protokolu (QR pozvánka), ne rámce v tomto souboru.
+
+## Import zpráv do skupiny (od 0.9.31)
+Skupina → ⋮ → Import zpráv. Vzor `core/MessageImport.java` + `Engine.importMessages`, Windows `Engine/MessageImport.cs` + `Engine.ImportMessages`,
+společné případy `windows/vectors/message-import.json`.
+- JSON (UTF-8 bez BOM): `{"format": "notes-messages/1", "messages": [{"key", "time": ms od 1970, "text", "tags": [], "attachment": {"name", "mime", "data": base64}}]}`,
+  nejvýš 40 MB a 5 000 zpráv; `tags` a `attachment` nepovinné. Celý soubor se ověří předem.
+- ID zprávy = prvních 16 bajtů SHA-256 z `notes-messages/1\n<skupina>\n<key>` (příloha navíc `\nfile`): opakovaný import nic nezdvojí,
+  smazané se nevrátí. Autor = kdo importuje, čas původní. Štítky jsou místní, import na dalším zařízení je jen doplní.
+- Ostatním členům jde celá skupina jako historie (GROUP_HISTORY_BEGIN/END, bez upozornění). Nedoručený dluh je v Prefs `history_debts`
+  a dodá se po připojení.

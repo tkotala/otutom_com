@@ -2050,6 +2050,7 @@ public final class Engine implements Connection.Host {
         } catch (Throwable t) {
             Log.w(TAG, "fronta zpráv", t);
         }
+        sendOwedHistory(c);
         flushQueuedGroupPosts(c);
         sendGroupInvitesFor(c);
         syncGroups(c);
@@ -3149,6 +3150,79 @@ public final class Engine implements Connection.Host {
         }
     }
 
+    /** Výsledek importu: nové, už uložené a dřív smazané zprávy. */
+    public static final class ImportResult {
+        public int added, same, deleted;
+    }
+
+    /**
+     * Uloží už ověřené zprávy ze souboru do skupiny pod vlastním jménem a s původním časem.
+     * Ostatní členové je dostanou jako historii, tedy bez upozornění.
+     */
+    public ImportResult importMessages(String groupId, List<com.otutom.notes.core.MessageImport.Item> items) throws Exception {
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        Group g = app.db.getGroup(groupId);
+        Member me = app.db.getMember(groupId, id.id);
+        if (g == null || g.kind != 0 || me == null || me.status != Protocol.MEMBER_JOINED) {
+            throw new IllegalStateException("Nejste členem skupiny");
+        }
+        ImportResult r = new ImportResult();
+        try {
+            for (com.otutom.notes.core.MessageImport.Item x : items) {
+                String mid = com.otutom.notes.core.MessageImport.id(groupId, x.key, false);
+                if (app.db.isMessageDeleted(mid)) {
+                    r.deleted++;
+                    continue;
+                }
+                if (app.db.getMessage(mid) != null) {
+                    r.same++;
+                } else {
+                    String attId = null, attName = null;
+                    if (x.file != null) {
+                        attId = com.otutom.notes.core.MessageImport.id(groupId, x.key, true);
+                        attName = AttachmentStore.sanitizeName(x.fileName);
+                        java.io.File tmp = java.io.File.createTempFile("import", null, ctx.getCacheDir());
+                        try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+                            o.write(x.file);
+                        }
+                        AttachmentStore.moveIntoPlace(ctx, attId, tmp);
+                    }
+                    long size = x.file == null ? 0 : x.file.length;
+                    String path = attId == null ? null : "local";
+                    byte[] sig = Codec.signPost(new Message(mid, true, null, groupId, id.id, app.prefs.name(), x.text,
+                            attId, attName, size, x.fileMime, path, x.time, null, null, Protocol.STATE_DELIVERED, false), id.priv);
+                    app.db.insertMessage(new Message(mid, true, null, groupId, id.id, app.prefs.name(), x.text,
+                            attId, attName, size, x.fileMime, path, x.time, null, sig, Protocol.STATE_DELIVERED, false), true);
+                    r.added++;
+                }
+                // Štítky se mezi zařízeními neposílají: doplní se i ke zprávě, která už dorazila od jiného.
+                app.db.addTagsToMessages(java.util.Collections.singletonList(mid), x.tags);
+            }
+        } finally {
+            if (r.added > 0) {
+                for (Member m : app.db.getMembers(groupId)) {
+                    if (m.status != Protocol.MEMBER_JOINED || m.peerId.equals(id.id)) continue;
+                    app.prefs.setHistoryDebt(groupId + ":" + m.peerId, true);
+                    backfillHistory(groupId, m.peerId);
+                }
+            }
+            LogStore.log(TAG, "import zpráv " + groupId + ": +" + r.added + " =" + r.same + " smazané " + r.deleted);
+            Bus.post(Bus.REFRESH, null);
+        }
+        return r;
+    }
+
+    /** Po připojení dodá historii, která po importu zpráv ještě neodešla celá. */
+    private void sendOwedHistory(Connection c) {
+        for (String key : app.prefs.historyDebts()) {
+            if (!key.endsWith(":" + c.peerId)) continue;
+            String groupId = key.substring(0, key.length() - c.peerId.length() - 1);
+            Member m = app.db.getMember(groupId, c.peerId);
+            if (m != null && m.status == Protocol.MEMBER_JOINED) backfillHistory(groupId, c.peerId);
+            else app.prefs.setHistoryDebt(key, false);
+        }
+    }
+
     private void handleGroupPost(Connection c, byte[] payload) throws Exception {
         Message m = Codec.decodePost(payload);
         Group g = app.db.getGroup(m.groupId);
@@ -3475,6 +3549,7 @@ public final class Engine implements Connection.Host {
                 if (!c.isClosed()) {
                     c.send(Protocol.GROUP_HISTORY_END,
                             Codec.encodeHistoryMarker(groupId, sent));
+                    if (sent == posts.size()) app.prefs.setHistoryDebt(key, false);
                 }
                 Log.i(TAG, "Backfill " + groupId + " -> " + peerId + ": " + sent + " příspěvků");
                 LogStore.log(TAG, "backfill " + groupId + " -> " + NetInfo.shortId(peerId)
@@ -3545,6 +3620,11 @@ public final class Engine implements Connection.Host {
             long now = System.currentTimeMillis();
             if (last != null && now - last < 15_000) continue;
             syncTimes.put(key, now);
+            // Historie po importu jde celá a potichu, ne jako nové příspěvky.
+            if (app.prefs.historyDebts().contains(d.groupId + ":" + c.peerId)) {
+                backfillHistory(d.groupId, c.peerId);
+                continue;
+            }
             List<Message> posts;
             if (d.knownIds.isEmpty()) {
                 posts = app.db.getAllGroupPosts(d.groupId, 2000);

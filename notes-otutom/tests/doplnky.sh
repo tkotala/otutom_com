@@ -29,3 +29,5 @@ javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/*.java app/java/c
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.plugin.PluginReminderTest windows/vectors/plugin-reminder.json
 javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/{Json,MenuLayout}.java tests/MenuLayoutTest.java
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.core.MenuLayoutTest windows/vectors/menu-layout.json
+javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/*.java tests/MessageImportTest.java
+java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.core.MessageImportTest windows/vectors/message-import.json

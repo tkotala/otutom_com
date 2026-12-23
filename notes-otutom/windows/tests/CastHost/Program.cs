@@ -7,6 +7,11 @@ using NotesOtuTom.Core;
 // Vstup a výstup stejný jako CastHubTest --serve: "?" = výpis, "stop", "meet <id> <port>", jinak text k vysílání.
 Console.InputEncoding = Console.OutputEncoding = new UTF8Encoding(false);
 string dir = Directory.CreateTempSubdirectory("cast-cs-").FullName;
+// Úklid při každém konci (i výjimka, Ctrl+C, ukončení testem); dřív zůstávaly stovky cast-cs-* v /tmp.
+void Uklid() { try { if (Directory.Exists(dir)) Directory.Delete(dir, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+AppDomain.CurrentDomain.ProcessExit += (_, _) => Uklid();
+AppDomain.CurrentDomain.UnhandledException += (_, _) => Uklid();
+Console.CancelKeyPress += (_, _) => Uklid();
 var h = new CastHub("Telefon", "test", dir);
 h.Log += s => Console.Error.WriteLine("[C#] " + s);
 h.SetRadio(new Air(h));
@@ -61,7 +66,7 @@ while (Console.ReadLine() is { } s)
     else h.PutText(c, null, "", s);
 }
 h.Stop();
-Directory.Delete(dir, true);
+Uklid();
 
 internal sealed class Air(CastHub hub) : ICastRadio
 {

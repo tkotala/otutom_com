@@ -795,6 +795,91 @@ public sealed partial class Engine
         }
     }
 
+    /// <summary>
+    /// Uloží už ověřené zprávy ze souboru do skupiny pod vlastním jménem a s původním časem.
+    /// Ostatní členové je dostanou jako historii, tedy bez upozornění.
+    /// </summary>
+    public (int Added, int Same, int Deleted) ImportMessages(string groupId, IEnumerable<MessageImportItem> items)
+    {
+        IdentityStore.Identity id = EnsureIdentity();
+        DataGroup? g = _db.GetGroup(groupId);
+        DataMember? me = _db.GetMember(groupId, id.Id);
+        if (g == null || g.Kind != 0 || me == null || me.Status != Protocol.MemberJoined)
+            throw new InvalidOperationException("Nejste členem skupiny");
+        int added = 0, same = 0, deleted = 0;
+        try
+        {
+            foreach (MessageImportItem x in items)
+            {
+                string mid = MessageImport.Id(groupId, x.Key, false);
+                if (_db.IsMessageDeleted(mid))
+                {
+                    deleted++;
+                    continue;
+                }
+                if (_db.GetMessage(mid) != null)
+                {
+                    same++;
+                }
+                else
+                {
+                    string? attId = null, attName = null;
+                    if (x.File != null)
+                    {
+                        attId = MessageImport.Id(groupId, x.Key, true);
+                        attName = AttachmentStore.SanitizeName(x.FileName);
+                        string tmp = Path.GetTempFileName();
+                        File.WriteAllBytes(tmp, x.File);
+                        AttachmentStore.MoveIntoPlace(attId, tmp);
+                    }
+                    var unsigned = new DataMessage(mid, true, null, groupId, id.Id, _prefs.Name(), x.Text,
+                        attId, attName, x.File?.Length ?? 0, x.FileMime, attId == null ? null : "local",
+                        x.Time, null, null, Protocol.StateDelivered, false);
+                    byte[] sig = Codec.SignPost(ToCodecMessage(unsigned), id.Priv);
+                    _db.InsertMessage(new DataMessage(mid, true, null, groupId, id.Id, _prefs.Name(), x.Text,
+                        attId, attName, x.File?.Length ?? 0, x.FileMime, attId == null ? null : "local",
+                        x.Time, null, sig, Protocol.StateDelivered, false), true);
+                    added++;
+                }
+                // Štítky se mezi zařízeními neposílají: doplní se i ke zprávě, která už dorazila od jiného.
+                _db.AddTagsToMessages(new List<string> { mid }, x.Tags);
+            }
+        }
+        finally
+        {
+            if (added > 0)
+            {
+                foreach (DataMember m in _db.GetMembers(groupId))
+                {
+                    if (m.Status != Protocol.MemberJoined || m.PeerId == id.Id)
+                        continue;
+                    _prefs.SetHistoryDebt(groupId + ":" + m.PeerId, true);
+                    BackfillHistory(groupId, m.PeerId);
+                }
+            }
+            LogStore.Log(TAG, $"import zpráv {groupId}: +{added} ={same} smazané {deleted}");
+            Bus.Post(Bus.REFRESH, null);
+        }
+        return (added, same, deleted);
+    }
+
+    /// <summary>Po připojení dodá historii, která po importu zpráv ještě neodešla celá.</summary>
+    private void SendOwedHistory(Connection c)
+    {
+        if (c.PeerId == null)
+            return;
+        foreach (string key in _prefs.HistoryDebts())
+        {
+            if (!key.EndsWith(":" + c.PeerId, StringComparison.Ordinal))
+                continue;
+            string groupId = key[..^(c.PeerId.Length + 1)];
+            if (_db.GetMember(groupId, c.PeerId)?.Status == Protocol.MemberJoined)
+                BackfillHistory(groupId, c.PeerId);
+            else
+                _prefs.SetHistoryDebt(key, false);
+        }
+    }
+
     private void HandleGroupPost(Connection c, byte[] payload)
     {
         CodecMessage m = Codec.DecodePost(payload);
@@ -1257,6 +1342,8 @@ public sealed partial class Engine
                 {
                     c.Send(Protocol.GroupHistoryEnd,
                         Codec.EncodeHistoryMarker(groupId, sent));
+                    if (sent == posts.Count)
+                        _prefs.SetHistoryDebt(key, false);
                 }
                 LogStore.Log(TAG, "backfill " + groupId + " -> " + NetInfo.ShortId(peerId)
                     + ": " + sent + " posts");
@@ -1353,6 +1440,12 @@ public sealed partial class Engine
             if (_syncTimes.TryGetValue(key, out long last) && now - last < 15_000)
                 continue;
             _syncTimes[key] = now;
+            // Historie po importu jde celá a potichu, ne jako nové příspěvky.
+            if (_prefs.HistoryDebts().Contains(d.GroupId + ":" + c.PeerId))
+            {
+                BackfillHistory(d.GroupId, c.PeerId);
+                continue;
+            }
             List<DataMessage> posts;
             if (d.KnownIds.Count == 0)
             {
