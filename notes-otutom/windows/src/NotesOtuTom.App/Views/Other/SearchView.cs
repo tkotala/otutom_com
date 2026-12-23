@@ -45,10 +45,10 @@ public sealed class SearchView : UserControl
     private readonly string? _peerId;
     private readonly bool _groupIsNotebook;
     private readonly bool _notesEnabled;
-    private string? _activeTag;
+    private readonly List<string> _filter;
 
     private readonly TextBox _queryBox = new();
-    private readonly StackPanel _tagPanel = new();
+    private readonly WrapPanel _tagPanel = new();
     private readonly Border _tagRow;
     private readonly StackPanel _resultsPanel = new();
     private readonly Border _emptyState;
@@ -65,7 +65,7 @@ public sealed class SearchView : UserControl
     {
     }
 
-    public SearchView(Engine engine, bool? group, string? convId, string? initialTag = null)
+    public SearchView(Engine engine, bool? group, string? convId, List<string>? filter = null)
     {
         _engine = engine ?? throw new ArgumentNullException(nameof(engine));
         _db = _engine.Db;
@@ -89,7 +89,7 @@ public sealed class SearchView : UserControl
         {
             _notesEnabled = true;
         }
-        _activeTag = string.IsNullOrWhiteSpace(initialTag) ? null : initialTag!.Trim();
+        _filter = filter ?? new List<string>();
 
         Background = UiHelpers.Brush("BgBrush");
         FontFamily = new FontFamily("Segoe UI");
@@ -124,18 +124,6 @@ public sealed class SearchView : UserControl
         Grid.SetColumn(_queryBox, 0);
         searchGrid.Children.Add(_queryBox);
 
-        var tagButton = new Button
-        {
-            Content = "🏷",
-            Style = (Style)Application.Current.FindResource("IconButton"),
-            FontSize = 18,
-            Foreground = UiHelpers.Brush("Text2Brush"),
-            ToolTip = "Filtr štítku",
-            VerticalAlignment = VerticalAlignment.Center
-        };
-        System.Windows.Automation.AutomationProperties.SetName(tagButton, "Filtr štítku");
-        Grid.SetColumn(tagButton, 1);
-        searchGrid.Children.Add(tagButton);
         searchBar.Child = searchGrid;
 
         // Řada štítků.
@@ -144,21 +132,9 @@ public sealed class SearchView : UserControl
             Background = UiHelpers.Brush("CardBrush"),
             BorderBrush = UiHelpers.Brush("DividerBrush"),
             BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(10, 0, 10, 8)
+            Padding = new Thickness(12, 6, 10, 4)
         };
-        tagButton.Click += (_, _) =>
-        {
-            _tagRow.Visibility = _tagRow.Visibility == Visibility.Visible
-                ? Visibility.Collapsed : Visibility.Visible;
-        };
-        _tagPanel.Orientation = Orientation.Horizontal;
-        var tagScroll = new ScrollViewer
-        {
-            Content = _tagPanel,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-        _tagRow.Child = tagScroll;
+        _tagRow.Child = _tagPanel;
         BuildTags();
 
         // Výsledky.
@@ -276,94 +252,15 @@ public sealed class SearchView : UserControl
 
     // ------------------------------------------------------------------ štítky
 
-    private List<string> TagsForScope()
-    {
-        var set = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-        try
-        {
-            if (_groupId != null)
-            {
-                foreach (string t in _db.GetConversationTags(true, _groupId))
-                    set.Add(t);
-                if (_groupIsNotebook)
-                {
-                    foreach (List<string> list in _db.GetNoteTagsFor(_groupId).Values)
-                    {
-                        foreach (string t in list) set.Add(t);
-                    }
-                }
-            }
-            else if (_peerId != null)
-            {
-                foreach (string t in _db.GetConversationTags(false, _peerId))
-                    set.Add(t);
-            }
-            else
-            {
-                foreach (string t in _db.GetAllGroupTags())
-                    set.Add(t);
-                if (_notesEnabled)
-                {
-                    foreach (string t in _db.GetAllNoteTags())
-                        set.Add(t);
-                }
-            }
-        }
-        catch
-        {
-            // Chyba načtení štítků nesmí rozbít hledání.
-        }
-        return new List<string>(set);
-    }
-
     private void BuildTags()
     {
-        _tagPanel.Children.Clear();
-        _tagPanel.Children.Add(TagChip("Vše", _activeTag is null, () =>
+        string scope = _groupId != null ? _groupIsNotebook ? Db.NotebookTagScope(_groupId) : Db.TagScope(true, _groupId)
+            : _peerId != null ? Db.TagScope(false, _peerId) : Db.AllTagScope;
+        TagPicker.FillFilterRow(_tagPanel, _db, scope, _filter, () =>
         {
-            _activeTag = null;
             BuildTags();
             RunSearch();
-        }));
-        foreach (string tag in TagsForScope())
-        {
-            string value = tag;
-            bool selected = _activeTag is not null
-                && string.Equals(_activeTag, value, StringComparison.OrdinalIgnoreCase);
-            _tagPanel.Children.Add(TagChip(value, selected, () =>
-            {
-                _activeTag = value;
-                BuildTags();
-                RunSearch();
-            }));
-        }
-    }
-
-    private static Border TagChip(string label, bool selected, Action click)
-    {
-        var chip = new Border
-        {
-            Background = selected ? UiHelpers.Brush("AccentBrush") : UiHelpers.Brush("GreenLightBrush"),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(12, 6, 12, 6),
-            Margin = new Thickness(0, 0, 6, 0),
-            Cursor = Cursors.Hand,
-            Child = new TextBlock
-            {
-                Text = label,
-                FontSize = 13,
-                FontWeight = selected ? FontWeights.Bold : FontWeights.Normal,
-                Foreground = selected ? Brushes.White : UiHelpers.Brush("GreenDarkBrush"),
-                TextWrapping = TextWrapping.NoWrap
-            }
-        };
-        chip.MouseLeftButtonUp += (_, e) =>
-        {
-            if (e.ChangedButton != MouseButton.Left) return;
-            click();
-            e.Handled = true;
-        };
-        return chip;
+        });
     }
 
     // ------------------------------------------------------------------ hledání
@@ -372,7 +269,7 @@ public sealed class SearchView : UserControl
     {
         _debounce.Stop();
         string q = _queryBox.Text.Trim();
-        string? tag = _activeTag;
+        var tags = new List<string>(_filter);
         int gen = ++_generation;
         _lastRevision = Revision();
         _lastSearchStartMs = Environment.TickCount64;
@@ -393,19 +290,19 @@ public sealed class SearchView : UserControl
                 if (stale()) return;
                 if (groupId != null)
                 {
-                    messages = db.SearchConversationMessages(true, groupId, q, tag, 300, stale);
+                    messages = db.SearchConversationMessages(true, groupId, q, tags, 300, stale);
                 }
                 else if (peerId != null)
                 {
-                    messages = db.SearchConversationMessages(false, peerId, q, tag, 300, stale);
+                    messages = db.SearchConversationMessages(false, peerId, q, tags, 300, stale);
                 }
                 else
                 {
-                    messages = db.SearchAllGroupMessages(q, tag, 300, stale);
+                    messages = db.SearchAllGroupMessages(q, tags, 300, stale);
                 }
                 if (stale()) return;
                 if (notesEnabled)
-                    notes = db.GetNotes(notebook ? groupId : null, q, tag, false, 100);
+                    notes = db.GetNotes(notebook ? groupId : null, q, tags, false, 100);
             }
             catch
             {

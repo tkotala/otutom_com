@@ -388,8 +388,11 @@ public sealed class ChatView : UserControl
         selectGrid.Children.Add(_selectLabel);
         var selDelete = MainWindow.HeaderIcon("\uE74D", "Smazat vybrané", DeleteSelected);
         selDelete.Foreground = UiHelpers.Brush("DangerBrush");
-        Grid.SetColumn(selDelete, 2);
-        selectGrid.Children.Add(selDelete);
+        var selActions = new StackPanel { Orientation = Orientation.Horizontal };
+        selActions.Children.Add(MainWindow.HeaderIcon("\uE8EC", "Štítky vybraných", () => EditTags(_selected.Values.ToList())));
+        selActions.Children.Add(selDelete);
+        Grid.SetColumn(selActions, 2);
+        selectGrid.Children.Add(selActions);
         _selectBar = new Border
         {
             Background = UiHelpers.Brush("CardBrush"),
@@ -1322,7 +1325,7 @@ public sealed class ChatView : UserControl
         reply.Click += (_, _) => SetReply(m);
         menu.Items.Add(reply);
         var editTags = new MenuItem { Header = "Upravit štítky" };
-        editTags.Click += (_, _) => EditTags(m);
+        editTags.Click += (_, _) => EditTags(new List<DataMessage> { m });
         menu.Items.Add(editTags);
 
         if (m.HasAttachment())
@@ -1598,24 +1601,17 @@ public sealed class ChatView : UserControl
         RefreshMessages(false);
     }
 
-    /// <summary>Štítky jedné zprávy – existující nahradí (jako Android showTagDialog).</summary>
-    private void EditTags(DataMessage m)
+    /// <summary>Okno štítků pro jednu i více vybraných zpráv.</summary>
+    private void EditTags(List<DataMessage> list)
     {
-        List<string> current = _db.GetTags(m.Id);
-        List<string> known = _db.GetConversationTags(_group, _convId);
-        string? text = Dialogs.Prompt(Window.GetWindow(this), "Upravit štítky", "štítky oddělené čárkou",
-            string.Join(", ", current), chips: known);
-        if (text == null) return;
-        var tags = new List<string>();
-        foreach (string part in text.Split(','))
+        if (list.Count == 0)
         {
-            string t = part.Trim();
-            if (t.Length > 0 && !tags.Contains(t, StringComparer.OrdinalIgnoreCase)) tags.Add(t);
+            Bus.Toast("Kliknutím na zprávy je označte.");
+            return;
         }
-        _db.SetTags(m.Id, tags);
-        Bus.Post(Bus.REFRESH, null);
+        if (TagPicker.Edit(Window.GetWindow(this), _db, Db.TagScope(_group, _convId), list.Select(m => m.Id),
+                list.Count == 1 ? CopyTextOf(list[0]) : null)) ExitSelection();
         RefreshMessages(false);
-        Bus.Toast("Štítky uloženy");
     }
 
     private void ClearChat()

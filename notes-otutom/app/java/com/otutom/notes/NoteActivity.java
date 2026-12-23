@@ -689,25 +689,13 @@ public final class NoteActivity extends BaseActivity implements Bus.Listener {
     // ------------------------------------------------------------------ štítky
 
     private void editTags() {
-        List<String> current = noteId != null ? app.db.getNoteTags(noteId)
-                : (pendingTags != null ? pendingTags : new ArrayList<>());
-        Dialogs.prompt(this, getString(R.string.note_tags), getString(R.string.note_tags_hint),
-                android.text.TextUtils.join(", ", current), false, false, text -> {
-                    List<String> parsed = new ArrayList<>();
-                    if (text != null) {
-                        for (String part : text.split(",")) {
-                            String tag = part.trim();
-                            if (!tag.isEmpty() && !parsed.contains(tag)) parsed.add(tag);
-                        }
-                    }
-                    if (noteId != null) {
-                        app.db.setNoteTags(noteId, parsed);
-                        Bus.post(Bus.REFRESH, null);
-                    } else {
-                        pendingTags = parsed;
-                    }
-                    Ui.toast(this, getString(R.string.tags_saved));
-                });
+        if (noteId != null) {
+            com.otutom.notes.ui.TagPicker.edit(this, com.otutom.notes.data.Db.NOTE_TAGS,
+                    java.util.Collections.singletonList(noteId), null, null);
+            return;
+        }
+        if (pendingTags == null) pendingTags = new ArrayList<>();
+        com.otutom.notes.ui.TagPicker.draft(this, com.otutom.notes.data.Db.NOTE_TAGS, pendingTags, null);
     }
 
     // ------------------------------------------------------------------ objekty

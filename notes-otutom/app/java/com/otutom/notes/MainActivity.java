@@ -55,6 +55,7 @@ import com.otutom.notes.ui.CastPanel;
 import com.otutom.notes.ui.Dialogs;
 import com.otutom.notes.ui.InviteDialogs;
 import com.otutom.notes.ui.SideMenu;
+import com.otutom.notes.ui.TagPicker;
 import com.otutom.notes.ui.Ui;
 
 /** Hlavní obrazovka: zařízení, skupiny, poznámky, fronta a nastavení. */
@@ -119,7 +120,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         prefs.setLastNotebook(id);
     }
     private String notesQuery = "";
-    private String notesTagFilter;
+    private final List<String> notesTagFilter = new ArrayList<>();
     private boolean notesSearchOpen;
     private LinearLayout notesListBox;
     private EditText notesSearch;
@@ -862,21 +863,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             notesSearch = null;
         }
 
-        if (notesTagFilter != null && !notesTagFilter.isEmpty()) {
-            LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), 0);
-            TextView chip = Ui.chip(this, "🏷 " + notesTagFilter, false);
-            row.addView(chip);
-            TextView clear = Ui.text(this, " ✕", 14, Ui.TEXT2, true);
-            clear.setPadding(Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8), Ui.dp(this, 4));
-            clear.setBackground(Ui.selectable(this));
-            clear.setOnClickListener(v -> {
-                notesTagFilter = null;
-                switchTab(TAB_NOTES);
-            });
-            row.addView(clear);
-            wrap.addView(row);
+        if (!notesTagFilter.isEmpty()) {
+            wrap.addView(TagPicker.filterRow(this, com.otutom.notes.data.Db.NOTE_TAGS, notesTagFilter,
+                    () -> switchTab(TAB_NOTES)));
         }
 
         notesListBox = Ui.linear(this, LinearLayout.VERTICAL);
@@ -1012,20 +1001,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                         ? getString(R.string.note_untitled) : n.title)
                 .setItems(items, (d, which) -> {
                     if (which == 0) {
-                        List<String> tags = app.db.getNoteTags(n.id);
-                        Dialogs.prompt(this, getString(R.string.note_tags),
-                                getString(R.string.note_tags_hint),
-                                TextUtils.join(", ", tags), false, false, text -> {
-                                    List<String> parsed = new ArrayList<>();
-                                    if (text != null) {
-                                        for (String part : text.split(",")) {
-                                            String tag = part.trim();
-                                            if (!tag.isEmpty()) parsed.add(tag);
-                                        }
-                                    }
-                                    app.db.setNoteTags(n.id, parsed);
-                                    switchTab(TAB_NOTES);
-                                });
+                        TagPicker.edit(this, com.otutom.notes.data.Db.NOTE_TAGS,
+                                java.util.Collections.singletonList(n.id), n.title, done -> switchTab(TAB_NOTES));
                     } else {
                         Dialogs.confirm(this, getString(R.string.delete),
                                 getString(R.string.note_delete_q), getString(R.string.delete),
@@ -1242,22 +1219,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     }
 
     private void showNotesTags() {
-        List<String> tags = app.db.getAllNoteTags();
-        if (tags.isEmpty()) {
-            Ui.toast(this, getString(R.string.notes_no_tags));
-            return;
-        }
-        String[] items = new String[tags.size() + 1];
-        items[0] = getString(R.string.notes_all_tags);
-        for (int i = 0; i < tags.size(); i++) items[i + 1] = tags.get(i);
-        new Dialogs.Builder(this)
-                .setTitle(R.string.notes_filter_tag)
-                .setItems(items, (d, which) -> {
-                    notesTagFilter = which == 0 ? null : tags.get(which - 1);
-                    switchTab(TAB_NOTES);
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+        TagPicker.filter(this, com.otutom.notes.data.Db.NOTE_TAGS, notesTagFilter, done -> switchTab(TAB_NOTES));
     }
 
     private void showNotesMenu() {

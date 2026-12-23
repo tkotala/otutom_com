@@ -332,13 +332,8 @@
     <string name="search_empty">Nic nenalezeno</string>
     <string name="search_empty_hint">Zkuste jiná slova nebo jiný štítek.</string>
     <string name="search_open_in_chat">Zobrazit v chatu</string>
-    <string name="filter_tag">Filtr štítku</string>
-    <string name="filter_all">Vše</string>
     <string name="tags">Štítky</string>
     <string name="edit_tags">Upravit štítky</string>
-    <string name="tags_hint">štítky oddělené čárkou</string>
-    <string name="tags_saved">Štítky uloženy</string>
-    <string name="tags_existing">Existující štítky</string>
     <string name="no_tags">Bez štítků</string>
     <string name="copy_message">Kopírovat zprávu</string>
     <string name="message_copied">Zpráva zkopírována</string>
@@ -407,8 +402,33 @@
     <string name="downloading_percent">Stahování %1$d %%</string>
     <string name="uploading_percent">Přenos %1$d %%</string>
     <string name="tags_empty">Zatím žádné štítky</string>
-    <string name="tags_empty_hint">Podržte zprávu v chatu a označte ji štítkem.</string>
-    <string name="tag_message_count">zpráv: %1$d</string>
+    <string name="tags_empty_new">Napište nahoře název a potvrďte Enterem nebo plusem.</string>
+    <string name="tags_not_found">Takový štítek tu není</string>
+    <string name="tags_filter">Filtr podle štítků</string>
+    <string name="tags_filter_clear">Zrušit filtr</string>
+    <string name="tags_filter_remove">Odebrat z filtru: %1$s</string>
+    <string name="tags_without">Bez štítku</string>
+    <string name="tags_done">Hotovo</string>
+    <string name="tags_search">Hledat štítek</string>
+    <string name="tags_search_or_new">Hledat nebo nový štítek</string>
+    <string name="tags_add">Přidat štítek</string>
+    <string name="tags_create">+ Založit „%1$s“</string>
+    <string name="tags_selected">vybráno %1$d z %2$d</string>
+    <string name="tags_shown">Zobrazeno: %1$d / %2$d</string>
+    <string name="tags_none_message">zatím bez zprávy</string>
+    <string name="tags_none_note">zatím bez poznámky</string>
+    <string name="tags_full">Jedna zpráva nebo poznámka může mít nejvýš %1$d štítků</string>
+    <string name="tags_name">Název štítku</string>
+    <string name="tags_rename">Přejmenovat</string>
+    <string name="tags_delete">Smazat štítek</string>
+    <string name="tags_delete_q">Smazat štítek „%1$s“?</string>
+    <string name="tags_delete_messages">Odebere se ze zpráv (%1$d), zprávy zůstanou.</string>
+    <string name="tags_delete_notes">Odebere se z poznámek (%1$d), poznámky zůstanou.</string>
+    <string name="tags_unused">Zatím ho nic nemá.</string>
+    <string name="tags_merge">Sloučit štítky?</string>
+    <string name="tags_merge_messages">Štítek „%1$s“ už existuje. Zprávy se štítkem „%2$s“ dostanou ten.</string>
+    <string name="tags_merge_notes">Štítek „%1$s“ už existuje. Poznámky se štítkem „%2$s“ dostanou ten.</string>
+    <string name="tags_merge_ok">Sloučit</string>
 
     <!-- Fronta a průběh doručování -->
     <string name="queue">Fronta</string>
@@ -515,7 +535,6 @@
     <string name="note_insert_attachment">Vložit přílohu</string>
     <string name="note_insert_link">Vložit odkaz</string>
     <string name="notes_empty">Zatím žádné poznámky</string>
-    <string name="notes_no_tags">Zatím žádné poznámky se štítkem</string>
     <string name="notes_empty_hint">Vytvořte sešit a začněte psát. Poznámky se synchronizují stejně jako skupiny.</string>
     <string name="notes_search_hint">Hledat v poznámkách…</string>
     <string name="notes_sort">Řazení</string>
@@ -525,7 +544,6 @@
     <string name="notes_layout_list">Seznam</string>
     <string name="notes_layout_grid">Mřížka</string>
     <string name="notes_filter_tag">Filtr štítku</string>
-    <string name="notes_all_tags">Všechny štítky</string>
     <string name="notes_no_notebook">Nejprve vytvořte sešit.</string>
     <string name="note_tags">Štítky poznámky</string>
     <string name="note_members_hint">Členy sešitu spravujete stejně jako u skupin.</string>
@@ -533,7 +551,6 @@
     <string name="note_sync_note">Poznámky se ukládají lokálně a synchronizují se jen mezi členy sešitu.</string>
     <string name="note_count">%1$d poznámek</string>
     <string name="note_tags_edit">Upravit štítky poznámky</string>
-    <string name="note_tags_hint">Štítky oddělte čárkou, např. práce, nápady</string>
     <string name="note_grid_empty">Zatím žádné poznámky v tomto sešitě.</string>
     <string name="leave_notebook">Opustit sešit</string>
     <string name="leave_notebook_q">Opustit sešit %1$s? Poznámky z něj zmizí z tohoto zařízení.</string>

@@ -1,3 +1,4 @@
+using NotesOtuTom.Core.Engine;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -203,6 +204,31 @@ public class DbTests
                 db.SearchConversationMessages(false, "p1", "", null, 1);
             Assert.Single(limited);
             Assert.Equal("m3", limited[0].Message.Id);
+
+            // Okno štítků: počty, založení, výběr u více zpráv, přejmenování, sloučení a smazání.
+            string scope = Data.Db.TagScope(false, "p1");
+            int before = db.CountUntagged(scope);
+            db.AddTagName(scope, "Čtení");
+            Assert.Equal(new[] { new TagList.Entry("Čtení", 0), new TagList.Entry("Důležité", 2), new TagList.Entry("Fotky", 1), new TagList.Entry("Novinky", 3) },
+                db.TagEntries(scope));
+            Assert.True(db.SetTag(scope, new[] { "m1", "m2" }, "Čtení", true));
+            Assert.Equal(new[] { "m2" }, db.SearchConversationMessages(false, "p1", "",
+                new List<string> { "ČTENÍ", "důležité" }, 10, null).Select(r => r.Message.Id));
+            Assert.Equal(before, db.SearchConversationMessages(false, "p1", "", new List<string> { TagList.None }, 100, null).Count);
+            db.ReplaceTag(scope, "čtení", "Četba");
+            Assert.Equal(new TagList.Entry("Četba", 2), db.TagEntries(scope)[0]);
+            db.ReplaceTag(scope, "Četba", "Novinky");
+            Assert.Equal(new[] { "Důležité", "Novinky" }, db.GetTags("m2"));
+            db.SetTag(scope, new[] { "m2" }, "NOVINKY", false);
+            Assert.Equal(new[] { "Důležité" }, db.GetTags("m2"));
+            db.SetTag(scope, new[] { "m2" }, "Novinky", true);
+            db.AddTagName(scope, "Navíc");
+            db.ReplaceTag(scope, "Navíc", null);
+            Assert.DoesNotContain(db.TagEntries(scope), e => e.Name == "Navíc");
+            for (int i = 0; i < Data.Db.MaxTags; i++) db.SetTag(scope, new[] { "m3" }, "T" + i, true);
+            Assert.False(db.SetTag(scope, new[] { "m3" }, "Přes limit", true));
+            Assert.Equal(Data.Db.MaxTags, db.GetTags("m3").Count);
+            db.SetTags("m3", new List<string> { "Novinky", "Důležité" });
 
             db.AddPostReceipt("m1", "p1");
             db.AddPostReceipt("m1", "p1");
@@ -512,13 +538,22 @@ public class DbTests
             Dictionary<string, List<string>> allTags = db.GetNoteTagsFor(null);
             Assert.True(allTags.ContainsKey("n1"));
 
+            // Okno štítků u poznámek (společné všem sešitům).
+            Assert.Equal(new[] { "n1" }, db.GetNotes(null, null, new List<string> { "PRÁCE", "doma" }, true, 10).Select(n => n.Id));
+            Assert.Empty(db.GetNotes(null, null, new List<string> { TagList.None }, true, 10));
+            Assert.Equal(0, db.CountUntagged(Data.Db.NoteTagScope));
+            db.ReplaceTag(Data.Db.NoteTagScope, "Práce", "Doma");
+            Assert.Equal(new[] { "Doma" }, db.GetNoteTags("n1"));
+            Assert.Equal(new[] { new TagList.Entry("Doma", 1) }, db.TagEntries(Data.Db.NotebookTagScope("nb1")));
+            Assert.Equal(new[] { new TagList.Entry("Doma", 1) }, db.TagEntries(Data.Db.AllTagScope));
+
             byte[] payload = { 10, 11, 12 };
             db.PutNotePayload("n1", payload);
             Assert.Equal(payload, db.GetNotePayload("n1"));
             Assert.Equal(1, db.CountNotes("nb1"));
             Assert.Equal(1, db.CountNotes(null));
 
-            List<Data.Note> listed = db.GetNotes("nb1", "Nový", "Doma", true, 10);
+            List<Data.Note> listed = db.GetNotes("nb1", "Nový", new List<string> { "Doma" }, true, 10);
             Assert.Single(listed);
             Assert.Equal("n1", listed[0].Id);
             Assert.Empty(db.GetNotes("nb1", "%", null, true, 10));

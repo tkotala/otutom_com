@@ -1,0 +1,353 @@
+{
+ "clean": [
+  [
+   "  #  ranní   čtení ",
+   "Ranní čtení"
+  ],
+  [
+   "ježíš",
+   "Ježíš"
+  ],
+  [
+   "# ",
+   null
+  ],
+  [
+   "...",
+   null
+  ],
+  [
+   "",
+   null
+  ],
+  [
+   "a\nb",
+   "A b"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ],
+  [
+   "2. Mojžíšova",
+   "2. Mojžíšova"
+  ],
+  [
+   "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+   "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  ]
+ ],
+ "norm": [
+  [
+   "Pán  JEŽÍŠ.",
+   "panjezis"
+  ],
+  [
+   "Čtení",
+   "cteni"
+  ],
+  [
+   "Ł ø",
+   "łø"
+  ],
+  [
+   null,
+   ""
+  ]
+ ],
+ "merge": [
+  {
+   "vstup": [
+    [
+     "novinky",
+     1
+    ],
+    [
+     "Zítra",
+     1
+    ],
+    [
+     "Novinky",
+     3
+    ],
+    [
+     "čas",
+     0
+    ],
+    [
+     "Cas",
+     2
+    ],
+    [
+     "ČAS",
+     0
+    ]
+   ],
+   "vysledek": [
+    [
+     "Cas",
+     2
+    ],
+    [
+     "ČAS",
+     0
+    ],
+    [
+     "Novinky",
+     4
+    ],
+    [
+     "Zítra",
+     1
+    ]
+   ]
+  }
+ ],
+ "show": [
+  {
+   "hledat": "",
+   "nahore": [],
+   "jen": null,
+   "vysledek": [
+    "Čtení",
+    "Deník",
+    "Modlitba",
+    "Pán Ježíš",
+    "Večerní čtení"
+   ]
+  },
+  {
+   "hledat": "",
+   "nahore": [
+    "modlitba"
+   ],
+   "jen": null,
+   "vysledek": [
+    "Modlitba",
+    "Čtení",
+    "Deník",
+    "Pán Ježíš",
+    "Večerní čtení"
+   ]
+  },
+  {
+   "hledat": "#CTENI",
+   "nahore": [
+    "Večerní čtení"
+   ],
+   "jen": null,
+   "vysledek": [
+    "Čtení",
+    "Večerní čtení"
+   ]
+  },
+  {
+   "hledat": "ni",
+   "nahore": [],
+   "jen": null,
+   "vysledek": [
+    "Čtení",
+    "Deník",
+    "Večerní čtení"
+   ]
+  },
+  {
+   "hledat": "jezis",
+   "nahore": [],
+   "jen": null,
+   "vysledek": [
+    "Pán Ježíš"
+   ]
+  },
+  {
+   "hledat": "čtení",
+   "nahore": [],
+   "jen": "Čtení",
+   "vysledek": [
+    "Čtení"
+   ]
+  },
+  {
+   "hledat": "xyz",
+   "nahore": [],
+   "jen": null,
+   "vysledek": []
+  }
+ ],
+ "seznam": [
+  [
+   "Čtení",
+   3
+  ],
+  [
+   "Deník",
+   1
+  ],
+  [
+   "Modlitba",
+   2
+  ],
+  [
+   "Pán Ježíš",
+   5
+  ],
+  [
+   "Večerní čtení",
+   4
+  ]
+ ],
+ "find": [
+  [
+   "cteni",
+   null,
+   "Čtení"
+  ],
+  [
+   "ČTENÍ",
+   null,
+   "Čtení"
+  ],
+  [
+   "pan jezis",
+   null,
+   "Pán Ježíš"
+  ],
+  [
+   "cteni",
+   "Čtení",
+   null
+  ],
+  [
+   "nic",
+   null,
+   null
+  ]
+ ],
+ "matches": [
+  [
+   [
+    "A",
+    "b"
+   ],
+   [
+    "a",
+    "B"
+   ],
+   true
+  ],
+  [
+   [
+    "A"
+   ],
+   [
+    "A",
+    "B"
+   ],
+   false
+  ],
+  [
+   [],
+   [
+    "\u0000bez"
+   ],
+   true
+  ],
+  [
+   [
+    "A"
+   ],
+   [
+    "\u0000bez"
+   ],
+   false
+  ],
+  [
+   [
+    "A"
+   ],
+   [],
+   true
+  ],
+  [
+   [],
+   [
+    "A"
+   ],
+   false
+  ]
+ ],
+ "toggle": [
+  [
+   [
+    "A"
+   ],
+   "\u0000bez",
+   true,
+   [
+    "\u0000bez"
+   ]
+  ],
+  [
+   [
+    "\u0000bez"
+   ],
+   "A",
+   true,
+   [
+    "A"
+   ]
+  ],
+  [
+   [
+    "A",
+    "B"
+   ],
+   "a",
+   false,
+   [
+    "B"
+   ]
+  ],
+  [
+   [
+    "A"
+   ],
+   "B",
+   true,
+   [
+    "A",
+    "B"
+   ]
+  ],
+  [
+   [
+    "\u0000bez"
+   ],
+   "\u0000bez",
+   false,
+   []
+  ]
+ ],
+ "count": [
+  [
+   0,
+   "0 zpráv"
+  ],
+  [
+   1,
+   "1 zpráva"
+  ],
+  [
+   3,
+   "3 zprávy"
+  ],
+  [
+   5,
+   "5 zpráv"
+  ],
+  [
+   22,
+   "22 zpráv"
+  ]
+ ]
+}

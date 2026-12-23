@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.otutom.notes"
-    android:versionCode="72"
-    android:versionName="0.9.31">
+    android:versionCode="73"
+    android:versionName="0.9.32">
 
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
 
@@ -114,12 +114,6 @@
 
         <activity
             android:name=".SearchActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
-            android:name=".TagsActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />

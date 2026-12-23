@@ -43,6 +43,7 @@ import com.otutom.notes.net.Engine;
 import com.otutom.notes.net.NetInfo;
 import com.otutom.notes.service.Notifier;
 import com.otutom.notes.ui.Dialogs;
+import com.otutom.notes.ui.TagPicker;
 import com.otutom.notes.ui.Ui;
 
 /** Chat 1:1 i skupinové fórum – zprávy, přílohy, odpovědi, štítky a kopírování. */
@@ -342,6 +343,8 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         slp2.leftMargin = Ui.dp(this, 6);
         selectBar.addView(selectLabel, slp2);
+        selectBar.addView(Ui.iconButton(this, R.drawable.ic_tag, getString(R.string.tags),
+                Ui.GREEN_DARK, 44, v -> editTags(new ArrayList<>(selected.values()))));
         selectBar.addView(Ui.iconButton(this, R.drawable.ic_trash, getString(R.string.delete_selected),
                 Ui.DANGER, 44, v -> deleteSelected()));
         root.addView(selectBar);
@@ -915,77 +918,20 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     }
 
     private void editTags(Message m) {
-        showTagDialog(m);
+        if (m != null) editTags(java.util.Collections.singletonList(m));
     }
 
-    /** Dialog štítků pro jednu konkrétní zprávu – existující štítky nahradí. */
-    private void showTagDialog(Message m) {
-        if (m == null) return;
-        List<String> current = app.db.getTags(m.id);
-        EditText e = Ui.input(this, getString(R.string.tags_hint),
-                android.text.InputType.TYPE_CLASS_TEXT);
-        e.setText(TextUtils.join(", ", current));
-
-        LinearLayout wrap = Ui.linear(this, LinearLayout.VERTICAL);
-        int pad = Ui.dp(this, 24);
-        wrap.setPadding(pad, Ui.dp(this, 8), pad, Ui.dp(this, 4));
-        wrap.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        List<String> known = app.db.getConversationTags(group, convId);
-        if (!known.isEmpty()) {
-            TextView hint = Ui.text(this, getString(R.string.tags_existing), 13, Ui.TEXT2, false);
-            hint.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 4));
-            wrap.addView(hint);
-            LinearLayout chips = Ui.linear(this, LinearLayout.HORIZONTAL);
-            for (String t : known) {
-                TextView chip = Ui.chip(this, t, false);
-                chip.setOnClickListener(v -> appendTag(e, t));
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                lp.rightMargin = Ui.dp(this, 4);
-                chips.addView(chip, lp);
-            }
-            HorizontalScrollView hs = new HorizontalScrollView(this);
-            hs.setHorizontalScrollBarEnabled(false);
-            hs.addView(chips);
-            wrap.addView(hs);
+    /** Okno štítků pro jednu i více vybraných zpráv. */
+    private void editTags(List<Message> list) {
+        if (list.isEmpty()) {
+            Ui.toast(this, getString(R.string.select_nothing));
+            return;
         }
-
-        Dialogs.Box dialog = new Dialogs.Builder(this)
-                .setTitle(getString(R.string.edit_tags))
-                .setView(wrap)
-                .setPositiveButton(R.string.save, null)
-                .setNegativeButton(R.string.cancel, null)
-                .create();
-        dialog.setOnShowListener(x -> dialog.getButton(Dialogs.BUTTON_POSITIVE)
-                .setOnClickListener(v -> {
-                    List<String> tags = parseTags(e.getText().toString());
-                    app.db.setTags(m.id, tags);
-                    Bus.post(Bus.REFRESH, null);
-                    dialog.dismiss();
+        TagPicker.edit(this, com.otutom.notes.data.Db.tagScope(group, convId), idsOf(list),
+                list.size() == 1 ? copyText(list.get(0)) : null, done -> {
+                    if (done) exitSelection();
                     reload(false);
-                    Ui.toast(this, getString(R.string.tags_saved));
-                }));
-        dialog.show();
-    }
-
-    private static List<String> parseTags(String s) {
-        List<String> tags = new ArrayList<>();
-        for (String part : s.split(",")) {
-            String t = part.trim();
-            if (!t.isEmpty()) tags.add(t);
-        }
-        return tags;
-    }
-
-    private void appendTag(EditText e, String tag) {
-        List<String> tags = parseTags(e.getText().toString());
-        for (String t : tags) if (t.equalsIgnoreCase(tag)) return;
-        String s = e.getText().toString().trim();
-        if (!s.isEmpty() && !s.endsWith(",")) s += ", ";
-        e.setText(s + tag);
-        e.setSelection(e.getText().length());
+                });
     }
 
     // ------------------------------------------------------------------ info o zprávě
@@ -1019,11 +965,20 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
         startActivity(i);
     }
 
-    private void openTags() {
-        Intent i = new Intent(this, TagsActivity.class);
-        if (group) i.putExtra(TagsActivity.EXTRA_GROUP, convId);
-        else i.putExtra(TagsActivity.EXTRA_PEER, convId);
+    private void openSearch(List<String> filter) {
+        Intent i = new Intent(this, SearchActivity.class);
+        if (group) i.putExtra(SearchActivity.EXTRA_GROUP, convId);
+        else i.putExtra(SearchActivity.EXTRA_PEER, convId);
+        i.putStringArrayListExtra(SearchActivity.EXTRA_TAGS, new ArrayList<>(filter));
         startActivity(i);
+    }
+
+    /** Štítky chatu: okno filtru, Hotovo ukáže zprávy s vybranými štítky. */
+    private void openTags() {
+        List<String> filter = new ArrayList<>();
+        TagPicker.filter(this, com.otutom.notes.data.Db.tagScope(group, convId), filter, done -> {
+            if (done && !filter.isEmpty()) openSearch(filter);
+        });
     }
 
     private void renameGroup() {
@@ -1511,13 +1466,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
                 LinearLayout chips = Ui.linear(ChatActivity.this, LinearLayout.HORIZONTAL);
                 for (String tag : tags) {
                     TextView chip = Ui.chip(ChatActivity.this, tag, outgoing);
-                    chip.setOnClickListener(v -> {
-                        Intent i = new Intent(ChatActivity.this, SearchActivity.class);
-                        if (group) i.putExtra(SearchActivity.EXTRA_GROUP, convId);
-                        else i.putExtra(SearchActivity.EXTRA_PEER, convId);
-                        i.putExtra(SearchActivity.EXTRA_TAG, tag);
-                        startActivity(i);
-                    });
+                    chip.setOnClickListener(v -> openSearch(java.util.Collections.singletonList(tag)));
                     LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                     clp.rightMargin = Ui.dp(ChatActivity.this, 4);

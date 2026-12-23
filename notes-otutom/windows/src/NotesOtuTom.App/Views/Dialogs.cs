@@ -7,7 +7,7 @@ namespace NotesOtuTom.App.Views;
 
 public static class Dialogs
 {
-    private sealed class DialogShell
+    internal sealed class DialogShell
     {
         public Window Window { get; }
         public StackPanel Body { get; }
@@ -19,7 +19,7 @@ public static class Dialogs
         }
     }
 
-    private static DialogShell CreateShell(Window? owner, string title, double width, bool error = false)
+    internal static DialogShell CreateShell(Window? owner, string title, double width, bool error = false)
     {
         var win = new Window
         {
@@ -150,7 +150,7 @@ public static class Dialogs
     }
 
     public static string? Prompt(Window? owner, string title, string hint, string initial = "",
-        bool multiline = false, IReadOnlyList<string>? chips = null, string chipsTitle = "Existující štítky")
+        bool multiline = false)
     {
         var shell = CreateShell(owner, title, 440);
         var win = shell.Window;
@@ -170,45 +170,6 @@ public static class Dialogs
             Margin = new Thickness(0, 4, 0, 16)
         };
         body.Children.Add(box);
-
-        // Klikací čipy (jako Android showTagDialog): klik doplní štítek do pole, pokud tam ještě není.
-        if (chips != null && chips.Count > 0)
-        {
-            box.Margin = new Thickness(0, 4, 0, 8);
-            body.Children.Add(new TextBlock
-            {
-                Text = chipsTitle,
-                FontSize = 13,
-                Foreground = UiHelpers.Brush("Text2Brush"),
-                Margin = new Thickness(0, 4, 0, 4)
-            });
-            var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 12) };
-            foreach (string chip in chips)
-            {
-                string tag = chip;
-                var b = new Button
-                {
-                    Content = tag,
-                    Style = (Style)Application.Current.FindResource("OutlineButton"),
-                    Padding = new Thickness(10, 3, 10, 3),
-                    Margin = new Thickness(0, 0, 6, 6),
-                    ToolTip = "Přidat štítek " + tag
-                };
-                b.Click += (_, _) =>
-                {
-                    var parts = box.Text.Split(',').Select(x => x.Trim()).Where(x => x.Length > 0).ToList();
-                    if (parts.Any(x => string.Equals(x, tag, StringComparison.OrdinalIgnoreCase))) return;
-                    string t = box.Text.Trim();
-                    if (t.Length > 0 && !t.EndsWith(",")) t += ", ";
-                    else if (t.Length > 0) t += " ";
-                    box.Text = t + tag;
-                    box.CaretIndex = box.Text.Length;
-                    box.Focus();
-                };
-                wrap.Children.Add(b);
-            }
-            body.Children.Add(wrap);
-        }
 
         var row = ButtonRow();
         var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));

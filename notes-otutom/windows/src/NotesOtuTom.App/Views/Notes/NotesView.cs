@@ -24,14 +24,14 @@ public sealed class NotesView : UserControl
     private readonly Grid _editorLayer = new();
     private readonly TextBox _searchBox = new();
     private readonly Border _searchRow;
-    private readonly StackPanel _tagRow = new() { Orientation = Orientation.Horizontal };
+    private readonly WrapPanel _tagRow = new();
     private NoteEditor? _currentEditor;
     private List<DataGroup> _notebooks = new();
     private string? _selectedNotebookId;
     private bool _subscribed;
     private bool _searchOpen;
     private string _query = "";
-    private string? _tagFilter;
+    private readonly List<string> _tagFilter = new();
     private int _noteCount;
     private int _gridColumns;
 
@@ -144,7 +144,7 @@ public sealed class NotesView : UserControl
         {
             ("\uE8CB", "Řazení", ShowSortMenu),
             (grid ? "\uE8FD" : "\uF0E2", grid ? "Rozvržení: seznam" : "Rozvržení: mřížka", _ => ToggleLayout()),
-            ("\uE8EC", "Filtr štítku", ShowTagMenu),
+            ("\uE8EC", "Filtr podle štítků", _ => ShowTagFilter()),
             ("\uE721", "Hledat", _ => ToggleSearch()),
             ("\uE712", "Další možnosti", ShowNotebookMenu)
         };
@@ -260,43 +260,16 @@ public sealed class NotesView : UserControl
         RefreshNotes();
     }
 
-    private void ShowTagMenu(FrameworkElement anchor)
+    private void ShowTagFilter()
     {
-        List<string> tags = _engine.Db.GetAllNoteTags();
-        if (tags.Count == 0)
-        {
-            Bus.Toast("Zatím žádné poznámky se štítkem");
-            return;
-        }
-        var menu = new ContextMenu();
-        AddItem(menu, "Všechny štítky", () => SetTagFilter(null), _tagFilter == null);
-        foreach (string t in tags)
-        {
-            string tag = t;
-            AddItem(menu, tag, () => SetTagFilter(tag), tag == _tagFilter);
-        }
-        Open(menu, anchor);
+        TagPicker.Filter(Window.GetWindow(this), _engine.Db, Db.NoteTagScope, _tagFilter);
+        ApplyTagFilter();
     }
 
-    private void SetTagFilter(string? tag)
+    private void ApplyTagFilter()
     {
-        _tagFilter = string.IsNullOrWhiteSpace(tag) ? null : tag;
-        _tagRow.Children.Clear();
-        if (_tagFilter != null)
-        {
-            _tagRow.Children.Add(new Border
-            {
-                Background = UiHelpers.Brush("AccentLightBrush"),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(10, 3, 10, 3),
-                Child = new TextBlock { Text = "🏷 " + _tagFilter, FontSize = 14, Foreground = UiHelpers.Brush("AccentDarkBrush") }
-            });
-            var clear = UiHelpers.Button("✕", "IconButton", (_, _) => SetTagFilter(null));
-            UiHelpers.A11y(clear, "Zrušit filtr štítku");
-            clear.FontSize = 14;
-            _tagRow.Children.Add(clear);
-        }
-        _tagRow.Visibility = _tagFilter == null ? Visibility.Collapsed : Visibility.Visible;
+        TagPicker.FillFilterRow(_tagRow, _engine.Db, Db.NoteTagScope, _tagFilter, ApplyTagFilter);
+        _tagRow.Visibility = _tagFilter.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         RefreshNotes();
     }
 
@@ -634,17 +607,7 @@ public sealed class NotesView : UserControl
 
     private void EditTags(DataNote n)
     {
-        List<string> tags = _engine.Db.GetNoteTags(n.Id);
-        string? text = NoteDialogs.Prompt(Window.GetWindow(this), "Štítky poznámky",
-            "Štítky oddělte čárkou, např. práce, nápady", string.Join(", ", tags));
-        if (text == null) return;
-        var parsed = new List<string>();
-        foreach (string part in text.Split(','))
-        {
-            string tag = part.Trim();
-            if (tag.Length > 0 && !parsed.Contains(tag)) parsed.Add(tag);
-        }
-        _engine.Db.SetNoteTags(n.Id, parsed);
+        TagPicker.Edit(Window.GetWindow(this), _engine.Db, Db.NoteTagScope, new[] { n.Id }, n.Title);
         RefreshNotes();
     }
 

@@ -1,5 +1,6 @@
 package com.otutom.notes.data;
 
+import com.otutom.notes.core.TagList;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -23,7 +24,12 @@ import com.otutom.notes.net.PluginCodec;
 
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 9;
+    private static final int VERSION = 10;
+    /** Založené štítky, které zatím nic nemá (okno štítků); scope viz tagScope. */
+    private static final String TAG_NAMES_SQL = "CREATE TABLE IF NOT EXISTS tag_names(" +
+            "scope TEXT NOT NULL," +
+            "tag TEXT NOT NULL," +
+            "PRIMARY KEY(scope, tag))";
 
     /** Data doplňků; pos = kolekce/klíč (pořadí úseků synchronizace). */
     private static final String PLUGIN_DATA_SQL = "CREATE TABLE IF NOT EXISTS plugin_data(" +
@@ -178,6 +184,7 @@ public final class Db extends SQLiteOpenHelper {
                 "note_id TEXT PRIMARY KEY," +
                 "payload BLOB NOT NULL)");
         db.execSQL(PLUGIN_DATA_SQL);
+        db.execSQL(TAG_NAMES_SQL);
     }
 
     @Override
@@ -263,6 +270,7 @@ public final class Db extends SQLiteOpenHelper {
             }
         }
         if (oldVersion < 9) db.execSQL(PLUGIN_DATA_SQL);
+        if (oldVersion < 10) db.execSQL(TAG_NAMES_SQL);
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
@@ -424,6 +432,7 @@ public final class Db extends SQLiteOpenHelper {
         db.delete("contacts", "peer_id=?", new String[]{id});
         db.delete("pending_requests", "peer_id=?", new String[]{id});
         db.delete("messages", "is_group=0 AND peer_id=?", new String[]{id});
+        db.delete("tag_names", "scope=?", new String[]{tagScope(false, id)});
     }
 
     // ---------------- žádosti o kontakt ----------------
@@ -581,6 +590,7 @@ public final class Db extends SQLiteOpenHelper {
                 new String[]{id});
         db.delete("notes", "notebook_id=?", new String[]{id});
         db.delete("plugin_data", "space_id=?", new String[]{id});
+        db.delete("tag_names", "scope=?", new String[]{tagScope(true, id)});
     }
 
     // ---------------- členové skupiny ----------------
@@ -1420,6 +1430,129 @@ public final class Db extends SQLiteOpenHelper {
         return new ArrayList<>(set);
     }
 
+    // ---------------- okno štítků (0.9.32) ----------------
+
+    public static final int MAX_TAGS = 20;
+    /** Štítky poznámek (společné všem sešitům). */
+    public static final String NOTE_TAGS = "n";
+    /** Štítky zpráv všech skupin – jen pro filtr hledání, nedají se v něm zakládat. */
+    public static final String ALL_GROUP_TAGS = "a";
+
+    /** Štítky zpráv jednoho chatu. */
+    public static String tagScope(boolean group, String convId) {
+        return (group ? "g:" : "p:") + convId;
+    }
+
+    /** Podmínka pro tabulku zpráv m; argument je ID chatu (u všech skupin žádný). */
+    private static String tagWhere(String scope) {
+        return scope.equals(ALL_GROUP_TAGS) ? "m.is_group=1"
+                : scope.startsWith("g:") ? "m.is_group=1 AND m.group_id=?" : "m.is_group=0 AND m.peer_id=?";
+    }
+
+    private static String[] tagArgs(String scope) {
+        return scope.equals(ALL_GROUP_TAGS) || scope.equals(NOTE_TAGS) ? null : new String[]{scope.substring(2)};
+    }
+
+    /** Všechny štítky s počtem zpráv nebo poznámek, i založené a nepoužité; podle abecedy. */
+    public synchronized List<TagList.Entry> tagEntries(String scope) {
+        List<TagList.Entry> raw = new ArrayList<>();
+        String sql = scope.equals(NOTE_TAGS)
+                ? "SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"
+                : "SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id WHERE "
+                        + tagWhere(scope) + " GROUP BY t.tag";
+        try (Cursor c = getReadableDatabase().rawQuery(sql, tagArgs(scope))) {
+            while (c.moveToNext()) raw.add(new TagList.Entry(c.getString(0), c.getInt(1)));
+        }
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT tag FROM tag_names WHERE scope=?", new String[]{scope})) {
+            while (c.moveToNext()) raw.add(new TagList.Entry(c.getString(0), 0));
+        }
+        return TagList.merge(raw);
+    }
+
+    /** Počet zpráv nebo poznámek bez jediného štítku. */
+    public synchronized int countUntagged(String scope) {
+        String sql = scope.equals(NOTE_TAGS)
+                ? "SELECT COUNT(*) FROM notes WHERE deleted=0 AND id NOT IN (SELECT note_id FROM note_tags)"
+                : "SELECT COUNT(*) FROM messages m WHERE " + tagWhere(scope)
+                        + " AND m.id NOT IN (SELECT message_id FROM tags)";
+        try (Cursor c = getReadableDatabase().rawQuery(sql, tagArgs(scope))) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    public synchronized void addTagName(String scope, String name) {
+        ContentValues v = new ContentValues();
+        v.put("scope", scope);
+        v.put("tag", name);
+        getWritableDatabase().insertWithOnConflict("tag_names", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    /** Zapne nebo vypne štítek u zpráv (poznámek); false = někde už je štítků nejvyšší počet. */
+    public synchronized boolean setTag(String scope, List<String> ids, String name, boolean on) {
+        boolean notes = scope.equals(NOTE_TAGS), all = true;
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (String id : ids) {
+                List<String> has = notes ? getNoteTags(id) : getTags(id);
+                if (on) {
+                    if (TagList.has(has, name)) continue;
+                    if (has.size() >= MAX_TAGS) all = false;
+                    else insertTag(db, notes, id, name);
+                } else {
+                    for (String t : has) if (t.equalsIgnoreCase(name)) removeTag(db, notes, id, t);
+                }
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return all;
+    }
+
+    /** Přejmenuje štítek všude v rozsahu (existující cíl = sloučení); to = null ho smaže. */
+    public synchronized void replaceTag(String scope, String name, String to) {
+        boolean notes = scope.equals(NOTE_TAGS);
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            List<String[]> rows = new ArrayList<>();
+            try (Cursor c = db.rawQuery(notes ? "SELECT note_id, tag FROM note_tags"
+                    : "SELECT t.message_id, t.tag FROM tags t JOIN messages m ON m.id=t.message_id WHERE "
+                            + tagWhere(scope), tagArgs(scope))) {
+                while (c.moveToNext()) {
+                    if (c.getString(1).equalsIgnoreCase(name)) rows.add(new String[]{c.getString(0), c.getString(1)});
+                }
+            }
+            for (String[] r : rows) removeTag(db, notes, r[0], r[1]);
+            if (to != null) {
+                for (String[] r : rows) {
+                    if (!TagList.has(notes ? getNoteTags(r[0]) : getTags(r[0]), to)) insertTag(db, notes, r[0], to);
+                }
+            }
+            List<String> names = new ArrayList<>();
+            try (Cursor c = db.rawQuery("SELECT tag FROM tag_names WHERE scope=?", new String[]{scope})) {
+                while (c.moveToNext()) if (c.getString(0).equalsIgnoreCase(name)) names.add(c.getString(0));
+            }
+            for (String n : names) db.delete("tag_names", "scope=? AND tag=?", new String[]{scope, n});
+            if (to != null && !names.isEmpty()) addTagName(scope, to);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static void insertTag(SQLiteDatabase db, boolean notes, String id, String tag) {
+        ContentValues v = new ContentValues();
+        v.put(notes ? "note_id" : "message_id", id);
+        v.put("tag", tag);
+        db.insertWithOnConflict(notes ? "note_tags" : "tags", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    }
+
+    private static void removeTag(SQLiteDatabase db, boolean notes, String id, String tag) {
+        db.delete(notes ? "note_tags" : "tags", (notes ? "note_id" : "message_id") + "=? AND tag=?", new String[]{id, tag});
+    }
+
     // ---------------- štítky a hledání ve fórech ----------------
 
     public synchronized void setTags(String messageId, List<String> tags) {
@@ -1609,12 +1742,12 @@ public final class Db extends SQLiteOpenHelper {
                                                                       String query,
                                                                       String tag,
                                                                       int limit) {
-        return searchConversationMessages(group, convId, query, tag, limit, null);
+        return searchConversationMessages(group, convId, query, oneTag(tag), limit, null);
     }
 
     /** cancelled: hledání skončí, jakmile uživatel napíše jiný dotaz. */
     public List<SearchResult> searchConversationMessages(boolean group, String convId, String query,
-                                                         String tag, int limit,
+                                                         List<String> filter, int limit,
                                                          java.util.function.BooleanSupplier cancelled) {
         String name;
         if (group) {
@@ -1640,7 +1773,7 @@ public final class Db extends SQLiteOpenHelper {
                 if (cancelled != null && (++seen & 255) == 0 && cancelled.getAsBoolean()) break;
                 Message m = readMessage(c);
                 List<String> tags = allTags.get(m.id);
-                if (tag != null && !tag.trim().isEmpty() && !hasTag(tags, tag)) continue;
+                if (!TagList.matches(tags, filter)) continue;
                 if (!matches(m, tags, tokens)) continue;
                 out.add(new SearchResult(m, name, tags == null ? new ArrayList<>() : tags));
             }
@@ -1658,10 +1791,10 @@ public final class Db extends SQLiteOpenHelper {
 
     /** Hledání napříč všemi skupinami. */
     public List<SearchResult> searchAllGroupMessages(String query, String tag, int limit) {
-        return searchAllGroupMessages(query, tag, limit, null);
+        return searchAllGroupMessages(query, oneTag(tag), limit, null);
     }
 
-    public List<SearchResult> searchAllGroupMessages(String query, String tag, int limit,
+    public List<SearchResult> searchAllGroupMessages(String query, List<String> filter, int limit,
                                                      java.util.function.BooleanSupplier cancelled) {
         List<SearchResult> out = new ArrayList<>();
         // Štítky všech skupinových zpráv jedním dotazem (dřív dotaz na každou zprávu).
@@ -1693,7 +1826,7 @@ public final class Db extends SQLiteOpenHelper {
                 Message m = readMessage(c);
                 List<String> tags = allTags.get(m.id);
                 if (tags == null) tags = new ArrayList<>();
-                if (tag != null && !tag.trim().isEmpty() && !hasTag(tags, tag)) continue;
+                if (!TagList.matches(tags, filter)) continue;
                 if (!matches(m, tags, tokens)) continue;
                 String gname = c.getString(c.getColumnIndexOrThrow("gname"));
                 out.add(new SearchResult(m, gname, tags));
@@ -1704,10 +1837,8 @@ public final class Db extends SQLiteOpenHelper {
         return out;
     }
 
-    private static boolean hasTag(List<String> tags, String tag) {
-        if (tags == null) return false;
-        for (String t : tags) if (t.equalsIgnoreCase(tag.trim())) return true;
-        return false;
+    private static List<String> oneTag(String tag) {
+        return tag == null || tag.trim().isEmpty() ? null : java.util.Collections.singletonList(tag.trim());
     }
 
     private static boolean matches(Message m, List<String> tags, String[] tokens) {
@@ -1750,6 +1881,7 @@ public final class Db extends SQLiteOpenHelper {
         db.beginTransaction();
         try {
             db.delete("tags", null, null);
+            db.delete("tag_names", null, null);
             db.delete("messages", null, null);
             db.delete("members", null, null);
             db.delete("groups", null, null);
@@ -1802,7 +1934,7 @@ public final class Db extends SQLiteOpenHelper {
     }
 
     /** Poznámky pro seznam, volitelně filtr sešitu, textu a štítku. */
-    public synchronized List<Note> getNotes(String notebookId, String query, String tag,
+    public synchronized List<Note> getNotes(String notebookId, String query, List<String> filter,
                                             boolean alphabetical, int limit) {
         List<Note> out = new ArrayList<>();
         StringBuilder sql = new StringBuilder("SELECT n.* FROM notes n WHERE n.deleted=0");
@@ -1819,9 +1951,21 @@ public final class Db extends SQLiteOpenHelper {
             args.add(q);
             args.add(q);
         }
-        if (tag != null && !tag.isEmpty()) {
-            sql.append(" AND n.id IN (SELECT note_id FROM note_tags WHERE tag=?)");
-            args.add(tag);
+        if (filter != null && filter.contains(TagList.NONE)) {
+            sql.append(" AND n.id NOT IN (SELECT note_id FROM note_tags)");
+        } else if (filter != null && !filter.isEmpty()) {
+            List<String> known = getAllNoteTags();
+            for (String f : filter) {
+                // SQLite bez ohledu na velikost porovná jen ASCII – varianty se vyberou v Javě.
+                StringBuilder q = new StringBuilder("?");
+                args.add(f);
+                for (String t : known) {
+                    if (t.equals(f) || !t.equalsIgnoreCase(f)) continue;
+                    q.append(",?");
+                    args.add(t);
+                }
+                sql.append(" AND n.id IN (SELECT note_id FROM note_tags WHERE tag IN (").append(q).append("))");
+            }
         }
         sql.append(alphabetical
                 ? " ORDER BY n.title COLLATE NOCASE ASC, n.updated DESC"

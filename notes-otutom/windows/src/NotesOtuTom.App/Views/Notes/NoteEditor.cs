@@ -837,28 +837,10 @@ public sealed class NoteEditor : UserControl
 
     private void EditTags()
     {
-        List<string> current = _noteId != null
-            ? _engine.Db.GetNoteTags(_noteId)
-            : (_pendingTags != null ? new List<string>(_pendingTags) : new List<string>());
-        string? text = Dialogs.Prompt(Window.GetWindow(this), "Štítky poznámky",
-            "Štítky oddělte čárkou, např. práce, nápady", string.Join(", ", current));
-        if (text == null) return;
-        var parsed = new List<string>();
-        foreach (string part in text.Split(','))
-        {
-            string tag = part.Trim();
-            if (tag.Length > 0 && !parsed.Contains(tag)) parsed.Add(tag);
-        }
         if (_noteId != null)
-        {
-            _engine.Db.SetNoteTags(_noteId, parsed);
-            Bus.Post(Bus.REFRESH, null);
-        }
+            TagPicker.Edit(Window.GetWindow(this), _engine.Db, Db.NoteTagScope, new[] { _noteId }, null);
         else
-        {
-            _pendingTags = parsed;
-        }
-        Bus.Toast("Štítky uloženy");
+            TagPicker.Draft(Window.GetWindow(this), _engine.Db, Db.NoteTagScope, _pendingTags ??= new List<string>());
     }
 
     private void RequestMissingAttachments()

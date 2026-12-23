@@ -11,8 +11,6 @@ import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
-import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.BaseAdapter;
@@ -26,18 +24,19 @@ import com.otutom.notes.data.Group;
 import com.otutom.notes.data.Message;
 import com.otutom.notes.data.SearchResult;
 import com.otutom.notes.net.NetInfo;
+import com.otutom.notes.ui.TagPicker;
 import com.otutom.notes.ui.Ui;
 
 /** Fulltextové hledání v chatu (skupina i přímá zpráva) s filtrem štítků. */
 public final class SearchActivity extends BaseActivity implements Bus.Listener {
     public static final String EXTRA_GROUP = "group";
     public static final String EXTRA_PEER = "peer";
-    public static final String EXTRA_TAG = "tag";
+    public static final String EXTRA_TAGS = "tags";
 
     private App app;
     private String groupId;
     private String peerId;
-    private String activeTag;
+    private final List<String> filter = new ArrayList<>();
     private EditText query;
     private LinearLayout tagRow;
     private ListView list;
@@ -55,9 +54,17 @@ public final class SearchActivity extends BaseActivity implements Bus.Listener {
         Intent it = getIntent();
         groupId = it.getStringExtra(EXTRA_GROUP);
         peerId = it.getStringExtra(EXTRA_PEER);
-        activeTag = it.getStringExtra(EXTRA_TAG);
+        List<String> tags = savedInstanceState != null ? savedInstanceState.getStringArrayList(EXTRA_TAGS)
+                : it.getStringArrayListExtra(EXTRA_TAGS);
+        if (tags != null) filter.addAll(tags);
         buildUi();
         search();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putStringArrayList(EXTRA_TAGS, new ArrayList<>(filter));
     }
 
     @Override
@@ -94,26 +101,11 @@ public final class SearchActivity extends BaseActivity implements Bus.Listener {
         query.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
         searchBox.addView(query, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageButton tagIcon = Ui.iconButton(this, R.drawable.ic_tag,
-                getString(R.string.filter_tag), Ui.TEXT2, 44, null);
-        tagIcon.setOnClickListener(v -> {
-            if (tagRow.getVisibility() == android.view.View.VISIBLE) {
-                tagRow.setVisibility(android.view.View.GONE);
-            } else {
-                tagRow.setVisibility(android.view.View.VISIBLE);
-            }
-        });
-        searchBox.addView(tagIcon);
         root.addView(searchBox);
 
         tagRow = Ui.linear(this, LinearLayout.HORIZONTAL);
         tagRow.setBackgroundColor(Ui.CARD);
-        tagRow.setPadding(Ui.dp(this, 10), 0, Ui.dp(this, 10), Ui.dp(this, 8));
-        HorizontalScrollView hs = new HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(tagRow);
-        hs.setBackgroundColor(Ui.CARD);
-        root.addView(hs);
+        root.addView(tagRow);
         buildTags();
 
         list = new ListView(this);
@@ -144,36 +136,12 @@ public final class SearchActivity extends BaseActivity implements Bus.Listener {
     private void buildTags() {
         if (tagRow == null) return;
         tagRow.removeAllViews();
-        List<String> tags;
-        if (groupId != null) tags = app.db.getConversationTags(true, groupId);
-        else if (peerId != null) tags = app.db.getConversationTags(false, peerId);
-        else tags = app.db.getAllGroupTags();
-        tagRow.addView(tagChip(getString(R.string.filter_all), activeTag == null, () -> {
-            activeTag = null;
+        String scope = groupId != null ? com.otutom.notes.data.Db.tagScope(true, groupId)
+                : peerId != null ? com.otutom.notes.data.Db.tagScope(false, peerId) : com.otutom.notes.data.Db.ALL_GROUP_TAGS;
+        tagRow.addView(TagPicker.filterRow(this, scope, filter, () -> {
             buildTags();
             search();
         }));
-        for (String t : tags) {
-            final String tag = t;
-            TextView chip = tagChip(t, activeTag != null && activeTag.equalsIgnoreCase(t), () -> {
-                activeTag = tag;
-                buildTags();
-                search();
-            });
-            tagRow.addView(chip);
-        }
-    }
-
-    private TextView tagChip(String label, boolean selected, Runnable click) {
-        TextView chip = Ui.text(this, label, 13, selected ? Ui.WHITE : Ui.GREEN_DARK, selected);
-        chip.setPadding(Ui.dp(this, 12), Ui.dp(this, 6), Ui.dp(this, 12), Ui.dp(this, 6));
-        chip.setBackground(Ui.round(selected ? Ui.GREEN : Ui.GREEN_LIGHT, Ui.dp(this, 20)));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = Ui.dp(this, 6);
-        chip.setLayoutParams(lp);
-        chip.setOnClickListener(v -> click.run());
-        return chip;
     }
 
     private void schedule() {
@@ -198,7 +166,7 @@ public final class SearchActivity extends BaseActivity implements Bus.Listener {
      */
     private void search() {
         final String q = query == null ? "" : query.getText().toString().trim();
-        final String tag = activeTag;
+        final List<String> tags = new ArrayList<>(filter);
         final int gen = ++searchGeneration;
         lastRevision = app.db.uiRevision();
         lastSearchStart = android.os.SystemClock.uptimeMillis();
@@ -210,11 +178,11 @@ public final class SearchActivity extends BaseActivity implements Bus.Listener {
             List<SearchResult> found;
             try {
                 if (groupId != null) {
-                    found = app.db.searchConversationMessages(true, groupId, q, tag, 300, stale);
+                    found = app.db.searchConversationMessages(true, groupId, q, tags, 300, stale);
                 } else if (peerId != null) {
-                    found = app.db.searchConversationMessages(false, peerId, q, tag, 300, stale);
+                    found = app.db.searchConversationMessages(false, peerId, q, tags, 300, stale);
                 } else {
-                    found = app.db.searchAllGroupMessages(q, tag, 300, stale);
+                    found = app.db.searchAllGroupMessages(q, tags, 300, stale);
                 }
             } catch (Throwable t) {
                 found = new java.util.ArrayList<>();

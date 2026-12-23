@@ -613,9 +613,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Hledání (globální z lišty Skupin, nebo v chatu/skupině) – jako SearchActivity.</summary>
-    public void OpenSearch(bool? group, string? convId, string? tag = null)
+    public void OpenSearch(bool? group, string? convId, List<string>? filter = null)
     {
-        var view = new NotesOtuTom.App.Views.Other.SearchView(_engine, group, convId, tag);
+        var view = new NotesOtuTom.App.Views.Other.SearchView(_engine, group, convId, filter);
         view.OpenRequested += (peerId, groupId, noteId, msgId) =>
         {
             CloseAllSubPages();
@@ -636,12 +636,12 @@ public partial class MainWindow : Window
         OpenSubPage("Hledat", ConvName(group, convId), view);
     }
 
-    /// <summary>Štítky konverzace – jako TagsActivity; klik na štítek otevře hledání se štítkem.</summary>
-    public void OpenTags(bool? group, string? convId)
+    /// <summary>Štítky chatu: okno filtru, Hotovo ukáže zprávy s vybranými štítky.</summary>
+    public void OpenTags(bool group, string convId)
     {
-        var view = new NotesOtuTom.App.Views.Other.TagsView(_engine, group, convId);
-        view.SearchRequested += (tag, g, c) => OpenSearch(g, c, tag);
-        OpenSubPage("Štítky", ConvName(group, convId), view);
+        var filter = new List<string>();
+        if (TagPicker.Filter(this, _db, NotesOtuTom.Core.Data.Db.TagScope(group, convId), filter) && filter.Count > 0)
+            OpenSearch(group, convId, filter);
     }
 
     private void BuildPlaceholder(string title, string tooltip)
