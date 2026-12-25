@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-VERSION_CODE="${VERSION_CODE:-75}"
-VERSION_NAME="${VERSION_NAME:-0.9.34}"
+VERSION_CODE="${VERSION_CODE:-76}"
+VERSION_NAME="${VERSION_NAME:-0.9.35}"
 OUT="build/NotesOtuTom-${VERSION_NAME}.apk"
 
 command -v java >/dev/null || { echo "Chybí Java 17"; exit 1; }
@@ -38,7 +38,7 @@ echo "== aapt2 link =="
 echo "== javac =="
 find app/java build/gen -name '*.java' > build/sources.txt
 javac -encoding UTF-8 -source 11 -target 11 -Xlint:-options \
-  -cp "$PLATFORM:libs/zxing-core-3.5.3.jar" \
+  -cp "$PLATFORM:libs/*" \
   -d build/classes @build/sources.txt
 
 echo "== jar =="
@@ -50,7 +50,7 @@ java -Xmx700m -cp "$BT/lib/d8.jar" com.android.tools.r8.R8 \
   --release --min-api 26 --lib "$PLATFORM" \
   --output build/dex \
   --pg-conf proguard-rules.pro \
-  build/classes.jar libs/zxing-core-3.5.3.jar > build/r8.log 2>&1
+  build/classes.jar libs/*.jar > build/r8.log 2>&1
 R8_RC=$?
 set -e
 if [ $R8_RC -ne 0 ] || [ ! -f build/dex/classes.dex ]; then
@@ -58,7 +58,7 @@ if [ $R8_RC -ne 0 ] || [ ! -f build/dex/classes.dex ]; then
   tail -30 build/r8.log || true
   rm -rf build/dex && mkdir -p build/dex
   "$BT/d8" --release --min-api 26 --lib "$PLATFORM" \
-    --output build/dex build/classes.jar libs/zxing-core-3.5.3.jar
+    --output build/dex build/classes.jar libs/*.jar
 fi
 
 echo "== balení =="

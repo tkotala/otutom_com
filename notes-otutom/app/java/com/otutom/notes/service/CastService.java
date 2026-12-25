@@ -155,7 +155,7 @@ public final class CastService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 21,
                 new Intent(this, CastService.class).setAction(ACTION_STOP),
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        return new Notification.Builder(this, Notifier.CH_SERVICE)
+        return new Notification.Builder(this, Notifier.CH_CAST)
                 .setSmallIcon(R.drawable.ic_cast)
                 .setContentTitle(getString(R.string.cast_running))
                 .setContentText(urls.isEmpty() ? getString(R.string.cast_no_network) : urls.get(0))

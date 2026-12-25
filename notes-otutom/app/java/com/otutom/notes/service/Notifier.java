@@ -15,6 +15,8 @@ import com.otutom.notes.R;
 
 public final class Notifier {
     public static final String CH_SERVICE = "service";
+    /** Vysílání má vlastní kanál, aby nezmizelo se skrytým oznámením o běhu. */
+    public static final String CH_CAST = "cast";
     public static final String CH_MESSAGES = "messages";
     public static final String CH_REQUESTS = "requests";
     public static final String CH_TASKS = "tasks";
@@ -31,6 +33,12 @@ public final class Notifier {
         service.setShowBadge(false);
         service.setSound(null, null);
         nm.createNotificationChannel(service);
+
+        NotificationChannel cast = new NotificationChannel(CH_CAST,
+                ctx.getString(R.string.run_cast_channel), NotificationManager.IMPORTANCE_LOW);
+        cast.setShowBadge(false);
+        cast.setSound(null, null);
+        nm.createNotificationChannel(cast);
 
         NotificationChannel messages = new NotificationChannel(CH_MESSAGES,
                 ctx.getString(R.string.messages_channel), NotificationManager.IMPORTANCE_HIGH);

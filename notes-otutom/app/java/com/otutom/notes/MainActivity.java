@@ -100,6 +100,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     /** Sloupec pro trvalé menu na širokém displeji. */
     private FrameLayout dockHost;
     private boolean wide;
+    private RunSettings runSettings;
 
     private ListView contactsList;
     private List<Contact> contacts = new ArrayList<>();
@@ -187,6 +188,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             engine.applySettings();
             menu.updatePlugins(); // doplněk mohl přibýt z chatu
             menu.update();
+            if (runSettings != null) runSettings.refresh();
             applyWideLayout(); // špendlík se mohl změnit na obrazovce doplňku
             menu.applyRail();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
@@ -1535,6 +1537,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                         Ui.toast(this, getString(R.string.service_stopped));
                     }
                 }));
+        runSettings = new RunSettings(this, network);
+        View warning = runSettings.warning();
+        if (warning != null) box.addView(warning, 0);
         // Moje obvyklé IP (od 0.9.25 vždy vidět): zkoušejí se první a předávají se druhým zařízením.
         network.addView(Ui.divider(this, Ui.DIVIDER, 1));
         network.addView(valueRow(getString(R.string.own_addresses_legacy),
@@ -2250,7 +2255,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         return row;
     }
 
-    private void openBattery() {
+    void openBattery() {
         try {
             startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
         } catch (Throwable t) {

@@ -21,6 +21,9 @@ public final class NetService extends Service {
     public static final String ACTION_START = "com.otutom.notes.START";
     public static final String ACTION_STOP = "com.otutom.notes.STOP";
 
+    /** Služba právě běží na popředí. */
+    public static volatile boolean running;
+
     private Handler handler;
     private Engine engine;
     private boolean foregroundStarted;
@@ -66,6 +69,8 @@ public final class NetService extends Service {
             return START_NOT_STICKY;
         }
         foregroundStarted = true;
+        running = true;
+        RunWatch.schedule(this);
         LogStore.log(TAG, "foreground service start");
         engine.setStateListener(count -> handler.post(() -> {
             if (!foregroundStarted) return;
@@ -110,6 +115,8 @@ public final class NetService extends Service {
         engine.setStateListener(null);
         engine.stop();
         foregroundStarted = false;
+        running = false;
+        if (!App.get(this).prefs.serviceEnabled()) RunWatch.cancel(this);
         LogStore.log(TAG, "foreground service stop");
         super.onDestroy();
     }

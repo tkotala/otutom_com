@@ -26,6 +26,8 @@ public final class App extends Application {
         plugins = new PluginStore(new java.io.File(getFilesDir(), "doplnky"), versionName(this), "android");
         com.otutom.notes.service.TaskReminders.changed(this);
         LogStore.log("App", versionLabel(this) + " připraven");
+        com.otutom.notes.service.RunWatch.started(this);
+        com.otutom.notes.service.ShizukuHold.started(this);
     }
 
     private void installCrashHandler() {

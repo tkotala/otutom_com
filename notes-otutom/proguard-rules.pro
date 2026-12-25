@@ -27,3 +27,9 @@
 # Most doplňků volá JavaScript podle názvu
 -keepattributes *Annotation*
 -keepclassmembers class * { @android.webkit.JavascriptInterface <methods>; }
+
+# Shizuku: rozhraní mezi procesy a soukromá newProcess volaná podle názvu
+-keep class rikka.shizuku.** { *; }
+-keep class moe.shizuku.** { *; }
+-dontwarn androidx.annotation.**
+-dontwarn rikka.sui.**

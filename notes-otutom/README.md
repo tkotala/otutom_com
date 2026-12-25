@@ -4,7 +4,7 @@ NotesOtuTom je malý lokální Android messenger. Nepoužívá Tor,
 internetové servery ani cloud. Zařízení se hledají a spojují přímo přes místní
 LAN, Tailscale nebo Bluetooth (BLE GATT).
 
-- Licence: GNU GPL v3
+- Licence: GNU GPL v3; libs/shizuku-*.jar: Shizuku API 13.1.5, MIT (libs/shizuku-LICENSE.txt)
 - Package: `com.otutom.notes`
 - Minimální Android: 8.0 (API 26)
 - Cílový Android: 14 (API 34)
