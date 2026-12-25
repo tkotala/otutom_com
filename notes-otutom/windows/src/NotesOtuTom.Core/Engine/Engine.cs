@@ -128,6 +128,7 @@ public sealed partial class Engine
         if (string.IsNullOrWhiteSpace(dir))
             dir = AppInfo.DataDir;
         _db = db ?? new DataDb(Path.Combine(dir!, "vatra.db"));
+        _db.TagsChanged += rows => _ = Task.Run(() => ShareTags(rows, null));
         Plugins = new NotesOtuTom.Core.Plugins.PluginStore(Path.Combine(dir!, "doplnky"), AppInfo.VersionName, "windows");
         _ble = ble;
         _notifier = notifier;
@@ -1040,6 +1041,15 @@ public sealed partial class Engine
                     break;
                 case Protocol.PluginWant:
                     HandlePluginWant(c, payload);
+                    break;
+                case Protocol.TagState:
+                    HandleTagState(c, payload);
+                    break;
+                case Protocol.TagData:
+                    HandleTagData(c, payload);
+                    break;
+                case Protocol.MyDevice:
+                    HandleMyDevice(c, payload);
                     break;
                 default:
                     LogStore.Log(TAG, "Neznámý rámec " + type);

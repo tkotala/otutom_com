@@ -11,7 +11,7 @@
   });
 
   var nextId = 1, screenHandlers = {}, dialogHandlers = {}, rssHandlers = {}, cellHandlers = [];
-  var stack = [], effects = [], screenNo = 0, settingsRender = null;
+  var stack = [], effects = [], screenNo = 0, onBack = null, settingsRender = null;
 
   function screen(render) { return { f: render, no: ++screenNo }; }
 
@@ -56,7 +56,9 @@
         if (!stack.length) throw new Error('Doplněk nemá žádnou obrazovku');
         var top = stack[stack.length - 1];
         out.cislo = top.no;
-        out.obrazovka = pack(top.f(), screenHandlers);
+        var popis = top.f();
+        onBack = popis && typeof popis.onZpet === 'function' ? popis.onZpet : null;
+        out.obrazovka = pack(popis, screenHandlers);
         // Účinky z vykreslení (např. notes.rss.fetch při otevření, od 0.9.26) jdou ven hned.
         if (effects.length) { out.ucinky = out.ucinky.concat(effects); effects = []; }
       } catch (e) {
@@ -146,7 +148,12 @@
     },
     /** Obsluha, která vrátí false, obrazovku nepřekreslí (např. psaní do pole). */
     event: function (id, value) {
-      if (id === 0) { if (stack.length > 1) stack.pop(); return result(null, false); }
+      if (id === 0) {
+        // Obrazovka s onZpet (od 0.9.33) rozhodne sama: zeptá se, nebo zavolá notes.ui.back().
+        if (onBack && stack.length > 1) { try { onBack(); return result(null, false); } catch (e) { stack.pop(); return result(e, false); } }
+        if (stack.length > 1) stack.pop();
+        return result(null, false);
+      }
       var f = handler(id);
       // Klepnutí na starou podobu obrazovky: jen se překreslí.
       if (!f) return result(null, false);

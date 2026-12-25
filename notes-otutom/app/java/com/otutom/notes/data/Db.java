@@ -1,6 +1,7 @@
 package com.otutom.notes.data;
 
 import com.otutom.notes.core.TagList;
+import com.otutom.notes.core.TagSync;
 import android.content.ContentValues;
 import android.content.Context;
 import android.database.Cursor;
@@ -24,12 +25,25 @@ import com.otutom.notes.net.PluginCodec;
 
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 10;
-    /** Založené štítky, které zatím nic nemá (okno štítků); scope viz tagScope. */
-    private static final String TAG_NAMES_SQL = "CREATE TABLE IF NOT EXISTS tag_names(" +
-            "scope TEXT NOT NULL," +
-            "tag TEXT NOT NULL," +
-            "PRIMARY KEY(scope, tag))";
+    private static final int VERSION = 11;
+    /** Stav štítků pro synchronizaci (core/TagSync); tabulky tags a note_tags z něj vycházejí. */
+    private static final String[] TAG_STATE_SQL = {
+            "CREATE TABLE IF NOT EXISTS tag_state(" +
+                    "pos TEXT PRIMARY KEY," +
+                    "kind TEXT NOT NULL," +
+                    "id TEXT NOT NULL," +
+                    "key TEXT NOT NULL," +
+                    "tag TEXT NOT NULL," +
+                    "renamed TEXT NOT NULL DEFAULT ''," +
+                    "updated INTEGER NOT NULL," +
+                    "deleted INTEGER NOT NULL DEFAULT 0," +
+                    "hash INTEGER NOT NULL)",
+            "CREATE INDEX IF NOT EXISTS idx_tag_state_key ON tag_state(key)",
+            // mine: 0 nezodpovězeno, 1 moje, 2 ne; theirs = druhé zařízení označilo toto za své.
+            "CREATE TABLE IF NOT EXISTS my_devices(" +
+                    "peer_id TEXT PRIMARY KEY," +
+                    "mine INTEGER NOT NULL DEFAULT 0," +
+                    "theirs INTEGER NOT NULL DEFAULT 0)"};
 
     /** Data doplňků; pos = kolekce/klíč (pořadí úseků synchronizace). */
     private static final String PLUGIN_DATA_SQL = "CREATE TABLE IF NOT EXISTS plugin_data(" +
@@ -184,7 +198,7 @@ public final class Db extends SQLiteOpenHelper {
                 "note_id TEXT PRIMARY KEY," +
                 "payload BLOB NOT NULL)");
         db.execSQL(PLUGIN_DATA_SQL);
-        db.execSQL(TAG_NAMES_SQL);
+        for (String q : TAG_STATE_SQL) db.execSQL(q);
     }
 
     @Override
@@ -270,7 +284,49 @@ public final class Db extends SQLiteOpenHelper {
             }
         }
         if (oldVersion < 9) db.execSQL(PLUGIN_DATA_SQL);
-        if (oldVersion < 10) db.execSQL(TAG_NAMES_SQL);
+        if (oldVersion < 11) {
+            for (String q : TAG_STATE_SQL) db.execSQL(q);
+            migrateTags(db, oldVersion >= 10);
+        }
+    }
+
+    /** Dosavadní štítky do společného seznamu; nejstarší možný čas, aby se s jinými zařízeními jen sloučily. */
+    private static void migrateTags(SQLiteDatabase db, boolean hasNames) {
+        List<TagList.Entry> raw = new ArrayList<>();
+        List<TagSync.Row> rows = new ArrayList<>();
+        for (char kind : new char[]{TagSync.MESSAGE, TagSync.NOTE}) {
+            try (Cursor c = db.rawQuery(kind == TagSync.NOTE ? "SELECT note_id, tag FROM note_tags"
+                    : "SELECT message_id, tag FROM tags", null)) {
+                while (c.moveToNext()) {
+                    String t = cleanTag(c.getString(1));
+                    if (t == null) continue;
+                    raw.add(new TagList.Entry(t, 1));
+                    rows.add(new TagSync.Row(kind, c.getString(0), t, "", TagSync.LEGACY, false));
+                }
+            }
+        }
+        if (hasNames) {
+            try (Cursor c = db.rawQuery("SELECT tag FROM tag_names", null)) {
+                while (c.moveToNext()) {
+                    String t = cleanTag(c.getString(0));
+                    if (t != null) raw.add(new TagList.Entry(t, 0));
+                }
+            }
+        }
+        Map<String, Integer> count = new LinkedHashMap<>();
+        for (TagList.Entry e : raw) {
+            Integer n = count.get(e.name);
+            count.put(e.name, (n == null ? 0 : n) + e.count);
+        }
+        raw.clear();
+        for (Map.Entry<String, Integer> e : count.entrySet()) raw.add(new TagList.Entry(e.getKey(), e.getValue()));
+        TagStore store = new TagStore(db);
+        List<TagSync.Row> changed = new ArrayList<>();
+        for (TagList.Entry e : TagList.merge(raw)) {
+            TagSync.apply(store, new TagSync.Row(TagSync.NAME, "", e.name, "", TagSync.LEGACY, false), changed);
+        }
+        for (TagSync.Row r : rows) TagSync.apply(store, r, changed);
+        db.execSQL("DROP TABLE IF EXISTS tag_names");
     }
 
     private static boolean hasColumn(SQLiteDatabase db, String table, String column) {
@@ -427,12 +483,10 @@ public final class Db extends SQLiteOpenHelper {
 
     public synchronized void deleteContact(String id) {
         SQLiteDatabase db = getWritableDatabase();
-        db.execSQL("DELETE FROM tags WHERE message_id IN " +
-                "(SELECT id FROM messages WHERE is_group=0 AND peer_id=?)", new Object[]{id});
         db.delete("contacts", "peer_id=?", new String[]{id});
         db.delete("pending_requests", "peer_id=?", new String[]{id});
         db.delete("messages", "is_group=0 AND peer_id=?", new String[]{id});
-        db.delete("tag_names", "scope=?", new String[]{tagScope(false, id)});
+        db.delete("my_devices", "peer_id=?", new String[]{id});
     }
 
     // ---------------- žádosti o kontakt ----------------
@@ -579,18 +633,13 @@ public final class Db extends SQLiteOpenHelper {
 
     public synchronized void deleteGroup(String id) {
         SQLiteDatabase db = getWritableDatabase();
-        db.execSQL("DELETE FROM tags WHERE message_id IN " +
-                "(SELECT id FROM messages WHERE is_group=1 AND group_id=?)", new Object[]{id});
         db.delete("groups", "id=?", new String[]{id});
         db.delete("members", "group_id=?", new String[]{id});
         db.delete("messages", "is_group=1 AND group_id=?", new String[]{id});
-        db.delete("note_tags", "note_id IN (SELECT id FROM notes WHERE notebook_id=?)",
-                new String[]{id});
         db.delete("note_payloads", "note_id IN (SELECT id FROM notes WHERE notebook_id=?)",
                 new String[]{id});
         db.delete("notes", "notebook_id=?", new String[]{id});
         db.delete("plugin_data", "space_id=?", new String[]{id});
-        db.delete("tag_names", "scope=?", new String[]{tagScope(true, id)});
     }
 
     // ---------------- členové skupiny ----------------
@@ -865,7 +914,7 @@ public final class Db extends SQLiteOpenHelper {
                         "WHERE m.is_group=? AND m." + col + "=?",
                 new String[]{group ? "1" : "0", convId});
         try {
-            if (t.moveToFirst()) tags = t.getLong(0);
+            if (t.moveToFirst()) tags = t.getLong(0) * 31 + tagRevision();
         } finally {
             t.close();
         }
@@ -1318,7 +1367,7 @@ public final class Db extends SQLiteOpenHelper {
         if (m == null) return;
         markMessageDeleted(id, m.group, m.group ? m.groupId : m.peerId, m.timestamp, local);
         db.delete("post_receipts", "message_id=?", new String[]{id});
-        db.delete("tags", "message_id=?", new String[]{id});
+        // Štítky zůstávají v tag_state: zpráva může být dál na jiném zařízení.
         db.delete("messages", "id=?", new String[]{id});
         String col = m.group ? "group_id" : "peer_id";
         String conv = m.group ? m.groupId : (m.incoming ? m.authorId : m.peerId);
@@ -1368,7 +1417,6 @@ public final class Db extends SQLiteOpenHelper {
                     new Object[]{convId, System.currentTimeMillis(), convId});
             String sub = "message_id IN (SELECT id FROM messages WHERE " + where + ")";
             db.delete("post_receipts", sub, args);
-            db.delete("tags", sub, args);
             db.delete("messages", where, args);
             ContentValues v = new ContentValues();
             v.put("last_msg", "");
@@ -1435,7 +1483,7 @@ public final class Db extends SQLiteOpenHelper {
     public static final int MAX_TAGS = 20;
     /** Štítky poznámek (společné všem sešitům). */
     public static final String NOTE_TAGS = "n";
-    /** Štítky zpráv všech skupin – jen pro filtr hledání, nedají se v něm zakládat. */
+    /** Štítky zpráv všech skupin. */
     public static final String ALL_GROUP_TAGS = "a";
 
     /** Štítky zpráv jednoho chatu. */
@@ -1453,7 +1501,7 @@ public final class Db extends SQLiteOpenHelper {
         return scope.equals(ALL_GROUP_TAGS) || scope.equals(NOTE_TAGS) ? null : new String[]{scope.substring(2)};
     }
 
-    /** Všechny štítky s počtem zpráv nebo poznámek, i založené a nepoužité; podle abecedy. */
+    /** Společný seznam štítků celé aplikace s počtem zpráv nebo poznámek v rozsahu; podle abecedy. */
     public synchronized List<TagList.Entry> tagEntries(String scope) {
         List<TagList.Entry> raw = new ArrayList<>();
         String sql = scope.equals(NOTE_TAGS)
@@ -1463,7 +1511,7 @@ public final class Db extends SQLiteOpenHelper {
         try (Cursor c = getReadableDatabase().rawQuery(sql, tagArgs(scope))) {
             while (c.moveToNext()) raw.add(new TagList.Entry(c.getString(0), c.getInt(1)));
         }
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT tag FROM tag_names WHERE scope=?", new String[]{scope})) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT tag FROM tag_state WHERE kind='t' AND deleted=0", null)) {
             while (c.moveToNext()) raw.add(new TagList.Entry(c.getString(0), 0));
         }
         return TagList.merge(raw);
@@ -1480,143 +1528,256 @@ public final class Db extends SQLiteOpenHelper {
         }
     }
 
-    public synchronized void addTagName(String scope, String name) {
-        ContentValues v = new ContentValues();
-        v.put("scope", scope);
-        v.put("tag", name);
-        getWritableDatabase().insertWithOnConflict("tag_names", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    /** Kolik zpráv a poznámek štítek má v celé aplikaci. */
+    public synchronized int[] tagUse(String name) {
+        int[] n = new int[2];
+        String[] sql = {"SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id GROUP BY t.tag",
+                "SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"};
+        for (int i = 0; i < 2; i++) {
+            try (Cursor c = getReadableDatabase().rawQuery(sql[i], null)) {
+                while (c.moveToNext()) if (c.getString(0).equalsIgnoreCase(name)) n[i] += c.getInt(1);
+            }
+        }
+        return n;
+    }
+
+    public synchronized void addTagName(String name) {
+        tagChange((s, at, out) -> TagSync.name(s, name, at, out));
     }
 
     /** Zapne nebo vypne štítek u zpráv (poznámek); false = někde už je štítků nejvyšší počet. */
     public synchronized boolean setTag(String scope, List<String> ids, String name, boolean on) {
-        boolean notes = scope.equals(NOTE_TAGS), all = true;
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
+        boolean notes = scope.equals(NOTE_TAGS);
+        boolean[] all = {true};
+        tagChange((s, at, out) -> {
             for (String id : ids) {
                 List<String> has = notes ? getNoteTags(id) : getTags(id);
-                if (on) {
-                    if (TagList.has(has, name)) continue;
-                    if (has.size() >= MAX_TAGS) all = false;
-                    else insertTag(db, notes, id, name);
-                } else {
-                    for (String t : has) if (t.equalsIgnoreCase(name)) removeTag(db, notes, id, t);
-                }
+                if (TagList.has(has, name) == on) continue;
+                if (on && has.size() >= MAX_TAGS) all[0] = false;
+                else TagSync.set(s, notes ? TagSync.NOTE : TagSync.MESSAGE, id, name, on, at, out);
             }
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
-        return all;
+        });
+        return all[0];
     }
 
-    /** Přejmenuje štítek všude v rozsahu (existující cíl = sloučení); to = null ho smaže. */
-    public synchronized void replaceTag(String scope, String name, String to) {
-        boolean notes = scope.equals(NOTE_TAGS);
+    /** Přejmenuje štítek v celé aplikaci (existující cíl = sloučení); to = null ho smaže. */
+    public synchronized void replaceTag(String name, String to) {
+        tagChange((s, at, out) -> TagSync.replace(s, name, to, at, out));
+    }
+
+    // ---------------- stav štítků a synchronizace (0.9.33) ----------------
+
+    public interface TagListener { void changed(List<TagSync.Row> rows); }
+
+    private interface TagWork { void run(TagStore s, long at, List<TagSync.Row> out); }
+
+    private volatile TagListener tagListener;
+
+    /** Místní změny štítků k rozeslání; volá se uvnitř zámku, práci má předat jinam. */
+    public void setTagListener(TagListener l) { tagListener = l; }
+
+    /** Jediné místo, kudy se štítky na tomto zařízení mění. */
+    private void tagChange(TagWork work) {
+        List<TagSync.Row> out = new ArrayList<>();
         SQLiteDatabase db = getWritableDatabase();
         db.beginTransaction();
         try {
-            List<String[]> rows = new ArrayList<>();
-            try (Cursor c = db.rawQuery(notes ? "SELECT note_id, tag FROM note_tags"
-                    : "SELECT t.message_id, t.tag FROM tags t JOIN messages m ON m.id=t.message_id WHERE "
-                            + tagWhere(scope), tagArgs(scope))) {
-                while (c.moveToNext()) {
-                    if (c.getString(1).equalsIgnoreCase(name)) rows.add(new String[]{c.getString(0), c.getString(1)});
-                }
+            long last = 0;
+            try (Cursor c = db.rawQuery("SELECT IFNULL(MAX(updated),0) FROM tag_state", null)) {
+                if (c.moveToFirst()) last = c.getLong(0);
             }
-            for (String[] r : rows) removeTag(db, notes, r[0], r[1]);
-            if (to != null) {
-                for (String[] r : rows) {
-                    if (!TagList.has(notes ? getNoteTags(r[0]) : getTags(r[0]), to)) insertTag(db, notes, r[0], to);
-                }
-            }
-            List<String> names = new ArrayList<>();
-            try (Cursor c = db.rawQuery("SELECT tag FROM tag_names WHERE scope=?", new String[]{scope})) {
-                while (c.moveToNext()) if (c.getString(0).equalsIgnoreCase(name)) names.add(c.getString(0));
-            }
-            for (String n : names) db.delete("tag_names", "scope=? AND tag=?", new String[]{scope, n});
-            if (to != null && !names.isEmpty()) addTagName(scope, to);
+            work.run(new TagStore(db), Math.max(System.currentTimeMillis(), last + 1), out);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
         }
+        TagListener l = tagListener;
+        if (l != null && !out.isEmpty()) l.changed(out);
     }
 
-    private static void insertTag(SQLiteDatabase db, boolean notes, String id, String tag) {
-        ContentValues v = new ContentValues();
-        v.put(notes ? "note_id" : "message_id", id);
-        v.put("tag", tag);
-        db.insertWithOnConflict(notes ? "note_tags" : "tags", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+    /** Přijaté změny; vrátí, co se tím u nás změnilo (i odvozené). */
+    public synchronized List<TagSync.Row> applyTags(List<TagSync.Row> rows) {
+        List<TagSync.Row> out = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            TagStore s = new TagStore(db);
+            for (TagSync.Row r : rows) if (TagSync.valid(r, now)) TagSync.apply(s, r, out);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return out;
     }
 
-    private static void removeTag(SQLiteDatabase db, boolean notes, String id, String tag) {
-        db.delete(notes ? "note_tags" : "tags", (notes ? "note_id" : "message_id") + "=? AND tag=?", new String[]{id, tag});
+    /** Součty otisků po přihrádkách. */
+    public synchronized long[] tagSums() {
+        long[] sums = new long[TagSync.BUCKETS];
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT substr(pos,1,2), hash FROM tag_state", null)) {
+            while (c.moveToNext()) sums[TagSync.bucket(c.getString(0))] ^= c.getLong(1);
+        }
+        return sums;
+    }
+
+    public synchronized List<TagSync.Known> tagKnown(int bucket) {
+        List<TagSync.Known> out = new ArrayList<>();
+        String p = String.format(java.util.Locale.ROOT, "%02x", bucket);
+        try (Cursor c = getReadableDatabase().rawQuery(
+                "SELECT pos, updated, hash FROM tag_state WHERE pos>=? AND pos<? ORDER BY pos", new String[]{p, p + "~"})) {
+            while (c.moveToNext()) out.add(new TagSync.Known(c.getString(0), c.getLong(1), c.getLong(2)));
+        }
+        return out;
+    }
+
+    public synchronized List<TagSync.Row> tagRows(List<String> positions) {
+        List<TagSync.Row> out = new ArrayList<>();
+        TagStore s = new TagStore(getReadableDatabase());
+        for (String p : positions) {
+            TagSync.Row r = s.get(p);
+            if (r != null) out.add(r);
+        }
+        return out;
+    }
+
+    private long tagRevision() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) + IFNULL(SUM(updated),0) FROM tag_state", null)) {
+            return c.moveToFirst() ? c.getLong(0) : 0;
+        }
+    }
+
+    private static final class TagStore implements TagSync.Store {
+        private static final String COLUMNS = "SELECT kind, id, tag, renamed, updated, deleted FROM tag_state WHERE ";
+        private final SQLiteDatabase db;
+
+        TagStore(SQLiteDatabase db) { this.db = db; }
+
+        private List<TagSync.Row> rows(String where, String arg) {
+            List<TagSync.Row> out = new ArrayList<>();
+            try (Cursor c = db.rawQuery(COLUMNS + where, new String[]{arg})) {
+                while (c.moveToNext()) out.add(new TagSync.Row(c.getString(0).charAt(0), c.getString(1), c.getString(2),
+                        c.getString(3), c.getLong(4), c.getInt(5) != 0));
+            }
+            return out;
+        }
+
+        @Override public TagSync.Row get(String pos) {
+            List<TagSync.Row> l = rows("pos=?", pos);
+            return l.isEmpty() ? null : l.get(0);
+        }
+
+        @Override public List<TagSync.Row> assigned(String key) { return rows("key=? AND deleted=0 AND kind<>'t'", key); }
+
+        @Override public void put(TagSync.Row r) {
+            TagSync.Row old = r.kind == TagSync.NAME ? get(r.pos()) : null;
+            ContentValues v = new ContentValues();
+            v.put("pos", r.pos());
+            v.put("kind", String.valueOf(r.kind));
+            v.put("id", r.id);
+            v.put("key", r.key);
+            v.put("tag", r.tag);
+            v.put("renamed", r.to);
+            v.put("updated", r.updated);
+            v.put("deleted", r.deleted ? 1 : 0);
+            v.put("hash", r.hash());
+            db.insertWithOnConflict("tag_state", null, v, SQLiteDatabase.CONFLICT_REPLACE);
+            if (r.kind != TagSync.NAME) {
+                TagSync.Row name = r.deleted ? null : get(TagSync.pos(TagSync.NAME, "", r.key));
+                show(r, name != null && !name.deleted ? name.tag : r.tag);
+            } else if (!r.deleted && (old == null || old.deleted || !old.tag.equals(r.tag))) {
+                for (TagSync.Row x : assigned(r.key)) show(x, r.tag);
+            }
+        }
+
+        /** Promítne přiřazení do tabulky, ze které čtou obrazovky. */
+        private void show(TagSync.Row r, String text) {
+            boolean note = r.kind == TagSync.NOTE;
+            String table = note ? "note_tags" : "tags", col = note ? "note_id" : "message_id";
+            List<String> old = new ArrayList<>();
+            try (Cursor c = db.rawQuery("SELECT tag FROM " + table + " WHERE " + col + "=?", new String[]{r.id})) {
+                while (c.moveToNext()) if (TagSync.key(c.getString(0)).equals(r.key)) old.add(c.getString(0));
+            }
+            for (String t : old) db.delete(table, col + "=? AND tag=?", new String[]{r.id, t});
+            if (r.deleted) return;
+            ContentValues v = new ContentValues();
+            v.put(col, r.id);
+            v.put("tag", text);
+            db.insertWithOnConflict(table, null, v, SQLiteDatabase.CONFLICT_IGNORE);
+        }
+    }
+
+    // ---------------- moje zařízení ----------------
+
+    /** 0 = ještě se neptalo, 1 = moje, 2 = ne. */
+    public synchronized int myDevice(String peerId) { return deviceFlag(peerId, "mine"); }
+
+    /** Označilo druhé zařízení toto za své? */
+    public synchronized boolean markedByPeer(String peerId) { return deviceFlag(peerId, "theirs") == 1; }
+
+    private int deviceFlag(String peerId, String col) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT " + col + " FROM my_devices WHERE peer_id=?", new String[]{peerId})) {
+            return c.moveToFirst() ? c.getInt(0) : 0;
+        }
+    }
+
+    public synchronized void setMyDevice(String peerId, boolean mine) { setDeviceFlag(peerId, "mine", mine ? 1 : 2); }
+
+    public synchronized void setMarkedByPeer(String peerId, boolean on) {
+        if (markedByPeer(peerId) != on) setDeviceFlag(peerId, "theirs", on ? 1 : 0);
+    }
+
+    private void setDeviceFlag(String peerId, String col, int value) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.execSQL("INSERT OR IGNORE INTO my_devices(peer_id) VALUES(?)", new Object[]{peerId});
+        db.execSQL("UPDATE my_devices SET " + col + "=? WHERE peer_id=?", new Object[]{value, peerId});
+    }
+
+    /** Přidaná zařízení, u kterých uživatel ještě neřekl, jestli jsou jeho. */
+    public synchronized List<Contact> undecidedDevices() {
+        List<Contact> out = new ArrayList<>();
+        for (Contact c : getContacts()) if (myDevice(c.id) == 0) out.add(c);
+        return out;
     }
 
     // ---------------- štítky a hledání ve fórech ----------------
 
-    public synchronized void setTags(String messageId, List<String> tags) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
-            db.delete("tags", "message_id=?", new String[]{messageId});
-            if (tags != null) {
-                Set<String> unique = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-                for (String t : tags) {
-                    t = cleanTag(t);
-                    if (t != null) unique.add(t);
-                    if (unique.size() >= 20) break;
-                }
-                for (String t : unique) {
-                    ContentValues v = new ContentValues();
-                    v.put("message_id", messageId);
-                    v.put("tag", t);
-                    db.insertWithOnConflict("tags", null, v, SQLiteDatabase.CONFLICT_IGNORE);
-                }
-            }
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
+    public synchronized void setTags(String messageId, List<String> tags) { setAll(TagSync.MESSAGE, messageId, tags); }
+
+    /** Nastaví zprávě nebo poznámce přesně tyto štítky. */
+    private void setAll(char kind, String id, List<String> tags) {
+        Set<String> want = cleanTags(tags);
+        List<String> has = kind == TagSync.NOTE ? getNoteTags(id) : getTags(id);
+        tagChange((s, at, out) -> {
+            for (String t : has) if (!TagList.has(want, t)) TagSync.set(s, kind, id, t, false, at, out);
+            for (String t : want) TagSync.set(s, kind, id, t, true, at, out);
+        });
+    }
+
+    private static Set<String> cleanTags(List<String> tags) {
+        Set<String> out = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (tags != null) for (String t : tags) {
+            t = cleanTag(t);
+            if (t != null && out.size() < MAX_TAGS) out.add(t);
         }
+        return out;
     }
 
     /** Přidá štítky k více zprávám najednou (bez smazání existujících). */
     public synchronized void addTagsToMessages(List<String> messageIds, List<String> tags) {
-        if (messageIds == null || messageIds.isEmpty() || tags == null) return;
-        Set<String> clean = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-        for (String t : tags) {
-            t = cleanTag(t);
-            if (t != null) clean.add(t);
-            if (clean.size() >= 20) break;
-        }
-        if (clean.isEmpty()) return;
-        SQLiteDatabase db = getWritableDatabase();
-        db.beginTransaction();
-        try {
+        Set<String> clean = cleanTags(tags);
+        if (messageIds == null || clean.isEmpty()) return;
+        tagChange((s, at, out) -> {
             for (String id : messageIds) {
                 if (id == null) continue;
-                Set<String> merged = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-                Cursor c = db.query("tags", new String[]{"tag"}, "message_id=?",
-                        new String[]{id}, null, null, null);
-                try {
-                    while (c.moveToNext()) merged.add(c.getString(0));
-                } finally {
-                    c.close();
-                }
-                merged.addAll(clean);
-                int count = 0;
-                for (String t : merged) {
-                    if (count++ >= 20) break;
-                    ContentValues v = new ContentValues();
-                    v.put("message_id", id);
-                    v.put("tag", t);
-                    db.insertWithOnConflict("tags", null, v, SQLiteDatabase.CONFLICT_IGNORE);
+                List<String> has = getTags(id);
+                int n = has.size();
+                for (String t : clean) {
+                    if (TagList.has(has, t) || n >= MAX_TAGS) continue;
+                    TagSync.set(s, TagSync.MESSAGE, id, t, true, at, out);
+                    n++;
                 }
             }
-            db.setTransactionSuccessful();
-        } finally {
-            db.endTransaction();
-        }
+        });
     }
 
     public synchronized List<String> getTags(String messageId) {
@@ -1881,7 +2042,8 @@ public final class Db extends SQLiteOpenHelper {
         db.beginTransaction();
         try {
             db.delete("tags", null, null);
-            db.delete("tag_names", null, null);
+            db.delete("tag_state", null, null);
+            db.delete("my_devices", null, null);
             db.delete("messages", null, null);
             db.delete("members", null, null);
             db.delete("groups", null, null);
@@ -2029,22 +2191,10 @@ public final class Db extends SQLiteOpenHelper {
         } finally {
             g.close();
         }
-        return sb.toString();
+        return sb.append('|').append(tagRevision()).toString();
     }
 
-    public synchronized void setNoteTags(String noteId, List<String> tags) {
-        SQLiteDatabase db = getWritableDatabase();
-        db.delete("note_tags", "note_id=?", new String[]{noteId});
-        if (tags == null) return;
-        for (String tag : tags) {
-            String t = tag == null ? "" : tag.trim();
-            if (t.isEmpty()) continue;
-            ContentValues v = new ContentValues();
-            v.put("note_id", noteId);
-            v.put("tag", t);
-            db.insertWithOnConflict("note_tags", null, v, SQLiteDatabase.CONFLICT_IGNORE);
-        }
-    }
+    public synchronized void setNoteTags(String noteId, List<String> tags) { setAll(TagSync.NOTE, noteId, tags); }
 
     public synchronized List<String> getNoteTags(String noteId) {
         List<String> out = new ArrayList<>();

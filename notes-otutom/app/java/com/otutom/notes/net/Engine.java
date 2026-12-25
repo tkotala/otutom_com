@@ -32,6 +32,7 @@ import com.otutom.notes.R;
 import com.otutom.notes.core.Crypto;
 import com.otutom.notes.core.Invite;
 import com.otutom.notes.core.Protocol;
+import com.otutom.notes.core.TagSync;
 import com.otutom.notes.core.Wire;
 import com.otutom.notes.data.Contact;
 import com.otutom.notes.data.Db;
@@ -128,6 +129,7 @@ public final class Engine implements Connection.Host {
             t.setDaemon(true);
             return t;
         });
+        app.db.setTagListener(rows -> pool.execute(() -> shareTags(rows, null)));
     }
 
     public void setStateListener(StateListener l) {
@@ -846,6 +848,15 @@ public final class Engine implements Connection.Host {
                     break;
                 case Protocol.PLUGIN_WANT:
                     handlePluginWant(c, payload);
+                    break;
+                case Protocol.TAG_STATE:
+                    handleTagState(c, payload);
+                    break;
+                case Protocol.TAG_DATA:
+                    handleTagData(c, payload);
+                    break;
+                case Protocol.MY_DEVICE:
+                    handleMyDevice(c, payload);
                     break;
                 default:
                     Log.w(TAG, "Neznámý rámec " + type);
@@ -2931,7 +2942,8 @@ public final class Engine implements Connection.Host {
         return type == Protocol.TEXT || type == Protocol.RECEIPT || type == Protocol.SYNC_REQUEST
                 || type == Protocol.NOTE_SYNC_REQUEST || type == Protocol.APP_INFO
                 || type == Protocol.PLUGIN_SYNC_REQUEST || type == Protocol.PLUGIN_VERSIONS
-                || type == Protocol.PLUGIN_WANT
+                || type == Protocol.PLUGIN_WANT || type == Protocol.TAG_STATE
+                || type == Protocol.TAG_DATA || type == Protocol.MY_DEVICE
                 || type == Protocol.FILE_REQUEST;
     }
 
@@ -3195,7 +3207,7 @@ public final class Engine implements Connection.Host {
                             attId, attName, size, x.fileMime, path, x.time, null, sig, Protocol.STATE_DELIVERED, false), true);
                     r.added++;
                 }
-                // Štítky se mezi zařízeními neposílají: doplní se i ke zprávě, která už dorazila od jiného.
+                // Štítky dostanou jen moje zařízení, ne členové skupiny: doplní se i ke zprávě, která už dorazila od jiného.
                 app.db.addTagsToMessages(java.util.Collections.singletonList(mid), x.tags);
             }
         } finally {
@@ -3698,7 +3710,6 @@ public final class Engine implements Connection.Host {
             byte[] payload = Codec.encodeNote(tomb, id.priv);
             app.db.putNote(tomb, false);
             app.db.putNotePayload(tomb.id, payload);
-            app.db.setNoteTags(tomb.id, new ArrayList<>());
             broadcastNote(tomb, payload);
             Bus.post(Bus.REFRESH, null);
         } catch (Throwable t) {
@@ -3851,7 +3862,6 @@ public final class Engine implements Connection.Host {
         app.db.putNote(d.note, true);
         app.db.setNoteBase(d.note.id, d.note.updated);
         app.db.putNotePayload(d.note.id, payload);
-        if (d.note.deleted) app.db.setNoteTags(d.note.id, new ArrayList<>());
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -3864,6 +3874,115 @@ public final class Engine implements Connection.Host {
             }
         } catch (Throwable t) {
             Log.w(TAG, "push poznámek", t);
+        }
+    }
+
+    // ---------------- společné štítky mých zařízení (0.9.33) ----------------
+
+    /** První verze se společnými štítky. */
+    private static final String TAGS_SINCE = "0.9.33";
+
+    /** Štítky jdou jen zařízení, které jsme si jako své označili navzájem. */
+    private boolean sharesTags(String peerId) {
+        Contact ct = app.db.getContact(peerId);
+        return ct != null && ct.accepted() && app.db.myDevice(peerId) == 1 && app.db.markedByPeer(peerId)
+                && !App.versionOlder(app.db.getContactAppVersion(peerId), TAGS_SINCE);
+    }
+
+    /** Odpověď uživatele „je to moje zařízení“; druhé straně se řekne hned, nebo po spojení. */
+    public void setMyDevice(String peerId, boolean mine) {
+        app.db.setMyDevice(peerId, mine);
+        pool.execute(() -> {
+            for (Connection c : allConnections(peerId)) sendMyDevice(c);
+            Connection c = anyConnection(peerId);
+            if (c != null) startTagSync(c);
+        });
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private void sendMyDevice(Connection c) {
+        if (App.versionOlder(app.db.getContactAppVersion(c.peerId), TAGS_SINCE)) return;
+        c.send(Protocol.MY_DEVICE, dropType(new Wire.BufOut(0).u8(1).u8(app.db.myDevice(c.peerId) == 1 ? 1 : 0).finish()));
+    }
+
+    private void handleMyDevice(Connection c, byte[] payload) throws Exception {
+        Wire.BufIn in = new Wire.BufIn(payload);
+        if (in.u8() != 1) return;
+        boolean on = in.u8() == 1;
+        Contact ct = app.db.getContact(c.peerId);
+        if (ct == null || !ct.accepted()) return;
+        app.db.setMarkedByPeer(c.peerId, on);
+        startTagSync(c);
+    }
+
+    /** Porovnání začíná vždy zařízení s menším ID, aby neběželo dvakrát. */
+    private void startTagSync(Connection c) {
+        if (IdentityStore.get(ctx).id.compareTo(c.peerId) >= 0 || !sharesTags(c.peerId)) return;
+        c.send(Protocol.TAG_STATE, TagSync.encodeSums(new long[]{total(app.db.tagSums())}));
+    }
+
+    private static long total(long[] sums) {
+        long t = 0;
+        for (long s : sums) t ^= s;
+        return t;
+    }
+
+    private void handleTagState(Connection c, byte[] payload) throws Exception {
+        if (!sharesTags(c.peerId)) return;
+        TagSync.State s = TagSync.decodeState(payload);
+        if (s.what == TagSync.SUM) {
+            long[] mine = app.db.tagSums();
+            if (total(mine) != s.sums[0]) c.send(Protocol.TAG_STATE, TagSync.encodeSums(mine));
+        } else if (s.what == TagSync.SUMS) {
+            long[] mine = app.db.tagSums();
+            for (int i = 0; i < mine.length; i++) {
+                if (mine[i] != s.sums[i]) c.send(Protocol.TAG_STATE, TagSync.encodeKnown(i, app.db.tagKnown(i)));
+            }
+        } else if (s.what == TagSync.KNOWN) {
+            Map<String, TagSync.Known> theirs = new HashMap<>();
+            for (TagSync.Known k : s.known) theirs.put(k.pos, k);
+            List<String> send = new ArrayList<>(), want = new ArrayList<>();
+            for (TagSync.Known k : app.db.tagKnown(s.bucket)) {
+                TagSync.Known t = theirs.remove(k.pos);
+                if (t != null && t.hash == k.hash) continue;
+                if (t == null || t.updated <= k.updated) send.add(k.pos);
+                if (t != null && t.updated >= k.updated) want.add(k.pos);
+            }
+            want.addAll(theirs.keySet());
+            sendTags(c, app.db.tagRows(send));
+            if (!want.isEmpty()) c.send(Protocol.TAG_STATE, TagSync.encodeWant(want));
+        } else {
+            sendTags(c, app.db.tagRows(s.want));
+        }
+    }
+
+    private static boolean sendTags(Connection c, List<TagSync.Row> rows) {
+        for (int i = 0; i < rows.size(); i += TagSync.DATA_ROWS) {
+            if (!c.send(Protocol.TAG_DATA, TagSync.encodeRows(rows.subList(i, Math.min(rows.size(), i + TagSync.DATA_ROWS))))) return false;
+        }
+        return true;
+    }
+
+    private void handleTagData(Connection c, byte[] payload) throws Exception {
+        if (!sharesTags(c.peerId)) return;
+        List<TagSync.Row> rows = TagSync.decodeRows(payload), changed = app.db.applyTags(rows);
+        if (changed.isEmpty()) return;
+        java.util.Set<String> came = new java.util.HashSet<>();
+        for (TagSync.Row r : rows) came.add(r.pos() + r.hash());
+        // Co z přijatého teprve vyplynulo (přejmenování starších přiřazení), musí znát i odesílatel.
+        List<TagSync.Row> derived = new ArrayList<>();
+        for (TagSync.Row r : changed) if (!came.contains(r.pos() + r.hash())) derived.add(r);
+        sendTags(c, derived);
+        shareTags(changed, c.peerId);
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Změny pošle ostatním mým připojeným zařízením; nepřipojená je dostanou při spojení. */
+    private void shareTags(List<TagSync.Row> rows, String except) {
+        for (Contact ct : app.db.getContacts()) {
+            if (ct.id.equals(except) || !sharesTags(ct.id)) continue;
+            Connection c = anyConnection(ct.id);
+            if (c != null) sendTags(c, rows);
         }
     }
 
@@ -4409,6 +4528,7 @@ public final class Engine implements Connection.Host {
                 if (m != null && m.status == Protocol.MEMBER_INVITED) sendGroupInvite(g.id, c.peerId);
             }
         }
+        sendMyDevice(c);
         autoSendUpdate(c.peerId, version);
         Bus.post(Bus.REFRESH, null);
     }

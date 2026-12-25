@@ -1491,6 +1491,7 @@ public partial class MainWindow : Window
 
     private void OnTick()
     {
+        if (_prefs.Onboarded() && IsActive) Views.Chat.MyDevices.Ask(this, _engine);
         UpdateNetLabel();
         if (_chat != null)
         {

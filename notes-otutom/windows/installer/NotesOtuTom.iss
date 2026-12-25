@@ -4,7 +4,7 @@
 ; Výsledný instalátor se zapíše jako windows\out\NotesOtuTom-Setup-<verze>.exe.
 
 #ifndef AppVersion
-  #define AppVersion "0.9.32"
+  #define AppVersion "0.9.33"
 #endif
 
 [Setup]

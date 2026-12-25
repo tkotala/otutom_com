@@ -436,6 +436,66 @@ public class EngineIntegrationTests
         WaitFor(() => target.Db.GetPluginCollection(space, Plugin, "osoby").Count == count, "nepřenesly se všechny stránky");
     }
 
+    private static List<string> TagNames(EngineType e) =>
+        e.Db.TagEntries(NotesOtuTom.Core.Data.Db.AllTagScope).Select(x => x.Name).ToList();
+
+    [Fact]
+    public void Tags_Merge_And_Sync_Between_My_Devices_Without_Any_Group()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        // Zpráva, kterou mají obě zařízení; žádná skupina ani sešit.
+        string id = h.A.SendText(h.IdB, "společná zpráva")!.Id;
+        WaitFor(() => h.B.Db.GetMessage(id) != null, "B nedostal zprávu");
+        h.A.Db.SetTags(id, new List<string> { "Víra" });
+        h.A.Db.AddTagName("Jen v seznamu");
+        h.B.Db.SetTags(id, new List<string> { "Láska" });
+        h.B.Db.SetNoteTags("poznámka", new List<string> { "Práce" });
+
+        h.A.SetMyDevice(h.IdB, true);
+        WaitFor(() => h.B.Db.MarkedByPeer(h.IdA), "B se nedozvěděl o označení");
+        h.B.SetMyDevice(h.IdA, true);
+        string[] all = { "Jen v seznamu", "Láska", "Práce", "Víra" };
+        foreach (EngineType e in new[] { h.A, h.B })
+            WaitFor(() => TagNames(e).SequenceEqual(all) && e.Db.GetTags(id).SequenceEqual(new[] { "Láska", "Víra" }), "štítky se nesloučily");
+        Assert.Equal(new[] { "Práce" }, h.A.Db.GetNoteTags("poznámka"));
+
+        // Živě: přidání, odebrání, přejmenování a smazání.
+        h.A.Db.SetTag(NotesOtuTom.Core.Data.Db.TagScope(false, h.IdB), new[] { id }, "Nový", true);
+        WaitFor(() => h.B.Db.GetTags(id).Contains("Nový"), "B nedostal nový štítek");
+        h.B.Db.SetTags(id, new List<string> { "Víra", "Nový" });
+        WaitFor(() => !h.A.Db.GetTags(id).Contains("Láska"), "A nedostal odebrání");
+        h.B.Db.ReplaceTag("Víra", "Důvěra");
+        WaitFor(() => h.A.Db.GetTags(id).SequenceEqual(new[] { "Důvěra", "Nový" }) && !TagNames(h.A).Contains("Víra"), "A nedostal přejmenování");
+        h.A.Db.ReplaceTag("Nový", null);
+        WaitFor(() => h.B.Db.GetTags(id).SequenceEqual(new[] { "Důvěra" }) && !TagNames(h.B).Contains("Nový"), "B nedostal smazání");
+        WaitFor(() => h.A.Db.TagSums().SequenceEqual(h.B.Db.TagSums()), "stav štítků není stejný");
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void Tags_Stay_Home_Unless_Both_Sides_Agree(bool a, bool b)
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        h.A.Db.AddTagName("Soukromý A");
+        h.B.Db.AddTagName("Soukromý B");
+        h.A.SetMyDevice(h.IdB, a);
+        h.B.SetMyDevice(h.IdA, b);
+        WaitFor(() => h.B.Db.MarkedByPeer(h.IdA) == a && h.A.Db.MarkedByPeer(h.IdB) == b, "označení nedorazilo");
+        h.A.Db.AddTagName("Další A");
+        h.B.Db.AddTagName("Další B");
+        // Zpráva poslaná až potom už dorazila, štítky by byly před ní.
+        var m = h.A.SendText(h.IdB, "po štítcích");
+        var n = h.B.SendText(h.IdA, "po štítcích");
+        WaitFor(() => h.B.Db.GetMessage(m!.Id) != null && h.A.Db.GetMessage(n!.Id) != null, "zprávy nedorazily");
+        Thread.Sleep(500);
+        Assert.Equal(new[] { "Další A", "Soukromý A" }, TagNames(h.A));
+        Assert.Equal(new[] { "Další B", "Soukromý B" }, TagNames(h.B));
+    }
+
     private sealed class Harness : IDisposable
     {
         private readonly string _dirA;

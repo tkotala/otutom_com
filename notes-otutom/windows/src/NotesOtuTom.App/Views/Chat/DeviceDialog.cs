@@ -35,6 +35,16 @@ internal sealed class DeviceDialogWindow : Window
     private readonly TextBox _details;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? _lastRev;
+    private readonly TextBlock _mineState = new()
+    {
+        FontSize = 14,
+        Foreground = UiHelpers.Brush("Text2Brush"),
+        TextWrapping = TextWrapping.Wrap,
+        Margin = new Thickness(0, 0, 0, 12)
+    };
+
+    private void ShowMine() => _mineState.Text = _engine.Db.MyDevice(_peerId) != 1 ? "Štítky se s ním nesynchronizují."
+        : _engine.Db.MarkedByPeer(_peerId) ? "Štítky se synchronizují." : "Čeká se, až druhé zařízení označí za své i toto.";
 
     public DeviceDialogWindow(Window? owner, Engine engine, string peerId)
     {
@@ -71,6 +81,24 @@ internal sealed class DeviceDialogWindow : Window
 
         var content = new StackPanel();
         content.Children.Add(_pills);
+        var mine = new CheckBox
+        {
+            Content = "Moje zařízení",
+            FontSize = 16,
+            Foreground = UiHelpers.Brush("TextBrush"),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            IsChecked = engine.Db.MyDevice(peerId) == 1,
+            Margin = new Thickness(0, 12, 0, 2)
+        };
+        mine.Click += (_, _) =>
+        {
+            _engine.SetMyDevice(_peerId, mine.IsChecked == true);
+            ShowMine();
+        };
+        content.Children.Add(mine);
+        content.Children.Add(_mineState);
+        ShowMine();
+        _timer.Tick += (_, _) => ShowMine();
 
         content.Children.Add(new TextBlock
         {

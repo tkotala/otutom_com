@@ -143,6 +143,42 @@ public sealed class PluginRuntimeTests
         Assert.False(bez.Render().TryGetProperty("nastaveni", out _));
     }
 
+    /// <summary>onZpet (od 0.9.33): Zpět rozhodne obrazovka; chyba v něm uživatele neuvězní.</summary>
+    [Fact]
+    public void BackAsksScreenFirst()
+    {
+        var data = new Memory();
+        const string code = """
+            var zmena = true;
+            function form() { return { nazev: 'Formulář', obsah: [], onZpet: function () {
+              if (zmena) notes.ui.confirm({ nazev: 'Uložit změny?', onAno: function () { notes.ui.back(); }, onNe: function () { zmena = false; } });
+              else notes.ui.back();
+            } }; }
+            function vada() { return { nazev: 'Vada', obsah: [], onZpet: function () { throw new Error('schválně'); } }; }
+            notes.section(function () { return { nazev: 'A', onZpet: function () { throw new Error('úvod'); }, obsah: [
+              { typ: 'tlacitko', onClick: function () { notes.ui.open(form); } },
+              { typ: 'tlacitko', onClick: function () { notes.ui.open(vada); } }] }; });
+            """;
+        using var rt = new PluginRuntime(Package(code, ""), data);
+        string? Title(JsonElement e) => e.GetProperty("obrazovka").GetProperty("nazev").GetString();
+        JsonElement r = rt.Event(0); // úvodní obrazovka se nezavírá, onZpet se nevolá
+        Assert.Null(Error(r));
+        r = rt.Event(Fn(Body(r, 0), "onClick"));
+        r = rt.Event(0);
+        Assert.Equal("Formulář", Title(r));
+        JsonElement ask = r.GetProperty("ucinky")[0];
+        Assert.Equal("Uložit změny?", ask.GetProperty("data").GetProperty("nazev").GetString());
+        r = rt.Event(Fn(ask.GetProperty("data"), "onNe"));
+        Assert.Equal("Formulář", Title(r));
+        r = rt.Event(0);
+        Assert.Equal("A", Title(r));
+        r = rt.Event(Fn(Body(r, 1), "onClick"));
+        Assert.Equal("Vada", Title(r));
+        r = rt.Event(0);
+        Assert.Equal("A", Title(r));
+        Assert.Contains("schválně", Error(r));
+    }
+
     [Fact]
     public void BadPluginsAreContained()
     {

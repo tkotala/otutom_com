@@ -893,6 +893,7 @@ public sealed partial class Engine
         _db.SetContactAppVersion(pid, d.VersionName);
         if (!knewPlugins && SupportsPlugins(pid))
             SendPluginInvites(pid);
+        SendMyDevice(c);
         AutoSendUpdate(pid, d.VersionName);
         Bus.Post(Bus.REFRESH, null);
     }

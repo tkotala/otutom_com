@@ -5,7 +5,6 @@ import android.app.Dialog;
 import android.content.res.ColorStateList;
 import android.text.Editable;
 import android.text.InputType;
-import android.text.TextUtils;
 import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -22,20 +21,20 @@ import android.widget.ListView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Set;
 
 import com.otutom.notes.App;
 import com.otutom.notes.Bus;
 import com.otutom.notes.R;
+import com.otutom.notes.core.TagEdit;
 import com.otutom.notes.core.TagList;
 import com.otutom.notes.data.Db;
 
 /**
  * Okno štítků pro celou aplikaci (0.9.32), stejné jako v doplňku Čtení Bible: hledání bez diakritiky,
  * založení Enterem nebo plusem, všechny štítky se zaškrtnutím a počtem, podržením přejmenovat / sloučit / smazat.
- * Změny platí hned. Ve Windows Views/TagPicker.cs, společná logika core/TagList.
+ * Změny se zapíšou až tlačítkem Hotovo (core/TagEdit); Zpět se při změnách zeptá. Seznam je společný celé aplikaci.
+ * Ve Windows Views/TagPicker.cs, společná logika core/TagList.
  */
 public final class TagPicker {
     /** Po zavření okna; hotovo = tlačítkem Hotovo nebo Zrušit filtr, ne systémovým Zpět. */
@@ -48,7 +47,7 @@ public final class TagPicker {
     private final String scope;
     private final List<String> ids;    // zprávy nebo poznámky; null = výběr v chosen
     private final List<String> chosen; // filtr, nebo štítky ještě neuložené poznámky
-    private final boolean filter, manage, notes;
+    private final boolean filter, notes;
     private final String preview;
     private final Closed closed;
 
@@ -59,12 +58,12 @@ public final class TagPicker {
     private LinearLayout create;
     private TextView createLabel;
     private final Adapter adapter = new Adapter();
-    private final Set<String> seen = new LinkedHashSet<>(); // odškrtnutý štítek nezmizí, dokud je okno otevřené
     private List<String> top;
-    private List<TagList.Entry> all = new ArrayList<>(), rows = new ArrayList<>();
+    private final TagEdit edit;
+    private List<TagList.Entry> rows = new ArrayList<>();
     private int untagged = -1;
     private String only;
-    private boolean confirmed, changed;
+    private boolean confirmed;
 
     /** Štítky zpráv nebo poznámek. */
     public static void edit(Activity a, String scope, List<String> ids, String preview, Closed closed) {
@@ -89,17 +88,29 @@ public final class TagPicker {
         this.ids = ids;
         this.chosen = chosen;
         this.filter = filter;
-        this.manage = !scope.equals(Db.ALL_GROUP_TAGS);
         this.notes = scope.equals(Db.NOTE_TAGS);
         this.preview = preview;
         this.closed = closed;
-        dialog = new Dialog(a, Ui.isDark() ? R.style.AppTheme_Dark : R.style.AppTheme);
+        List<List<String>> items = new ArrayList<>();
+        if (ids == null) {
+            items.add(chosen);
+        } else {
+            java.util.Map<String, List<String>> map = notes ? null : db.getTagsForMessages(ids);
+            for (String id : ids) {
+                List<String> l = notes ? db.getNoteTags(id) : map.get(id);
+                items.add(l == null ? new ArrayList<>() : l);
+            }
+        }
+        edit = new TagEdit(db.tagEntries(scope), items, filter, Db.MAX_TAGS);
+        dialog = new Dialog(a, Ui.isDark() ? R.style.AppTheme_Dark : R.style.AppTheme) {
+            @Override public void onBackPressed() { leave(); }
+        };
     }
 
     private void show() {
         LinearLayout root = Ui.linear(a, LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        bar = Ui.appBar(a, R.drawable.ic_back, dialog::cancel, a.getString(filter ? R.string.tags_filter : R.string.tags), " ");
+        bar = Ui.appBar(a, R.drawable.ic_back, this::leave, a.getString(filter ? R.string.tags_filter : R.string.tags), " ");
         root.addView(bar.root);
 
         LinearLayout head = Ui.linear(a, LinearLayout.VERTICAL);
@@ -111,7 +122,7 @@ public final class TagPicker {
         head.addView(shownLabel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         LinearLayout line = Ui.linear(a, LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        search = Ui.input(a, a.getString(manage ? R.string.tags_search_or_new : R.string.tags_search),
+        search = Ui.input(a, a.getString(R.string.tags_search_or_new),
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         search.setSingleLine(true);
         search.setImeOptions(EditorInfo.IME_ACTION_DONE | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -143,17 +154,16 @@ public final class TagPicker {
         foot.setPadding(Ui.dp(a, 16), Ui.dp(a, 10), Ui.dp(a, 16), Ui.dp(a, 10));
         if (preview != null && !preview.trim().isEmpty()) {
             TextView p = Ui.text(a, preview.trim(), 14, Ui.TEXT2, false);
-            p.setMaxLines(3);
-            p.setEllipsize(TextUtils.TruncateAt.END);
-            p.setPadding(0, 0, 0, Ui.dp(a, 10));
-            foot.addView(p);
+            // Celý text: vidět jsou tři řádky, zbytek se posune.
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            plp.bottomMargin = Ui.dp(a, 10);
+            foot.addView(new LinesView(p, 3), plp);
         }
         LinearLayout buttons = Ui.linear(a, LinearLayout.HORIZONTAL);
         if (filter && !chosen.isEmpty()) {
             android.widget.Button none = Ui.button(a, a.getString(R.string.tags_filter_clear), false);
             none.setOnClickListener(v -> {
-                chosen.clear();
-                changed = true;
+                edit.item(0).clear();
                 finish();
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
@@ -186,70 +196,67 @@ public final class TagPicker {
                     | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         }
         dialog.setOnDismissListener(d -> {
-            if (changed) Bus.post(Bus.REFRESH, null);
             if (closed != null) closed.run(confirmed);
         });
-        reload();
+        top = new ArrayList<>();
+        for (TagList.Entry e : edit.all()) if (edit.on(e.name)) top.add(e.name);
+        if (filter) untagged = db.countUntagged(scope);
+        refresh();
         dialog.show();
     }
 
+    /** Hotovo: teprve teď se změny zapíšou. */
     private void finish() {
         confirmed = true;
+        save();
         dialog.dismiss();
     }
 
-    // ------------------------------------------------------------------ data
-
-    /** Znovu načte štítky a jejich počty (po změně). */
-    private void reload() {
-        List<TagList.Entry> raw = new ArrayList<>(db.tagEntries(scope));
-        for (String s : seen) raw.add(new TagList.Entry(s, 0));
-        if (chosen != null) for (String s : chosen) if (!s.equals(TagList.NONE)) raw.add(new TagList.Entry(s, 0));
-        all = TagList.merge(raw);
-        for (TagList.Entry e : all) seen.add(e.name);
-        loadTicks();
-        if (top == null) {
-            top = new ArrayList<>();
-            for (TagList.Entry e : all) if (on(e.name)) top.add(e.name);
+    private void save() {
+        boolean refresh = edit.changed();
+        edit.save(new TagEdit.Target() {
+            @Override public void create(String name) { db.addTagName(name); }
+            @Override public void set(String name, boolean on) { if (ids != null) db.setTag(scope, ids, name, on); }
+            @Override public void replace(String name, String to) { db.replaceTag(name, to); }
+        });
+        if (chosen != null) {
+            List<String> now = new ArrayList<>(edit.item(0));
+            chosen.clear();
+            chosen.addAll(now);
         }
-        if (filter) untagged = db.countUntagged(scope);
-        refresh();
+        if (refresh) Bus.post(Bus.REFRESH, null);
     }
 
-    private List<List<String>> ticks = new ArrayList<>();
-
-    private void loadTicks() {
-        if (ids == null) return;
-        ticks = new ArrayList<>();
-        java.util.Map<String, List<String>> map = notes ? null : db.getTagsForMessages(ids);
-        for (String id : ids) {
-            List<String> l = notes ? db.getNoteTags(id) : map.get(id);
-            ticks.add(l == null ? new ArrayList<>() : l);
+    /** Zpět: když je co ztratit, zeptá se; jinak zavře (výběr filtru platí). */
+    private void leave() {
+        if (!edit.changed()) {
+            save();
+            dialog.dismiss();
+            return;
         }
-    }
-
-    private boolean on(String name) {
-        if (ids == null) return TagList.has(chosen, name);
-        for (List<String> l : ticks) if (!TagList.has(l, name)) return false;
-        return !ticks.isEmpty();
+        new Dialogs.Builder(a).setTitle(R.string.tags_leave_q)
+                .setPositiveButton(R.string.tags_done, (d, w) -> finish())
+                .setNegativeButton(R.string.tags_discard, (d, w) -> dialog.dismiss())
+                .show();
     }
 
     private void refresh() {
         String text = search.getText().toString();
+        List<TagList.Entry> all = edit.all();
         rows = TagList.show(all, text, top, only);
         int selected = 0;
-        for (TagList.Entry e : all) if (on(e.name)) selected++;
+        for (TagList.Entry e : all) if (edit.on(e.name)) selected++;
         bar.setTitle(bar.title.getText().toString(), (ids != null && ids.size() > 1 ? count(ids.size()) + " · " : "")
                 + a.getString(R.string.tags_selected, selected, all.size()));
         shownLabel.setText(a.getString(R.string.tags_shown, rows.size(), all.size()));
 
         String name = TagList.clean(text);
         boolean exact = name != null && TagList.find(all, name, null) != null;
-        create.setVisibility(manage && name != null && !exact ? View.VISIBLE : View.GONE);
+        create.setVisibility(name != null && !exact ? View.VISIBLE : View.GONE);
         if (name != null) createLabel.setText(a.getString(R.string.tags_create, name));
         boolean nothing = rows.isEmpty() && create.getVisibility() != View.VISIBLE;
         empty.setVisibility(nothing ? View.VISIBLE : View.GONE);
-        empty.setText(all.isEmpty() ? a.getString(R.string.tags_empty) + (manage ? "\n" + a.getString(R.string.tags_empty_new) : "")
+        empty.setText(all.isEmpty() ? a.getString(R.string.tags_empty) + "\n" + a.getString(R.string.tags_empty_new)
                 : a.getString(R.string.tags_not_found));
         adapter.notifyDataSetChanged();
     }
@@ -261,21 +268,26 @@ public final class TagPicker {
     // ------------------------------------------------------------------ akce
 
     private void set(String name, boolean on) {
-        changed = true;
-        if (ids == null) TagList.toggle(chosen, name, on);
-        else if (!db.setTag(scope, ids, name, on)) Ui.toast(a, a.getString(R.string.tags_full, Db.MAX_TAGS));
-        reload();
+        if (!edit.set(name, on)) Ui.toast(a, a.getString(R.string.tags_full, Db.MAX_TAGS));
+        refresh();
+    }
+
+    /** Zaškrtnutí v seznamu: přiřazený štítek se po hledání přenese do pole a zůstane v seznamu sám. */
+    private void tick(String name, boolean on) {
+        if (on && !filter && !TagList.query(search.getText().toString()).isEmpty()) {
+            search.setText(name);
+            search.setSelection(name.length());
+            only = name;
+        }
+        set(name, on);
     }
 
     /** Enter nebo plus: vybere přesně takový štítek, a když není, založí ho. */
     private void pick() {
         String name = TagList.clean(search.getText().toString());
         if (name == null) return;
-        TagList.Entry e = TagList.find(all, name, null);
-        if (e == null) {
-            if (!manage) return;
-            db.addTagName(scope, name);
-        }
+        TagList.Entry e = TagList.find(edit.all(), name, null);
+        if (e == null) edit.create(name);
         // Název zůstane v poli a seznam ukáže jen tento štítek, dokud se text nezmění.
         only = e == null ? name : e.name;
         set(only, true);
@@ -286,10 +298,13 @@ public final class TagPicker {
                 .setItems(new String[]{a.getString(R.string.tags_rename), a.getString(R.string.tags_delete)},
                         (d, which) -> {
                             if (which == 0) rename(e);
-                            else Dialogs.confirm(a, a.getString(R.string.tags_delete_q, e.name),
-                                    e.count == 0 ? a.getString(R.string.tags_unused)
-                                            : a.getString(notes ? R.string.tags_delete_notes : R.string.tags_delete_messages, e.count),
-                                    a.getString(R.string.delete), () -> replace(e.name, null));
+                            else {
+                                int[] use = db.tagUse(e.name);
+                                Dialogs.confirm(a, a.getString(R.string.tags_delete_q, e.name),
+                                        use[0] + use[1] == 0 ? a.getString(R.string.tags_unused)
+                                                : a.getString(R.string.tags_delete_text, use[0], use[1]),
+                                        a.getString(R.string.delete), () -> replace(e.name, null));
+                            }
                         })
                 .setNegativeButton(R.string.cancel, null).show();
     }
@@ -298,29 +313,22 @@ public final class TagPicker {
         Dialogs.prompt(a, a.getString(R.string.tags_rename), a.getString(R.string.tags_name), e.name, false, false, text -> {
             String name = TagList.clean(text);
             if (name == null || name.equals(e.name)) return;
-            TagList.Entry other = TagList.find(all, name, e.name);
+            TagList.Entry other = TagList.find(edit.all(), name, e.name);
             if (other == null) {
                 replace(e.name, name);
                 return;
             }
             Dialogs.confirm(a, a.getString(R.string.tags_merge),
-                    a.getString(notes ? R.string.tags_merge_notes : R.string.tags_merge_messages, other.name, e.name),
+                    a.getString(R.string.tags_merge_text, other.name, e.name),
                     a.getString(R.string.tags_merge_ok), () -> replace(e.name, other.name));
         });
     }
 
     private void replace(String name, String to) {
-        changed = true;
-        db.replaceTag(scope, name, to);
-        seen.removeIf(s -> s.equalsIgnoreCase(name));
-        if (to != null) seen.add(to);
-        if (chosen != null && TagList.has(chosen, name)) {
-            TagList.toggle(chosen, name, false);
-            if (to != null) TagList.toggle(chosen, to, true);
-        }
+        edit.replace(name, to);
         if (to != null && TagList.has(top, name)) top.add(to);
         only = null;
-        reload();
+        refresh();
     }
 
     // ------------------------------------------------------------------ řádky
@@ -339,7 +347,7 @@ public final class TagPicker {
         public View getView(int i, View old, ViewGroup parent) {
             boolean none = i < first();
             TagList.Entry e = none ? new TagList.Entry(TagList.NONE, untagged) : rows.get(i - first());
-            boolean on = on(e.name);
+            boolean on = edit.on(e.name);
             LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(Ui.dp(a, 12), Ui.dp(a, 8), Ui.dp(a, 16), Ui.dp(a, 8));
@@ -358,8 +366,8 @@ public final class TagPicker {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lp.leftMargin = Ui.dp(a, 8);
             row.addView(col, lp);
-            row.setOnClickListener(v -> set(e.name, !on));
-            if (manage && !none) row.setOnLongClickListener(v -> {
+            row.setOnClickListener(v -> tick(e.name, !on));
+            if (!none) row.setOnLongClickListener(v -> {
                 menu(e);
                 return true;
             });

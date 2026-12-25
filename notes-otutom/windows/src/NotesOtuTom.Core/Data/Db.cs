@@ -12,7 +12,7 @@ namespace NotesOtuTom.Core.Data;
 /// </summary>
 public sealed class Db : IDisposable
 {
-    private const int VERSION = 10;
+    private const int VERSION = 11;
     private const long INVITE_TTL_MS = 7L * 24 * 3600 * 1000;
     private const long UNCONFIRMED_TTL_MS = 7L * 24 * 60 * 60 * 1000;
     private const long DELETED_TTL_MS = 30L * 24 * 60 * 60 * 1000;
@@ -154,11 +154,23 @@ public sealed class Db : IDisposable
             "digest BLOB NOT NULL," +
             "sig BLOB NOT NULL," +
             "PRIMARY KEY(space_id, plugin_id, pos))",
-        // Založené štítky, které zatím nic nemá (okno štítků); scope viz TagScope.
-        "CREATE TABLE IF NOT EXISTS tag_names(" +
-            "scope TEXT NOT NULL," +
+        // Stav štítků pro synchronizaci (TagSync); tabulky tags a note_tags z něj vycházejí.
+        "CREATE TABLE IF NOT EXISTS tag_state(" +
+            "pos TEXT PRIMARY KEY," +
+            "kind TEXT NOT NULL," +
+            "id TEXT NOT NULL," +
+            "key TEXT NOT NULL," +
             "tag TEXT NOT NULL," +
-            "PRIMARY KEY(scope, tag))"
+            "renamed TEXT NOT NULL DEFAULT ''," +
+            "updated INTEGER NOT NULL," +
+            "deleted INTEGER NOT NULL DEFAULT 0," +
+            "hash INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS idx_tag_state_key ON tag_state(key)",
+        // mine: 0 nezodpovězeno, 1 moje, 2 ne; theirs = druhé zařízení označilo toto za své.
+        "CREATE TABLE IF NOT EXISTS my_devices(" +
+            "peer_id TEXT PRIMARY KEY," +
+            "mine INTEGER NOT NULL DEFAULT 0," +
+            "theirs INTEGER NOT NULL DEFAULT 0)"
     };
 
     private readonly SqliteConnection _conn;
@@ -204,8 +216,38 @@ public sealed class Db : IDisposable
         {
             foreach (string sql in SchemaStatements)
                 ExecNonQuery(sql, null);
+            MigrateTags();
             ExecNonQuery("PRAGMA user_version=" + VERSION.ToString(CultureInfo.InvariantCulture), null);
         }
+    }
+
+    /// <summary>
+    /// Dosavadní štítky do společného seznamu; nejstarší možný čas, aby se s jinými zařízeními jen sloučily.
+    /// </summary>
+    private void MigrateTags()
+    {
+        var count = new Dictionary<string, int>(StringComparer.Ordinal);
+        var rows = new List<TagSync.Row>();
+        foreach (char kind in new[] { TagSync.Message, TagSync.Note })
+            foreach ((string id, string tag) in QueryList(kind == TagSync.Note ? "SELECT note_id, tag FROM note_tags"
+                         : "SELECT message_id, tag FROM tags", r => (GetStr(r, 0), GetStr(r, 1))))
+            {
+                string? t = CleanTag(tag);
+                if (t == null) continue;
+                count[t] = count.GetValueOrDefault(t) + 1;
+                rows.Add(new TagSync.Row(kind, id, t, "", TagSync.Legacy, false));
+            }
+        if (AsInt(Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='tag_names'", null)) > 0)
+            foreach (string tag in QueryList("SELECT tag FROM tag_names", r => GetStr(r, 0)))
+                if (CleanTag(tag) is { } t) count.TryAdd(t, 0);
+        using SqliteTransaction tx = _conn.BeginTransaction();
+        var store = new TagStore(this, tx);
+        var changed = new List<TagSync.Row>();
+        foreach (TagList.Entry e in TagList.Merge(count.Select(c => new TagList.Entry(c.Key, c.Value))))
+            TagSync.Apply(store, new TagSync.Row(TagSync.Name, "", e.Name, "", TagSync.Legacy, false), changed);
+        foreach (TagSync.Row r in rows) TagSync.Apply(store, r, changed);
+        ExecNonQuery("DROP TABLE IF EXISTS tag_names", tx);
+        tx.Commit();
     }
 
     /// <summary>Uzavře spojení (SQLiteOpenHelper.close()).</summary>
@@ -484,12 +526,10 @@ public sealed class Db : IDisposable
         lock (_sync)
         {
             MarkWrite();
-            ExecNonQuery("DELETE FROM tags WHERE message_id IN " +
-                "(SELECT id FROM messages WHERE is_group=0 AND peer_id=$id)", null, ("$id", id));
             ExecNonQuery("DELETE FROM contacts WHERE peer_id=$id", null, ("$id", id));
             ExecNonQuery("DELETE FROM pending_requests WHERE peer_id=$id", null, ("$id", id));
             ExecNonQuery("DELETE FROM messages WHERE is_group=0 AND peer_id=$id", null, ("$id", id));
-            ExecNonQuery("DELETE FROM tag_names WHERE scope=$s", null, ("$s", TagScope(false, id)));
+            ExecNonQuery("DELETE FROM my_devices WHERE peer_id=$id", null, ("$id", id));
         }
     }
 
@@ -688,18 +728,13 @@ public sealed class Db : IDisposable
         lock (_sync)
         {
             MarkWrite();
-            ExecNonQuery("DELETE FROM tags WHERE message_id IN " +
-                "(SELECT id FROM messages WHERE is_group=1 AND group_id=$id)", null, ("$id", id));
             ExecNonQuery("DELETE FROM groups WHERE id=$id", null, ("$id", id));
             ExecNonQuery("DELETE FROM members WHERE group_id=$id", null, ("$id", id));
             ExecNonQuery("DELETE FROM messages WHERE is_group=1 AND group_id=$id", null, ("$id", id));
-            ExecNonQuery("DELETE FROM note_tags WHERE note_id IN " +
-                "(SELECT id FROM notes WHERE notebook_id=$id)", null, ("$id", id));
             ExecNonQuery("DELETE FROM note_payloads WHERE note_id IN " +
                 "(SELECT id FROM notes WHERE notebook_id=$id)", null, ("$id", id));
             ExecNonQuery("DELETE FROM notes WHERE notebook_id=$id", null, ("$id", id));
             ExecNonQuery("DELETE FROM plugin_data WHERE space_id=$id", null, ("$id", id));
-            ExecNonQuery("DELETE FROM tag_names WHERE scope=$s", null, ("$s", TagScope(true, id)));
         }
     }
 
@@ -995,7 +1030,7 @@ public sealed class Db : IDisposable
             null, ("$ig", group ? 1 : 0), ("$conv", convId)))
         using (SqliteDataReader r = cmd.ExecuteReader())
         {
-            if (r.Read()) tags = GetLong(r, 0);
+            if (r.Read()) tags = GetLong(r, 0) * 31 + TagRevision();
         }
         if (group)
         {
@@ -1489,7 +1524,7 @@ public sealed class Db : IDisposable
             if (m == null) return;
             MarkMessageDeleted(id, m.Group, m.Group ? m.GroupId : m.PeerId, m.Timestamp, local);
             ExecNonQuery("DELETE FROM post_receipts WHERE message_id=$id", null, ("$id", id));
-            ExecNonQuery("DELETE FROM tags WHERE message_id=$id", null, ("$id", id));
+            // Štítky zůstávají v tag_state: zpráva může být dál na jiném zařízení.
             ExecNonQuery("DELETE FROM messages WHERE id=$id", null, ("$id", id));
 
             string col = m.Group ? "group_id" : "peer_id";
@@ -1547,7 +1582,6 @@ public sealed class Db : IDisposable
                 tx, ("$c", convId), ("$at", NowMillis()), ("$w", convId));
             string sub = "message_id IN (SELECT id FROM messages WHERE " + whereBase + "$s)";
             ExecNonQuery("DELETE FROM post_receipts WHERE " + sub, tx, ("$s", convId));
-            ExecNonQuery("DELETE FROM tags WHERE " + sub, tx, ("$s", convId));
             ExecNonQuery("DELETE FROM messages WHERE " + whereBase + "$d", tx, ("$d", convId));
             ExecNonQuery(
                 "UPDATE " + (group ? "groups" : "contacts") +
@@ -1616,13 +1650,13 @@ public sealed class Db : IDisposable
     public const int MaxTags = 20;
     /// <summary>Štítky poznámek (společné všem sešitům).</summary>
     public const string NoteTagScope = "n";
-    /// <summary>Zprávy všech skupin a poznámky – jen pro filtr hledání, nedají se v něm zakládat.</summary>
+    /// <summary>Zprávy všech skupin a poznámky.</summary>
     public const string AllTagScope = "a";
 
     /// <summary>Štítky zpráv jednoho chatu.</summary>
     public static string TagScope(bool group, string convId) => (group ? "g:" : "p:") + convId;
 
-    /// <summary>Poznámky a zprávy jednoho sešitu – jen pro filtr hledání.</summary>
+    /// <summary>Poznámky a zprávy jednoho sešitu.</summary>
     public static string NotebookTagScope(string notebookId) => "s:" + notebookId;
 
     private static bool ScopeNotes(string scope) => scope is NoteTagScope or AllTagScope || scope.StartsWith("s:", StringComparison.Ordinal);
@@ -1634,7 +1668,7 @@ public sealed class Db : IDisposable
 
     private static (string, object?) ConvArg(string scope) => ("$conv", scope.Length > 2 ? scope[2..] : "");
 
-    /// <summary>Všechny štítky s počtem zpráv nebo poznámek, i založené a nepoužité; podle abecedy.</summary>
+    /// <summary>Společný seznam štítků celé aplikace s počtem zpráv nebo poznámek v rozsahu; podle abecedy.</summary>
     public List<TagList.Entry> TagEntries(string scope)
     {
         lock (_sync)
@@ -1646,7 +1680,7 @@ public sealed class Db : IDisposable
             if (ScopeNotes(scope))
                 raw.AddRange(QueryList("SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 AND " +
                     NoteWhere(scope) + " GROUP BY t.tag", r => new TagList.Entry(GetStr(r, 0), GetInt(r, 1)), ConvArg(scope)));
-            raw.AddRange(QueryList("SELECT tag FROM tag_names WHERE scope=$s", r => new TagList.Entry(GetStr(r, 0), 0), ("$s", scope)));
+            raw.AddRange(QueryList("SELECT tag FROM tag_state WHERE kind='t' AND deleted=0", r => new TagList.Entry(GetStr(r, 0), 0)));
             return TagList.Merge(raw);
         }
     }
@@ -1667,159 +1701,243 @@ public sealed class Db : IDisposable
         }
     }
 
-    public void AddTagName(string scope, string name)
+    /// <summary>Kolik zpráv a poznámek štítek má v celé aplikaci.</summary>
+    public (int Messages, int Notes) TagUse(string name)
     {
         lock (_sync)
         {
-            MarkWrite();
-            ExecNonQuery("INSERT OR IGNORE INTO tag_names(scope,tag) VALUES($s,$tag)", null, ("$s", scope), ("$tag", name));
+            int Count(string sql) => QueryList(sql, r => (Tag: GetStr(r, 0), N: GetInt(r, 1)))
+                .Where(x => TagList.Same(x.Tag, name)).Sum(x => x.N);
+            return (Count("SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id GROUP BY t.tag"),
+                Count("SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"));
         }
     }
+
+    public void AddTagName(string name) => TagChange((s, at, changed) => TagSync.EnsureName(s, name, at, changed));
 
     /// <summary>Zapne nebo vypne štítek u zpráv (poznámek); false = někde už je štítků nejvyšší počet.</summary>
     public bool SetTag(string scope, IEnumerable<string> ids, string name, bool on)
     {
-        lock (_sync)
+        bool notes = scope == NoteTagScope, all = true;
+        TagChange((s, at, changed) =>
         {
-            MarkWrite();
-            bool notes = scope == NoteTagScope, all = true;
-            using SqliteTransaction tx = _conn.BeginTransaction();
             foreach (string id in ids)
             {
-                List<string> has = TagsOf(notes, id, tx);
-                if (!on)
-                {
-                    foreach (string t in has.Where(t => TagList.Same(t, name))) RemoveTag(notes, id, t, tx);
-                }
-                else if (!TagList.Has(has, name))
-                {
-                    if (has.Count >= MaxTags) all = false;
-                    else InsertTag(notes, id, name, tx);
-                }
+                List<string> has = s.Shown(notes, id);
+                if (TagList.Has(has, name) == on) continue;
+                if (on && has.Count >= MaxTags) all = false;
+                else TagSync.Set(s, notes ? TagSync.Note : TagSync.Message, id, name, on, at, changed);
             }
+        });
+        return all;
+    }
+
+    /// <summary>Přejmenuje štítek v celé aplikaci (existující cíl = sloučení); to = null ho smaže.</summary>
+    public void ReplaceTag(string name, string? to) => TagChange((s, at, changed) => TagSync.Replace(s, name, to, at, changed));
+
+    // ---------------- stav štítků a synchronizace (0.9.33) ----------------
+
+    /// <summary>Místní změny štítků k rozeslání.</summary>
+    public event Action<List<TagSync.Row>>? TagsChanged;
+
+    /// <summary>Jediné místo, kudy se štítky na tomto zařízení mění.</summary>
+    private void TagChange(Action<TagStore, long, List<TagSync.Row>> work)
+    {
+        var changed = new List<TagSync.Row>();
+        lock (_sync)
+        {
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            long last = AsLong(Scalar("SELECT IFNULL(MAX(updated),0) FROM tag_state", tx));
+            work(new TagStore(this, tx), Math.Max(NowMillis(), last + 1), changed);
             tx.Commit();
-            return all;
+        }
+        if (changed.Count > 0) TagsChanged?.Invoke(changed);
+    }
+
+    /// <summary>Přijaté změny; vrátí, co se tím u nás změnilo (i odvozené).</summary>
+    public List<TagSync.Row> ApplyTags(IEnumerable<TagSync.Row> rows)
+    {
+        var changed = new List<TagSync.Row>();
+        long now = NowMillis();
+        lock (_sync)
+        {
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            var s = new TagStore(this, tx);
+            foreach (TagSync.Row r in rows)
+                if (TagSync.Valid(r, now)) TagSync.Apply(s, r, changed);
+            tx.Commit();
+        }
+        return changed;
+    }
+
+    /// <summary>Součty otisků po přihrádkách.</summary>
+    public long[] TagSums()
+    {
+        lock (_sync)
+        {
+            var sums = new long[TagSync.Buckets];
+            foreach ((string b, long h) in QueryList("SELECT substr(pos,1,2), hash FROM tag_state", r => (GetStr(r, 0), GetLong(r, 1))))
+                sums[TagSync.BucketOf(b)] ^= h;
+            return sums;
         }
     }
 
-    /// <summary>Přejmenuje štítek všude v rozsahu (existující cíl = sloučení); to = null ho smaže.</summary>
-    public void ReplaceTag(string scope, string name, string? to)
+    public List<TagSync.Known> TagKnown(int bucket)
+    {
+        lock (_sync)
+        {
+            string p = bucket.ToString("x2", CultureInfo.InvariantCulture);
+            return QueryList("SELECT pos, updated, hash FROM tag_state WHERE pos>=$a AND pos<$b ORDER BY pos",
+                r => new TagSync.Known(GetStr(r, 0), GetLong(r, 1), GetLong(r, 2)), ("$a", p), ("$b", p + "~"));
+        }
+    }
+
+    public List<TagSync.Row> TagRows(IEnumerable<string> positions)
+    {
+        lock (_sync)
+        {
+            var s = new TagStore(this, null);
+            return positions.Select(s.Get).OfType<TagSync.Row>().ToList();
+        }
+    }
+
+    private long TagRevision() => AsLong(Scalar("SELECT COUNT(*) + IFNULL(SUM(updated),0) FROM tag_state", null));
+
+    private sealed class TagStore : TagSync.IStore
+    {
+        private readonly Db _db;
+        private readonly SqliteTransaction? _tx;
+
+        public TagStore(Db db, SqliteTransaction? tx)
+        {
+            _db = db;
+            _tx = tx;
+        }
+
+        private List<TagSync.Row> Rows(string where, string arg)
+        {
+            using SqliteCommand cmd = _db.NewCommand(
+                "SELECT kind, id, tag, renamed, updated, deleted FROM tag_state WHERE " + where, _tx, ("$a", arg));
+            return ReadList(cmd, r => new TagSync.Row(GetStr(r, 0)[0], GetStr(r, 1), GetStr(r, 2), GetStr(r, 3),
+                GetLong(r, 4), GetInt(r, 5) != 0));
+        }
+
+        public TagSync.Row? Get(string pos) => Rows("pos=$a", pos).FirstOrDefault();
+
+        public List<TagSync.Row> Assigned(string key) => Rows("key=$a AND deleted=0 AND kind<>'t'", key);
+
+        public List<string> Shown(bool notes, string id)
+        {
+            using SqliteCommand cmd = _db.NewCommand(notes ? "SELECT tag FROM note_tags WHERE note_id=$id"
+                : "SELECT tag FROM tags WHERE message_id=$id", _tx, ("$id", id));
+            return ReadList(cmd, r => GetStr(r, 0));
+        }
+
+        public void Put(TagSync.Row r)
+        {
+            string pos = r.Pos();
+            TagSync.Row? old = r.Kind == TagSync.Name ? Get(pos) : null;
+            _db.ExecNonQuery("INSERT OR REPLACE INTO tag_state(pos,kind,id,key,tag,renamed,updated,deleted,hash) " +
+                "VALUES($pos,$kind,$id,$key,$tag,$to,$updated,$deleted,$hash)", _tx,
+                ("$pos", pos), ("$kind", r.Kind.ToString()), ("$id", r.Id), ("$key", r.Key), ("$tag", r.Tag), ("$to", r.To),
+                ("$updated", r.Updated), ("$deleted", r.Deleted ? 1 : 0), ("$hash", r.Hash()));
+            if (r.Kind != TagSync.Name)
+            {
+                TagSync.Row? name = r.Deleted ? null : Get(TagSync.Pos(TagSync.Name, "", r.Key));
+                Show(r, name is { Deleted: false } ? name.Tag : r.Tag);
+            }
+            else if (!r.Deleted && (old == null || old.Deleted || old.Tag != r.Tag))
+            {
+                foreach (TagSync.Row x in Assigned(r.Key)) Show(x, r.Tag);
+            }
+        }
+
+        /// <summary>Promítne přiřazení do tabulky, ze které čtou obrazovky.</summary>
+        private void Show(TagSync.Row r, string text)
+        {
+            bool note = r.Kind == TagSync.Note;
+            foreach (string t in Shown(note, r.Id).Where(t => TagSync.Key(t) == r.Key))
+                _db.ExecNonQuery(note ? "DELETE FROM note_tags WHERE note_id=$id AND tag=$tag"
+                    : "DELETE FROM tags WHERE message_id=$id AND tag=$tag", _tx, ("$id", r.Id), ("$tag", t));
+            if (r.Deleted) return;
+            _db.ExecNonQuery(note ? "INSERT OR IGNORE INTO note_tags(note_id,tag) VALUES($id,$tag)"
+                : "INSERT OR IGNORE INTO tags(message_id,tag) VALUES($id,$tag)", _tx, ("$id", r.Id), ("$tag", text));
+        }
+    }
+
+    // ---------------- moje zařízení ----------------
+
+    /// <summary>0 = ještě se neptalo, 1 = moje, 2 = ne.</summary>
+    public int MyDevice(string peerId)
+    {
+        lock (_sync) return AsInt(Scalar("SELECT mine FROM my_devices WHERE peer_id=$id", null, ("$id", peerId)));
+    }
+
+    /// <summary>Označilo druhé zařízení toto za své?</summary>
+    public bool MarkedByPeer(string peerId)
+    {
+        lock (_sync) return AsInt(Scalar("SELECT theirs FROM my_devices WHERE peer_id=$id", null, ("$id", peerId))) == 1;
+    }
+
+    public void SetMyDevice(string peerId, bool mine) => SetDeviceFlag(peerId, "mine", mine ? 1 : 2);
+
+    public void SetMarkedByPeer(string peerId, bool on)
+    {
+        if (MarkedByPeer(peerId) != on) SetDeviceFlag(peerId, "theirs", on ? 1 : 0);
+    }
+
+    private void SetDeviceFlag(string peerId, string column, int value)
     {
         lock (_sync)
         {
             MarkWrite();
-            bool notes = scope == NoteTagScope;
-            using SqliteTransaction tx = _conn.BeginTransaction();
-            var rows = new List<(string Id, string Tag)>();
-            using (SqliteCommand cmd = NewCommand(notes ? "SELECT note_id, tag FROM note_tags"
-                : "SELECT t.message_id, t.tag FROM tags t JOIN messages m ON m.id=t.message_id WHERE " + MessageWhere(scope),
-                tx, ConvArg(scope)))
-            using (SqliteDataReader r = cmd.ExecuteReader())
-                while (r.Read())
-                    if (TagList.Same(GetStr(r, 1), name)) rows.Add((GetStr(r, 0), GetStr(r, 1)));
-            foreach ((string id, string tag) in rows) RemoveTag(notes, id, tag, tx);
-            if (to != null)
-                foreach ((string id, _) in rows)
-                    if (!TagList.Has(TagsOf(notes, id, tx), to)) InsertTag(notes, id, to, tx);
-            var names = new List<string>();
-            using (SqliteCommand cmd = NewCommand("SELECT tag FROM tag_names WHERE scope=$s", tx, ("$s", scope)))
-            using (SqliteDataReader r = cmd.ExecuteReader())
-                while (r.Read())
-                    if (TagList.Same(GetStr(r, 0), name)) names.Add(GetStr(r, 0));
-            foreach (string n in names)
-                ExecNonQuery("DELETE FROM tag_names WHERE scope=$s AND tag=$tag", tx, ("$s", scope), ("$tag", n));
-            if (to != null && names.Count > 0)
-                ExecNonQuery("INSERT OR IGNORE INTO tag_names(scope,tag) VALUES($s,$tag)", tx, ("$s", scope), ("$tag", to));
-            tx.Commit();
+            ExecNonQuery("INSERT OR IGNORE INTO my_devices(peer_id) VALUES($id)", null, ("$id", peerId));
+            ExecNonQuery("UPDATE my_devices SET " + column + "=$v WHERE peer_id=$id", null, ("$v", value), ("$id", peerId));
         }
     }
 
-    private List<string> TagsOf(bool notes, string id, SqliteTransaction tx)
+    /// <summary>Přidaná zařízení, u kterých uživatel ještě neřekl, jestli jsou jeho.</summary>
+    public List<Contact> UndecidedDevices()
     {
-        var l = new List<string>();
-        using SqliteCommand cmd = NewCommand(notes ? "SELECT tag FROM note_tags WHERE note_id=$id"
-            : "SELECT tag FROM tags WHERE message_id=$id", tx, ("$id", id));
-        using SqliteDataReader r = cmd.ExecuteReader();
-        while (r.Read()) l.Add(GetStr(r, 0));
-        return l;
+        lock (_sync) return GetContacts().Where(c => MyDevice(c.Id) == 0).ToList();
     }
-
-    private void InsertTag(bool notes, string id, string tag, SqliteTransaction tx) =>
-        ExecNonQuery(notes ? "INSERT OR IGNORE INTO note_tags(note_id,tag) VALUES($id,$tag)"
-            : "INSERT OR IGNORE INTO tags(message_id,tag) VALUES($id,$tag)", tx, ("$id", id), ("$tag", tag));
-
-    private void RemoveTag(bool notes, string id, string tag, SqliteTransaction tx) =>
-        ExecNonQuery(notes ? "DELETE FROM note_tags WHERE note_id=$id AND tag=$tag"
-            : "DELETE FROM tags WHERE message_id=$id AND tag=$tag", tx, ("$id", id), ("$tag", tag));
 
     private static List<string>? OneTag(string? tag) =>
         tag == null || JavaTrim(tag).Length == 0 ? null : new List<string> { JavaTrim(tag) };
 
-    public void SetTags(string messageId, List<string>? tags)
+    public void SetTags(string messageId, List<string>? tags) => SetAll(TagSync.Message, messageId, tags);
+
+    /// <summary>Nastaví zprávě nebo poznámce přesně tyto štítky.</summary>
+    private void SetAll(char kind, string id, List<string>? tags)
     {
-        lock (_sync)
+        List<string> want = CleanTags(tags);
+        TagChange((s, at, changed) =>
         {
-            MarkWrite();
-            using SqliteTransaction tx = _conn.BeginTransaction();
-            ExecNonQuery("DELETE FROM tags WHERE message_id=$id", tx, ("$id", messageId));
-            if (tags != null)
-            {
-                var unique = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-                foreach (string t in tags)
-                {
-                    string? clean = CleanTag(t);
-                    if (clean != null) unique.Add(clean);
-                    if (unique.Count >= 20) break;
-                }
-                foreach (string t in unique)
-                {
-                    ExecNonQuery(
-                        "INSERT OR IGNORE INTO tags(message_id,tag) VALUES($id,$tag)",
-                        tx, ("$id", messageId), ("$tag", t));
-                }
-            }
-            tx.Commit();
-        }
+            foreach (string t in s.Shown(kind == TagSync.Note, id).Where(t => !TagList.Has(want, t)))
+                TagSync.Set(s, kind, id, t, false, at, changed);
+            foreach (string t in want) TagSync.Set(s, kind, id, t, true, at, changed);
+        });
     }
+
+    private static List<string> CleanTags(List<string>? tags) => (tags ?? new()).Select(t => CleanTag(t)).OfType<string>()
+        .Distinct(StringComparer.OrdinalIgnoreCase).Take(MaxTags).ToList();
 
     /// <summary>Přidá štítky k více zprávám najednou (bez smazání existujících).</summary>
     public void AddTagsToMessages(List<string>? messageIds, List<string>? tags)
     {
-        lock (_sync)
+        List<string> clean = CleanTags(tags);
+        if (messageIds == null || clean.Count == 0) return;
+        TagChange((s, at, changed) =>
         {
-            if (messageIds == null || messageIds.Count == 0 || tags == null) return;
-            var clean = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string t in tags)
+            foreach (string id in messageIds.Where(id => id != null))
             {
-                string? c = CleanTag(t);
-                if (c != null) clean.Add(c);
-                if (clean.Count >= 20) break;
+                List<string> has = s.Shown(false, id);
+                foreach (string t in clean.Where(t => !TagList.Has(has, t)).Take(Math.Max(0, MaxTags - has.Count)))
+                    TagSync.Set(s, TagSync.Message, id, t, true, at, changed);
             }
-            if (clean.Count == 0) return;
-            MarkWrite();
-            using SqliteTransaction tx = _conn.BeginTransaction();
-            foreach (string? id in messageIds)
-            {
-                if (id == null) continue;
-                var merged = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
-                using (SqliteCommand cmd = NewCommand(
-                    "SELECT tag FROM tags WHERE message_id=$id", tx, ("$id", id)))
-                using (SqliteDataReader r = cmd.ExecuteReader())
-                {
-                    while (r.Read()) merged.Add(GetStr(r, 0));
-                }
-                merged.UnionWith(clean);
-                int count = 0;
-                foreach (string t in merged)
-                {
-                    if (count++ >= 20) break;
-                    ExecNonQuery(
-                        "INSERT OR IGNORE INTO tags(message_id,tag) VALUES($id,$tag)",
-                        tx, ("$id", id), ("$tag", t));
-                }
-            }
-            tx.Commit();
-        }
+        });
     }
 
     public List<string> GetTags(string messageId)
@@ -2135,7 +2253,8 @@ public sealed class Db : IDisposable
             ExecNonQuery("DELETE FROM pending_invites", tx);
             ExecNonQuery("DELETE FROM notes", tx);
             ExecNonQuery("DELETE FROM note_tags", tx);
-            ExecNonQuery("DELETE FROM tag_names", tx);
+            ExecNonQuery("DELETE FROM tag_state", tx);
+            ExecNonQuery("DELETE FROM my_devices", tx);
             ExecNonQuery("DELETE FROM note_payloads", tx);
             ExecNonQuery("DELETE FROM plugin_data", tx);
             ExecNonQuery("DELETE FROM contact_meta", tx);
@@ -2286,26 +2405,10 @@ public sealed class Db : IDisposable
                     .Append(GetLong(r, 1).ToString(CultureInfo.InvariantCulture));
             }
         }
-        return sb.ToString();
+        return sb.Append('|').Append(TagRevision().ToString(CultureInfo.InvariantCulture)).ToString();
     }
 
-    public void SetNoteTags(string noteId, List<string>? tags)
-    {
-        lock (_sync)
-        {
-            MarkWrite();
-            ExecNonQuery("DELETE FROM note_tags WHERE note_id=$id", null, ("$id", noteId));
-            if (tags == null) return;
-            foreach (string? tag in tags)
-            {
-                string t = tag == null ? "" : JavaTrim(tag);
-                if (t.Length == 0) continue;
-                ExecNonQuery(
-                    "INSERT OR IGNORE INTO note_tags(note_id,tag) VALUES($nid,$tag)",
-                    null, ("$nid", noteId), ("$tag", t));
-            }
-        }
-    }
+    public void SetNoteTags(string noteId, List<string>? tags) => SetAll(TagSync.Note, noteId, tags);
 
     public List<string> GetNoteTags(string noteId)
     {

@@ -344,8 +344,24 @@ internal sealed class PluginScreen
         {
             lt.LineStackingStrategy = LineStackingStrategy.BlockLineHeight;
             lt.LineHeight = Math.Round(lt.FontSize * 1.4);
-            lt.MaxHeight = lt.LineHeight * Math.Floor(lines.GetDouble());
-            lt.TextTrimming = TextTrimming.WordEllipsis;
+            double height = lt.LineHeight * Math.Floor(lines.GetDouble());
+            // posuv (od 0.9.33): celý text, vidět je jen tolik řádků a zbytek se posune.
+            if (Yes(s, "posuv"))
+            {
+                v = new ScrollViewer
+                {
+                    Content = lt,
+                    MaxHeight = height,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    PanningMode = PanningMode.VerticalOnly
+                };
+            }
+            else
+            {
+                lt.MaxHeight = height;
+                lt.TextTrimming = TextTrimming.WordEllipsis;
+            }
         }
         if (style == "citat")
         {

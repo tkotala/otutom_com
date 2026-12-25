@@ -10,7 +10,8 @@ namespace NotesOtuTom.App.Views;
 /// <summary>
 /// Okno štítků pro celou aplikaci (0.9.32), stejné jako v doplňku Čtení Bible (Android ui/TagPicker.java):
 /// hledání bez diakritiky, založení Enterem nebo plusem, všechny štítky se zaškrtnutím a počtem, nabídka ⋮
-/// (i pravým tlačítkem) přejmenovat / sloučit / smazat. Změny platí hned.
+/// (i pravým tlačítkem) přejmenovat / sloučit / smazat. Změny se zapíšou až tlačítkem Hotovo (TagEdit), při zavření
+/// jinak se okno zeptá. Seznam je společný celé aplikaci.
 /// </summary>
 public sealed class TagPicker
 {
@@ -18,19 +19,17 @@ public sealed class TagPicker
     private readonly string _scope;
     private readonly List<string>? _ids;    // zprávy nebo poznámky; null = výběr v _chosen
     private readonly List<string>? _chosen; // filtr, nebo štítky ještě neuložené poznámky
-    private readonly bool _filter, _manage, _notes;
+    private readonly bool _filter, _notes;
     private readonly Window _win;
 
     private readonly TextBlock _info = Small(""), _shown = Small("");
     private readonly TextBox _search;
     private readonly StackPanel _rowsPanel = new();
-    private readonly HashSet<string> _seen = new(); // odškrtnutý štítek nezmizí, dokud je okno otevřené
-    private List<List<string>> _ticks = new();
-    private List<string>? _top;
-    private List<TagList.Entry> _all = new();
-    private int _untagged;
+    private readonly TagEdit _edit;
+    private readonly List<string> _top;
+    private readonly int _untagged;
     private string? _only;
-    private bool _confirmed, _changed;
+    private bool _confirmed;
 
     /// <summary>Štítky zpráv nebo poznámek; true = zavřeno tlačítkem Hotovo.</summary>
     public static bool Edit(Window? owner, Db db, string scope, IEnumerable<string> ids, string? preview) =>
@@ -52,7 +51,12 @@ public sealed class TagPicker
         _chosen = chosen;
         _filter = filter;
         _notes = scope == Db.NoteTagScope;
-        _manage = _notes || scope.StartsWith("g:", StringComparison.Ordinal) || scope.StartsWith("p:", StringComparison.Ordinal);
+        Dictionary<string, List<string>>? map = ids == null || _notes ? null : db.GetTagsForMessages(ids);
+        IEnumerable<List<string>> items = ids == null ? new[] { chosen! }
+            : ids.Select(id => map == null ? db.GetNoteTags(id) : map.GetValueOrDefault(id) ?? new());
+        _edit = new TagEdit(db.TagEntries(scope), items, filter, Db.MaxTags);
+        _top = _edit.All.Where(e => _edit.On(e.Name)).Select(e => e.Name).ToList();
+        if (filter) _untagged = db.CountUntagged(scope);
 
         var shell = Dialogs.CreateShell(owner, filter ? "Filtr podle štítků" : "Štítky", 480);
         _win = shell.Window;
@@ -65,7 +69,7 @@ public sealed class TagPicker
         _search = new TextBox
         {
             Style = (Style)Application.Current.FindResource("InputBox"),
-            Tag = _manage ? "Hledat nebo nový štítek" : "Hledat štítek"
+            Tag = "Hledat nebo nový štítek"
         };
         AutomationProperties.SetName(_search, (string)_search.Tag);
         _search.TextChanged += (_, _) =>
@@ -104,14 +108,22 @@ public sealed class TagPicker
                 BorderBrush = UiHelpers.Brush("DividerBrush"),
                 BorderThickness = new Thickness(0, 1, 0, 0),
                 Padding = new Thickness(0, 8, 0, 0),
-                Child = new TextBlock
+                // Celý text: vidět jsou tři řádky, zbytek se posune.
+                Child = new ScrollViewer
                 {
-                    Text = preview.Trim(),
-                    FontSize = 14,
-                    MaxHeight = 58,
-                    Foreground = UiHelpers.Brush("Text2Brush"),
-                    TextWrapping = TextWrapping.Wrap,
-                    TextTrimming = TextTrimming.CharacterEllipsis
+                    MaxHeight = 60,
+                    VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                    HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+                    PanningMode = PanningMode.VerticalOnly,
+                    Content = new TextBlock
+                    {
+                        Text = preview.Trim(),
+                        FontSize = 14,
+                        LineHeight = 20,
+                        LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                        Foreground = UiHelpers.Brush("Text2Brush"),
+                        TextWrapping = TextWrapping.Wrap
+                    }
                 }
             });
         }
@@ -126,8 +138,7 @@ public sealed class TagPicker
         {
             buttons.Children.Add(UiHelpers.Button("Zrušit filtr", "OutlineButton", (_, _) =>
             {
-                chosen.Clear();
-                _changed = true;
+                _edit.Item(0).Clear();
                 Finish();
             }));
         }
@@ -143,20 +154,47 @@ public sealed class TagPicker
             _win.Close();
         };
         _win.Loaded += (_, _) => _search.Focus();
-        Reload();
+        _win.Closing += (_, e) =>
+        {
+            if (_confirmed) return;
+            // Bez Hotovo: když je co ztratit, zeptá se; výběr filtru platí i tak.
+            int c = _edit.Changed() ? Dialogs.Choice(_win, "Uložit změny štítků?", "Změny se zatím nezapsaly.", "Hotovo", "Zahodit změny", danger: false) : 1;
+            if (c < 0) e.Cancel = true;
+            else if (c == 1) Save();
+        };
+        Refresh();
     }
 
     private bool Run()
     {
         _win.ShowDialog();
-        if (_changed) Bus.Post(Bus.REFRESH, null);
         return _confirmed;
     }
 
     private void Finish()
     {
         _confirmed = true;
+        Save();
         _win.Close();
+    }
+
+    private sealed record Target(Db Db, string Scope, List<string>? Ids) : TagEdit.ITarget
+    {
+        public void Create(string name) => Db.AddTagName(name);
+        public void Set(string name, bool on) { if (Ids != null) Db.SetTag(Scope, Ids, name, on); }
+        public void Replace(string name, string? to) => Db.ReplaceTag(name, to);
+    }
+
+    private void Save()
+    {
+        bool refresh = _edit.Changed();
+        _edit.Save(new Target(_db, _scope, _ids));
+        if (_chosen != null)
+        {
+            _chosen.Clear();
+            _chosen.AddRange(_edit.Item(0));
+        }
+        if (refresh) Bus.Post(Bus.REFRESH, null);
     }
 
     private static TextBlock Small(string text) => new()
@@ -168,41 +206,21 @@ public sealed class TagPicker
         TextTrimming = TextTrimming.CharacterEllipsis
     };
 
-    // ------------------------------------------------------------------ data
-
-    /// <summary>Znovu načte štítky a jejich počty (po změně).</summary>
-    private void Reload()
-    {
-        IEnumerable<string> extra = _seen.Concat((_chosen ?? new()).Where(t => t != TagList.None));
-        _all = TagList.Merge(_db.TagEntries(_scope).Concat(extra.Select(t => new TagList.Entry(t, 0))));
-        foreach (TagList.Entry e in _all) _seen.Add(e.Name);
-        if (_ids != null)
-        {
-            Dictionary<string, List<string>>? map = _notes ? null : _db.GetTagsForMessages(_ids);
-            _ticks = _ids.Select(id => map == null ? _db.GetNoteTags(id) : map.GetValueOrDefault(id) ?? new()).ToList();
-        }
-        _top ??= _all.Where(e => On(e.Name)).Select(e => e.Name).ToList();
-        if (_filter) _untagged = _db.CountUntagged(_scope);
-        Refresh();
-    }
-
-    private bool On(string name) => _ids == null ? TagList.Has(_chosen, name)
-        : _ticks.Count > 0 && _ticks.All(t => TagList.Has(t, name));
-
     private string CountText(int n) => _notes ? TagList.Count(n, "poznámka", "poznámky", "poznámek")
-        : _manage ? TagList.Count(n, "zpráva", "zprávy", "zpráv") : TagList.Count(n, "položka", "položky", "položek");
+        : _scope.StartsWith("g:", StringComparison.Ordinal) || _scope.StartsWith("p:", StringComparison.Ordinal)
+            ? TagList.Count(n, "zpráva", "zprávy", "zpráv") : TagList.Count(n, "položka", "položky", "položek");
 
     private void Refresh()
     {
         string text = _search.Text;
-        List<TagList.Entry> rows = TagList.Show(_all, text, _top!, _only);
+        List<TagList.Entry> all = _edit.All, rows = TagList.Show(all, text, _top, _only);
         _info.Text = (_ids is { Count: > 1 } ? CountText(_ids.Count) + " · " : "")
-            + $"vybráno {_all.Count(e => On(e.Name))} z {_all.Count}";
-        _shown.Text = $"Zobrazeno: {rows.Count} / {_all.Count}";
+            + $"vybráno {all.Count(e => _edit.On(e.Name))} z {all.Count}";
+        _shown.Text = $"Zobrazeno: {rows.Count} / {all.Count}";
 
         _rowsPanel.Children.Clear();
         string? name = TagList.Clean(text);
-        bool create = _manage && name != null && TagList.Find(_all, name) == null;
+        bool create = name != null && TagList.Find(all, name) == null;
         if (create)
         {
             Button b = UiHelpers.Button($"+ Založit „{name}“", "TextButton", (_, _) => Pick());
@@ -215,8 +233,7 @@ public sealed class TagPicker
         {
             _rowsPanel.Children.Add(new TextBlock
             {
-                Text = _all.Count > 0 ? "Takový štítek tu není"
-                    : "Zatím žádné štítky" + (_manage ? "\nNapište nahoře název a potvrďte Enterem nebo plusem." : ""),
+                Text = "Zatím žádné štítky\nNapište nahoře název a potvrďte Enterem nebo plusem.",
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 FontSize = 16,
                 TextAlignment = TextAlignment.Center,
@@ -228,7 +245,7 @@ public sealed class TagPicker
 
     private UIElement Row(TagList.Entry e)
     {
-        bool none = e.Name == TagList.None, on = On(e.Name);
+        bool none = e.Name == TagList.None, on = _edit.On(e.Name);
         var col = new StackPanel { Margin = new Thickness(6, 0, 0, 0) };
         col.Children.Add(new TextBlock
         {
@@ -241,9 +258,9 @@ public sealed class TagPicker
         col.Children.Add(Small(e.Count > 0 || none ? CountText(e.Count) : _notes ? "zatím bez poznámky" : "zatím bez zprávy"));
         var box = new CheckBox { Content = col, IsChecked = on, VerticalContentAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
         AutomationProperties.SetName(box, Label(e.Name));
-        box.Click += (_, _) => Set(e.Name, box.IsChecked == true);
+        box.Click += (_, _) => Tick(e.Name, box.IsChecked == true);
         var row = new DockPanel { Margin = new Thickness(0, 0, 8, 0), Background = System.Windows.Media.Brushes.Transparent };
-        if (_manage && !none)
+        if (!none)
         {
             var menu = new ContextMenu();
             var rename = new MenuItem { Header = "Přejmenovat" };
@@ -273,11 +290,20 @@ public sealed class TagPicker
 
     private void Set(string name, bool on)
     {
-        _changed = true;
-        if (_ids == null) TagList.Toggle(_chosen!, name, on);
-        else if (!_db.SetTag(_scope, _ids, name, on))
-            Bus.Toast($"Jedna zpráva nebo poznámka může mít nejvýš {Db.MaxTags} štítků");
-        Reload();
+        if (!_edit.Set(name, on)) Bus.Toast($"Jedna zpráva nebo poznámka může mít nejvýš {Db.MaxTags} štítků");
+        Refresh();
+    }
+
+    /// <summary>Zaškrtnutí v seznamu: přiřazený štítek se po hledání přenese do pole a zůstane v seznamu sám.</summary>
+    private void Tick(string name, bool on)
+    {
+        if (on && !_filter && TagList.Query(_search.Text).Length > 0)
+        {
+            _search.Text = name;
+            _search.CaretIndex = name.Length;
+            _only = name;
+        }
+        Set(name, on);
     }
 
     /// <summary>Enter nebo plus: vybere přesně takový štítek, a když není, založí ho.</summary>
@@ -285,12 +311,8 @@ public sealed class TagPicker
     {
         string? name = TagList.Clean(_search.Text);
         if (name == null) return;
-        TagList.Entry? e = TagList.Find(_all, name);
-        if (e == null)
-        {
-            if (!_manage) return;
-            _db.AddTagName(_scope, name);
-        }
+        TagList.Entry? e = TagList.Find(_edit.All, name);
+        if (e == null) _edit.Create(name);
         // Název zůstane v poli a seznam ukáže jen tento štítek, dokud se text nezmění.
         _only = e?.Name ?? name;
         Set(_only, true);
@@ -298,8 +320,9 @@ public sealed class TagPicker
 
     private void Delete(TagList.Entry e)
     {
-        string text = e.Count == 0 ? "Zatím ho nic nemá."
-            : _notes ? $"Odebere se z poznámek ({e.Count}), poznámky zůstanou." : $"Odebere se ze zpráv ({e.Count}), zprávy zůstanou.";
+        (int messages, int notes) = _db.TagUse(e.Name);
+        string text = messages + notes == 0 ? "Zatím ho nic nemá."
+            : $"Odebere se v celé aplikaci: zprávy {messages}, poznámky {notes}. Zprávy ani poznámky se nesmažou.";
         if (Dialogs.Confirm(_win, $"Smazat štítek „{e.Name}“?", text, "Smazat", danger: true)) Replace(e.Name, null);
     }
 
@@ -307,26 +330,18 @@ public sealed class TagPicker
     {
         string? name = TagList.Clean(Dialogs.Prompt(_win, "Přejmenovat", "Název štítku", e.Name));
         if (name == null || name == e.Name) return;
-        TagList.Entry? other = TagList.Find(_all, name, e.Name);
+        TagList.Entry? other = TagList.Find(_edit.All, name, e.Name);
         if (other != null && !Dialogs.Confirm(_win, "Sloučit štítky?",
-                $"Štítek „{other.Name}“ už existuje. {(_notes ? "Poznámky" : "Zprávy")} se štítkem „{e.Name}“ dostanou ten.", "Sloučit")) return;
+                $"Štítek „{other.Name}“ už existuje. Vše se štítkem „{e.Name}“ dostane ten.", "Sloučit")) return;
         Replace(e.Name, other?.Name ?? name);
     }
 
     private void Replace(string name, string? to)
     {
-        _changed = true;
-        _db.ReplaceTag(_scope, name, to);
-        _seen.RemoveWhere(t => TagList.Same(t, name));
-        if (to != null) _seen.Add(to);
-        if (_chosen != null && TagList.Has(_chosen, name))
-        {
-            TagList.Toggle(_chosen, name, false);
-            if (to != null) TagList.Toggle(_chosen, to, true);
-        }
-        if (to != null && TagList.Has(_top, name)) _top!.Add(to);
+        _edit.Replace(name, to);
+        if (to != null && TagList.Has(_top, name)) _top.Add(to);
         _only = null;
-        Reload();
+        Refresh();
     }
 
     // ------------------------------------------------------------------ řádek filtru

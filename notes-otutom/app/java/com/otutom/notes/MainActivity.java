@@ -205,6 +205,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     protected void onTick() {
         if (onboarding || !prefs.onboarded()) return;
         menu.updateNet();
+        com.otutom.notes.ui.MyDevices.ask(this);
         if (tab == TAB_CAST && castPanel != null) castPanel.refresh();
         if (tab == TAB_TASKS && tasksPanel != null) tasksPanel.tick();
         if (tab == TAB_QUEUE) {

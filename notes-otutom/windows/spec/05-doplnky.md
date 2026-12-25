@@ -107,6 +107,9 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   přesměrování mimo https = chyba), rozebere `RssFeed` (RSS 2.0/Atom, bez DTD; vektory `windows/vectors/rss`) a pošle text JSON
   `{ok, nazev, polozky: [{guid, titulek, odkaz, souhrn, autor, obrazek, publikovano}]}` / `{ok: false, chyba}`. Obsluha přežije překreslení. Ikona `obnovit`.
 - Od 0.9.26: `text` `radku` = nejvýš tolik řádků, zbytek se zkrátí „…“ (starší verze vlastnost nezná a ukáže celý text).
+- Od 0.9.33: `text` `radku` + `posuv: true` = celý text, vidět je nejvýš tolik řádků a zbytek se posune (starší verze ho zkrátí „…“).
+- Od 0.9.33: obrazovka `onZpet()` = Zpět (tlačítko, gesto, šipka) nezavře obrazovku, ale zavolá funkci; ta se zeptá, nebo zavolá
+  `notes.ui.back()`. Když skončí chybou, obrazovka se zavře. Starší verze vlastnost nezná a obrazovku zavře.
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.

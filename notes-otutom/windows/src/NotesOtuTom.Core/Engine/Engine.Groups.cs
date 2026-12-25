@@ -535,7 +535,8 @@ public sealed partial class Engine
         || type == Protocol.SyncRequest || type == Protocol.NoteSyncRequest
         || type == Protocol.AppInfo || type == Protocol.FileRequest
         || type == Protocol.PluginSyncRequest || type == Protocol.PluginVersions
-        || type == Protocol.PluginWant;
+        || type == Protocol.PluginWant || type == Protocol.TagState
+        || type == Protocol.TagData || type == Protocol.MyDevice;
 
     /// <summary>
     /// Ozvalo se zařízení, které tu není přidané (odebrali jsme ho, nebo mu
@@ -841,7 +842,7 @@ public sealed partial class Engine
                         x.Time, null, sig, Protocol.StateDelivered, false), true);
                     added++;
                 }
-                // Štítky se mezi zařízeními neposílají: doplní se i ke zprávě, která už dorazila od jiného.
+                // Štítky dostanou jen moje zařízení, ne členové skupiny: doplní se i ke zprávě, která už dorazila od jiného.
                 _db.AddTagsToMessages(new List<string> { mid }, x.Tags);
             }
         }
@@ -1534,7 +1535,6 @@ public sealed partial class Engine
             byte[] payload = Codec.EncodeNote(ToCodecNote(tomb), id.Priv);
             _db.PutNote(tomb, false);
             _db.PutNotePayload(tomb.Id, payload);
-            _db.SetNoteTags(tomb.Id, new List<string>());
             BroadcastNote(tomb, payload);
             Bus.Post(Bus.REFRESH, null);
         }
@@ -1731,8 +1731,6 @@ public sealed partial class Engine
         _db.PutNote(incoming, true);
         _db.SetNoteBase(incoming.Id, incoming.Updated);
         _db.PutNotePayload(incoming.Id, payload);
-        if (incoming.Deleted)
-            _db.SetNoteTags(incoming.Id, new List<string>());
         Bus.Post(Bus.REFRESH, null);
     }
 

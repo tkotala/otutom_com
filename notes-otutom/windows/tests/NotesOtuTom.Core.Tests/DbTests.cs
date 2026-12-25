@@ -208,22 +208,22 @@ public class DbTests
             // Okno štítků: počty, založení, výběr u více zpráv, přejmenování, sloučení a smazání.
             string scope = Data.Db.TagScope(false, "p1");
             int before = db.CountUntagged(scope);
-            db.AddTagName(scope, "Čtení");
+            db.AddTagName("Čtení");
             Assert.Equal(new[] { new TagList.Entry("Čtení", 0), new TagList.Entry("Důležité", 2), new TagList.Entry("Fotky", 1), new TagList.Entry("Novinky", 3) },
                 db.TagEntries(scope));
             Assert.True(db.SetTag(scope, new[] { "m1", "m2" }, "Čtení", true));
             Assert.Equal(new[] { "m2" }, db.SearchConversationMessages(false, "p1", "",
                 new List<string> { "ČTENÍ", "důležité" }, 10, null).Select(r => r.Message.Id));
             Assert.Equal(before, db.SearchConversationMessages(false, "p1", "", new List<string> { TagList.None }, 100, null).Count);
-            db.ReplaceTag(scope, "čtení", "Četba");
+            db.ReplaceTag("čtení", "Četba");
             Assert.Equal(new TagList.Entry("Četba", 2), db.TagEntries(scope)[0]);
-            db.ReplaceTag(scope, "Četba", "Novinky");
+            db.ReplaceTag("Četba", "Novinky");
             Assert.Equal(new[] { "Důležité", "Novinky" }, db.GetTags("m2"));
             db.SetTag(scope, new[] { "m2" }, "NOVINKY", false);
             Assert.Equal(new[] { "Důležité" }, db.GetTags("m2"));
             db.SetTag(scope, new[] { "m2" }, "Novinky", true);
-            db.AddTagName(scope, "Navíc");
-            db.ReplaceTag(scope, "Navíc", null);
+            db.AddTagName("Navíc");
+            db.ReplaceTag("Navíc", null);
             Assert.DoesNotContain(db.TagEntries(scope), e => e.Name == "Navíc");
             for (int i = 0; i < Data.Db.MaxTags; i++) db.SetTag(scope, new[] { "m3" }, "T" + i, true);
             Assert.False(db.SetTag(scope, new[] { "m3" }, "Přes limit", true));
@@ -542,7 +542,7 @@ public class DbTests
             Assert.Equal(new[] { "n1" }, db.GetNotes(null, null, new List<string> { "PRÁCE", "doma" }, true, 10).Select(n => n.Id));
             Assert.Empty(db.GetNotes(null, null, new List<string> { TagList.None }, true, 10));
             Assert.Equal(0, db.CountUntagged(Data.Db.NoteTagScope));
-            db.ReplaceTag(Data.Db.NoteTagScope, "Práce", "Doma");
+            db.ReplaceTag("Práce", "Doma");
             Assert.Equal(new[] { "Doma" }, db.GetNoteTags("n1"));
             Assert.Equal(new[] { new TagList.Entry("Doma", 1) }, db.TagEntries(Data.Db.NotebookTagScope("nb1")));
             Assert.Equal(new[] { new TagList.Entry("Doma", 1) }, db.TagEntries(Data.Db.AllTagScope));
@@ -575,8 +575,47 @@ public class DbTests
             Assert.Null(db.GetGroup("nb1"));
             Assert.Null(db.GetNote("n1"));
             Assert.Empty(db.GetAllNotes("nb1", 10));
-            Assert.Empty(db.GetAllNoteTags());
+            // Štítek zůstává ve společném seznamu a přiřazení ve stavu pro jiná zařízení, tady už ho ale nic nemá.
+            Assert.Equal(new[] { new TagList.Entry("Doma", 0) }, db.TagEntries(Data.Db.NoteTagScope));
             Assert.Null(db.GetNotePayload("n1"));
+        }
+        finally
+        {
+            Cleanup(path);
+        }
+    }
+
+    /// <summary>Databáze z 0.9.32 (verze 10): štítky a založené názvy přejdou do společného seznamu s nejstarším časem.</summary>
+    [Fact]
+    public void Tags_Migrate_From_Version_10()
+    {
+        string path = TempPath();
+        try
+        {
+            using (var db = new Data.Db(path)) db.SetTags("jiná", new List<string> { "smaže se" });
+            using (var c = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + path + ";Pooling=False"))
+            {
+                c.Open();
+                using var cmd = c.CreateCommand();
+                cmd.CommandText = "DROP TABLE tag_state; DROP TABLE my_devices; DELETE FROM tags;" +
+                    "CREATE TABLE tag_names(scope TEXT NOT NULL, tag TEXT NOT NULL, PRIMARY KEY(scope, tag));" +
+                    "INSERT INTO tag_names VALUES('g:x','Nepoužitý'),('n','VÍRA');" +
+                    "INSERT INTO tags VALUES('m1','Víra'),('m2','Víra'),('m3','víra');" +
+                    "INSERT INTO note_tags VALUES('n1','Práce'); PRAGMA user_version=10";
+                cmd.ExecuteNonQuery();
+            }
+            using (var db = new Data.Db(path))
+            {
+                Assert.Equal(new[] { "Nepoužitý", "Práce", "Víra" }, db.TagEntries(Data.Db.AllTagScope).Select(e => e.Name));
+                Assert.Equal(new[] { "Víra" }, db.GetTags("m3"));
+                Assert.Equal(new[] { "Práce" }, db.GetNoteTags("n1"));
+                List<TagSync.Known> rows = Enumerable.Range(0, TagSync.Buckets).SelectMany(db.TagKnown).ToList();
+                Assert.Equal(7, rows.Count); // 3 názvy, 3 zprávy, 1 poznámka
+                Assert.All(rows, r => Assert.Equal(TagSync.Legacy, r.Updated));
+                Assert.Equal(0, db.MyDevice("p1"));
+            }
+            // Podruhé se už nic nepřevádí.
+            using (var db = new Data.Db(path)) Assert.Equal(new[] { "Víra" }, db.GetTags("m1"));
         }
         finally
         {

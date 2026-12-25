@@ -59,6 +59,19 @@ try {
   assert.equal(vm.runInContext('bunky.join()', ctx), '1|a|x,2|a|y');
   ev(t1[1].onClick);
   assert.equal(vm.runInContext('klik', ctx), 1);
+  // onZpet (od 0.9.33): Zpět rozhodne obrazovka; chyba v něm uživatele neuvězní.
+  vm.runInContext("var zmena = true; function form() { return { nazev: 'F', obsah: [], onZpet: function () { if (zmena) notes.ui.confirm({ nazev: 'Uložit?', onNe: function () { zmena = false; } }); else notes.ui.back(); } }; } function vada() { return { nazev: 'V', obsah: [], onZpet: function () { throw new Error('schválně'); } }; } notes.section(function () { return { nazev: 'A', obsah: [form, vada].map(function (f) { return { typ: 'tlacitko', onClick: function () { notes.ui.open(f); } }; }) }; })", ctx);
+  s = ev(render().obrazovka.obsah[0].onClick);
+  s = ev(0);
+  assert.equal(s.obrazovka.nazev, 'F');
+  assert.equal(s.ucinky[0].data.nazev, 'Uložit?');
+  ev(s.ucinky[0].data.onNe);
+  s = ev(0);
+  assert.equal(s.obrazovka.nazev, 'A');
+  ev(s.obrazovka.obsah[1].onClick);
+  s = ev(0);
+  assert.equal(s.obrazovka.nazev, 'A');
+  assert.ok(s.chyba.includes('schválně'));
   console.log('doplnky-runtime: OK');
 } finally {
   java.kill();

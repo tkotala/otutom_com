@@ -409,7 +409,6 @@
     <string name="tags_filter_remove">Odebrat z filtru: %1$s</string>
     <string name="tags_without">Bez štítku</string>
     <string name="tags_done">Hotovo</string>
-    <string name="tags_search">Hledat štítek</string>
     <string name="tags_search_or_new">Hledat nebo nový štítek</string>
     <string name="tags_add">Přidat štítek</string>
     <string name="tags_create">+ Založit „%1$s“</string>
@@ -422,12 +421,21 @@
     <string name="tags_rename">Přejmenovat</string>
     <string name="tags_delete">Smazat štítek</string>
     <string name="tags_delete_q">Smazat štítek „%1$s“?</string>
-    <string name="tags_delete_messages">Odebere se ze zpráv (%1$d), zprávy zůstanou.</string>
-    <string name="tags_delete_notes">Odebere se z poznámek (%1$d), poznámky zůstanou.</string>
+    <string name="tags_delete_text">Odebere se v celé aplikaci: zprávy %1$d, poznámky %2$d. Zprávy ani poznámky se nesmažou.</string>
+    <string name="tags_merge_text">Štítek „%1$s“ už existuje. Vše se štítkem „%2$s“ dostane ten.</string>
+    <string name="tags_leave_q">Uložit změny štítků?</string>
+    <string name="tags_discard">Zahodit změny</string>
+    <string name="my_devices_title">Která zařízení jsou vaše?</string>
+    <string name="my_devices_text">Mezi vašimi zařízeními se synchronizují štítky zpráv a poznámek. Zařízení jiných lidí je nedostanou. Na druhém zařízení je potřeba odpovědět také.</string>
+    <string name="my_devices_all">Všechna jsou moje</string>
+    <string name="my_devices_each">Projít po jednom</string>
+    <string name="my_device_q">Je „%1$s“ vaše zařízení?</string>
+    <string name="my_device">Moje zařízení</string>
+    <string name="my_device_on">Štítky se synchronizují.</string>
+    <string name="my_device_wait">Čeká se, až druhé zařízení označí za své i toto.</string>
+    <string name="my_device_off">Štítky se s ním nesynchronizují.</string>
     <string name="tags_unused">Zatím ho nic nemá.</string>
     <string name="tags_merge">Sloučit štítky?</string>
-    <string name="tags_merge_messages">Štítek „%1$s“ už existuje. Zprávy se štítkem „%2$s“ dostanou ten.</string>
-    <string name="tags_merge_notes">Štítek „%1$s“ už existuje. Poznámky se štítkem „%2$s“ dostanou ten.</string>
     <string name="tags_merge_ok">Sloučit</string>
 
     <!-- Fronta a průběh doručování -->

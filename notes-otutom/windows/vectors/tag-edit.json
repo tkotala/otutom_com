@@ -1,0 +1,315 @@
+{
+ "seznam": [
+  [
+   "Láska",
+   3
+  ],
+  [
+   "Víra",
+   2
+  ]
+ ],
+ "max": 3,
+ "pripady": [
+  {
+   "co": "zaškrtnout a odškrtnout není změna",
+   "polozky": [
+    [
+     "Víra"
+    ],
+    []
+   ],
+   "akce": [
+    [
+     "+",
+     "Láska"
+    ],
+    [
+     "-",
+     "láska"
+    ]
+   ],
+   "zmena": false,
+   "vysledek": [
+    [
+     "Víra"
+    ],
+    []
+   ],
+   "seznam": [
+    [
+     "Láska",
+     3
+    ],
+    [
+     "Víra",
+     2
+    ]
+   ],
+   "zapis": [
+    "+Láska",
+    "-láska"
+   ]
+  },
+  {
+   "co": "založit a přiřadit",
+   "polozky": [
+    []
+   ],
+   "akce": [
+    [
+     "n",
+     "Nový"
+    ],
+    [
+     "+",
+     "Nový"
+    ]
+   ],
+   "zmena": true,
+   "vysledek": [
+    [
+     "Nový"
+    ]
+   ],
+   "seznam": [
+    [
+     "Láska",
+     3
+    ],
+    [
+     "Nový",
+     1
+    ],
+    [
+     "Víra",
+     2
+    ]
+   ],
+   "zapis": [
+    "nNový",
+    "+Nový"
+   ]
+  },
+  {
+   "co": "jen založit",
+   "polozky": [
+    []
+   ],
+   "akce": [
+    [
+     "n",
+     "Nový"
+    ]
+   ],
+   "zmena": true,
+   "vysledek": [
+    []
+   ],
+   "seznam": [
+    [
+     "Láska",
+     3
+    ],
+    [
+     "Nový",
+     0
+    ],
+    [
+     "Víra",
+     2
+    ]
+   ],
+   "zapis": [
+    "nNový"
+   ]
+  },
+  {
+   "co": "sloučit",
+   "polozky": [
+    [
+     "Víra"
+    ],
+    [
+     "Víra",
+     "Láska"
+    ]
+   ],
+   "akce": [
+    [
+     "=",
+     "Víra",
+     "Láska"
+    ]
+   ],
+   "zmena": true,
+   "vysledek": [
+    [
+     "Láska"
+    ],
+    [
+     "Láska"
+    ]
+   ],
+   "seznam": [
+    [
+     "Láska",
+     5
+    ]
+   ],
+   "zapis": [
+    "=Víra>Láska"
+   ]
+  },
+  {
+   "co": "smazat",
+   "polozky": [
+    [
+     "Víra"
+    ]
+   ],
+   "akce": [
+    [
+     "=",
+     "víra",
+     null
+    ]
+   ],
+   "zmena": true,
+   "vysledek": [
+    []
+   ],
+   "seznam": [
+    [
+     "Láska",
+     3
+    ]
+   ],
+   "zapis": [
+    "=víra>"
+   ]
+  },
+  {
+   "co": "nejvýš tři",
+   "polozky": [
+    [
+     "A",
+     "B",
+     "C"
+    ],
+    []
+   ],
+   "akce": [
+    [
+     "+",
+     "Víra"
+    ]
+   ],
+   "zmena": true,
+   "vejde": false,
+   "vysledek": [
+    [
+     "A",
+     "B",
+     "C"
+    ],
+    [
+     "Víra"
+    ]
+   ],
+   "seznam": [
+    [
+     "A",
+     0
+    ],
+    [
+     "B",
+     0
+    ],
+    [
+     "C",
+     0
+    ],
+    [
+     "Láska",
+     3
+    ],
+    [
+     "Víra",
+     3
+    ]
+   ],
+   "zapis": [
+    "+Víra"
+   ]
+  },
+  {
+   "co": "výběr filtru se neptá",
+   "filtr": true,
+   "polozky": [
+    [
+     "Víra"
+    ]
+   ],
+   "akce": [
+    [
+     "+",
+     "Láska"
+    ]
+   ],
+   "zmena": false,
+   "vysledek": [
+    [
+     "Víra",
+     "Láska"
+    ]
+   ],
+   "seznam": [
+    [
+     "Láska",
+     3
+    ],
+    [
+     "Víra",
+     2
+    ]
+   ],
+   "zapis": []
+  },
+  {
+   "co": "přejmenování ve filtru se ptá",
+   "filtr": true,
+   "polozky": [
+    [
+     "Víra"
+    ]
+   ],
+   "akce": [
+    [
+     "=",
+     "Víra",
+     "Důvěra"
+    ]
+   ],
+   "zmena": true,
+   "vysledek": [
+    [
+     "Důvěra"
+    ]
+   ],
+   "seznam": [
+    [
+     "Důvěra",
+     2
+    ],
+    [
+     "Láska",
+     3
+    ]
+   ],
+   "zapis": [
+    "=Víra>Důvěra"
+   ]
+  }
+ ]
+}

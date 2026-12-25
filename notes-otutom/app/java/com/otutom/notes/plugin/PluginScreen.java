@@ -344,10 +344,15 @@ public final class PluginScreen {
             taskTouch(n, t);
         }
         // radku (od 0.9.26): nejvýš tolik řádků, zbytek „…“.
+        int scroll = 0;
         Object lines = s.get("radku");
         if (lines instanceof Number && ((Number) lines).intValue() > 0) {
-            t.setMaxLines(((Number) lines).intValue());
-            t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            // posuv (od 0.9.33): celý text, vidět je jen tolik řádků a zbytek se posune prstem.
+            if (yes(s, "posuv")) scroll = ((Number) lines).intValue();
+            else {
+                t.setMaxLines(((Number) lines).intValue());
+                t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            }
         }
         if ("citat".equals(style)) {
             // Svislý pruh vlevo jako u citované zprávy.
@@ -360,7 +365,7 @@ public final class PluginScreen {
         }
         if (fn(s, "onClick") >= 0) t.setOnClickListener(v -> fire(n.spec, "onClick", null));
         if (fn(s, "onPodrzeni") >= 0) t.setOnLongClickListener(v -> { fire(n.spec, "onPodrzeni", null); return true; });
-        return t;
+        return scroll > 0 ? new com.otutom.notes.ui.LinesView(t, scroll) : t;
     }
 
     /** Klepnutí na políčko úkolu pošle číslo řádku (od nuly), ostatní klepnutí nechá textu. */

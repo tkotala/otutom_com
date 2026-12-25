@@ -33,3 +33,5 @@ javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/*.java tests/Mess
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.core.MessageImportTest windows/vectors/message-import.json
 javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/{Json,TagList}.java tests/TagListTest.java
 java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.core.TagListTest windows/vectors/tag-list.json
+javac -encoding UTF-8 -d "$OUT" app/java/com/otutom/notes/core/*.java tests/TagSyncTest.java
+java -Dfile.encoding=UTF-8 -cp "$OUT" com.otutom.notes.core.TagSyncTest windows/vectors/tag-sync.json windows/vectors/tag-edit.json windows/vectors/tag-hash.txt

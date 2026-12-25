@@ -215,6 +215,10 @@ Zdroj: `app/java/com/otutom/notes/core/Protocol.java:4-99`.
 | `FILE_CHUNK` | 61 | Blok přílohy zprávy. |
 | `FILE_END` | 62 | Konec přílohy zprávy + SHA-256. |
 | `FILE_ERROR` | 63 | Chyba přenosu přílohy zprávy. |
+| `PLUGIN_*` | 64–67 | Data a balíčky doplňků (od 0.9.10), viz 05-doplnky.md. |
+| `TAG_STATE` | 68 | Společné štítky: porovnání stavu (od 0.9.33), viz 07-stitky.md. |
+| `TAG_DATA` | 69 | Společné štítky: změny. |
+| `MY_DEVICE` | 70 | Označil jsem toto zařízení za své? |
 
 Poznámka: `Engine.onFrame` (`Engine.java:582-698`) obsluhuje všechny uvedené typy kromě `HELLO` (řeší handshake v `Connection`) a `ATTACH` (nemá `case`, spadne do `default` a jen se zaloguje „Neznámý rámec“). `PING` → odpověď `PONG` se stejným payloadem, `PONG` se ignoruje (`Engine.java:586-591`). Libovolný neznámý typ se tedy tiše ignoruje (spojení se nezavře). Výjimka vyhozená handlerem (např. špatná verze, `requireEnd`, překročený limit) se jen zaloguje a rámec se zahodí; spojení zůstává otevřené (`Engine.java:694-697`). Před zpracováním typů TEXT, RECEIPT, SYNC_REQUEST, NOTE_SYNC_REQUEST, APP_INFO a FILE_REQUEST odešle `noticeIfRemoved` rámec `CONTACT_REMOVED_FRAME`, pokud protistrana není mezi kontakty (max jednou za 60 s na peera; `Engine.java:2601-2622`).
 

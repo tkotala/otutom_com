@@ -40,6 +40,26 @@ public final class DeviceDialog {
         LinearLayout pills = Ui.linear(a, LinearLayout.HORIZONTAL);
         content.addView(pills);
 
+        android.widget.CheckBox mine = new android.widget.CheckBox(a);
+        mine.setText(R.string.my_device);
+        mine.setTextSize(16);
+        mine.setTextColor(Ui.TEXT);
+        mine.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.GREEN));
+        mine.setChecked(app.db.myDevice(peerId) == 1);
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        mlp.topMargin = Ui.dp(a, 10);
+        content.addView(mine, mlp);
+        TextView mineState = Ui.text(a, "", 14, Ui.TEXT2, false);
+        content.addView(mineState);
+        Runnable showMine = () -> mineState.setText(app.db.myDevice(peerId) != 1 ? R.string.my_device_off
+                : app.db.markedByPeer(peerId) ? R.string.my_device_on : R.string.my_device_wait);
+        showMine.run();
+        mine.setOnClickListener(v -> {
+            engine.setMyDevice(peerId, mine.isChecked());
+            showMine.run();
+        });
+
         TextView sec = Ui.text(a, a.getString(R.string.device_addresses), 14, Ui.TEXT2, true);
         sec.setPadding(0, Ui.dp(a, 16), 0, Ui.dp(a, 2));
         content.addView(sec);
@@ -80,6 +100,7 @@ public final class DeviceDialog {
                     dialog.dismiss();
                     return;
                 }
+                showMine.run();
                 StringBuilder rev = new StringBuilder();
                 String ip = engine.ipTransport(peerId);
                 boolean bt = engine.hasBleConnection(peerId);

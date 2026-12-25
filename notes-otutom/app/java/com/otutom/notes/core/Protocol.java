@@ -67,6 +67,12 @@ public final class Protocol {
     /** Doplněk tu chybí nebo je starší, prosba o jeho balíček. */
     public static final int PLUGIN_WANT = 67;
 
+    /** Společné štítky mých zařízení (od 0.9.33): porovnání stavu a samotné změny, viz TagSync. */
+    public static final int TAG_STATE = 68;
+    public static final int TAG_DATA = 69;
+    /** Označil jsem toto zařízení za své? */
+    public static final int MY_DEVICE = 70;
+
     public static final int MAX_PLUGIN_ID = 64;
     public static final int MAX_PLUGIN_COLLECTION = 32;
     public static final int MAX_PLUGIN_KEY = 100;

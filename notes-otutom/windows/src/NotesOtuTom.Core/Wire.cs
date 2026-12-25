@@ -63,6 +63,12 @@ public static class Protocol
     /// <summary>Doplněk tu chybí nebo je starší, prosba o jeho balíček.</summary>
     public const int PluginWant = 67;
 
+    /// <summary>Společné štítky mých zařízení (od 0.9.33): porovnání stavu a samotné změny, viz TagSync.</summary>
+    public const int TagState = 68;
+    public const int TagData = 69;
+    /// <summary>Označil jsem toto zařízení za své?</summary>
+    public const int MyDevice = 70;
+
     public const int MaxPluginId = 64;
     public const int MaxPluginCollection = 32;
     public const int MaxPluginKey = 100;
