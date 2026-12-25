@@ -48,6 +48,9 @@ public final class SideMenu {
 
         /** Otevřený doplněk, nebo null. */
         String plugin();
+
+        /** Špendlík přepnul pruh ikon; na širokém displeji se tím mění rozvržení. */
+        default void railChanged() {}
     }
 
     /** Prvek s vlastním přejetím doprava (řádek úkolu, obrázek): v levé třetině má přednost menu, dál prvek. */
@@ -162,6 +165,8 @@ public final class SideMenu {
         panel.setClipBounds(null);
         panel.setTranslationX(0f);
         for (View v : fade) v.setAlpha(1f);
+        // Ikony spojení pro pruh by se jinak kreslily přes řádek LAN / BT.
+        railNet.setAlpha(0f);
         applyRail();
     }
 
@@ -243,6 +248,7 @@ public final class SideMenu {
         pin.setBackground(Ui.selectableRow(a));
         pin.setOnClickListener(v -> {
             app.prefs.setMenuRail(!app.prefs.menuRail());
+            host.railChanged();
             applyRail();
             updatePin();
         });

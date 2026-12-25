@@ -187,6 +187,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             engine.applySettings();
             menu.updatePlugins(); // doplněk mohl přibýt z chatu
             menu.update();
+            applyWideLayout(); // špendlík se mohl změnit na obrazovce doplňku
             menu.applyRail();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
             // čekající žádosti i kontakty.
@@ -2449,9 +2450,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     // ------------------------------------------------------------------ menu
 
-    /** Tablet nebo telefon na šířku: od 720 dp je menu trvale vedle obsahu. */
+    /** Tablet nebo telefon na šířku: od 720 dp je celé menu trvale vedle obsahu; připíchnuté je i tam jen úzký pruh ikon. */
     private boolean isWide() {
-        return getResources().getConfiguration().screenWidthDp >= 720;
+        return getResources().getConfiguration().screenWidthDp >= 720 && !prefs.menuRail();
     }
 
     /** Přesune panel menu do trvalého sloupce vlevo (široký displej), nebo zpět do vysouvací vrstvy. */
@@ -2494,6 +2495,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (menu == null || wide) return super.dispatchTouchEvent(ev);
         return menu.touch(ev, super::dispatchTouchEvent);
+    }
+
+    @Override
+    public void railChanged() {
+        applyWideLayout();
     }
 
     @Override
