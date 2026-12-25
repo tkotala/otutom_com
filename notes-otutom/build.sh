@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
 BT="$SDK/build-tools/35.0.0"
 PLATFORM="$SDK/platforms/android-35/android.jar"
-VERSION_CODE="${VERSION_CODE:-76}"
-VERSION_NAME="${VERSION_NAME:-0.9.35}"
+VERSION_CODE="${VERSION_CODE:-77}"
+VERSION_NAME="${VERSION_NAME:-0.9.36}"
 OUT="build/NotesOtuTom-${VERSION_NAME}.apk"
 
 command -v java >/dev/null || { echo "Chybí Java 17"; exit 1; }
@@ -79,5 +79,6 @@ PASS="$(cat "$PASSFILE")"
   --ks "$KEYSTORE" --ks-pass "pass:$PASS" --key-pass "pass:$PASS" \
   --ks-key-alias "$ALIAS" --out "$OUT" build/aligned.apk
 "$BT/apksigner" verify --print-certs "$OUT" | sed -n '1,6p'
+nastroje/kontrola-apk.sh "$OUT"
 ls -lh "$OUT"
 echo "Hotovo: $OUT"
