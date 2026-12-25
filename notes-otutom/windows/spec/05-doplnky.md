@@ -110,6 +110,12 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
 - Od 0.9.33: `text` `radku` + `posuv: true` = celý text, vidět je nejvýš tolik řádků a zbytek se posune (starší verze ho zkrátí „…“).
 - Od 0.9.33: obrazovka `onZpet()` = Zpět (tlačítko, gesto, šipka) nezavře obrazovku, ale zavolá funkci; ta se zeptá, nebo zavolá
   `notes.ui.back()`. Když skončí chybou, obrazovka se zavře. Starší verze vlastnost nezná a obrazovku zavře.
+- Od 0.9.37: `notes.tags` s oprávněním `stitky` (a `data`) = společné štítky aplikace u záznamů doplňku, viz 07-stitky.md:
+  `list(kolekce)` → `[{name, count}]`, `all(kolekce)` → `{klíč: [štítky]}`, `set(kolekce, klíče, štítek, ano)`, `rename(kolekce, z, na)` (v celé aplikaci), `adopt(kolekce, {klíč: [štítky]}, [názvy])`,
+  `edit({kolekce, klice, nahled, tvary, onHotovo()})` a `filter({kolekce, vybrane, tvary, onHotovo(vybrane)})` otevřou okno štítků aplikace
+  (účinky `stitky`, `stitky_filtr`), `NONE` = „Bez štítku“. Starší aplikace balíček s tímto oprávněním odmítne, proto `minAplikace` 0.9.37.
+- Od 0.9.37: `karta` a `text` bez `onClick` umí `onDvojklik` (dvojí klepnutí, dvojklik mimo tlačítka). Jednořádkové `pole` s ikonou `hledat`
+  má na konci křížek, který ho vymaže (`onChange('')`).
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.

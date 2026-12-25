@@ -391,6 +391,29 @@ internal sealed class PluginView : UserControl
         if (!_closed) Fire(done, result);
     }
 
+    /// <summary>notes.tags.edit a filter (od 0.9.37): společné okno štítků nad záznamy doplňku.</summary>
+    private void OpenTags(Window? win, JsonElement m, bool filter)
+    {
+        string collection = PluginScreen.Str(m, "kolekce");
+        if (!PluginHost.CanTag(_plugin.Package, collection))
+        {
+            LogStore.Log("Doplněk", _plugin.Package.Id + ": štítky nepovoleny");
+            return;
+        }
+        string scope = NotesOtuTom.Core.Data.Db.PluginTagScope(_plugin.SpaceId, _plugin.Package.Id, collection);
+        List<string> list = Strings(PluginScreen.Get(m, filter ? "vybrane" : "klice")), words = Strings(PluginScreen.Get(m, "tvary"));
+        int done = PluginScreen.Fn(m, "onHotovo");
+        if (filter)
+        {
+            TagPicker.PluginFilter(win, _engine.Db, scope, list, words);
+            Fire(done, list);
+        }
+        else if (list.Count > 0 && TagPicker.Plugin(win, _engine.Db, scope, list, words, PluginScreen.Str(m, "nahled"))) Fire(done, null);
+    }
+
+    private static List<string> Strings(JsonElement l) => l.ValueKind != JsonValueKind.Array ? new()
+        : l.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList();
+
     private void OpenLink(string url)
     {
         if (!_plugin.Package.Permissions.Contains("odkazy") || !url.StartsWith("https://", StringComparison.Ordinal)
@@ -423,6 +446,10 @@ internal sealed class PluginView : UserControl
                 break;
             case "rss":
                 FetchRss(PluginScreen.Str(m, "adresa"), PluginScreen.Fn(m, "onHotovo"));
+                break;
+            case "stitky":
+            case "stitky_filtr":
+                OpenTags(win, m, kind == "stitky_filtr");
                 break;
             case "dotaz":
             {

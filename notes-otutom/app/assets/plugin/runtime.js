@@ -31,8 +31,8 @@
     if (v && typeof v === 'object') {
       var o = {};
       Object.keys(v).forEach(function (k) { if (v[k] !== undefined) o[k] = pack(v[k], table); });
-      // Buňka tabulky se ukládá, i když se obrazovka mezitím překreslila (rychlé psaní s Enterem).
-      if (v.typ === 'tabulka' && typeof v.onChange === 'function') cellHandlers = cellHandlers.concat([[o.onChange.$f, v.onChange]]).slice(-50);
+      // Buňka tabulky a (od 0.9.37) pole se ukládají, i když se obrazovka mezitím překreslila (rychlé psaní).
+      if ((v.typ === 'tabulka' || v.typ === 'pole') && typeof v.onChange === 'function') cellHandlers = cellHandlers.concat([[o.onChange.$f, v.onChange]]).slice(-100);
       return o;
     }
     return v;
@@ -113,6 +113,27 @@
       put: function (c, key, value) { host('uloz', c, key, JSON.stringify(value)); return key; },
       remove: function (c, key) { host('smaz', c, key); },
       newKey: random
+    }),
+    /**
+     * Společné štítky aplikace u záznamů doplňku (od 0.9.37, oprávnění „stitky“). Jsou osobní: jdou jen mezi zařízeními uživatele,
+     * ve sdíleném doplňku je ostatní nevidí. Přejmenování a smazání kdekoli v aplikaci platí i tady.
+     */
+    tags: Object.freeze({
+      /** Celý seznam štítků aplikace podle abecedy: [{name, count}], count = kolik záznamů kolekce ho má. */
+      list: function (c) { return host('stitky_seznam', c).map(function (x) { return { name: x[0], count: x[1] }; }); },
+      /** {klíč záznamu: [štítky]}, jen záznamy, které nějaký mají. */
+      all: function (c) { return host('stitky_vse', c); },
+      /** Zapne nebo vypne štítek u záznamů (nový název se založí); false = některý jich už má nejvyšší počet. */
+      set: function (c, keys, tag, on) { return host('stitky_nastav', c, [].concat(keys), String(tag), !!on); },
+      /** Přejmenuje štítek v celé aplikaci; existující cíl = sloučení. */
+      rename: function (c, from, to) { host('stitky_prejmenuj', c, String(from), String(to)); },
+      /** Převezme štítky, které si doplněk vedl sám: {klíč: [štítky]}, [další názvy]. Jde opakovat, nic nepřepíše. */
+      adopt: function (c, tags, names) { host('stitky_prevezmi', c, tags, names || []); },
+      /** Okno štítků nad záznamy: {kolekce, klice, nahled, tvary: ['poznámka', 'poznámky', 'poznámek'], onHotovo()} */
+      edit: function (o) { dialog('stitky', o); },
+      /** Stejné okno jako filtr: {kolekce, vybrane, tvary, onHotovo(vybrane)}; „Bez štítku“ je NONE. */
+      filter: function (o) { dialog('stitky_filtr', o); },
+      NONE: '\u0000bez'
     }),
     /** Jen v tomto zařízení, nikam se neposílá (rozepsaný text, zvolené řazení). put(k, null) smaže. */
     local: Object.freeze({

@@ -25,7 +25,7 @@ import com.otutom.notes.net.PluginCodec;
 
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 11;
+    private static final int VERSION = 12;
     /** Stav štítků pro synchronizaci (core/TagSync); tabulky tags a note_tags z něj vycházejí. */
     private static final String[] TAG_STATE_SQL = {
             "CREATE TABLE IF NOT EXISTS tag_state(" +
@@ -39,6 +39,7 @@ public final class Db extends SQLiteOpenHelper {
                     "deleted INTEGER NOT NULL DEFAULT 0," +
                     "hash INTEGER NOT NULL)",
             "CREATE INDEX IF NOT EXISTS idx_tag_state_key ON tag_state(key)",
+            "CREATE INDEX IF NOT EXISTS idx_tag_state_id ON tag_state(kind, id)",
             // mine: 0 nezodpovězeno, 1 moje, 2 ne; theirs = druhé zařízení označilo toto za své.
             "CREATE TABLE IF NOT EXISTS my_devices(" +
                     "peer_id TEXT PRIMARY KEY," +
@@ -287,6 +288,8 @@ public final class Db extends SQLiteOpenHelper {
         if (oldVersion < 11) {
             for (String q : TAG_STATE_SQL) db.execSQL(q);
             migrateTags(db, oldVersion >= 10);
+        } else if (oldVersion < 12) {
+            for (String q : TAG_STATE_SQL) db.execSQL(q);
         }
     }
 
@@ -1491,6 +1494,62 @@ public final class Db extends SQLiteOpenHelper {
         return (group ? "g:" : "p:") + convId;
     }
 
+    /** Štítky záznamů jedné kolekce doplňku (0.9.37); ids jsou klíče záznamů. */
+    public static String pluginTagScope(String spaceId, String pluginId, String collection) {
+        return "d:" + spaceId + "/" + pluginId + "/" + collection + "/";
+    }
+
+    private static boolean pluginScope(String scope) { return scope.startsWith("d:"); }
+
+    /**
+     * Platné štítky záznamů doplňků s platnou podobou názvu, jen u záznamů, které tu opravdu jsou.
+     * Smazaný záznam se tak v počtech neobjeví a po obnovení má štítky zpět.
+     */
+    private static final String PLUGIN_TAGS = " FROM tag_state s LEFT JOIN tag_state n ON n.kind='t' AND n.deleted=0 AND n.key=s.key " +
+            "JOIN plugin_data p ON p.deleted=0 AND p.space_id=substr(s.id,1,32) " +
+            "AND p.plugin_id=substr(s.id,34,instr(substr(s.id,34),'/')-1) " +
+            "AND p.pos=substr(s.id,34+instr(substr(s.id,34),'/')) WHERE s.kind='d' AND s.deleted=0";
+    /** '0' je v ASCII hned za '/': rozsah pokryje právě jednu kolekci. */
+    private static final String IN_SCOPE = " AND s.id>? AND s.id<?";
+
+    private static String[] pluginRange(String scope) {
+        String from = scope.substring(2);
+        return new String[]{from, from.substring(0, from.length() - 1) + "0"};
+    }
+
+    /** Štítky všech záznamů kolekce najednou: klíč záznamu → štítky podle abecedy. */
+    public synchronized Map<String, List<String>> getPluginTags(String scope) {
+        Map<String, List<String>> out = new LinkedHashMap<>();
+        int skip = scope.length() - 2;
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT s.id, IFNULL(n.tag, s.tag)" + PLUGIN_TAGS + IN_SCOPE, pluginRange(scope))) {
+            while (c.moveToNext()) {
+                String key = c.getString(0).substring(skip);
+                List<String> l = out.get(key);
+                if (l == null) out.put(key, l = new ArrayList<>());
+                l.add(c.getString(1));
+            }
+        }
+        for (List<String> l : out.values()) TagList.sort(l);
+        return out;
+    }
+
+    /** Převezme štítky, které si doplněk vedl sám (TagSync.adopt); names = i založené a nepoužité. */
+    public synchronized void adoptPluginTags(String scope, Map<String, List<String>> tags, List<String> names) {
+        String prefix = scope.substring(2);
+        tagChange((s, at, out) -> {
+            for (Map.Entry<String, List<String>> e : tags.entrySet()) {
+                for (String t : e.getValue()) {
+                    String name = TagList.clean(t);
+                    if (name != null) TagSync.adopt(s, TagSync.PLUGIN, prefix + e.getKey(), name, at, out);
+                }
+            }
+            for (String t : names) {
+                String name = TagList.clean(t);
+                if (name != null && s.get(TagSync.pos(TagSync.NAME, "", TagSync.key(name))) == null) TagSync.name(s, name, TagSync.LEGACY, out);
+            }
+        });
+    }
+
     /** Podmínka pro tabulku zpráv m; argument je ID chatu (u všech skupin žádný). */
     private static String tagWhere(String scope) {
         return scope.equals(ALL_GROUP_TAGS) ? "m.is_group=1"
@@ -1498,13 +1557,15 @@ public final class Db extends SQLiteOpenHelper {
     }
 
     private static String[] tagArgs(String scope) {
+        if (pluginScope(scope)) return pluginRange(scope);
         return scope.equals(ALL_GROUP_TAGS) || scope.equals(NOTE_TAGS) ? null : new String[]{scope.substring(2)};
     }
 
     /** Společný seznam štítků celé aplikace s počtem zpráv nebo poznámek v rozsahu; podle abecedy. */
     public synchronized List<TagList.Entry> tagEntries(String scope) {
         List<TagList.Entry> raw = new ArrayList<>();
-        String sql = scope.equals(NOTE_TAGS)
+        String sql = pluginScope(scope) ? "SELECT IFNULL(n.tag, s.tag), COUNT(*)" + PLUGIN_TAGS + IN_SCOPE + " GROUP BY s.key"
+                : scope.equals(NOTE_TAGS)
                 ? "SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"
                 : "SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id WHERE "
                         + tagWhere(scope) + " GROUP BY t.tag";
@@ -1519,6 +1580,13 @@ public final class Db extends SQLiteOpenHelper {
 
     /** Počet zpráv nebo poznámek bez jediného štítku. */
     public synchronized int countUntagged(String scope) {
+        if (pluginScope(scope)) {
+            String[] id = scope.substring(2).split("/");
+            try (Cursor c = getReadableDatabase().rawQuery("SELECT COUNT(*) FROM plugin_data WHERE space_id=? AND plugin_id=? " +
+                    "AND pos>? AND pos<? AND deleted=0", new String[]{id[0], id[1], id[2] + "/", id[2] + "0"})) {
+                return (c.moveToFirst() ? c.getInt(0) : 0) - getPluginTags(scope).size();
+            }
+        }
         String sql = scope.equals(NOTE_TAGS)
                 ? "SELECT COUNT(*) FROM notes WHERE deleted=0 AND id NOT IN (SELECT note_id FROM note_tags)"
                 : "SELECT COUNT(*) FROM messages m WHERE " + tagWhere(scope)
@@ -1528,12 +1596,13 @@ public final class Db extends SQLiteOpenHelper {
         }
     }
 
-    /** Kolik zpráv a poznámek štítek má v celé aplikaci. */
+    /** Kolik zpráv, poznámek a záznamů doplňků štítek má v celé aplikaci. */
     public synchronized int[] tagUse(String name) {
-        int[] n = new int[2];
+        int[] n = new int[3];
         String[] sql = {"SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id GROUP BY t.tag",
-                "SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"};
-        for (int i = 0; i < 2; i++) {
+                "SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag",
+                "SELECT IFNULL(n.tag, s.tag), COUNT(*)" + PLUGIN_TAGS + " GROUP BY s.key"};
+        for (int i = 0; i < sql.length; i++) {
             try (Cursor c = getReadableDatabase().rawQuery(sql[i], null)) {
                 while (c.moveToNext()) if (c.getString(0).equalsIgnoreCase(name)) n[i] += c.getInt(1);
             }
@@ -1545,16 +1614,20 @@ public final class Db extends SQLiteOpenHelper {
         tagChange((s, at, out) -> TagSync.name(s, name, at, out));
     }
 
-    /** Zapne nebo vypne štítek u zpráv (poznámek); false = někde už je štítků nejvyšší počet. */
+    /** Zapne nebo vypne štítek u zpráv (poznámek, záznamů doplňku); false = někde už je štítků nejvyšší počet. */
     public synchronized boolean setTag(String scope, List<String> ids, String name, boolean on) {
         boolean notes = scope.equals(NOTE_TAGS);
+        boolean plugin = pluginScope(scope);
+        Map<String, List<String>> map = plugin ? getPluginTags(scope) : null;
         boolean[] all = {true};
         tagChange((s, at, out) -> {
             for (String id : ids) {
-                List<String> has = notes ? getNoteTags(id) : getTags(id);
+                List<String> has = plugin ? map.get(id) : notes ? getNoteTags(id) : getTags(id);
+                if (has == null) has = new ArrayList<>();
                 if (TagList.has(has, name) == on) continue;
                 if (on && has.size() >= MAX_TAGS) all[0] = false;
-                else TagSync.set(s, notes ? TagSync.NOTE : TagSync.MESSAGE, id, name, on, at, out);
+                else TagSync.set(s, plugin ? TagSync.PLUGIN : notes ? TagSync.NOTE : TagSync.MESSAGE,
+                        plugin ? scope.substring(2) + id : id, name, on, at, out);
             }
         });
         return all[0];
@@ -1611,20 +1684,20 @@ public final class Db extends SQLiteOpenHelper {
         return out;
     }
 
-    /** Součty otisků po přihrádkách. */
-    public synchronized long[] tagSums() {
+    /** Součty otisků po přihrádkách; plugins = i štítky doplňků (protějšek od 0.9.37). */
+    public synchronized long[] tagSums(boolean plugins) {
         long[] sums = new long[TagSync.BUCKETS];
-        try (Cursor c = getReadableDatabase().rawQuery("SELECT substr(pos,1,2), hash FROM tag_state", null)) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT substr(pos,1,2), hash FROM tag_state" + (plugins ? "" : " WHERE kind<>'d'"), null)) {
             while (c.moveToNext()) sums[TagSync.bucket(c.getString(0))] ^= c.getLong(1);
         }
         return sums;
     }
 
-    public synchronized List<TagSync.Known> tagKnown(int bucket) {
+    public synchronized List<TagSync.Known> tagKnown(int bucket, boolean plugins) {
         List<TagSync.Known> out = new ArrayList<>();
         String p = String.format(java.util.Locale.ROOT, "%02x", bucket);
         try (Cursor c = getReadableDatabase().rawQuery(
-                "SELECT pos, updated, hash FROM tag_state WHERE pos>=? AND pos<? ORDER BY pos", new String[]{p, p + "~"})) {
+                "SELECT pos, updated, hash FROM tag_state WHERE pos>=? AND pos<?" + (plugins ? "" : " AND kind<>'d'") + " ORDER BY pos", new String[]{p, p + "~"})) {
             while (c.moveToNext()) out.add(new TagSync.Known(c.getString(0), c.getLong(1), c.getLong(2)));
         }
         return out;
@@ -1691,6 +1764,7 @@ public final class Db extends SQLiteOpenHelper {
 
         /** Promítne přiřazení do tabulky, ze které čtou obrazovky. */
         private void show(TagSync.Row r, String text) {
+            if (r.kind == TagSync.PLUGIN) return; // čtou se rovnou ze stavu (getPluginTags)
             boolean note = r.kind == TagSync.NOTE;
             String table = note ? "note_tags" : "tags", col = note ? "note_id" : "message_id";
             List<String> old = new ArrayList<>();

@@ -214,7 +214,7 @@ public final class PluginScreen {
         boolean equal = same(n.spec, spec);
         if (n.box != null) {
             Map<?, ?> before = n.spec;
-            if (fn(before, "onClick") >= 0 != fn(spec, "onClick") >= 0 || yes(before, "zvyraznit") != yes(spec, "zvyraznit")) return false;
+            if (fn(before, "onClick") >= 0 != fn(spec, "onClick") >= 0 || fn(before, "onDvojklik") >= 0 != fn(spec, "onDvojklik") >= 0 || yes(before, "zvyraznit") != yes(spec, "zvyraznit")) return false;
             n.spec = spec;
             n.children = reconcile(n.box, n.children, (List<?>) listOf(spec, "obsah"), "radek".equals(str(spec, "typ")));
             return true;
@@ -294,6 +294,7 @@ public final class PluginScreen {
                 if (!card) n.box.setGravity(Gravity.CENTER_VERTICAL);
                 if (card && yes(s, "zvyraznit")) n.box.setBackground(Ui.rounded(a, Ui.REPLY_BG, Ui.GREEN, 14, 1));
                 if (fn(s, "onClick") >= 0) n.box.setOnClickListener(v -> fire(n.spec, "onClick", null));
+                else if (fn(s, "onDvojklik") >= 0) doubleTap(n, n.box);
                 if (fn(s, "onPodrzeni") >= 0) n.box.setOnLongClickListener(v -> { fire(n.spec, "onPodrzeni", null); return true; });
                 n.children = reconcile(n.box, n.children, (List<?>) listOf(s, "obsah"), !card);
                 n.view = n.box;
@@ -364,8 +365,20 @@ public final class PluginScreen {
             t.setPadding(Ui.dp(a, 12), Ui.dp(a, 2), 0, Ui.dp(a, 2));
         }
         if (fn(s, "onClick") >= 0) t.setOnClickListener(v -> fire(n.spec, "onClick", null));
+        else if (fn(s, "onDvojklik") >= 0) doubleTap(n, t);
         if (fn(s, "onPodrzeni") >= 0) t.setOnLongClickListener(v -> { fire(n.spec, "onPodrzeni", null); return true; });
         return scroll > 0 ? new com.otutom.notes.ui.LinesView(t, scroll) : t;
+    }
+
+    /** onDvojklik (od 0.9.37): dvě klepnutí krátce po sobě; prvek s onClick ho nemá, klepnutí by se provedlo hned. */
+    private void doubleTap(Node n, View v) {
+        long[] last = {0};
+        v.setOnClickListener(x -> {
+            long now = android.os.SystemClock.uptimeMillis();
+            boolean twice = now - last[0] <= 400;
+            last[0] = twice ? 0 : now;
+            if (twice) fire(n.spec, "onDvojklik", null);
+        });
     }
 
     /** Klepnutí na políčko úkolu pošle číslo řádku (od nuly), ostatní klepnutí nechá textu. */
@@ -446,12 +459,17 @@ public final class PluginScreen {
             e.setCompoundDrawablePadding(Ui.dp(a, 8));
         }
         e.setText(str(s, "hodnota"));
+        // Hledání (od 0.9.37): křížek na konci pole ho vymaže.
+        View clear = multi || !"hledat".equals(str(s, "ikona")) ? null
+                : Ui.iconButton(a, R.drawable.ic_close, a.getString(R.string.plugin_clear_search), Ui.TEXT2, 44, v -> e.setText(""));
+        if (clear != null) clear.setVisibility(e.length() == 0 ? View.GONE : View.VISIBLE);
         e.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence c, int st, int b, int d) { }
             @Override public void onTextChanged(CharSequence c, int st, int b, int d) { }
 
             @Override
             public void afterTextChanged(Editable c) {
+                if (clear != null) clear.setVisibility(c.length() == 0 ? View.GONE : View.VISIBLE);
                 int id = fn(n.spec, "onChange");
                 if (!n.setting && id >= 0) n.lastSent = events.fire(id, c.toString());
             }
@@ -462,7 +480,12 @@ public final class PluginScreen {
             return true;
         });
         n.edit = e;
-        return labelled(s, e);
+        if (clear == null) return labelled(s, e);
+        e.setPadding(e.getPaddingLeft(), e.getPaddingTop(), Ui.dp(a, 48), e.getPaddingBottom());
+        android.widget.FrameLayout box = new android.widget.FrameLayout(a);
+        box.addView(e, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(clear, new android.widget.FrameLayout.LayoutParams(Ui.dp(a, 44), Ui.dp(a, 44), Gravity.END | Gravity.CENTER_VERTICAL));
+        return labelled(s, box);
     }
 
     private TextView formValue(String value, int icon) {

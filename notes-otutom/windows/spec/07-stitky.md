@@ -12,8 +12,8 @@ Jeden seznam štítků pro celou aplikaci (chaty, skupiny, poznámky). Seznam i 
 ## Řádek stavu
 | Pole | Význam |
 |---|---|
-| kind | `m` přiřazení ke zprávě, `n` k poznámce, `t` název v seznamu |
-| id | ID zprávy nebo poznámky; u `t` prázdné |
+| kind | `m` přiřazení ke zprávě, `n` k poznámce, `d` k záznamu doplňku (od 0.9.37), `t` název v seznamu |
+| id | ID zprávy nebo poznámky; u `d` `prostor/doplněk/kolekce/klíč`; u `t` prázdné |
 | tag | text štítku; `key` = totéž malými písmeny, znak po znaku |
 | to | jen u smazaného názvu: na co se přejmenoval |
 | updated | čas změny v ms; `1` = štítek z doby před synchronizací |
@@ -39,6 +39,13 @@ Jeden seznam štítků pro celou aplikaci (chaty, skupiny, poznámky). Seznam i 
 Začíná zařízení s menším ID: po přijetí `MY_DEVICE` a po vlastním označení.
 
 ## Změny: TAG_DATA = 69
-`u8 verze (1)`, `u16` n, n× (`u8 kind`, `str(64) id`, `str(255) tag`, `str(255) to`, `i64 updated`, `u8 deleted`). Odesílatel dává nejvýš
+`u8 verze (1)`, `u16` n, n× (`u8 kind`, `str(64) id` (u `d` `str(255)`), `str(255) tag`, `str(255) to`, `i64 updated`, `u8 deleted`). Odesílatel dává nejvýš
 40 řádků na rámec, aby prošly i přes Bluetooth. Příjemce pošle zpět, co z přijatého teprve vyplynulo (převod starších přiřazení),
 a vše změněné předá ostatním svým zařízením.
+
+## Štítky záznamů doplňků (od 0.9.37)
+- Řádky `d` se posílají a počítají do součtů jen u protějšku ≥ 0.9.37. Starší je nezná, proto se mu součty počítají bez nich.
+- Čtou se rovnou ze stavu spojeného s `plugin_data`: smazaný záznam se nepočítá a po obnovení má štítky zpět.
+- Doplněk je používá přes `notes.tags` (05-doplnky.md). Jsou osobní, členům sdíleného doplňku se neposílají.
+- Převzetí štítků, které si doplněk vedl sám (`adopt`): čas `1`, jde opakovat a řádek, který už existuje (i smazaný), nechá být. Když je název
+  ve společném seznamu smazaný, převezme se s aktuálním časem, aby se štítek neztratil. Případy `prevzeti` v `vectors/tag-sync.json`.

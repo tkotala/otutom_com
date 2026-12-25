@@ -24,6 +24,8 @@ public sealed class TagSyncTests
             return (r.Kind == TagSync.Name ? "t" : r.Id) + ":" + (n is { Deleted: false } ? n.Tag : r.Tag);
         }).OrderBy(x => x, StringComparer.Ordinal).ToList();
 
+        public List<long> Times() => _rows.Values.Select(r => r.Updated).OrderBy(x => x).ToList();
+
         public string State() => string.Concat(_rows.Values.Select(r => r.Pos() + r.Hash() + ";"));
     }
 
@@ -59,6 +61,28 @@ public sealed class TagSyncTests
                 Assert.True(state == m.State(), co + " – stejný stav");
             }
         }
+    }
+
+    [Fact]
+    public void Adopt_Keeps_Every_Tag_And_Can_Repeat()
+    {
+        using JsonDocument doc = Read("tag-sync.json");
+        foreach (JsonElement c in doc.RootElement.GetProperty("prevzeti").EnumerateArray())
+        {
+            var m = new Mem();
+            foreach (JsonElement r in c.GetProperty("pred").EnumerateArray())
+                TagSync.Apply(m, new TagSync.Row(r[0].GetString()![0], r[1].GetString()!, r[2].GetString()!, r[3].GetString(),
+                    r[4].GetInt64(), r[5].GetInt32() != 0), new List<TagSync.Row>());
+            foreach (string t in Strings(c.GetProperty("stitky"))) TagSync.Adopt(m, TagSync.Plugin, "k", t, 50, new List<TagSync.Row>());
+            string co = c.GetProperty("co").GetString()!;
+            Assert.True(Strings(c.GetProperty("platne")).SequenceEqual(m.Valid()), co + " → " + string.Join(", ", m.Valid()));
+            Assert.Equal(c.GetProperty("casy").EnumerateArray().Select(x => x.GetInt64()), m.Times());
+        }
+        string path = new string('a', 32) + "/" + new string('b', 64) + "/" + new string('c', 32) + "/" + new string('d', 100);
+        var plugin = new TagSync.Row(TagSync.Plugin, path, "Víra", "", 5, false);
+        Assert.True(TagSync.Valid(plugin, 5));
+        Assert.Equal(plugin.Hash(), Assert.Single(TagSync.DecodeRows(TagSync.EncodeRows(new[] { plugin }))).Hash());
+        Assert.False(TagSync.Valid(new TagSync.Row(TagSync.Message, path, "Víra", "", 5, false), 5));
     }
 
     [Fact]

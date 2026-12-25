@@ -20,6 +20,7 @@ import java.util.Map;
 
 import com.otutom.notes.App;
 import com.otutom.notes.core.Json;
+import com.otutom.notes.core.TagList;
 import com.otutom.notes.data.Db;
 
 /**
@@ -155,6 +156,27 @@ public final class PluginRuntime {
             @Override
             public void put(String collection, String key, String json) {
                 app.engine.savePluginRecord(p.spaceId, p.pkg.id, collection, key, json, json == null);
+            }
+
+            private String scope(String collection) { return Db.pluginTagScope(p.spaceId, p.pkg.id, collection); }
+
+            @Override
+            public Map<String, List<String>> tags(String collection) { return app.db.getPluginTags(scope(collection)); }
+
+            @Override
+            public List<TagList.Entry> tagList(String collection) { return app.db.tagEntries(scope(collection)); }
+
+            @Override
+            public boolean setTag(String collection, List<String> keys, String tag, boolean on) {
+                return app.db.setTag(scope(collection), keys, tag, on);
+            }
+
+            @Override
+            public void renameTag(String from, String to) { app.db.replaceTag(from, to); }
+
+            @Override
+            public void adoptTags(String collection, Map<String, List<String>> tags, List<String> names) {
+                app.db.adoptPluginTags(scope(collection), tags, names);
             }
 
             @Override

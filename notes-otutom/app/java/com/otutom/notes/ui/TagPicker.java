@@ -49,6 +49,7 @@ public final class TagPicker {
     private final List<String> chosen; // filtr, nebo štítky ještě neuložené poznámky
     private final boolean filter, notes;
     private final String preview;
+    private String[] words;            // jak se počítají záznamy doplňku; null = zprávy nebo poznámky
     private final Closed closed;
 
     private final Dialog dialog;
@@ -80,6 +81,20 @@ public final class TagPicker {
         new TagPicker(a, scope, null, chosen, true, null, closed).show();
     }
 
+    /** Štítky záznamů doplňku; words = tvary „poznámka, poznámky, poznámek“. */
+    public static void plugin(Activity a, String scope, List<String> keys, List<String> words, String preview, Closed closed) {
+        new TagPicker(a, scope, new ArrayList<>(keys), null, false, preview, closed).words(words).show();
+    }
+
+    public static void pluginFilter(Activity a, String scope, List<String> chosen, List<String> words, Closed closed) {
+        new TagPicker(a, scope, null, chosen, true, null, closed).words(words).show();
+    }
+
+    private TagPicker words(List<String> w) {
+        words = w.size() == 3 ? w.toArray(new String[0]) : new String[]{"záznam", "záznamy", "záznamů"};
+        return this;
+    }
+
     private TagPicker(Activity a, String scope, List<String> ids, List<String> chosen, boolean filter,
                       String preview, Closed closed) {
         this.a = a;
@@ -95,7 +110,8 @@ public final class TagPicker {
         if (ids == null) {
             items.add(chosen);
         } else {
-            java.util.Map<String, List<String>> map = notes ? null : db.getTagsForMessages(ids);
+            java.util.Map<String, List<String>> map = notes ? null
+                    : scope.startsWith("d:") ? db.getPluginTags(scope) : db.getTagsForMessages(ids);
             for (String id : ids) {
                 List<String> l = notes ? db.getNoteTags(id) : map.get(id);
                 items.add(l == null ? new ArrayList<>() : l);
@@ -262,6 +278,7 @@ public final class TagPicker {
     }
 
     private String count(int n) {
+        if (words != null) return TagList.count(n, words[0], words[1], words[2]);
         return notes ? TagList.count(n, "poznámka", "poznámky", "poznámek") : TagList.count(n, "zpráva", "zprávy", "zpráv");
     }
 
@@ -301,8 +318,8 @@ public final class TagPicker {
                             else {
                                 int[] use = db.tagUse(e.name);
                                 Dialogs.confirm(a, a.getString(R.string.tags_delete_q, e.name),
-                                        use[0] + use[1] == 0 ? a.getString(R.string.tags_unused)
-                                                : a.getString(R.string.tags_delete_text, use[0], use[1]),
+                                        use[0] + use[1] + use[2] == 0 ? a.getString(R.string.tags_unused)
+                                                : a.getString(R.string.tags_delete_text, use[0], use[1], use[2]),
                                         a.getString(R.string.delete), () -> replace(e.name, null));
                             }
                         })
@@ -362,7 +379,7 @@ public final class TagPicker {
             LinearLayout col = Ui.linear(a, LinearLayout.VERTICAL);
             col.addView(Ui.text(a, label(a, e.name), 16, Ui.TEXT, on));
             col.addView(Ui.text(a, e.count > 0 || none ? count(e.count)
-                    : a.getString(notes ? R.string.tags_none_note : R.string.tags_none_message), 13, Ui.TEXT2, false));
+                    : a.getString(words != null ? R.string.tags_none_record : notes ? R.string.tags_none_note : R.string.tags_none_message), 13, Ui.TEXT2, false));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
             lp.leftMargin = Ui.dp(a, 8);
             row.addView(col, lp);

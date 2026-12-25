@@ -20,6 +20,7 @@ public sealed class TagPicker
     private readonly List<string>? _ids;    // zprávy nebo poznámky; null = výběr v _chosen
     private readonly List<string>? _chosen; // filtr, nebo štítky ještě neuložené poznámky
     private readonly bool _filter, _notes;
+    private readonly string[]? _words;      // jak se počítají záznamy doplňku; null = zprávy nebo poznámky
     private readonly Window _win;
 
     private readonly TextBlock _info = Small(""), _shown = Small("");
@@ -43,15 +44,25 @@ public sealed class TagPicker
     public static bool Filter(Window? owner, Db db, string scope, List<string> chosen) =>
         new TagPicker(owner, db, scope, null, chosen, true, null).Run();
 
-    private TagPicker(Window? owner, Db db, string scope, List<string>? ids, List<string>? chosen, bool filter, string? preview)
+    /// <summary>Štítky záznamů doplňku; words = tvary „poznámka, poznámky, poznámek“. true = zavřeno tlačítkem Hotovo.</summary>
+    public static bool Plugin(Window? owner, Db db, string scope, List<string> keys, List<string> words, string? preview) =>
+        new TagPicker(owner, db, scope, keys, null, false, preview, words).Run();
+
+    public static bool PluginFilter(Window? owner, Db db, string scope, List<string> chosen, List<string> words) =>
+        new TagPicker(owner, db, scope, null, chosen, true, null, words).Run();
+
+    private TagPicker(Window? owner, Db db, string scope, List<string>? ids, List<string>? chosen, bool filter, string? preview,
+        List<string>? words = null)
     {
+        bool plugin = words != null;
+        _words = words == null ? null : words.Count == 3 ? words.ToArray() : new[] { "záznam", "záznamy", "záznamů" };
         _db = db;
         _scope = scope;
         _ids = ids;
         _chosen = chosen;
         _filter = filter;
         _notes = scope == Db.NoteTagScope;
-        Dictionary<string, List<string>>? map = ids == null || _notes ? null : db.GetTagsForMessages(ids);
+        Dictionary<string, List<string>>? map = ids == null || _notes ? null : plugin ? db.GetPluginTags(scope) : db.GetTagsForMessages(ids);
         IEnumerable<List<string>> items = ids == null ? new[] { chosen! }
             : ids.Select(id => map == null ? db.GetNoteTags(id) : map.GetValueOrDefault(id) ?? new());
         _edit = new TagEdit(db.TagEntries(scope), items, filter, Db.MaxTags);
@@ -206,7 +217,7 @@ public sealed class TagPicker
         TextTrimming = TextTrimming.CharacterEllipsis
     };
 
-    private string CountText(int n) => _notes ? TagList.Count(n, "poznámka", "poznámky", "poznámek")
+    private string CountText(int n) => _words != null ? TagList.Count(n, _words[0], _words[1], _words[2]) : _notes ? TagList.Count(n, "poznámka", "poznámky", "poznámek")
         : _scope.StartsWith("g:", StringComparison.Ordinal) || _scope.StartsWith("p:", StringComparison.Ordinal)
             ? TagList.Count(n, "zpráva", "zprávy", "zpráv") : TagList.Count(n, "položka", "položky", "položek");
 
@@ -255,7 +266,7 @@ public sealed class TagPicker
             Foreground = UiHelpers.Brush("TextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
-        col.Children.Add(Small(e.Count > 0 || none ? CountText(e.Count) : _notes ? "zatím bez poznámky" : "zatím bez zprávy"));
+        col.Children.Add(Small(e.Count > 0 || none ? CountText(e.Count) : _words != null ? "zatím nepoužitý" : _notes ? "zatím bez poznámky" : "zatím bez zprávy"));
         var box = new CheckBox { Content = col, IsChecked = on, VerticalContentAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
         AutomationProperties.SetName(box, Label(e.Name));
         box.Click += (_, _) => Tick(e.Name, box.IsChecked == true);
@@ -320,9 +331,9 @@ public sealed class TagPicker
 
     private void Delete(TagList.Entry e)
     {
-        (int messages, int notes) = _db.TagUse(e.Name);
-        string text = messages + notes == 0 ? "Zatím ho nic nemá."
-            : $"Odebere se v celé aplikaci: zprávy {messages}, poznámky {notes}. Zprávy ani poznámky se nesmažou.";
+        (int messages, int notes, int plugins) = _db.TagUse(e.Name);
+        string text = messages + notes + plugins == 0 ? "Zatím ho nic nemá."
+            : $"Odebere se v celé aplikaci: zprávy {messages}, poznámky {notes}, záznamy v doplňcích {plugins}. Samotné zprávy, poznámky ani záznamy se nesmažou.";
         if (Dialogs.Confirm(_win, $"Smazat štítek „{e.Name}“?", text, "Smazat", danger: true)) Replace(e.Name, null);
     }
 

@@ -77,6 +77,10 @@ public static class TagList
             .OrderBy(e => Norm(e.Name), StringComparer.Ordinal).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
     }
 
+    /// <summary>Názvy podle abecedy stejně jako v okně štítků.</summary>
+    public static List<string> Sorted(IEnumerable<string> names) =>
+        names.OrderBy(Norm, StringComparer.Ordinal).ThenBy(x => x, StringComparer.Ordinal).ToList();
+
     /// <summary>Stejný štítek i s jinou velikostí písmen, mezerami nebo bez diakritiky; přesný název má přednost.</summary>
     public static Entry? Find(IReadOnlyList<Entry> all, string name, string? except = null)
     {

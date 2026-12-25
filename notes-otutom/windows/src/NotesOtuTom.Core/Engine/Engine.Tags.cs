@@ -8,11 +8,15 @@ public sealed partial class Engine
 {
     /// <summary>První verze se společnými štítky.</summary>
     private const string TagsSince = "0.9.33";
+    /// <summary>První verze se štítky záznamů doplňků; starší o nich nesmí vědět, jinak by se součty nikdy neshodly.</summary>
+    private const string PluginTagsSince = "0.9.37";
 
     /// <summary>Štítky jdou jen zařízení, které jsme si jako své označili navzájem.</summary>
     private bool SharesTags(string peerId) =>
         _db.GetContact(peerId)?.Accepted() == true && _db.MyDevice(peerId) == 1 && _db.MarkedByPeer(peerId)
         && !AppInfo.VersionOlder(_db.GetContactAppVersion(peerId), TagsSince);
+
+    private bool SharesPluginTags(string? peerId) => peerId != null && !AppInfo.VersionOlder(_db.GetContactAppVersion(peerId), PluginTagsSince);
 
     /// <summary>Odpověď uživatele „je to moje zařízení“; druhé straně se řekne hned, nebo po spojení.</summary>
     public void SetMyDevice(string peerId, bool mine)
@@ -46,7 +50,7 @@ public sealed partial class Engine
     private void StartTagSync(Connection c)
     {
         if (c.PeerId is not { } peer || string.CompareOrdinal(EnsureIdentity().Id, peer) >= 0 || !SharesTags(peer)) return;
-        c.Send(Protocol.TagState, TagSync.EncodeSums(new[] { Total(_db.TagSums()) }));
+        c.Send(Protocol.TagState, TagSync.EncodeSums(new[] { Total(_db.TagSums(SharesPluginTags(peer))) }));
     }
 
     private static long Total(long[] sums) => sums.Aggregate(0L, (a, b) => a ^ b);
@@ -55,19 +59,20 @@ public sealed partial class Engine
     {
         if (c.PeerId is not { } peer || !SharesTags(peer)) return;
         TagSync.State s = TagSync.DecodeState(payload);
+        bool plugins = SharesPluginTags(peer);
         switch (s.What)
         {
             case TagSync.Sum:
             {
-                long[] mine = _db.TagSums();
+                long[] mine = _db.TagSums(plugins);
                 if (Total(mine) != s.SumValues[0]) c.Send(Protocol.TagState, TagSync.EncodeSums(mine));
                 break;
             }
             case TagSync.Sums:
             {
-                long[] mine = _db.TagSums();
+                long[] mine = _db.TagSums(plugins);
                 for (int i = 0; i < mine.Length; i++)
-                    if (mine[i] != s.SumValues[i]) c.Send(Protocol.TagState, TagSync.EncodeKnown(i, _db.TagKnown(i)));
+                    if (mine[i] != s.SumValues[i]) c.Send(Protocol.TagState, TagSync.EncodeKnown(i, _db.TagKnown(i, plugins)));
                 break;
             }
             case TagSync.KnownList:
@@ -75,7 +80,7 @@ public sealed partial class Engine
                 var theirs = new Dictionary<string, TagSync.Known>();
                 foreach (TagSync.Known k in s.KnownRows) theirs[k.Pos] = k;
                 List<string> send = new(), want = new();
-                foreach (TagSync.Known k in _db.TagKnown(s.Bucket))
+                foreach (TagSync.Known k in _db.TagKnown(s.Bucket, plugins))
                 {
                     theirs.Remove(k.Pos, out TagSync.Known? t);
                     if (t != null && t.Hash == k.Hash) continue;
@@ -93,8 +98,9 @@ public sealed partial class Engine
         }
     }
 
-    private static void SendTags(Connection c, List<TagSync.Row> rows)
+    private void SendTags(Connection c, List<TagSync.Row> rows)
     {
+        if (!SharesPluginTags(c.PeerId)) rows = rows.Where(r => r.Kind != TagSync.Plugin).ToList();
         foreach (TagSync.Row[] part in rows.Chunk(TagSync.DataRows))
             if (!c.Send(Protocol.TagData, TagSync.EncodeRows(part))) return;
     }

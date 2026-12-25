@@ -609,7 +609,7 @@ public class DbTests
                 Assert.Equal(new[] { "Nepoužitý", "Práce", "Víra" }, db.TagEntries(Data.Db.AllTagScope).Select(e => e.Name));
                 Assert.Equal(new[] { "Víra" }, db.GetTags("m3"));
                 Assert.Equal(new[] { "Práce" }, db.GetNoteTags("n1"));
-                List<TagSync.Known> rows = Enumerable.Range(0, TagSync.Buckets).SelectMany(db.TagKnown).ToList();
+                List<TagSync.Known> rows = Enumerable.Range(0, TagSync.Buckets).SelectMany(b => db.TagKnown(b)).ToList();
                 Assert.Equal(7, rows.Count); // 3 názvy, 3 zprávy, 1 poznámka
                 Assert.All(rows, r => Assert.Equal(TagSync.Legacy, r.Updated));
                 Assert.Equal(0, db.MyDevice("p1"));

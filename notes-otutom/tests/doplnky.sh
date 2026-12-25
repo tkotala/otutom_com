@@ -12,7 +12,7 @@ java -Dfile.encoding=UTF-8 -cp "$OUT/c" com.otutom.notes.plugin.PluginStoreTest 
 # Běh doplňku: runtime.js ve V8, hostitel v Javě.
 mkdir "$OUT/d"
 cp windows/vectors/plugin-runtime.js "$OUT/d/main.js"
-echo '{"id":"jan.lide","nazev":"L","verze":"1","autor":"A","minAplikace":"0.9.10","platformy":["android"],"opravneni":["data"],"vstup":"main.js","kolekce":[{"id":"osoby","nazev":"Osoby"}]}' > "$OUT/d/doplnek.json"
+echo '{"id":"jan.lide","nazev":"L","verze":"1","autor":"A","minAplikace":"0.9.10","platformy":["android"],"opravneni":["data","stitky"],"vstup":"main.js","kolekce":[{"id":"osoby","nazev":"Osoby"}]}' > "$OUT/d/doplnek.json"
 nastroje/doplnek.sh "$OUT/d" "$OUT/d.notesplugin" >/dev/null
 node tests/doplnky-runtime.js "$OUT/c" "$OUT/d.notesplugin"
 # Stejná stránka a skript jako ve WebView, ve skutečném Chromu (CSP v samotném V8 neplatí).

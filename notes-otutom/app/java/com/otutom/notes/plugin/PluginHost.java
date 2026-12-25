@@ -1,10 +1,14 @@
 package com.otutom.notes.plugin;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.otutom.notes.core.Crypto;
 import com.otutom.notes.core.Json;
+import com.otutom.notes.core.TagList;
 
 /** Jediné, co doplněk od aplikace dostane: záznamy vlastních kolekcí. Volání i odpověď jsou JSON. */
 public final class PluginHost {
@@ -31,6 +35,14 @@ public final class PluginHost {
         String local(String key) throws IOException;
         /** json null = smazat. */
         void setLocal(String key, String json) throws IOException;
+        /** Společné štítky u záznamů kolekce (od 0.9.37): klíč → štítky. */
+        Map<String, List<String>> tags(String collection);
+        List<TagList.Entry> tagList(String collection);
+        /** false = některý záznam má štítků už nejvyšší počet. */
+        boolean setTag(String collection, List<String> keys, String tag, boolean on);
+        /** Přejmenuje v celé aplikaci (existující cíl = sloučení). */
+        void renameTag(String from, String to);
+        void adoptTags(String collection, Map<String, List<String>> tags, List<String> names);
     }
 
     private final PluginPackage pkg;
@@ -74,10 +86,47 @@ public final class PluginHost {
         }
         if (!pkg.permissions.contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
         String c = (String) r.get(1);
-        boolean known = false;
-        for (PluginPackage.Collection x : pkg.collections) known |= x.id.equals(c);
-        if (!known) throw new IOException("Doplněk nemá kolekci " + c);
+        if (!hasCollection(pkg, c)) throw new IOException("Doplněk nemá kolekci " + c);
+        if (op.startsWith("stitky_") && !pkg.permissions.contains("stitky")) throw new IOException("Doplněk nemá oprávnění ke štítkům");
         switch (op) {
+            case "stitky_seznam": {
+                StringBuilder b = new StringBuilder("[");
+                for (TagList.Entry e : store.tagList(c)) {
+                    b.append(b.length() > 1 ? "," : "").append('[').append(Json.quote(e.name)).append(',').append(e.count).append(']');
+                }
+                return b.append(']').toString();
+            }
+            case "stitky_vse": {
+                StringBuilder b = new StringBuilder("{");
+                for (Map.Entry<String, List<String>> e : store.tags(c).entrySet()) {
+                    b.append(b.length() > 1 ? "," : "").append(Json.quote(e.getKey())).append(":[");
+                    for (int i = 0; i < e.getValue().size(); i++) b.append(i > 0 ? "," : "").append(Json.quote(e.getValue().get(i)));
+                    b.append(']');
+                }
+                return b.append('}').toString();
+            }
+            case "stitky_nastav": {
+                List<String> keys = new ArrayList<>();
+                List<?> l = (List<?>) r.get(2);
+                for (int i = 0; i < l.size(); i++) keys.add(key(l, i));
+                String tag = TagList.clean((String) r.get(3));
+                if (tag == null) throw new IOException("Neplatný štítek");
+                return String.valueOf(store.setTag(c, keys, tag, (Boolean) r.get(4)));
+            }
+            case "stitky_prejmenuj": {
+                String from = (String) r.get(2), to = TagList.clean((String) r.get(3));
+                if (to == null) throw new IOException("Neplatný štítek");
+                store.renameTag(from, to);
+                return "null";
+            }
+            case "stitky_prevezmi": {
+                Map<String, List<String>> tags = new LinkedHashMap<>();
+                for (Map.Entry<?, ?> e : ((Map<?, ?>) r.get(2)).entrySet()) {
+                    tags.put(key(java.util.Collections.singletonList(e.getKey()), 0), strings(e.getValue()));
+                }
+                store.adoptTags(c, tags, strings(r.get(3)));
+                return "null";
+            }
             case "vse": {
                 StringBuilder b = new StringBuilder("[");
                 for (Object[] x : store.all(c)) {
@@ -104,6 +153,22 @@ public final class PluginHost {
             default:
                 throw new IOException("Neznámé volání " + op);
         }
+    }
+
+    private static List<String> strings(Object o) {
+        List<String> out = new ArrayList<>();
+        for (Object x : (List<?>) o) out.add((String) x);
+        return out;
+    }
+
+    static boolean hasCollection(PluginPackage pkg, String collection) {
+        for (PluginPackage.Collection x : pkg.collections) if (x.id.equals(collection)) return true;
+        return false;
+    }
+
+    /** Smí doplněk otevřít okno štítků nad touto kolekcí? */
+    public static boolean canTag(PluginPackage pkg, String collection) {
+        return pkg.permissions.contains("data") && pkg.permissions.contains("stitky") && hasCollection(pkg, collection);
     }
 
     private static String key(List<?> r, int i) throws IOException {

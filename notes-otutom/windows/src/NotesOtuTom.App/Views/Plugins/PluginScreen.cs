@@ -196,7 +196,7 @@ internal sealed class PluginScreen
     {
         if (n.Box != null)
         {
-            if (Fn(n.Spec, "onClick") >= 0 != Fn(spec, "onClick") >= 0 || Yes(n.Spec, "zvyraznit") != Yes(spec, "zvyraznit")) return false;
+            if (Fn(n.Spec, "onClick") >= 0 != Fn(spec, "onClick") >= 0 || Fn(n.Spec, "onDvojklik") >= 0 != Fn(spec, "onDvojklik") >= 0 || Yes(n.Spec, "zvyraznit") != Yes(spec, "zvyraznit")) return false;
             n.Spec = spec;
             n.Children = Reconcile(n.Box, n.Children, Get(spec, "obsah"), Str(spec, "typ") == "radek");
             return true;
@@ -274,6 +274,7 @@ internal sealed class PluginScreen
                     card.BorderBrush = UiHelpers.Brush("AccentBrush");
                 }
                 if (Fn(s, "onClick") >= 0) Click(card, () => Fire(n.Spec, "onClick"));
+                else if (Fn(s, "onDvojklik") >= 0) DoubleClick(card, () => Fire(n.Spec, "onDvojklik"));
                 if (Fn(s, "onPodrzeni") >= 0) Hold(card, () => Fire(n.Spec, "onPodrzeni"));
                 n.Children = Reconcile(n.Box, n.Children, Get(s, "obsah"), false);
                 n.View = card;
@@ -328,6 +329,17 @@ internal sealed class PluginScreen
         e.MouseLeftButtonUp += (_, ev) => { ev.Handled = true; run(); };
     }
 
+    /// <summary>onDvojklik (od 0.9.37): i nad textem uvnitř karty, jen ne nad jejími tlačítky.</summary>
+    private static void DoubleClick(FrameworkElement e, Action run) => e.PreviewMouseLeftButtonDown += (_, ev) =>
+    {
+        if (ev.ClickCount != 2) return;
+        for (DependencyObject? x = ev.OriginalSource as DependencyObject; x != null && x != e;
+             x = x is Visual ? VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
+            if (x is System.Windows.Controls.Primitives.ButtonBase) return;
+        ev.Handled = true;
+        run();
+    };
+
     /// <summary>Podržení prstu; myší pravé tlačítko (dotykové podržení ho ve Windows posílá také).</summary>
     private static void Hold(FrameworkElement e, Action run)
         => e.MouseRightButtonUp += (_, ev) => { ev.Handled = true; run(); };
@@ -369,6 +381,7 @@ internal sealed class PluginScreen
             v = new Border { Child = v, BorderBrush = UiHelpers.Brush("AccentBrush"), BorderThickness = new Thickness(3, 0, 0, 0), Padding = new Thickness(10, 2, 0, 2) };
         }
         if (Fn(s, "onClick") >= 0) Click(v, () => Fire(n.Spec, "onClick"));
+        else if (Fn(s, "onDvojklik") >= 0) DoubleClick(v, () => Fire(n.Spec, "onDvojklik"));
         if (Fn(s, "onPodrzeni") >= 0) Hold(v, () => Fire(n.Spec, "onPodrzeni"));
         return v;
     }
@@ -491,7 +504,16 @@ internal sealed class PluginScreen
             Fire(n.Spec, "onHotovo", Lines(e.Text));
         };
         n.Edit = e;
-        return Labelled(s, e);
+        if (multi || Str(s, "ikona") != "hledat") return Labelled(s, e);
+        // Hledání (od 0.9.37): křížek na konci pole ho vymaže.
+        Button clear = IconButton("zavrit", "Vymazat hledání", "Text2Brush", () => { e.Clear(); e.Focus(); });
+        clear.ToolTip = "Vymazat hledání";
+        clear.HorizontalAlignment = HorizontalAlignment.Right;
+        e.Padding = new Thickness(e.Padding.Left, e.Padding.Top, 44, e.Padding.Bottom);
+        void Show() => clear.Visibility = e.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        e.TextChanged += (_, _) => Show();
+        Show();
+        return Labelled(s, new Grid { Children = { e, clear } });
     }
 
     private static Button FormValue(string value, string icon, Action run)

@@ -12,7 +12,7 @@ namespace NotesOtuTom.Core.Data;
 /// </summary>
 public sealed class Db : IDisposable
 {
-    private const int VERSION = 11;
+    private const int VERSION = 12;
     private const long INVITE_TTL_MS = 7L * 24 * 3600 * 1000;
     private const long UNCONFIRMED_TTL_MS = 7L * 24 * 60 * 60 * 1000;
     private const long DELETED_TTL_MS = 30L * 24 * 60 * 60 * 1000;
@@ -166,6 +166,7 @@ public sealed class Db : IDisposable
             "deleted INTEGER NOT NULL DEFAULT 0," +
             "hash INTEGER NOT NULL)",
         "CREATE INDEX IF NOT EXISTS idx_tag_state_key ON tag_state(key)",
+        "CREATE INDEX IF NOT EXISTS idx_tag_state_id ON tag_state(kind, id)",
         // mine: 0 nezodpovězeno, 1 moje, 2 ne; theirs = druhé zařízení označilo toto za své.
         "CREATE TABLE IF NOT EXISTS my_devices(" +
             "peer_id TEXT PRIMARY KEY," +
@@ -216,7 +217,7 @@ public sealed class Db : IDisposable
         {
             foreach (string sql in SchemaStatements)
                 ExecNonQuery(sql, null);
-            MigrateTags();
+            if (version < 11) MigrateTags();
             ExecNonQuery("PRAGMA user_version=" + VERSION.ToString(CultureInfo.InvariantCulture), null);
         }
     }
@@ -1659,6 +1660,44 @@ public sealed class Db : IDisposable
     /// <summary>Poznámky a zprávy jednoho sešitu.</summary>
     public static string NotebookTagScope(string notebookId) => "s:" + notebookId;
 
+    /// <summary>Štítky záznamů jedné kolekce doplňku (0.9.37); ids jsou klíče záznamů.</summary>
+    public static string PluginTagScope(string spaceId, string pluginId, string collection) => $"d:{spaceId}/{pluginId}/{collection}/";
+
+    private static bool PluginScope(string scope) => scope.StartsWith("d:", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Platné štítky záznamů doplňků s platnou podobou názvu, jen u záznamů, které tu opravdu jsou.
+    /// Smazaný záznam se tak v počtech neobjeví a po obnovení má štítky zpět.
+    /// </summary>
+    private const string PluginTagRows = " FROM tag_state s LEFT JOIN tag_state n ON n.kind='t' AND n.deleted=0 AND n.key=s.key " +
+        "JOIN plugin_data p ON p.deleted=0 AND p.space_id=substr(s.id,1,32) " +
+        "AND p.plugin_id=substr(s.id,34,instr(substr(s.id,34),'/')-1) " +
+        "AND p.pos=substr(s.id,34+instr(substr(s.id,34),'/')) WHERE s.kind='d' AND s.deleted=0";
+    /// <summary>'0' je v ASCII hned za '/': rozsah pokryje právě jednu kolekci.</summary>
+    private const string InScope = " AND s.id>$from AND s.id<$to";
+
+    private static (string, object?)[] PluginRange(string scope) => new (string, object?)[] { ("$from", scope[2..]), ("$to", scope[2..^1] + "0") };
+
+    /// <summary>Štítky všech záznamů kolekce najednou: klíč záznamu → štítky podle abecedy.</summary>
+    public Dictionary<string, List<string>> GetPluginTags(string scope)
+    {
+        lock (_sync)
+            return QueryList("SELECT s.id, IFNULL(n.tag, s.tag)" + PluginTagRows + InScope,
+                    r => (Key: GetStr(r, 0)[(scope.Length - 2)..], Tag: GetStr(r, 1)), PluginRange(scope))
+                .GroupBy(x => x.Key, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => TagList.Sorted(g.Select(x => x.Tag)), StringComparer.Ordinal);
+    }
+
+    /// <summary>Převezme štítky, které si doplněk vedl sám (TagSync.Adopt); names = i založené a nepoužité.</summary>
+    public void AdoptPluginTags(string scope, IReadOnlyDictionary<string, List<string>> tags, IEnumerable<string> names) => TagChange((s, at, changed) =>
+    {
+        foreach ((string key, List<string> l) in tags)
+            foreach (string name in l.Select(TagList.Clean).OfType<string>())
+                TagSync.Adopt(s, TagSync.Plugin, scope[2..] + key, name, at, changed);
+        foreach (string name in names.Select(TagList.Clean).OfType<string>())
+            if (s.Get(TagSync.Pos(TagSync.Name, "", TagSync.Key(name))) == null) TagSync.EnsureName(s, name, TagSync.Legacy, changed);
+    });
+
     private static bool ScopeNotes(string scope) => scope is NoteTagScope or AllTagScope || scope.StartsWith("s:", StringComparison.Ordinal);
 
     private static string NoteWhere(string scope) => scope.StartsWith("s:", StringComparison.Ordinal) ? "n.notebook_id=$conv" : "1=1";
@@ -1674,7 +1713,10 @@ public sealed class Db : IDisposable
         lock (_sync)
         {
             var raw = new List<TagList.Entry>();
-            if (scope != NoteTagScope)
+            if (PluginScope(scope))
+                raw.AddRange(QueryList("SELECT IFNULL(n.tag, s.tag), COUNT(*)" + PluginTagRows + InScope + " GROUP BY s.key",
+                    r => new TagList.Entry(GetStr(r, 0), GetInt(r, 1)), PluginRange(scope)));
+            else if (scope != NoteTagScope)
                 raw.AddRange(QueryList("SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id WHERE " +
                     MessageWhere(scope) + " GROUP BY t.tag", r => new TagList.Entry(GetStr(r, 0), GetInt(r, 1)), ConvArg(scope)));
             if (ScopeNotes(scope))
@@ -1690,6 +1732,12 @@ public sealed class Db : IDisposable
     {
         lock (_sync)
         {
+            if (PluginScope(scope))
+            {
+                string[] id = scope[2..].Split('/');
+                return AsInt(Scalar("SELECT COUNT(*) FROM plugin_data WHERE space_id=$space AND plugin_id=$plugin AND pos>$from AND pos<$to AND deleted=0",
+                    null, ("$space", id[0]), ("$plugin", id[1]), ("$from", id[2] + "/"), ("$to", id[2] + "0"))) - GetPluginTags(scope).Count;
+            }
             int n = 0;
             if (scope != NoteTagScope)
                 n += AsInt(Scalar("SELECT COUNT(*) FROM messages m WHERE " + MessageWhere(scope) +
@@ -1701,32 +1749,34 @@ public sealed class Db : IDisposable
         }
     }
 
-    /// <summary>Kolik zpráv a poznámek štítek má v celé aplikaci.</summary>
-    public (int Messages, int Notes) TagUse(string name)
+    /// <summary>Kolik zpráv, poznámek a záznamů doplňků štítek má v celé aplikaci.</summary>
+    public (int Messages, int Notes, int Plugins) TagUse(string name)
     {
         lock (_sync)
         {
             int Count(string sql) => QueryList(sql, r => (Tag: GetStr(r, 0), N: GetInt(r, 1)))
                 .Where(x => TagList.Same(x.Tag, name)).Sum(x => x.N);
             return (Count("SELECT t.tag, COUNT(*) FROM tags t JOIN messages m ON m.id=t.message_id GROUP BY t.tag"),
-                Count("SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"));
+                Count("SELECT t.tag, COUNT(*) FROM note_tags t JOIN notes n ON n.id=t.note_id WHERE n.deleted=0 GROUP BY t.tag"),
+                Count("SELECT IFNULL(n.tag, s.tag), COUNT(*)" + PluginTagRows + " GROUP BY s.key"));
         }
     }
 
     public void AddTagName(string name) => TagChange((s, at, changed) => TagSync.EnsureName(s, name, at, changed));
 
-    /// <summary>Zapne nebo vypne štítek u zpráv (poznámek); false = někde už je štítků nejvyšší počet.</summary>
+    /// <summary>Zapne nebo vypne štítek u zpráv (poznámek, záznamů doplňku); false = někde už je štítků nejvyšší počet.</summary>
     public bool SetTag(string scope, IEnumerable<string> ids, string name, bool on)
     {
-        bool notes = scope == NoteTagScope, all = true;
+        bool notes = scope == NoteTagScope, plugin = PluginScope(scope), all = true;
+        Dictionary<string, List<string>>? map = plugin ? GetPluginTags(scope) : null;
         TagChange((s, at, changed) =>
         {
             foreach (string id in ids)
             {
-                List<string> has = s.Shown(notes, id);
+                List<string> has = map == null ? s.Shown(notes, id) : map.GetValueOrDefault(id) ?? new();
                 if (TagList.Has(has, name) == on) continue;
                 if (on && has.Count >= MaxTags) all = false;
-                else TagSync.Set(s, notes ? TagSync.Note : TagSync.Message, id, name, on, at, changed);
+                else TagSync.Set(s, plugin ? TagSync.Plugin : notes ? TagSync.Note : TagSync.Message, plugin ? scope[2..] + id : id, name, on, at, changed);
             }
         });
         return all;
@@ -1772,24 +1822,24 @@ public sealed class Db : IDisposable
         return changed;
     }
 
-    /// <summary>Součty otisků po přihrádkách.</summary>
-    public long[] TagSums()
+    /// <summary>Součty otisků po přihrádkách; plugins = i štítky doplňků (protějšek od 0.9.37).</summary>
+    public long[] TagSums(bool plugins = true)
     {
         lock (_sync)
         {
             var sums = new long[TagSync.Buckets];
-            foreach ((string b, long h) in QueryList("SELECT substr(pos,1,2), hash FROM tag_state", r => (GetStr(r, 0), GetLong(r, 1))))
+            foreach ((string b, long h) in QueryList("SELECT substr(pos,1,2), hash FROM tag_state" + (plugins ? "" : " WHERE kind<>'d'"), r => (GetStr(r, 0), GetLong(r, 1))))
                 sums[TagSync.BucketOf(b)] ^= h;
             return sums;
         }
     }
 
-    public List<TagSync.Known> TagKnown(int bucket)
+    public List<TagSync.Known> TagKnown(int bucket, bool plugins = true)
     {
         lock (_sync)
         {
             string p = bucket.ToString("x2", CultureInfo.InvariantCulture);
-            return QueryList("SELECT pos, updated, hash FROM tag_state WHERE pos>=$a AND pos<$b ORDER BY pos",
+            return QueryList("SELECT pos, updated, hash FROM tag_state WHERE pos>=$a AND pos<$b" + (plugins ? "" : " AND kind<>'d'") + " ORDER BY pos",
                 r => new TagSync.Known(GetStr(r, 0), GetLong(r, 1), GetLong(r, 2)), ("$a", p), ("$b", p + "~"));
         }
     }
@@ -1857,6 +1907,7 @@ public sealed class Db : IDisposable
         /// <summary>Promítne přiřazení do tabulky, ze které čtou obrazovky.</summary>
         private void Show(TagSync.Row r, string text)
         {
+            if (r.Kind == TagSync.Plugin) return; // čtou se rovnou ze stavu (GetPluginTags)
             bool note = r.Kind == TagSync.Note;
             foreach (string t in Shown(note, r.Id).Where(t => TagSync.Key(t) == r.Key))
                 _db.ExecNonQuery(note ? "DELETE FROM note_tags WHERE note_id=$id AND tag=$tag"

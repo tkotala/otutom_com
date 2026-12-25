@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
+using NotesOtuTom.Core.Engine;
 using NotesOtuTom.Core.Plugins;
 using Xunit;
 
@@ -15,6 +16,27 @@ public sealed class PluginRuntimeTests
         public IEnumerable<PluginEntry> All(string c) => Rows.Select(r => new PluginEntry(r.Key, r.Value, 1, "A"));
         public string? Get(string c, string key) => Rows.GetValueOrDefault(key);
         public void Put(string c, string key, string? json) { if (json == null) Rows.Remove(key); else Rows[key] = json; }
+        public readonly SortedDictionary<string, List<string>> TagMap = new(StringComparer.Ordinal);
+        public IReadOnlyDictionary<string, List<string>> Tags(string c) => TagMap;
+        public IReadOnlyList<TagList.Entry> TagEntries(string c) => TagList.Merge(TagMap.Values.SelectMany(l => l).Select(t => new TagList.Entry(t, 1)));
+        public bool SetTag(string c, IReadOnlyList<string> keys, string tag, bool on)
+        {
+            foreach (string k in keys)
+            {
+                if (!TagMap.TryGetValue(k, out List<string>? l)) TagMap[k] = l = new();
+                TagList.Toggle(l, tag, on);
+                if (l.Count == 0) TagMap.Remove(k);
+            }
+            return true;
+        }
+        public void RenameTag(string from, string to)
+        {
+            foreach (List<string> l in TagMap.Values.Where(l => TagList.Has(l, from))) { TagList.Toggle(l, from, false); TagList.Toggle(l, to, true); }
+        }
+        public void AdoptTags(string c, IReadOnlyDictionary<string, List<string>> tags, IReadOnlyList<string> names)
+        {
+            foreach ((string k, List<string> l) in tags) foreach (string t in l) SetTag(c, new[] { k }, t, true);
+        }
         public readonly Dictionary<string, string> Locals = new();
         public string? Local(string key) => Locals.GetValueOrDefault(key);
         public void SetLocal(string key, string? json) { if (json == null) Locals.Remove(key); else Locals[key] = json; }
@@ -37,6 +59,28 @@ public sealed class PluginRuntimeTests
     private static JsonElement Body(JsonElement r, int i) => r.GetProperty("obrazovka").GetProperty("obsah")[i];
     private static int Fn(JsonElement e, string name) => e.GetProperty(name).GetProperty("$f").GetInt32();
     private static string? Error(JsonElement r) => r.TryGetProperty("chyba", out JsonElement e) ? e.GetString() : null;
+
+    /// <summary>Společné štítky (od 0.9.37); stejný scénář jako tests/doplnky-runtime.js.</summary>
+    [Fact]
+    public void Tags()
+    {
+        string code = File.ReadAllText(PluginStoreTests.VectorFile("plugin-tags.js"));
+        using (var no = new PluginRuntime(Package(code), new Memory())) Assert.Contains("oprávnění ke štítkům", Error(no.Render()));
+        using var rt = new PluginRuntime(Package(code, "\"data\",\"stitky\""), new Memory());
+        JsonElement r = rt.Render();
+        Assert.Equal("[[],{}]", Body(r, 0).GetProperty("text").GetString());
+        r = rt.Event(Fn(Body(r, 1), "onClick"));
+        Assert.Equal("""[[{"name":"Naši","count":2}],{"k1":["Naši"],"k2":["Naši"]}]""", Body(r, 0).GetProperty("text").GetString());
+        Assert.Contains("klíč", Error(rt.Event(Fn(Body(r, 2), "onClick"))));
+        r = rt.Render();
+        JsonElement e = rt.Event(Fn(Body(r, 3), "onClick")).GetProperty("ucinky")[0];
+        Assert.Equal("stitky", e.GetProperty("druh").GetString());
+        Assert.Equal("hotovo", rt.Event(Fn(e.GetProperty("data"), "onHotovo")).GetProperty("ucinky")[0].GetProperty("data").GetString());
+        r = rt.Render();
+        e = rt.Event(Fn(Body(r, 4), "onClick")).GetProperty("ucinky")[0];
+        Assert.Equal(TagList.None, e.GetProperty("data").GetProperty("vybrane")[0].GetString());
+        Assert.Equal("A,B", rt.Event(Fn(e.GetProperty("data"), "onHotovo"), new List<string> { "A", "B" }).GetProperty("ucinky")[0].GetProperty("data").GetString());
+    }
 
     [Fact]
     public void ScreensEventsDialogsAndData()

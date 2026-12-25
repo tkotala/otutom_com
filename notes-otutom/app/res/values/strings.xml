@@ -415,13 +415,14 @@
     <string name="tags_selected">vybráno %1$d z %2$d</string>
     <string name="tags_shown">Zobrazeno: %1$d / %2$d</string>
     <string name="tags_none_message">zatím bez zprávy</string>
+    <string name="tags_none_record">zatím nepoužitý</string>
     <string name="tags_none_note">zatím bez poznámky</string>
     <string name="tags_full">Jedna zpráva nebo poznámka může mít nejvýš %1$d štítků</string>
     <string name="tags_name">Název štítku</string>
     <string name="tags_rename">Přejmenovat</string>
     <string name="tags_delete">Smazat štítek</string>
     <string name="tags_delete_q">Smazat štítek „%1$s“?</string>
-    <string name="tags_delete_text">Odebere se v celé aplikaci: zprávy %1$d, poznámky %2$d. Zprávy ani poznámky se nesmažou.</string>
+    <string name="tags_delete_text">Odebere se v celé aplikaci: zprávy %1$d, poznámky %2$d, záznamy v doplňcích %3$d. Samotné zprávy, poznámky ani záznamy se nesmažou.</string>
     <string name="tags_merge_text">Štítek „%1$s“ už existuje. Vše se štítkem „%2$s“ dostane ten.</string>
     <string name="tags_leave_q">Uložit změny štítků?</string>
     <string name="tags_discard">Zahodit změny</string>
@@ -863,6 +864,7 @@
     <string name="plugin_more">Další volby</string>
     <string name="plugin_no_browser">Odkaz nemá co otevřít, chybí prohlížeč.</string>
     <string name="plugin_no_date">Bez data</string>
+    <string name="plugin_clear_search">Vymazat hledání</string>
     <string name="plugin_clear_date">Zrušit datum</string>
     <string name="plugin_unknown_element">Prvek „%1$s“ potřebuje novější verzi aplikace</string>
     <string name="run_cast_channel">Vysílání</string>

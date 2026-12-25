@@ -13,8 +13,8 @@ import java.util.List;
  * Totéž v C# (TagSync.cs), společné případy windows/vectors/tag-sync.json, popis windows/spec/07-stitky.md.
  */
 public final class TagSync {
-    /** Přiřazení ke zprávě, k poznámce a samotný název v seznamu. */
-    public static final char MESSAGE = 'm', NOTE = 'n', NAME = 't';
+    /** Přiřazení ke zprávě, k poznámce, k záznamu doplňku (od 0.9.37, id prostor/doplněk/kolekce/klíč) a samotný název v seznamu. */
+    public static final char MESSAGE = 'm', NOTE = 'n', PLUGIN = 'd', NAME = 't';
     /** Čas štítků z doby před synchronizací: při prvním spojení se jen sloučí. */
     public static final long LEGACY = 1;
     public static final int BUCKETS = 256, DATA_ROWS = 40, MAX_KNOWN = 2000;
@@ -80,10 +80,12 @@ public final class TagSync {
     }
 
     public static boolean valid(Row r, long now) {
-        return (r.kind == NAME || (r.kind == MESSAGE || r.kind == NOTE) && !r.id.isEmpty() && r.id.length() <= 64)
+        return (r.kind == NAME || (r.kind == MESSAGE || r.kind == NOTE || r.kind == PLUGIN) && !r.id.isEmpty() && r.id.length() <= idMax(r.kind))
                 && !r.tag.trim().isEmpty() && r.tag.length() <= TagList.MAX_LENGTH && r.to.length() <= TagList.MAX_LENGTH
                 && r.updated > 0 && r.updated <= now + MAX_AHEAD;
     }
+
+    private static int idMax(char kind) { return kind == PLUGIN ? 255 : 64; }
 
     /** Zapíše změnu, pokud je novější; do changed přidá vše, co se tím změnilo. */
     public static void apply(Store s, Row r, List<Row> changed) {
@@ -123,6 +125,20 @@ public final class TagSync {
         Row old = s.get(pos(kind, id, key(tag)));
         if (old == null ? !on : old.deleted == !on) return;
         apply(s, new Row(kind, id, tag, "", at, !on), changed);
+    }
+
+    /**
+     * Převezme štítek, který si doplněk dosud vedl sám. Opakování nic nezmění a štítek, o kterém se už rozhodlo, nechá být.
+     * Čas LEGACY: dvě zařízení převedená zvlášť skončí stejně. Přejmenovaný název se převezme pod novým,
+     * dřív smazaný se obnoví, aby se štítek neztratil.
+     */
+    public static void adopt(Store s, char kind, String id, String tag, long at, List<Row> changed) {
+        if (s.get(pos(kind, id, key(tag))) != null) return;
+        Row n = s.get(pos(NAME, "", key(tag)));
+        boolean renamed = n != null && n.deleted && !n.to.isEmpty();
+        long when = n != null && n.deleted && !renamed ? at : LEGACY;
+        if (!renamed) name(s, tag, when, changed);
+        apply(s, new Row(kind, id, tag, "", when, false), changed);
     }
 
     /** Přejmenuje všude (existující cíl = sloučení); to = null štítek smaže. */
@@ -211,7 +227,7 @@ public final class TagSync {
     public static byte[] encodeRows(List<Row> rows) {
         Wire.BufOut b = new Wire.BufOut(0).u8(1).u16(rows.size());
         for (Row r : rows) {
-            b.u8(r.kind).str(r.id, 64).str(r.tag, 255).str(r.to, 255).i64(r.updated).u8(r.deleted ? 1 : 0);
+            b.u8(r.kind).str(r.id, idMax(r.kind)).str(r.tag, 255).str(r.to, 255).i64(r.updated).u8(r.deleted ? 1 : 0);
         }
         return drop(b);
     }
@@ -223,7 +239,8 @@ public final class TagSync {
         if (n > MAX_KNOWN) throw new IOException("too many tags");
         List<Row> out = new ArrayList<>();
         for (int i = 0; i < n; i++) {
-            out.add(new Row((char) in.u8(), in.str(64), in.str(255), in.str(255), in.i64(), in.u8() != 0));
+            char kind = (char) in.u8();
+            out.add(new Row(kind, in.str(idMax(kind)), in.str(255), in.str(255), in.i64(), in.u8() != 0));
         }
         in.requireEnd();
         return out;

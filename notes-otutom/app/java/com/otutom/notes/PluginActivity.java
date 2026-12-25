@@ -486,6 +486,28 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }, "rss").start();
     }
 
+    /** notes.tags.edit a filter (od 0.9.37): společné okno štítků nad záznamy doplňku. */
+    private void openTags(Map<?, ?> m, boolean filter) {
+        String collection = PluginScreen.str(m, "kolekce");
+        if (!com.otutom.notes.plugin.PluginHost.canTag(plugin.pkg, collection)) {
+            LogStore.log("Doplněk", plugin.pkg.id + ": štítky nepovoleny");
+            return;
+        }
+        String scope = com.otutom.notes.data.Db.pluginTagScope(plugin.spaceId, plugin.pkg.id, collection);
+        List<String> list = strings(m.get(filter ? "vybrane" : "klice")), words = strings(m.get("tvary"));
+        int done = PluginScreen.fn(m, "onHotovo");
+        if (filter) com.otutom.notes.ui.TagPicker.pluginFilter(this, scope, list, words, h -> fire(done, list.toArray(new String[0])));
+        else if (!list.isEmpty()) com.otutom.notes.ui.TagPicker.plugin(this, scope, list, words, PluginScreen.str(m, "nahled"), h -> {
+            if (h) fire(done, null);
+        });
+    }
+
+    private static List<String> strings(Object o) {
+        List<String> out = new ArrayList<>();
+        if (o instanceof List) for (Object x : (List<?>) o) if (x instanceof String) out.add((String) x);
+        return out;
+    }
+
     private void openLink(String url) {
         if (!plugin.pkg.permissions.contains("odkazy") || !url.startsWith("https://")) {
             LogStore.log("Doplněk", plugin.pkg.id + ": odkaz nepovolen");
@@ -516,6 +538,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         Map<?, ?> m = (Map<?, ?>) data;
         if ("rss".equals(kind)) {
             fetchRss(PluginScreen.str(m, "adresa"), PluginScreen.fn(m, "onHotovo"));
+            return;
+        }
+        if ("stitky".equals(kind) || "stitky_filtr".equals(kind)) {
+            openTags(m, kind.equals("stitky_filtr"));
             return;
         }
         String title = PluginScreen.str(m, "nazev");

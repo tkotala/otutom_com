@@ -160,6 +160,19 @@ public sealed partial class Engine
         public void Put(string collection, string key, string? json)
             => Owner.SavePluginRecord(P.SpaceId, P.Package.Id, collection, key, json, json == null);
 
+        private string Scope(string collection) => NotesOtuTom.Core.Data.Db.PluginTagScope(P.SpaceId, P.Package.Id, collection);
+
+        public IReadOnlyDictionary<string, List<string>> Tags(string collection) => Owner._db.GetPluginTags(Scope(collection));
+
+        public IReadOnlyList<TagList.Entry> TagEntries(string collection) => Owner._db.TagEntries(Scope(collection));
+
+        public bool SetTag(string collection, IReadOnlyList<string> keys, string tag, bool on) => Owner._db.SetTag(Scope(collection), keys, tag, on);
+
+        public void RenameTag(string from, string to) => Owner._db.ReplaceTag(from, to);
+
+        public void AdoptTags(string collection, IReadOnlyDictionary<string, List<string>> tags, IReadOnlyList<string> names)
+            => Owner._db.AdoptPluginTags(Scope(collection), tags, names);
+
         public string? Local(string key) => Owner.Plugins.GetLocal(P.Package.Id, key);
 
         public void SetLocal(string key, string? json) => Owner.Plugins.SetLocal(P.Package.Id, key, json);

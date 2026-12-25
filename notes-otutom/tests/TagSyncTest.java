@@ -64,6 +64,25 @@ public final class TagSyncTest {
                 eq(m.state(), state, c.get("co") + " – stejný stav");
             }
         }
+        for (Object o : (List<?>) v.get("prevzeti")) {
+            Map<?, ?> c = (Map<?, ?>) o;
+            Mem m = new Mem();
+            for (Object r : (List<?>) c.get("pred")) TagSync.apply(m, new TagSync.Row(((String) at(r, 0)).charAt(0), (String) at(r, 1),
+                    (String) at(r, 2), (String) at(r, 3), ((Number) at(r, 4)).longValue(), ((Number) at(r, 5)).intValue() != 0), new ArrayList<>());
+            for (Object t : (List<?>) c.get("stitky")) TagSync.adopt(m, TagSync.PLUGIN, "k", (String) t, 50, new ArrayList<>());
+            eq(m.valid(), c.get("platne"), c.get("co"));
+            List<Long> times = new ArrayList<>(), want = new ArrayList<>();
+            for (TagSync.Row r : m.rows.values()) times.add(r.updated);
+            for (Object x : (List<?>) c.get("casy")) want.add(((Number) x).longValue());
+            Collections.sort(times);
+            eq(times, want, c.get("co") + " – časy");
+        }
+        String path = String.join("", Collections.nCopies(32, "a")) + "/" + String.join("", Collections.nCopies(64, "b")) + "/"
+                + String.join("", Collections.nCopies(32, "c")) + "/" + String.join("", Collections.nCopies(100, "d"));
+        TagSync.Row plugin = new TagSync.Row(TagSync.PLUGIN, path, "Víra", "", 5, false);
+        eq(TagSync.valid(plugin, 5), true, "nejdelší záznam doplňku");
+        eq(TagSync.decodeRows(TagSync.encodeRows(Collections.singletonList(plugin))).get(0).hash(), plugin.hash(), "rámec doplňku");
+        eq(TagSync.valid(new TagSync.Row(TagSync.MESSAGE, path, "Víra", "", 5, false), 5), false, "dlouhé id zprávy");
         long[] sums = new long[256];
         sums[7] = -5;
         eq(TagSync.decodeState(TagSync.encodeSums(sums)).sums[7], -5L, "SUMS");

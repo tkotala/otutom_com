@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using NotesOtuTom.Core;
 using NotesOtuTom.Core.Data;
+using NotesOtuTom.Core.Engine;
 using Xunit;
 
 namespace NotesOtuTom.Core.Tests;
@@ -42,6 +43,44 @@ public sealed class PluginDbTests : IDisposable
         Assert.Empty(_db.GetPluginCollection(Space, Plugin, "osoby"));
         Assert.True(_db.GetPluginRecord(Space, Plugin, "osoby/x")!.Record.Deleted);
         Assert.False(Put(_db, Rec("osoby", "x", "{\"v\":2}", 20)));
+    }
+
+    /// <summary>Společné štítky u záznamů (od 0.9.37): počty jen u platných záznamů, přejmenování odjinud, převzetí, starší protějšek.</summary>
+    [Fact]
+    public void RecordsShareTagsWithMessages()
+    {
+        foreach (string k in new[] { "a", "b", "c" }) Put(_db, Rec("poznamky", k, "{}", 1));
+        Put(_db, Rec("poznamky_osoby", "a", "{}", 1));
+        Put(_db, Rec("poznamky", "a", "{}", 1, false, Other));
+        string scope = Db.PluginTagScope(Space, Plugin, "poznamky");
+        _db.SetTags("zpráva", new List<string> { "Víra" });
+        _db.AdoptPluginTags(scope, new Dictionary<string, List<string>> { ["a"] = new() { "víra", "láska" }, ["b"] = new() { "Láska" } }, new[] { "Nepoužitý" });
+        Assert.Equal(new[] { new TagList.Entry("Láska", 2), new TagList.Entry("Nepoužitý", 0), new TagList.Entry("Víra", 1) }, _db.TagEntries(scope));
+        Assert.Equal(new[] { "Láska", "Víra" }, _db.GetPluginTags(scope)["a"]);
+        Assert.Equal(1, _db.CountUntagged(scope));
+        // Jiná kolekce ani jiný prostor se do počtů nepletou.
+        Assert.Empty(_db.GetPluginTags(Db.PluginTagScope(Space, Plugin, "poznamky_osoby")));
+        Assert.Empty(_db.GetPluginTags(Db.PluginTagScope(Other, Plugin, "poznamky")));
+        Assert.True(_db.SetTag(Db.PluginTagScope(Other, Plugin, "poznamky"), new[] { "a" }, "Láska", true));
+        Assert.Equal((0, 0, 3), _db.TagUse("láska"));
+
+        _db.ReplaceTag("Víra", "Důvěra");
+        Assert.Equal(new[] { "Důvěra", "Láska" }, _db.GetPluginTags(scope)["a"]);
+        _db.SetTag(scope, new[] { "a", "c" }, "Láska", false);
+        _db.AdoptPluginTags(scope, new Dictionary<string, List<string>> { ["a"] = new() { "Láska", "Víra" } }, Array.Empty<string>());
+        Assert.Equal(new[] { "Důvěra" }, _db.GetPluginTags(scope)["a"]);
+        _db.ReplaceTag("Důvěra", null);
+        Assert.Equal(new[] { "b" }, _db.GetPluginTags(scope).Keys);
+        // Smazaný záznam z počtů zmizí a po obnovení má štítky zpět.
+        Put(_db, Rec("poznamky", "b", "", 2, true));
+        Assert.Empty(_db.GetPluginTags(scope));
+        Assert.Equal(0, _db.TagEntries(scope)[0].Count);
+        Put(_db, Rec("poznamky", "b", "{}", 3));
+        Assert.Equal(new[] { "Láska" }, _db.GetPluginTags(scope)["b"]);
+        // Protějšek před 0.9.37 o řádcích doplňků neví.
+        int all = Enumerable.Range(0, TagSync.Buckets).Sum(b => _db.TagKnown(b).Count), old = Enumerable.Range(0, TagSync.Buckets).Sum(b => _db.TagKnown(b, false).Count);
+        Assert.True(old > 0 && old < all);
+        Assert.False(_db.TagSums().SequenceEqual(_db.TagSums(false)));
     }
 
     [Fact]

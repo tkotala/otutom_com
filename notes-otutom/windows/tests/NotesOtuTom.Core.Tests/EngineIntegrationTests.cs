@@ -472,6 +472,29 @@ public class EngineIntegrationTests
         WaitFor(() => h.A.Db.TagSums().SequenceEqual(h.B.Db.TagSums()), "stav štítků není stejný");
     }
 
+    [Fact]
+    public void Tags_Of_Plugin_Records_Reach_Only_Devices_That_Know_Them()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('5', 32), scope = NotesOtuTom.Core.Data.Db.PluginTagScope(space, Plugin, "osoby");
+        foreach (EngineType e in new[] { h.A, h.B }) e.SavePluginRecord(space, Plugin, "osoby", "jan", "{}");
+        h.A.SetMyDevice(h.IdB, true);
+        h.B.SetMyDevice(h.IdA, true);
+        WaitFor(() => h.B.Db.MarkedByPeer(h.IdA) && h.A.Db.MarkedByPeer(h.IdB), "označení nedorazilo");
+        h.A.Db.SetTag(scope, new[] { "jan" }, "Rodina", true);
+        WaitFor(() => h.B.Db.GetPluginTags(scope).ContainsKey("jan"), "B nedostal štítek záznamu");
+        WaitFor(() => h.A.Db.TagSums().SequenceEqual(h.B.Db.TagSums()), "stav štítků není stejný");
+
+        // Protějšek 0.9.36: dostane jen názvy a součty se počítají bez doplňků.
+        h.A.Db.SetContactAppVersion(h.IdB, "0.9.36");
+        h.A.Db.SetTag(scope, new[] { "jan" }, "Jen tady", true);
+        WaitFor(() => TagNames(h.B).Contains("Jen tady"), "B nedostal název");
+        Thread.Sleep(300);
+        Assert.Equal(new[] { "Rodina" }, h.B.Db.GetPluginTags(scope)["jan"]);
+        Assert.True(h.A.Db.TagSums(false).SequenceEqual(h.B.Db.TagSums(false)));
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]

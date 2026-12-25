@@ -3881,12 +3881,18 @@ public final class Engine implements Connection.Host {
 
     /** První verze se společnými štítky. */
     private static final String TAGS_SINCE = "0.9.33";
+    /** První verze se štítky záznamů doplňků; starší o nich nesmí vědět, jinak by se součty nikdy neshodly. */
+    private static final String PLUGIN_TAGS_SINCE = "0.9.37";
 
     /** Štítky jdou jen zařízení, které jsme si jako své označili navzájem. */
     private boolean sharesTags(String peerId) {
         Contact ct = app.db.getContact(peerId);
         return ct != null && ct.accepted() && app.db.myDevice(peerId) == 1 && app.db.markedByPeer(peerId)
                 && !App.versionOlder(app.db.getContactAppVersion(peerId), TAGS_SINCE);
+    }
+
+    private boolean sharesPluginTags(String peerId) {
+        return !App.versionOlder(app.db.getContactAppVersion(peerId), PLUGIN_TAGS_SINCE);
     }
 
     /** Odpověď uživatele „je to moje zařízení“; druhé straně se řekne hned, nebo po spojení. */
@@ -3918,7 +3924,7 @@ public final class Engine implements Connection.Host {
     /** Porovnání začíná vždy zařízení s menším ID, aby neběželo dvakrát. */
     private void startTagSync(Connection c) {
         if (IdentityStore.get(ctx).id.compareTo(c.peerId) >= 0 || !sharesTags(c.peerId)) return;
-        c.send(Protocol.TAG_STATE, TagSync.encodeSums(new long[]{total(app.db.tagSums())}));
+        c.send(Protocol.TAG_STATE, TagSync.encodeSums(new long[]{total(app.db.tagSums(sharesPluginTags(c.peerId)))}));
     }
 
     private static long total(long[] sums) {
@@ -3930,19 +3936,20 @@ public final class Engine implements Connection.Host {
     private void handleTagState(Connection c, byte[] payload) throws Exception {
         if (!sharesTags(c.peerId)) return;
         TagSync.State s = TagSync.decodeState(payload);
+        boolean plugins = sharesPluginTags(c.peerId);
         if (s.what == TagSync.SUM) {
-            long[] mine = app.db.tagSums();
+            long[] mine = app.db.tagSums(plugins);
             if (total(mine) != s.sums[0]) c.send(Protocol.TAG_STATE, TagSync.encodeSums(mine));
         } else if (s.what == TagSync.SUMS) {
-            long[] mine = app.db.tagSums();
+            long[] mine = app.db.tagSums(plugins);
             for (int i = 0; i < mine.length; i++) {
-                if (mine[i] != s.sums[i]) c.send(Protocol.TAG_STATE, TagSync.encodeKnown(i, app.db.tagKnown(i)));
+                if (mine[i] != s.sums[i]) c.send(Protocol.TAG_STATE, TagSync.encodeKnown(i, app.db.tagKnown(i, plugins)));
             }
         } else if (s.what == TagSync.KNOWN) {
             Map<String, TagSync.Known> theirs = new HashMap<>();
             for (TagSync.Known k : s.known) theirs.put(k.pos, k);
             List<String> send = new ArrayList<>(), want = new ArrayList<>();
-            for (TagSync.Known k : app.db.tagKnown(s.bucket)) {
+            for (TagSync.Known k : app.db.tagKnown(s.bucket, plugins)) {
                 TagSync.Known t = theirs.remove(k.pos);
                 if (t != null && t.hash == k.hash) continue;
                 if (t == null || t.updated <= k.updated) send.add(k.pos);
@@ -3956,7 +3963,12 @@ public final class Engine implements Connection.Host {
         }
     }
 
-    private static boolean sendTags(Connection c, List<TagSync.Row> rows) {
+    private boolean sendTags(Connection c, List<TagSync.Row> all) {
+        List<TagSync.Row> rows = all;
+        if (!sharesPluginTags(c.peerId)) {
+            rows = new ArrayList<>();
+            for (TagSync.Row r : all) if (r.kind != TagSync.PLUGIN) rows.add(r);
+        }
         for (int i = 0; i < rows.size(); i += TagSync.DATA_ROWS) {
             if (!c.send(Protocol.TAG_DATA, TagSync.encodeRows(rows.subList(i, Math.min(rows.size(), i + TagSync.DATA_ROWS))))) return false;
         }

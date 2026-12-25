@@ -49,6 +49,12 @@ try {
   assert.deepEqual(ev(render().obrazovka.obsah[0].onClick).ucinky, [{ druh: 'odkaz', data: 'https://example.org/' }]);
   vm.runInContext("notes.section(function () { return { odKonce: true, dole: [{ typ: 'tlacitko', onClick: function () { notes.ui.copy('a\\nb'); } }], obsah: [] }; })", ctx);
   assert.deepEqual(ev(render().obrazovka.dole[0].onClick).ucinky, [{ druh: 'kopie', data: 'a\nb' }]);
+  // Rychlé psaní: další znaky přijdou se starým číslem funkce a nesmí se ztratit; staré klepnutí se dál neprovede.
+  vm.runInContext("var psano = '', klepnuto = 0; notes.section(function () { return { obsah: [{ typ: 'pole', hodnota: psano, onChange: function (t) { psano = t; } }, { typ: 'tlacitko', onClick: function () { klepnuto++; } }] }; })", ctx);
+  const pole = render().obrazovka.obsah;
+  ev(pole[0].onChange, 'z'); ev(pole[0].onChange, 'za');
+  assert.equal(ev(pole[0].onChange, 'zav').obrazovka.obsah[0].hodnota, 'zav');
+  ev(pole[1].onClick); assert.equal(vm.runInContext('klepnuto', ctx), 0);
   // Tabulka: buňka se uloží i se starým číslem funkce; commit nepřekreslí, takže ostatní čísla platí dál.
   vm.runInContext("var bunky = [], klik = 0; notes.section(function () { return { obsah: [{ typ: 'tabulka', onChange: function (v) { bunky.push(v.join('|')); } }, { typ: 'tlacitko', onClick: function () { klik++; } }] }; })", ctx);
   const t1 = render().obrazovka.obsah, commit = (f, v) => JSON.parse(vm.runInContext(`__notes.commit(${f.$f},${JSON.stringify(v)})`, ctx));
@@ -72,6 +78,19 @@ try {
   s = ev(0);
   assert.equal(s.obrazovka.nazev, 'A');
   assert.ok(s.chyba.includes('schválně'));
+  // Společné štítky (od 0.9.37).
+  vm.runInContext(fs.readFileSync('windows/vectors/plugin-tags.js', 'utf8'), ctx);
+  s = render();
+  assert.equal(body()[0].text, '[[],{}]');
+  s = ev(body()[1].onClick);
+  assert.equal(body()[0].text, '[[{"name":"Naši","count":2}],{"k1":["Naši"],"k2":["Naši"]}]');
+  assert.ok(ev(body()[2].onClick).chyba.includes('klíč'));
+  s = render(); s = ev(body()[3].onClick);
+  assert.deepEqual([s.ucinky[0].druh, s.ucinky[0].data.kolekce, s.ucinky[0].data.klice], ['stitky', 'osoby', ['k1']]);
+  assert.deepEqual(ev(s.ucinky[0].data.onHotovo).ucinky, [{ druh: 'zprava', data: 'hotovo' }]);
+  s = render(); s = ev(body()[4].onClick);
+  assert.deepEqual([s.ucinky[0].druh, s.ucinky[0].data.vybrane], ['stitky_filtr', ['\u0000bez']]);
+  assert.deepEqual(ev(s.ucinky[0].data.onHotovo, ['A', 'B']).ucinky, [{ druh: 'zprava', data: 'A,B' }]);
   console.log('doplnky-runtime: OK');
 } finally {
   java.kill();

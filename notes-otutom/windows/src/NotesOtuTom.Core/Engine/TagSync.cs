@@ -12,8 +12,8 @@ namespace NotesOtuTom.Core.Engine;
 /// </summary>
 public static class TagSync
 {
-    /// <summary>Přiřazení ke zprávě, k poznámce a samotný název v seznamu.</summary>
-    public const char Message = 'm', Note = 'n', Name = 't';
+    /// <summary>Přiřazení ke zprávě, k poznámce, k záznamu doplňku (od 0.9.37, id prostor/doplněk/kolekce/klíč) a samotný název v seznamu.</summary>
+    public const char Message = 'm', Note = 'n', Plugin = 'd', Name = 't';
     /// <summary>Čas štítků z doby před synchronizací: při prvním spojení se jen sloučí.</summary>
     public const long Legacy = 1;
     public const int Buckets = 256, DataRows = 40, MaxKnown = 2000;
@@ -79,9 +79,11 @@ public static class TagSync
     }
 
     public static bool Valid(Row r, long now) =>
-        (r.Kind == Name || r.Kind is Message or Note && r.Id.Length is > 0 and <= 64)
+        (r.Kind == Name || r.Kind is Message or Note or Plugin && r.Id.Length > 0 && r.Id.Length <= IdMax(r.Kind))
         && r.Tag.Trim().Length > 0 && r.Tag.Length <= TagList.MaxLength && r.To.Length <= TagList.MaxLength
         && r.Updated > 0 && r.Updated <= now + MaxAhead;
+
+    private static int IdMax(char kind) => kind == Plugin ? 255 : 64;
 
     /// <summary>Zapíše změnu, pokud je novější; do changed přidá vše, co se tím změnilo.</summary>
     public static void Apply(IStore s, Row r, List<Row> changed)
@@ -126,6 +128,20 @@ public static class TagSync
         Row? old = s.Get(Pos(kind, id, Key(tag)));
         if (old == null ? !on : old.Deleted == !on) return;
         Apply(s, new Row(kind, id, tag, "", at, !on), changed);
+    }
+
+    /// <summary>
+    /// Převezme štítek, který si doplněk dosud vedl sám. Opakování nic nezmění a štítek, o kterém se už rozhodlo, nechá být.
+    /// Čas Legacy: dvě zařízení převedená zvlášť skončí stejně. Přejmenovaný název se převezme pod novým, dřív smazaný se obnoví, aby se štítek neztratil.
+    /// </summary>
+    public static void Adopt(IStore s, char kind, string id, string tag, long at, List<Row> changed)
+    {
+        if (s.Get(Pos(kind, id, Key(tag))) != null) return;
+        Row? n = s.Get(Pos(Name, "", Key(tag)));
+        bool renamed = n is { Deleted: true, To.Length: > 0 };
+        long when = n is { Deleted: true } && !renamed ? at : Legacy;
+        if (!renamed) EnsureName(s, tag, when, changed);
+        Apply(s, new Row(kind, id, tag, "", when, false), changed);
     }
 
     /// <summary>Přejmenuje všude (existující cíl = sloučení); to = null štítek smaže.</summary>
@@ -219,7 +235,7 @@ public static class TagSync
     {
         BufOut b = new BufOut(0).U8(1).U16(rows.Count);
         foreach (Row r in rows)
-            b.U8(r.Kind).Str(r.Id, 64).Str(r.Tag, 255).Str(r.To, 255).I64(r.Updated).U8(r.Deleted ? 1 : 0);
+            b.U8(r.Kind).Str(r.Id, IdMax(r.Kind)).Str(r.Tag, 255).Str(r.To, 255).I64(r.Updated).U8(r.Deleted ? 1 : 0);
         return CodecUtil.DropType(b.Finish());
     }
 
@@ -231,7 +247,10 @@ public static class TagSync
         if (n > MaxKnown) throw new IOException("too many tags");
         var rows = new List<Row>();
         for (int i = 0; i < n; i++)
-            rows.Add(new Row((char)r.U8(), r.Str(64), r.Str(255), r.Str(255), r.I64(), r.U8() != 0));
+        {
+            char kind = (char)r.U8();
+            rows.Add(new Row(kind, r.Str(IdMax(kind)), r.Str(255), r.Str(255), r.I64(), r.U8() != 0));
+        }
         r.RequireEnd();
         return rows;
     }

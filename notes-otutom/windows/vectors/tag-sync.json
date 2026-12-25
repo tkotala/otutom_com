@@ -333,6 +333,213 @@
     "a:VÍRA",
     "t:VÍRA"
    ]
+  },
+  {
+   "co": "štítek záznamu doplňku se přejmenuje se zprávou, smazání platí taky",
+   "radky": [
+    [
+     "t",
+     "",
+     "Víra",
+     "",
+     1,
+     0
+    ],
+    [
+     "d",
+     "00000000000000000000000000000000/otutom.bible/poznamky/k1",
+     "Víra",
+     "",
+     1,
+     0
+    ],
+    [
+     "m",
+     "a",
+     "Víra",
+     "",
+     3,
+     0
+    ],
+    [
+     "t",
+     "",
+     "Důvěra",
+     "",
+     9,
+     0
+    ],
+    [
+     "t",
+     "",
+     "Víra",
+     "Důvěra",
+     9,
+     1
+    ]
+   ],
+   "platne": [
+    "00000000000000000000000000000000/otutom.bible/poznamky/k1:Důvěra",
+    "a:Důvěra",
+    "t:Důvěra"
+   ]
+  }
+ ],
+ "prevzeti": [
+  {
+   "co": "nový štítek dostane nejstarší čas, opakování nic nezmění",
+   "pred": [],
+   "stitky": [
+    "Víra",
+    "Víra"
+   ],
+   "platne": [
+    "k:Víra",
+    "t:Víra"
+   ],
+   "casy": [
+    1,
+    1
+   ]
+  },
+  {
+   "co": "název podle společného seznamu",
+   "pred": [
+    [
+     "t",
+     "",
+     "VÍRA",
+     "",
+     5,
+     0
+    ]
+   ],
+   "stitky": [
+    "Víra"
+   ],
+   "platne": [
+    "k:VÍRA",
+    "t:VÍRA"
+   ],
+   "casy": [
+    1,
+    5
+   ]
+  },
+  {
+   "co": "bez diakritiky je to jiný štítek",
+   "pred": [
+    [
+     "t",
+     "",
+     "Vira",
+     "",
+     5,
+     0
+    ]
+   ],
+   "stitky": [
+    "Víra"
+   ],
+   "platne": [
+    "k:Víra",
+    "t:Vira",
+    "t:Víra"
+   ],
+   "casy": [
+    1,
+    1,
+    5
+   ]
+  },
+  {
+   "co": "název smazaný jinde se obnoví",
+   "pred": [
+    [
+     "t",
+     "",
+     "Víra",
+     "",
+     5,
+     1
+    ]
+   ],
+   "stitky": [
+    "Víra"
+   ],
+   "platne": [
+    "k:Víra",
+    "t:Víra"
+   ],
+   "casy": [
+    50,
+    50
+   ]
+  },
+  {
+   "co": "název přejmenovaný jinde se převezme pod novým",
+   "pred": [
+    [
+     "t",
+     "",
+     "Důvěra",
+     "",
+     5,
+     0
+    ],
+    [
+     "t",
+     "",
+     "Víra",
+     "Důvěra",
+     5,
+     1
+    ]
+   ],
+   "stitky": [
+    "Víra"
+   ],
+   "platne": [
+    "k:Důvěra",
+    "t:Důvěra"
+   ],
+   "casy": [
+    5,
+    5,
+    5,
+    5
+   ]
+  },
+  {
+   "co": "už odebraný štítek zůstane odebraný",
+   "pred": [
+    [
+     "t",
+     "",
+     "Víra",
+     "",
+     1,
+     0
+    ],
+    [
+     "d",
+     "k",
+     "Víra",
+     "",
+     7,
+     1
+    ]
+   ],
+   "stitky": [
+    "Víra"
+   ],
+   "platne": [
+    "t:Víra"
+   ],
+   "casy": [
+    1,
+    7
+   ]
   }
  ]
 }

@@ -98,6 +98,14 @@ public final class TagList {
         return out;
     }
 
+    /** Názvy podle abecedy stejně jako v okně štítků. */
+    public static void sort(List<String> names) {
+        names.sort((x, y) -> {
+            int c = norm(x).compareTo(norm(y));
+            return c != 0 ? c : x.compareTo(y);
+        });
+    }
+
     /** Stejný štítek i s jinou velikostí písmen, mezerami nebo bez diakritiky; přesný název má přednost. */
     public static Entry find(List<Entry> all, String name, String except) {
         Entry loose = null;
