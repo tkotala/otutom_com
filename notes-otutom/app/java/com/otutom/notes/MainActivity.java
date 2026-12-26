@@ -1616,41 +1616,46 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 AttachmentStore.humanSize(files)), 12, Ui.TEXT2, false);
         storage.addView(ft);
         storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        // Diagnostika se zapíná/vypíná nad vlastními diagnostickými logy.
-        storage.addView(settingSwitch(getString(R.string.settings_diagnostics),
-                getString(R.string.settings_diagnostics_desc),
-                prefs.diagnosticsEnabled(), value -> {
-                    prefs.setDiagnosticsEnabled(value);
-                    LogStore.onDiagnosticsChanged(value);
-                    Ui.toast(this, getString(value
-                            ? R.string.settings_diagnostics_on
-                            : R.string.settings_diagnostics_off));
-                }));
-        storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        TextView logsTitle = Ui.text(this, getString(R.string.settings_logs), 14, Ui.TEXT, true);
-        logsTitle.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 2));
-        storage.addView(logsTitle);
-        storage.addView(valueRow(getString(R.string.settings_log_dir),
-                LogStore.locationLabel(this), () -> Dialogs.prompt(this,
-                        getString(R.string.settings_log_dir),
-                        getString(R.string.settings_log_dir_hint),
-                        prefs.logDir(), false, false, text -> {
-                            prefs.setLogDir(text);
-                            LogStore.resetTarget();
-                            LogStore.log("Settings", "log dir = " + prefs.logDir());
-                            Ui.toast(this, getString(R.string.settings_log_dir_changed));
-                            switchTab(TAB_SETTINGS);
-                        })));
-        storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        storage.addView(valueRow(getString(R.string.share_logs),
-                getString(R.string.settings_logs_share_desc), () -> LogStore.share(this)));
-        storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
         storage.addView(valueRow(getString(R.string.battery_optimization),
                 getString(R.string.battery_optimization_desc), this::openBattery));
         storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
         storage.addView(valueRow(getString(R.string.settings_delete_all),
                 getString(R.string.settings_delete_all_desc), this::confirmDeleteAll));
         box.addView(storage);
+
+        // Logy: stejně ve všech aplikacích (od 0.9.42)
+        box.addView(Ui.section(this, getString(R.string.settings_logs)));
+        LinearLayout logs = Ui.card(this);
+        logs.addView(settingSwitch(getString(R.string.settings_diagnostics), getString(R.string.settings_diagnostics_desc),
+                prefs.diagnosticsEnabled(), value -> {
+                    prefs.setDiagnosticsEnabled(value);
+                    LogStore.onDiagnosticsChanged(value);
+                }));
+        logs.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        logs.addView(valueRow(getString(R.string.settings_log_dir), LogStore.locationLabel(this), () -> Dialogs.prompt(this,
+                getString(R.string.settings_log_dir), getString(R.string.settings_log_dir_hint), prefs.logRoot(), false, false, text -> {
+                    prefs.setLogRoot(text);
+                    switchTab(TAB_SETTINGS);
+                })));
+        logs.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        logs.addView(valueRow(getString(R.string.settings_log_days), String.valueOf(prefs.logDays()), () -> Dialogs.prompt(this,
+                getString(R.string.settings_log_days), getString(R.string.settings_log_days_hint), String.valueOf(prefs.logDays()), false, true, text -> {
+                    try {
+                        prefs.setLogDays(Math.max(1, Math.min(365, Integer.parseInt(text.trim()))));
+                    } catch (NumberFormatException e) {
+                        Ui.toast(this, getString(R.string.settings_log_days_hint));
+                    }
+                    switchTab(TAB_SETTINGS);
+                })));
+        logs.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        logs.addView(valueRow(getString(R.string.share_logs), getString(R.string.settings_logs_share_desc), () -> LogStore.share(this)));
+        logs.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        logs.addView(valueRow(getString(R.string.settings_logs_clear), "", () -> Dialogs.confirm(this, getString(R.string.settings_logs_clear),
+                getString(R.string.settings_logs_clear_text, LogStore.locationLabel(this)), getString(R.string.delete), () -> {
+                    int n = LogStore.clear();
+                    Ui.toast(this, n < 0 ? getString(R.string.logs_failed, "") : getString(R.string.settings_logs_cleared, n));
+                })));
+        box.addView(logs);
 
         // Aktualizace – vlastní APK kontaktům nebo sdílení souboru
         box.addView(Ui.section(this, getString(R.string.settings_updates)));

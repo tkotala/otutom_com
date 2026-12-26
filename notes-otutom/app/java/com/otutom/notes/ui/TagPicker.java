@@ -169,8 +169,14 @@ public final class TagPicker {
         foot.setBackgroundColor(Ui.CARD);
         foot.setPadding(Ui.dp(a, 16), Ui.dp(a, 10), Ui.dp(a, 16), Ui.dp(a, 10));
         if (preview != null && !preview.trim().isEmpty()) {
-            TextView p = Ui.text(a, preview.trim(), 14, Ui.TEXT2, false);
-            // Celý text: vidět jsou tři řádky, zbytek se posune.
+            String[] parts = TagList.preview(preview);
+            if (!parts[0].isEmpty()) {
+                TextView place = Ui.text(a, parts[0], 14, Ui.TEXT, true);
+                place.setPadding(0, 0, 0, Ui.dp(a, 4));
+                foot.addView(place);
+            }
+            TextView p = Ui.text(a, parts[1], 14, Ui.TEXT2, false);
+            // Celý text: místo (📖) stojí nad ním, vidět jsou tři řádky a zbytek se posune.
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             plp.bottomMargin = Ui.dp(a, 10);
             foot.addView(new LinesView(p, 3), plp);

@@ -92,6 +92,37 @@ public final class PluginScreen {
         nodes = reconcile(root, nodes, content, false);
     }
 
+    /** První záložky na obrazovce, nebo null. */
+    private Node tabsNode() {
+        for (Node n : nodes) if ("zalozky".equals(str(n.spec, "typ"))) return n;
+        return null;
+    }
+
+    public boolean hasTabs() { return tabsNode() != null; }
+
+    /** Sousední sekce (1 = další, -1 = předchozí), -1 = tím směrem žádná není. */
+    private static int neighbour(Node n, int direction) {
+        List<Map<?, ?>> l = maps(n.spec.get("polozky"));
+        for (int i = 0; i < l.size(); i++) {
+            if (!yes(l.get(i), "vybrano")) continue;
+            int to = i + direction;
+            return to >= 0 && to < l.size() && fn(l.get(to), "onClick") >= 0 ? to : -1;
+        }
+        return -1;
+    }
+
+    public boolean hasTab(int direction) {
+        Node n = tabsNode();
+        return n != null && neighbour(n, direction) >= 0;
+    }
+
+    /** Totéž jako klepnutí na sousední záložku. */
+    public void goTab(int direction) {
+        Node n = tabsNode();
+        int to = n == null ? -1 : neighbour(n, direction);
+        if (to >= 0) fire(item(n, to), "onClick", null);
+    }
+
     // ------------------------------------------------------------------ čtení popisu
 
     public static String str(Map<?, ?> m, String key) {

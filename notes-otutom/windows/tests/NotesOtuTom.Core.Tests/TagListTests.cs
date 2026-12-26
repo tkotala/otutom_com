@@ -32,6 +32,8 @@ public sealed class TagListTests
         }
         foreach (JsonElement c in v.GetProperty("count").EnumerateArray())
             Assert.Equal(c[1].GetString(), TagList.Count(c[0].GetInt32(), "zpráva", "zprávy", "zpráv"));
+        foreach (JsonElement c in v.GetProperty("preview").EnumerateArray())
+            Assert.Equal((c[1].GetString()!, c[2].GetString()!), TagList.Preview(c[0].GetString()!));
     }
 
     private static List<TagList.Entry> Entries(JsonElement e) =>

@@ -56,6 +56,8 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private ImageButton fab;
     private Map<?, ?> shown = new HashMap<>();
     private int screenNo = -1;
+    /** Směr přejetí mezi sekcemi, nový obsah z té strany krátce přijede. */
+    private int slide;
     private boolean canGoBack;
     // Doplněk má vlastní nastavení a uživatel v něm právě není.
     private boolean hasSettings, openSettings;
@@ -98,7 +100,18 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         bar.titleBox.setOnClickListener(v -> fire(PluginScreen.fn(shown, "onNazev"), null));
         bar.titleBox.setClickable(false);
         root.addView(bar.root);
-        aboveBox = edge(root);
+        LinearLayout sections = new com.otutom.notes.ui.SectionSwipe(this, new com.otutom.notes.ui.SectionSwipe.Sections() {
+            @Override
+            public boolean has(int direction) { return tabbed() != null && tabbed().hasTab(direction); }
+
+            @Override
+            public void go(int direction) {
+                slide = direction;
+                tabbed().goTab(direction);
+            }
+        });
+        root.addView(sections, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        aboveBox = edge(sections);
 
         FrameLayout holder = new FrameLayout(this);
         scroll = new ScrollView(this);
@@ -140,12 +153,17 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         flp.gravity = Gravity.BOTTOM | Gravity.END;
         flp.setMargins(0, 0, p, p);
         holder.addView(fab, flp);
-        root.addView(holder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        belowBox = edge(root);
+        sections.addView(holder, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        belowBox = edge(sections);
         setContentView(root);
         screen = new PluginScreen(this, content, this::fire);
         above = new PluginScreen(this, aboveBox, this::fire);
         below = new PluginScreen(this, belowBox, this::fire);
+    }
+
+    /** Část obrazovky se záložkami sekcí: pevný pruh nahoře, jinak obsah; null = bez záložek. */
+    private PluginScreen tabbed() {
+        return above == null || screen == null ? null : above.hasTabs() ? above : screen.hasTabs() ? screen : null;
     }
 
     /** Pevný pruh nad nebo pod posuvným obsahem. */
@@ -356,6 +374,12 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         showEdge(above, aboveBox, s.get("nahore"), fresh);
         showEdge(below, belowBox, s.get("dole"), fresh);
         if (was != chat) pad(content, scroll.getWidth());
+        if (slide != 0) {
+            scroll.setTranslationX(slide * Ui.dp(this, 48));
+            scroll.setAlpha(0.3f);
+            scroll.animate().translationX(0f).alpha(1f).setDuration(150).start();
+            slide = 0;
+        }
         if (end && !(fresh && scrolls.containsKey(no))) {
             stick = true;
             scroll.post(this::toEnd);

@@ -126,6 +126,14 @@ public static class TagList
         if (on) chosen.Add(name);
     }
 
+    /// <summary>Náhled v okně štítků: ukotvený nadpis (první řádek s 📖, jinak prázdný) a text pod ním.</summary>
+    public static (string Head, string Text) Preview(string text)
+    {
+        string t = text.Trim();
+        int i = t.IndexOf('\n');
+        return t.StartsWith("📖", StringComparison.Ordinal) && i > 0 ? (t[..i].Trim(), t[i..].Trim()) : ("", t);
+    }
+
     /// <summary>„1 zpráva“, „3 zprávy“, „5 zpráv“.</summary>
     public static string Count(int n, string one, string few, string many) =>
         n + " " + (n == 1 ? one : n is >= 2 and <= 4 ? few : many);

@@ -39,6 +39,11 @@ public final class TagListTest {
         }
         for (Object o : (List<?>) v.get("count"))
             eq(TagList.count(((Number) at(o, 0)).intValue(), "zpráva", "zprávy", "zpráv"), at(o, 1), o);
+        for (Object o : (List<?>) v.get("preview")) {
+            String[] p = TagList.preview((String) at(o, 0));
+            eq(p[0], at(o, 1), o);
+            eq(p[1], at(o, 2), o);
+        }
         System.out.println("Okno štítků: " + count + " případů OK");
     }
 

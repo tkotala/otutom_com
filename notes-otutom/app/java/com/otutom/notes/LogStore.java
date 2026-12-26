@@ -13,398 +13,285 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.util.Log;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.OutputStream;
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
-
+import com.otutom.notes.core.LogBook;
 import com.otutom.notes.ui.Ui;
 
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * Trvalé protokoly aplikace. Na Androidu 10+ se ukládají do
- * Download/<logDir>/notesotutom-RRRR-MM-DD.log přes MediaStore, takže je uživatel
- * najde i mimo aplikaci. Složku lze změnit v nastavení.
+ * Logy aplikace (od 0.9.42 jednotné ve všech aplikacích, pravidla v {@link LogBook}). Průběžně jen uvnitř aplikace (files/logy), do
+ * Download/&lt;složka&gt;/Notes OtuTom se připisují nejvýš jednou za 30 minut přes MediaStore, na Androidu 9 a starším přímo.
  */
 public final class LogStore {
+    public static final String APP = "Notes OtuTom";
     private static final String TAG = "NotesOtuTomLog";
     private static final Object LOCK = new Object();
-    private static final StringBuilder BUFFER = new StringBuilder();
-    private static final SimpleDateFormat LINE_TIME =
-            new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US);
-    private static final SimpleDateFormat DAY =
-            new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+    private static final long SAVE_MS = 5000;
 
     private static Context app;
-    private static Thread flusher;
-    private static boolean started;
-    private static String currentDay;
-    private static String currentDevice;
-    private static String currentDir;
-    private static Uri currentUri;
-    private static File currentFile;
-    private static long lastFlush;
-    private static boolean fallbackFile;
-    /** Trvalé logy lze v Nastavení vypnout; logcat zůstává. */
+    private static LogBook book;
     private static volatile boolean enabled = true;
 
     private LogStore() {}
 
     public static void init(Context ctx) {
-        if (ctx == null) return;
         synchronized (LOCK) {
+            if (book != null) return;
             app = ctx.getApplicationContext();
-            if (started) return;
-            try {
-                enabled = new Prefs(app).diagnosticsEnabled();
-            } catch (Throwable ignored) {
-            }
-            started = true;
+            enabled = new Prefs(app).diagnosticsEnabled();
+            book = new LogBook(new File(app.getFilesDir(), "logy"), ZoneId.systemDefault());
         }
-        log("App", "start " + Build.MANUFACTURER + " " + Build.MODEL
-                + ", Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")");
-        flusher = new Thread(() -> {
+        log("App", "start " + Build.MANUFACTURER + " " + Build.MODEL + ", Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")");
+        Thread t = new Thread(() -> {
             while (true) {
+                tick();
                 try {
-                    Thread.sleep(3000);
+                    Thread.sleep(SAVE_MS);
                 } catch (InterruptedException e) {
                     return;
                 }
-                flush();
             }
-        }, "notesotutom-log-flush");
-        flusher.setDaemon(true);
-        flusher.start();
+        }, "notesotutom-log");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private static void tick() {
+        synchronized (LOCK) {
+            if (!enabled) return;
+            try {
+                long now = System.currentTimeMillis();
+                book.save(now);
+                if (book.due(now)) publishLocked(now);
+            } catch (Throwable t) {
+                // Log nesmí shodit aplikaci, zůstane aspoň logcat.
+                Log.e(TAG, "zápis logu", t);
+            }
+        }
+    }
+
+    private static String publishLocked(long now) throws Exception {
+        String device = device();
+        return book.publish(now, folder(), device, App.versionLabel(app) + " · " + device + " · " + Build.MANUFACTURER + " " + Build.MODEL
+                + ", Android " + Build.VERSION.RELEASE, new Prefs(app).logDays());
     }
 
     public static void log(String tag, String message) {
-        if (message == null) message = "";
-        try {
-            Log.i("NotesOtuTom/" + safeTag(tag), message);
-        } catch (Throwable ignored) {
-        }
-        if (!enabled) return;
-        String line;
-        synchronized (LOCK) {
-            line = LINE_TIME.format(new Date()) + " I/" + safeTag(tag) + ": " + message + "\n";
-            BUFFER.append(line);
-        }
-        maybeFlush(false);
+        add('I', tag, message, null);
     }
 
     public static void warn(String tag, String message, Throwable error) {
-        if (message == null) message = "";
+        add('W', tag, message, error);
+    }
+
+    private static void add(char level, String tag, String message, Throwable error) {
+        String t = tag == null || tag.isEmpty() ? "App" : tag.length() > 24 ? tag.substring(0, 24) : tag, m = message == null ? "" : message;
         try {
-            Log.w("NotesOtuTom/" + safeTag(tag), message, error);
+            if (level == 'I') Log.i("NotesOtuTom/" + t, m);
+            else Log.w("NotesOtuTom/" + t, m, error);
         } catch (Throwable ignored) {
         }
-        if (!enabled) return;
+        if (!enabled || book == null) return;
         String trace = error == null ? null : Log.getStackTraceString(error);
         synchronized (LOCK) {
-            // SimpleDateFormat není vláknově bezpečný – formátovat jen pod zámkem
-            // (dřív souběžné varování z BLE a UI vlákna kazilo časy nebo padalo).
-            BUFFER.append(LINE_TIME.format(new Date())).append(" W/").append(safeTag(tag))
-                    .append(": ").append(message).append('\n');
-            if (trace != null) BUFFER.append(trace).append('\n');
+            long now = System.currentTimeMillis();
+            book.add(now, level, t, m, trace);
+            if (error != null && !(error instanceof java.io.IOException) && !(error instanceof InterruptedException))
+                book.error(now, t + '|' + error.getClass().getName());
         }
-        maybeFlush(false);
     }
 
-    /** Zavolá se z odchytávače nezachycených výjimek. */
+    /** Zavolá se z odchytávače nezachycených výjimek; do složky se pád dostane při dalším startu. */
     public static void crash(Thread thread, Throwable error) {
+        if (!enabled || book == null) return;
         try {
-            Log.e(TAG, "Uncaught exception", error);
-        } catch (Throwable ignored) {
-        }
-        if (!enabled) return;
-        try {
-            String trace = Log.getStackTraceString(error);
             synchronized (LOCK) {
-                BUFFER.append(LINE_TIME.format(new Date())).append(" E/Crash: nezpracovaná výjimka")
-                        .append(" ve vlákně ").append(thread == null ? "?" : thread.getName())
-                        .append('\n').append(trace).append('\n');
+                book.crash(System.currentTimeMillis(), "nezpracovaná výjimka ve vlákně " + (thread == null ? "?" : thread.getName()) + "\n" + Log.getStackTraceString(error));
             }
         } catch (Throwable ignored) {
         }
-        flush();
     }
 
-    public static void maybeFlush(boolean force) {
-        if (!enabled) return;
-        boolean due;
-        synchronized (LOCK) {
-            // Běžně zapisuje vlákno notesotutom-log-flush (co 3 s); zápis přes
-            // MediaStore drží zámek, takže na hlavním a BLE vlákně se
-            // zapisuje jen při plném bufferu.
-            due = force || BUFFER.length() >= 64 * 1024;
-        }
-        if (due) flush();
-    }
-
-    public static void flush() {
-        synchronized (LOCK) {
-            if (!enabled) {
-                BUFFER.setLength(0);
-                return;
-            }
-            if (app == null || BUFFER.length() == 0) return;
-            String text = BUFFER.toString();
-            BUFFER.setLength(0);
-            lastFlush = System.currentTimeMillis();
-            try {
-                if (ensureTargetLocked()) {
-                    if (currentUri != null) {
-                        try {
-                            writeUriLocked(currentUri, text);
-                        } catch (Throwable t) {
-                            fallbackFile = true;
-                            prepareFileLocked();
-                            writeFileLocked(text);
-                        }
-                    } else {
-                        writeFileLocked(text);
-                    }
-                } else {
-                    // Poslední záchranná varianta: interní úložiště aplikace.
-                    File f = new File(app.getFilesDir(), "Logy/" + fileNameLocked());
-                    File parent = f.getParentFile();
-                    if (parent != null) parent.mkdirs();
-                    currentFile = f;
-                    currentUri = null;
-                    fallbackFile = true;
-                    writeFileLocked(text);
-                }
-            } catch (Throwable t) {
-                // Log nesmí shodit aplikaci. Necháme alespoň logcat.
-                Log.e(TAG, "zápis protokolu", t);
-            }
+    /** Minulý běh skončil pádem, který aplikace sama nezachytila (systém, zamrznutí): log do složky hned. */
+    public static void crashed() {
+        if (book != null) synchronized (LOCK) {
+            book.error(System.currentTimeMillis(), "minulý pád");
         }
     }
 
-    /** Cílová složka ve tvaru Download/... pro zobrazení v nastavení. */
+    /** Složka s logy pro zobrazení v Nastavení. */
     public static String locationLabel(Context ctx) {
-        String dir = ctx == null ? Prefs.DEFAULT_LOG_DIR : new Prefs(ctx).logDir();
-        if (fallbackFile) {
+        return "Download/" + new Prefs(ctx).logRoot() + "/" + APP;
+    }
+
+    /** Zapíše log hned a otevře nabídku sdílení. Vypnuté logy nepřibývají, pošle se poslední uložený. */
+    public static void share(Activity a) {
+        new Thread(() -> {
+            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain");
+            boolean any = false;
+            String error = null;
             synchronized (LOCK) {
-                if (currentFile != null) return currentFile.getAbsolutePath();
+                try {
+                    if (enabled) publishLocked(System.currentTimeMillis());
+                    Target to = folder();
+                    List<String> own = LogBook.own(to, device());
+                    if (!own.isEmpty()) {
+                        any = true;
+                        to.attach(i, own.get(0));
+                    }
+                } catch (Throwable t) {
+                    Log.e(TAG, "poslání logu", t);
+                    error = String.valueOf(t.getMessage());
+                }
             }
-        }
-        return "Download/" + dir;
+            boolean ready = any;
+            String e = error;
+            a.runOnUiThread(() -> {
+                if (a.isFinishing()) return;
+                if (e != null) Ui.toast(a, a.getString(R.string.logs_failed, e));
+                else if (!ready) Ui.toast(a, a.getString(R.string.share_logs_empty));
+                else a.startActivity(Intent.createChooser(i, a.getString(R.string.share_logs)));
+            });
+        }, "notesotutom-log-share").start();
     }
 
-    public static Uri latestUri() {
-        flush();
+    /** Smaže logy tohoto zařízení v nastavené složce i uvnitř aplikace. Vrací počet smazaných souborů, -1 = chyba. */
+    public static int clear() {
         synchronized (LOCK) {
-            return currentUri;
-        }
-    }
-
-    public static File latestFile() {
-        flush();
-        synchronized (LOCK) {
-            return currentFile;
-        }
-    }
-
-    public static void share(Activity activity) {
-        if (activity == null) return;
-        flush();
-        Uri uri = latestUri();
-        File file = latestFile();
-        try {
-            Intent i = new Intent(Intent.ACTION_SEND);
-            i.setType("text/plain");
-            if (uri != null) {
-                i.putExtra(Intent.EXTRA_STREAM, uri);
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            } else if (file != null && file.isFile()) {
-                // Bez MediaStore (starší Android) pošleme text, ať se vyhneme file:// URI.
-                i.putExtra(Intent.EXTRA_TEXT, readText(file));
-            } else {
-                i.putExtra(Intent.EXTRA_TEXT, "Notes OtuTom: žádný protokol zatím není.");
-            }
-            activity.startActivity(Intent.createChooser(i,
-                    activity.getString(R.string.share_logs)));
-        } catch (Throwable t) {
             try {
-                Ui.toast(activity, activity.getString(R.string.share_logs_empty));
-            } catch (Throwable ignored) {
+                return book.clear(folder(), device());
+            } catch (Throwable t) {
+                Log.e(TAG, "mazání logů", t);
+                return -1;
             }
         }
     }
 
-    /** Přečte začátek protokolu, aby se vešel do Intent extra. */
-    private static String readText(File file) {
-        StringBuilder sb = new StringBuilder();
-        try (java.io.FileInputStream in = new java.io.FileInputStream(file)) {
-            byte[] buf = new byte[8192];
-            int n;
-            while (sb.length() < 200_000 && (n = in.read(buf)) > 0) {
-                sb.append(new String(buf, 0, n, "UTF-8"));
-            }
-        } catch (Throwable t) {
-            return "Notes OtuTom: protokol nelze přečíst (" + t.getMessage() + ")";
-        }
-        if (file.length() > sb.length()) sb.append("\n… protokol je delší, celý je v ")
-                .append(file.getAbsolutePath());
-        return sb.toString();
-    }
-
-    /** Po změně složky v nastavení se příští zápis přepne na nový cíl. */
-    public static void resetTarget() {
-        synchronized (LOCK) {
-            currentDay = null;
-            currentDir = null;
-            currentUri = null;
-            currentFile = null;
-            fallbackFile = false;
-        }
-    }
-
-    /** Zapnutí/vypnutí trvalých diagnostických logů v Nastavení. */
+    /** Ukládat logy zapnuto/vypnuto; vypnutí nic nemaže. */
     public static void onDiagnosticsChanged(boolean on) {
-        enabled = on;
         synchronized (LOCK) {
-            BUFFER.setLength(0);
-            currentDay = null;
-            currentDir = null;
-            currentUri = null;
-            currentFile = null;
-            fallbackFile = false;
+            enabled = on;
+            if (!on) book.drop();
         }
-        if (on) log("Settings", "diagnostika zapnuta");
+        if (on) log("Nastavení", "ukládání logů zapnuto");
     }
 
     // ------------------------------------------------------------------ interní
 
-    private static boolean ensureTargetLocked() {
-        if (app == null) return false;
-        String dir = new Prefs(app).logDir();
-        String day = DAY.format(new Date());
-        String device = deviceTag(new Prefs(app).name());
-        if (day.equals(currentDay) && dir.equals(currentDir) && device.equals(currentDevice)
-                && (currentUri != null || currentFile != null)) return true;
-        currentDay = day;
-        currentDevice = device;
-        currentDir = dir;
-        currentUri = null;
-        currentFile = null;
-        fallbackFile = false;
-        if (Build.VERSION.SDK_INT >= 29) {
-            try {
-                if (openMediaStoreLocked(dir, fileNameLocked())) return true;
-            } catch (Throwable t) {
-                Log.w(TAG, "MediaStore", t);
+    private static String device() {
+        String n = LogBook.device(new Prefs(app).name());
+        if (n.isEmpty()) n = LogBook.device(Build.MODEL);
+        return n.isEmpty() ? "Android" : n;
+    }
+
+    private static Target folder() {
+        String dir = new Prefs(app).logRoot() + "/" + APP;
+        return Build.VERSION.SDK_INT >= 29 ? new Media(dir) : new Files(dir);
+    }
+
+    private interface Target extends LogBook.Folder {
+        void attach(Intent i, String name) throws Exception;
+    }
+
+    /** Download přes MediaStore: aplikace vidí jen soubory, které sama založila. */
+    private static final class Media implements Target {
+        private final Uri all = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+        private final ContentResolver resolver = app.getContentResolver();
+        private final String path;
+
+        Media(String dir) { path = Environment.DIRECTORY_DOWNLOADS + "/" + dir; }
+
+        @Override
+        public List<String> names() {
+            List<String> l = new ArrayList<>();
+            // Někteří výrobci ukládají cestu bez koncového lomítka.
+            try (Cursor c = resolver.query(all, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, MediaStore.MediaColumns.RELATIVE_PATH + " IN (?,?)",
+                    new String[]{path + "/", path}, null)) {
+                if (c == null) throw new IllegalStateException("MediaStore neodpovídá");
+                while (c.moveToNext()) l.add(c.getString(0));
+            }
+            return l;
+        }
+
+        private Uri find(String name) {
+            try (Cursor c = resolver.query(all, new String[]{MediaStore.MediaColumns._ID}, MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
+                    + MediaStore.MediaColumns.RELATIVE_PATH + " IN (?,?)", new String[]{name, path + "/", path}, null)) {
+                return c != null && c.moveToFirst() ? ContentUris.withAppendedId(all, c.getLong(0)) : null;
             }
         }
-        prepareFileLocked();
-        return true;
-    }
 
-    private static boolean openMediaStoreLocked(String dir, String name) {
-        ContentResolver resolver = app.getContentResolver();
-        Uri collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-        String relative = Environment.DIRECTORY_DOWNLOADS + "/" + dir;
-        Uri existing = null;
-        String[] projection = new String[]{MediaStore.MediaColumns._ID};
-        String selection = MediaStore.MediaColumns.DISPLAY_NAME + "=? AND "
-                + MediaStore.MediaColumns.RELATIVE_PATH + "=?";
-        String[] args = new String[]{name, relative + "/"};
-        try (Cursor c = resolver.query(collection, projection, selection, args, null)) {
-            if (c != null && c.moveToFirst()) {
-                existing = ContentUris.withAppendedId(collection, c.getLong(0));
+        @Override
+        public void append(String name, byte[] data) throws Exception {
+            Uri u = find(name);
+            if (u == null) {
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, path);
+                u = resolver.insert(all, v);
             }
-        } catch (Throwable ignored) {
-        }
-        if (existing == null) {
-            // Někteří výrobci ukládají RELATIVE_PATH bez koncového lomítka.
-            try (Cursor c = resolver.query(collection, projection, selection,
-                    new String[]{name, relative}, null)) {
-                if (c != null && c.moveToFirst()) {
-                    existing = ContentUris.withAppendedId(collection, c.getLong(0));
-                }
-            } catch (Throwable ignored) {
+            if (u == null) throw new java.io.IOException("soubor nejde založit");
+            try (OutputStream out = resolver.openOutputStream(u, "wa")) {
+                if (out == null) throw new java.io.IOException("soubor nejde otevřít");
+                out.write(data);
             }
         }
-        if (existing == null) {
-            ContentValues v = new ContentValues();
-            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-            v.put(MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, relative);
-            existing = resolver.insert(collection, v);
+
+        @Override
+        public void delete(String name) {
+            Uri u = find(name);
+            if (u != null) resolver.delete(u, null, null);
         }
-        if (existing == null) return false;
-        currentUri = existing;
-        currentFile = null;
-        return true;
+
+        @Override
+        public void attach(Intent i, String name) {
+            i.putExtra(Intent.EXTRA_STREAM, find(name)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
     }
 
-    private static void prepareFileLocked() {
-        currentUri = null;
-        File base;
-        if (Build.VERSION.SDK_INT >= 29) {
-            base = app.getExternalFilesDir(null);
-        } else {
-            base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-            if (base == null || (!base.exists() && !base.mkdirs())) {
-                base = app.getExternalFilesDir(null);
+    /** Android 9 a starší: přímo do Download, bez oprávnění do složky aplikace. */
+    private static final class Files implements Target {
+        private final File dir;
+
+        Files(String path) {
+            File d = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), path);
+            if (!d.isDirectory() && !d.mkdirs() || !d.canWrite()) d = new File(app.getExternalFilesDir(null), path);
+            dir = d;
+        }
+
+        @Override
+        public List<String> names() {
+            String[] n = dir.list();
+            return n == null ? new ArrayList<>() : java.util.Arrays.asList(n);
+        }
+
+        @Override
+        public void append(String name, byte[] data) throws Exception {
+            dir.mkdirs();
+            try (FileOutputStream out = new FileOutputStream(new File(dir, name), true)) {
+                out.write(data);
             }
         }
-        if (base == null) base = app.getFilesDir();
-        currentFile = new File(base, currentDir + "/" + fileNameLocked());
-        File parent = currentFile.getParentFile();
-        if (parent != null && !parent.exists() && !parent.mkdirs()) {
-            currentFile = new File(app.getFilesDir(), "Logy/" + fileNameLocked());
-            if (currentFile.getParentFile() != null) currentFile.getParentFile().mkdirs();
+
+        @Override
+        public void delete(String name) { new File(dir, name).delete(); }
+
+        /** file:// se posílat nesmí, proto text; dlouhý log jen konec. */
+        @Override
+        public void attach(Intent i, String name) throws Exception {
+            File f = new File(dir, name);
+            byte[] b = new byte[(int) Math.min(f.length(), 200_000)];
+            try (FileInputStream in = new FileInputStream(f)) {
+                in.getChannel().position(f.length() - b.length);
+                new java.io.DataInputStream(in).readFully(b);
+            }
+            i.putExtra(Intent.EXTRA_TEXT, new String(b, "UTF-8"));
         }
-    }
-
-    /**
-     * Název souboru nese název zařízení (logy z více zařízení se v Quick Share nepřepisují)
-     * a končí rovnou „.log.txt“: MediaStore u text/plain jinak „.txt“ připojí sám a soubor
-     * pak při dalším spuštění nenajde (vznikaly kopie „(1)“).
-     */
-    private static String fileNameLocked() {
-        String dev = currentDevice == null || currentDevice.isEmpty() ? "" : currentDevice + "-";
-        return "notesotutom-" + dev + (currentDay == null ? "log" : currentDay) + ".log.txt";
-    }
-
-    /** Bezpečná podoba názvu zařízení pro název souboru (písmena, číslice, - a _). */
-    static String deviceTag(String name) {
-        String n = name == null ? "" : name.trim();
-        if (n.isEmpty()) n = Build.MODEL == null ? "" : Build.MODEL;
-        n = n.replaceAll("[^\\p{L}\\p{N}_-]+", "-").replaceAll("-{2,}", "-").replaceAll("^-|-$", "");
-        if (n.length() > 40) n = n.substring(0, 40);
-        return n;
-    }
-
-    private static void writeUriLocked(Uri uri, String text) throws Exception {
-        ContentResolver resolver = app.getContentResolver();
-        OutputStream out = resolver.openOutputStream(uri, "wa");
-        if (out == null) out = resolver.openOutputStream(uri, "a");
-        if (out == null) throw new IllegalStateException("output stream");
-        try {
-            out.write(text.getBytes("UTF-8"));
-            out.flush();
-        } finally {
-            try { out.close(); } catch (Throwable ignored) {}
-        }
-    }
-
-    private static void writeFileLocked(String text) throws Exception {
-        if (currentFile == null) return;
-        File parent = currentFile.getParentFile();
-        if (parent != null) parent.mkdirs();
-        try (FileOutputStream out = new FileOutputStream(currentFile, true)) {
-            out.write(text.getBytes("UTF-8"));
-            out.flush();
-        }
-    }
-
-    private static String safeTag(String tag) {
-        if (tag == null || tag.isEmpty()) return "App";
-        return tag.length() > 24 ? tag.substring(0, 24) : tag;
     }
 }

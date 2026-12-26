@@ -134,3 +134,6 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.
 - Překreslení: nezměněné prvky zůstávají, jiné `cislo` = nová obrazovka (posun se při návratu obnoví). Hodnota pole z popisu platí vždy,
   jen se nepoužije odpověď starší než poslední napsaný znak. Neznámý prvek se ukáže jako upozornění na novější verzi.
+
+Přejetí mezi sekcemi (Android, od 0.9.42): první `zalozky` na obrazovce (nejdřív v `nahore`, pak v `obsah`) jde přepnout přejetím kdekoli v obsahu; doleva další, doprava předchozí, bez smyčky.
+Aplikace jen zavolá `onClick` sousední záložky. Na první záložce patří přejetí doprava bočnímu menu; prvek, který se sám posouvá vodorovně, má přednost.

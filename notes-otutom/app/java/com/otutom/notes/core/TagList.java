@@ -155,6 +155,13 @@ public final class TagList {
         if (on) chosen.add(name);
     }
 
+    /** Náhled v okně štítků: ukotvený nadpis (první řádek s 📖, jinak prázdný) a text pod ním. */
+    public static String[] preview(String text) {
+        String t = text.trim();
+        int i = t.indexOf('\n');
+        return t.startsWith("📖") && i > 0 ? new String[]{t.substring(0, i).trim(), t.substring(i).trim()} : new String[]{"", t};
+    }
+
     /** „1 zpráva“, „3 zprávy“, „5 zpráv“. */
     public static String count(int n, String one, String few, String many) {
         return n + " " + (n == 1 ? one : n >= 2 && n <= 4 ? few : many);

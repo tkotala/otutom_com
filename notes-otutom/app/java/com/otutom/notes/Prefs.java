@@ -23,7 +23,7 @@ public final class Prefs {
     private static final String K_TAILSCALE = "tailscale_host";
     private static final String K_CUSTOM_ADDRESSES = "custom_addresses";
     private static final String K_CUSTOM_MIGRATED = "custom_addresses_migrated";
-    private static final String K_LOG_DIR = "log_dir";
+    private static final String K_LOG_ROOT = "log_root";
     private static final String K_DIAGNOSTICS = "diagnostics_enabled";
     private static final String K_PLAIN = "identity_plain";
     private static final String K_START = "start_screen";
@@ -50,7 +50,7 @@ public final class Prefs {
     public static final String THEME_DARK = "dark";
     public static final String THEME_SYSTEM = "system";
     private static final int MAX_CUSTOM_ADDRESSES = 20;
-    public static final String DEFAULT_LOG_DIR = "Quick Share/Notes OtuTom/Logy";
+    public static final String DEFAULT_LOG_ROOT = "Quick Share/Logy";
     /** Ruční strop příloh lze nastavit od 10 kB do technického maxima protokolu. */
     public static final int MIN_ATTACHMENT_LIMIT = 10_000;
     public static final int MAX_ATTACHMENT_LIMIT =
@@ -221,21 +221,25 @@ public final class Prefs {
         setCustomAddresses(list);
     }
 
-    public String logDir() {
-        String s = sp.getString(K_LOG_DIR, DEFAULT_LOG_DIR);
-        return s == null || s.trim().isEmpty() ? DEFAULT_LOG_DIR : s.trim();
+    /** Hlavní složka logů v Download (od 0.9.42); podsložku aplikace přidává LogStore. */
+    public String logRoot() {
+        return sp.getString(K_LOG_ROOT, DEFAULT_LOG_ROOT);
     }
 
-    public void setLogDir(String dir) {
+    public void setLogRoot(String dir) {
         String s = dir == null ? "" : dir.trim();
         while (s.startsWith("/")) s = s.substring(1);
+        if (s.startsWith("Download/")) s = s.substring(9);
         while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
-        if (s.isEmpty() || s.contains("..") || s.contains("\\")) s = DEFAULT_LOG_DIR;
-        if (s.length() > 160) s = DEFAULT_LOG_DIR;
-        sp.edit().putString(K_LOG_DIR, s).apply();
+        if (s.isEmpty() || s.contains("..") || s.contains("\\") || s.length() > 160) s = DEFAULT_LOG_ROOT;
+        sp.edit().putString(K_LOG_ROOT, s).apply();
     }
 
-    /** Trvalé diagnostické logy do souboru (výchozí zapnuto). */
+    /** Kolik dnů provozu nechat. */
+    public int logDays() { return sp.getInt("log_days", com.otutom.notes.core.LogBook.DAYS); }
+    public void setLogDays(int n) { sp.edit().putInt("log_days", n).apply(); }
+
+    /** Ukládat logy (výchozí zapnuto). */
     public boolean diagnosticsEnabled() { return sp.getBoolean(K_DIAGNOSTICS, true); }
     public void setDiagnosticsEnabled(boolean b) {
         sp.edit().putBoolean(K_DIAGNOSTICS, b).apply();

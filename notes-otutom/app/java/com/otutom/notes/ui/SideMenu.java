@@ -185,6 +185,8 @@ public final class SideMenu {
         v.getLocationOnScreen(at);
         if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return w / 2f;
         if (v.canScrollHorizontally(-1)) return Ui.dp(a, 40);
+        // V doplňku s předchozí sekcí patří přejetí doprava jí, menu zůstává okraj nebo pruh ikon.
+        if (v instanceof SectionSwipe && ((SectionSwipe) v).hasPrevious()) return Ui.dp(a, 40);
         float r = v instanceof Swipeable ? w / 3f : w / 2f;
         if (v instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) v;

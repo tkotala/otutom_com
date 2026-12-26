@@ -180,24 +180,15 @@ public partial class App : Application
         exit.Click += (_, _) => Dispatcher.BeginInvoke(ExitApplication);
         menu.Items.Add(open);
         var logs = new WinForms.ToolStripMenuItem("Složka pro logy…");
-        logs.Click += (_, _) =>
-        {
-            using var dlg = new WinForms.FolderBrowserDialog
-            {
-                Description = "Kam ukládat logy Notes OtuTom (např. složka Quick Share/Notes OtuTom/Logy)",
-                SelectedPath = LogStore.DirectoryPath,
-                UseDescriptionForTitle = true
-            };
-            if (dlg.ShowDialog() == WinForms.DialogResult.OK)
-            {
-                LogStore.SetCustomDirectory(dlg.SelectedPath);
-                LogStore.Log("App", "logy se ukládají do " + dlg.SelectedPath);
-            }
-        };
+        logs.Click += (_, _) => Dispatcher.BeginInvoke(() => { Views.Other.LogActions.ChooseFolder(); });
         var openLogs = new WinForms.ToolStripMenuItem("Otevřít složku logů");
         openLogs.Click += (_, _) =>
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LogStore.DirectoryPath) { UseShellExecute = true }); }
+            try
+            {
+                System.IO.Directory.CreateDirectory(LogStore.DirectoryPath);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(LogStore.DirectoryPath) { UseShellExecute = true });
+            }
             catch { }
         };
         menu.Items.Add(logs);
@@ -328,6 +319,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        LogStore.Close();
         try { _tray?.Dispose(); } catch { }
         try { _instanceMutex?.ReleaseMutex(); } catch { }
         try { _instanceMutex?.Dispose(); } catch { }

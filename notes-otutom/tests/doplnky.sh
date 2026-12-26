@@ -10,7 +10,7 @@ mkdir "$OUT/d" "$OUT/l"
 javac -encoding UTF-8 --release 11 -Xlint:-options -d "$OUT/c" app/java/com/otutom/notes/core/*.java \
   app/java/com/otutom/notes/plugin/{PluginPackage,PluginStore,PluginHost,PluginImport,PluginReminder,SvgIcon,RssFeed,JsonFeed,JwPub}.java \
   app/java/com/otutom/notes/tasks/{Agenda,QuietHours,Task,TaskTime,TaskTree}.java nastroje/PodepsatDoplnek.java \
-  tests/{PluginStoreTest,PluginHostMain,PluginPageMain,TasksTest,RssTest,JwPubTest,LinksTest,PluginReminderTest,MenuLayoutTest,MessageImportTest,TagListTest,TagSyncTest,RunHistoryTest}.java
+  tests/{PluginStoreTest,PluginHostMain,PluginPageMain,TasksTest,RssTest,JwPubTest,LinksTest,PluginReminderTest,MenuLayoutTest,MessageImportTest,TagListTest,TagSyncTest,RunHistoryTest,LogBookTest}.java
 # SvgIconTest potřebuje java.awt, proto bez --release.
 javac -encoding UTF-8 -cp "$OUT/c" -d "$OUT/c" tests/SvgIconTest.java
 J=(java -XX:TieredStopAtLevel=1 -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$OUT/c")
@@ -38,6 +38,8 @@ t MessageImport "${J[@]}" $P.core.MessageImportTest $V/message-import.json
 t TagList "${J[@]}" $P.core.TagListTest $V/tag-list.json
 t TagSync "${J[@]}" $P.core.TagSyncTest $V/tag-sync.json $V/tag-edit.json $V/tag-hash.txt
 t RunHistory "${J[@]}" $P.core.RunHistoryTest
+# Jednotné logy (stejně LogBookTests.cs).
+t LogBook "${J[@]}" $P.core.LogBookTest
 wait
 spatne=0
 for n in "${N[@]}"; do

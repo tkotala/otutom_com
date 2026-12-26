@@ -28,7 +28,7 @@ public sealed class Prefs
     private const string KTailscale = "tailscale_host";
     private const string KCustomAddresses = "custom_addresses";
     private const string KCustomMigrated = "custom_addresses_migrated";
-    private const string KLogDir = "log_dir";
+    private const string KLogRoot = "log_root";
     private const string KDiagnostics = "diagnostics_enabled";
     private const string KPlain = "identity_plain";
     private const string KStart = "start_screen";
@@ -61,8 +61,6 @@ public sealed class Prefs
     private const int MaxCustomAddresses = 20;
 
     /// <summary>Výchozí složka pro export logů; samotné logy jsou v datové složce.</summary>
-    public const string DefaultLogDir = "NotesOtuTom/Logy";
-
     /// <summary>Ruční strop příloh lze nastavit od 10 kB do technického maxima protokolu.</summary>
     public const int MinAttachmentLimit = 10_000;
     public const int MaxAttachmentLimit = Protocol.MaxAttachmentSetting;
@@ -309,31 +307,15 @@ public sealed class Prefs
         SetCustomAddresses(list);
     }
 
-    public string LogDir()
-    {
-        string value = GetString(KLogDir, DefaultLogDir) ?? DefaultLogDir;
-        return value.Trim().Length == 0 ? DefaultLogDir : value.Trim();
-    }
+    /// <summary>Hlavní složka logů, úplná cesta (od 0.9.42); prázdné = výchozí. Podsložku aplikace přidává LogStore.</summary>
+    public string LogRoot() => GetString(KLogRoot, "") ?? "";
+    public void SetLogRoot(string value) => SetString(KLogRoot, value);
 
-    public void SetLogDir(string? dir)
-    {
-        string value = dir is null ? "" : dir.Trim();
-        while (value.StartsWith('/'))
-            value = value[1..];
-        while (value.EndsWith('/'))
-            value = value[..^1];
+    /// <summary>Kolik dnů provozu nechat.</summary>
+    public int LogDays() => Clamp(GetInt("log_days", LogBook.Days), 1, 365);
+    public void SetLogDays(int value) => SetInt("log_days", Clamp(value, 1, 365));
 
-        if (value.Length == 0
-            || value.Contains("..", StringComparison.Ordinal)
-            || value.Contains('\\')
-            || value.Length > 160)
-        {
-            value = DefaultLogDir;
-        }
-        SetString(KLogDir, value);
-    }
-
-    /// <summary>Trvalé diagnostické logy do souboru (výchozí zapnuto).</summary>
+    /// <summary>Ukládat logy (výchozí zapnuto).</summary>
     public bool DiagnosticsEnabled() => GetBool(KDiagnostics, true);
     public void SetDiagnosticsEnabled(bool value) => SetBool(KDiagnostics, value);
 

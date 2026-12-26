@@ -114,13 +114,16 @@ public sealed class TagPicker
 
         if (!string.IsNullOrWhiteSpace(preview))
         {
-            shell.Body.Children.Add(new Border
-            {
-                BorderBrush = UiHelpers.Brush("DividerBrush"),
-                BorderThickness = new Thickness(0, 1, 0, 0),
-                Padding = new Thickness(0, 8, 0, 0),
-                // Celý text: vidět jsou tři řádky, zbytek se posune.
-                Child = new ScrollViewer
+            (string place, string text) = TagList.Preview(preview);
+            var box = new StackPanel();
+            if (place.Length > 0)
+                box.Children.Add(new TextBlock
+                {
+                    Text = place, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap,
+                    Foreground = UiHelpers.Brush("TextBrush"), Margin = new Thickness(0, 0, 0, 4)
+                });
+            // Celý text: místo (📖) stojí nad ním, vidět jsou tři řádky a zbytek se posune.
+            box.Children.Add(new ScrollViewer
                 {
                     MaxHeight = 60,
                     VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
@@ -128,14 +131,20 @@ public sealed class TagPicker
                     PanningMode = PanningMode.VerticalOnly,
                     Content = new TextBlock
                     {
-                        Text = preview.Trim(),
+                        Text = text,
                         FontSize = 14,
                         LineHeight = 20,
                         LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
                         Foreground = UiHelpers.Brush("Text2Brush"),
                         TextWrapping = TextWrapping.Wrap
                     }
-                }
+                });
+            shell.Body.Children.Add(new Border
+            {
+                BorderBrush = UiHelpers.Brush("DividerBrush"),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 8, 0, 0),
+                Child = box
             });
         }
 

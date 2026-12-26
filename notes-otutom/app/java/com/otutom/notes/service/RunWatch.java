@@ -59,6 +59,7 @@ public final class RunWatch {
             String cause = RunHistory.cause(x.getReason(), x.getStatus(), running, ActivityManager.isLowMemoryKillReportSupported());
             LogStore.log(TAG, "minulý běh skončil " + new java.util.Date(x.getTimestamp()) + ": důvod " + x.getReason() + ", kód " + x.getStatus()
                     + ", důležitost " + x.getImportance() + ", závada " + (cause == null ? "ne" : cause) + ", " + x.getDescription());
+            if (RunHistory.CRASH.equals(cause) || RunHistory.ANR.equals(cause)) LogStore.crashed();
             if (cause != null) add.add(new RunHistory.Entry(x.getTimestamp(), now, cause, hidden(app)));
         }
         if (last == seen) return;

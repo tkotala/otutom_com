@@ -24,7 +24,6 @@ public sealed partial class SettingsView : UserControl
     private readonly TextBlock _fileLimitValue = new();
     private readonly TextBlock _storageValue = new();
     private readonly TextBlock _filesValue = new();
-    private readonly TextBlock _logPathValue = new();
 
     public SettingsView(Engine engine)
     {
@@ -779,7 +778,7 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildDiagnostics(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Úložiště a diagnostika"));
+        panel.Children.Add(OtherUi.Section("Úložiště"));
 
         var box = new StackPanel();
         _storageValue.FontSize = 14;
@@ -794,75 +793,10 @@ public sealed partial class SettingsView : UserControl
             Child = new StackPanel { Children = { _storageValue, _filesValue } }
         });
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ToggleRow("Diagnostika",
-            "Zapisovat diagnostické logy do souboru",
-            _prefs.DiagnosticsEnabled(), on =>
-            {
-                _prefs.SetDiagnosticsEnabled(on);
-                LogStore.OnDiagnosticsChanged(on);
-                Bus.Toast(on ? "Diagnostické logy zapnuty" : "Diagnostické logy vypnuty");
-            }));
-        box.Children.Add(OtherUi.Divider());
-
-        _logPathValue.Text = LogStore.LocationLabel();
-        _logPathValue.FontSize = 12;
-        _logPathValue.Foreground = UiHelpers.Brush("Text2Brush");
-        _logPathValue.TextWrapping = TextWrapping.Wrap;
-        var logHeader = new StackPanel { Margin = new Thickness(0, 9, 0, 5) };
-        logHeader.Children.Add(new TextBlock
-        {
-            Text = "Diagnostické logy",
-            FontSize = 14,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = UiHelpers.Brush("TextBrush")
-        });
-        logHeader.Children.Add(new TextBlock
-        {
-            Text = "Automatické diagnostické záznamy běhu a pádů aplikace",
-            FontSize = 12,
-            Foreground = UiHelpers.Brush("Text2Brush"),
-            TextWrapping = TextWrapping.Wrap
-        });
-        box.Children.Add(logHeader);
-        box.Children.Add(new Border
-        {
-            Padding = new Thickness(0, 0, 0, 8),
-            Child = new StackPanel
-            {
-                Children =
-                {
-                    new TextBlock
-                    {
-                        Text = "Složka diagnostických logů",
-                        FontSize = 12,
-                        Foreground = UiHelpers.Brush("Text2Brush")
-                    },
-                    _logPathValue
-                }
-            }
-        });
-        box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Zobrazit log",
-            "Otevřít poslední diagnostický log", ViewLog));
-        box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Exportovat log",
-            "Uložit poslední diagnostický log do souboru", ExportLog));
-        box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Složka diagnostických logů", LogStore.LocationLabel(), () =>
-        {
-            string? text = Dialogs.Prompt(Window.GetWindow(this), "Složka diagnostických logů",
-                "Relativní cesta v Dokumentech nebo úplná cesta, např. NotesOtuTom/Logy", _prefs.LogDir());
-            if (text == null) return;
-            _prefs.SetLogDir(text);
-            LogStore.ResetTarget();
-            LogStore.Log("Settings", "log dir = " + _prefs.LogDir());
-            Bus.Toast("Složka diagnostických logů změněna");
-            Reopen();
-        }));
-        box.Children.Add(OtherUi.Divider());
         box.Children.Add(OtherUi.ActionRow("Smazat všechna data",
             "Odstranit zařízení, skupiny, zprávy a identitu", ConfirmDeleteAll));
         panel.Children.Add(OtherUi.Card(box));
+        BuildLogs(panel);
     }
 
     /// <summary>Jako Android confirmDeleteAll: zastavit síť, smazat DB, přílohy, nastavení a identitu, začít znovu.</summary>
@@ -915,119 +849,40 @@ public sealed partial class SettingsView : UserControl
         _filesValue.Text = $"Přílohy: {AttachmentStore.HumanSize(files)}";
     }
 
-    private void ViewLog()
+    /// <summary>Logy: stejně ve všech aplikacích (od 0.9.42).</summary>
+    private void BuildLogs(StackPanel panel)
     {
-        string? file = LogStore.LatestFile();
-        if (file is null || !File.Exists(file))
-        {
-            Bus.Toast("Zatím není co zobrazit.");
-            return;
-        }
-        string text;
-        try
-        {
-            text = File.ReadAllText(file);
-            const int max = 400_000;
-            if (text.Length > max)
-                text = "… (zkráceno na posledních " + max.ToString() + " znaků) …\n"
-                    + text[^max..];
-        }
-        catch (Exception ex)
-        {
-            Bus.Toast("Log nelze načíst: " + ex.Message);
-            return;
-        }
-
-        Window? owner = Window.GetWindow(this);
-        var win = new Window
-        {
-            Title = "Diagnostické logy – " + Path.GetFileName(file),
-            Width = 860,
-            Height = 620,
-            MinWidth = 520,
-            MinHeight = 360,
-            WindowStartupLocation = owner is not null && owner.IsLoaded
-                ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
-            ShowInTaskbar = false,
-            Background = UiHelpers.Brush("BgBrush")
-        };
-        if (owner is not null && owner.IsLoaded)
-            win.Owner = owner;
-
-        var root = new DockPanel { Margin = new Thickness(16) };
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 12, 0, 0)
-        };
-        var copy = UiHelpers.Button("Kopírovat", "SecondaryButton", (_, _) =>
-        {
-            try
+        panel.Children.Add(OtherUi.Section("Logy"));
+        var box = new StackPanel();
+        box.Children.Add(OtherUi.ToggleRow("Ukládat logy", "Do složky se zapisují nejvýš jednou za 30 minut. Vypnutí nic nesmaže.",
+            _prefs.DiagnosticsEnabled(), on =>
             {
-                Clipboard.SetText(text);
-                Bus.Toast("Zkopírováno do schránky");
-            }
-            catch (Exception ex)
-            {
-                Bus.Toast("Chyba: " + ex.Message);
-            }
-        });
-        var close = UiHelpers.Button("Zavřít", "PrimaryButton", (_, _) => win.Close());
-        close.Margin = new Thickness(8, 0, 0, 0);
-        buttons.Children.Add(copy);
-        buttons.Children.Add(close);
-        DockPanel.SetDock(buttons, Dock.Bottom);
-        root.Children.Add(buttons);
-
-        var viewer = new TextBox
+                _prefs.SetDiagnosticsEnabled(on);
+                LogStore.OnDiagnosticsChanged(on);
+            }));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Kam", LogStore.DirectoryPath, () => { if (LogActions.ChooseFolder()) Reopen(); }));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Kolik dnů provozu nechat", _prefs.LogDays().ToString(), () =>
         {
-            Text = text,
-            IsReadOnly = true,
-            AcceptsReturn = true,
-            TextWrapping = TextWrapping.NoWrap,
-            FontFamily = new FontFamily("Consolas"),
-            FontSize = 12,
-            Background = UiHelpers.Brush("CardBrush"),
-            Foreground = UiHelpers.Brush("TextBrush"),
-            BorderBrush = UiHelpers.Brush("DividerBrush"),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(10),
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
-        };
-        root.Children.Add(viewer);
-        win.Content = root;
-        win.ShowDialog();
-    }
-
-    private void ExportLog()
-    {
-        string? file = LogStore.LatestFile();
-        if (file is null || !File.Exists(file))
+            const string hint = "1 až 365. Dny, kdy aplikace neběžela, se nepočítají.";
+            string? text = Dialogs.Prompt(Window.GetWindow(this), "Kolik dnů provozu nechat", hint, _prefs.LogDays().ToString());
+            if (text is null) return;
+            if (int.TryParse(text.Trim(), out int n)) _prefs.SetLogDays(n);
+            else Bus.Toast(hint);
+            Reopen();
+        }));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Poslat log", "Zapsat hned a ukázat soubor ve složce", LogActions.Send));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Smazat logy tohoto zařízení", "", () =>
         {
-            Bus.Toast("Zatím není co sdílet.");
-            return;
-        }
-        var dlg = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Exportovat diagnostický log",
-            FileName = Path.GetFileName(file),
-            Filter = "Log soubory (*.log)|*.log|Všechny soubory (*.*)|*.*",
-            OverwritePrompt = true
-        };
-        Window? owner = Window.GetWindow(this);
-        bool? ok = owner is not null && owner.IsLoaded ? dlg.ShowDialog(owner) : dlg.ShowDialog();
-        if (ok != true) return;
-        try
-        {
-            File.Copy(file, dlg.FileName, true);
-            Bus.Toast("Log uložen: " + dlg.FileName);
-        }
-        catch (Exception ex)
-        {
-            Bus.Toast("Export selhal: " + ex.Message);
-        }
+            if (!Dialogs.Confirm(Window.GetWindow(this), "Smazat logy tohoto zařízení", "Smažou se logy, které uložilo toto zařízení ve složce "
+                + LogStore.DirectoryPath + ". Logy jiných zařízení a starší logy z dřívějších složek zůstanou.", "Smazat")) return;
+            try { Bus.Toast("Smazáno logů: " + LogStore.Clear()); }
+            catch (Exception ex) { Bus.Toast("S logy se něco nepovedlo: " + ex.Message); }
+        }));
+        panel.Children.Add(OtherUi.Card(box));
     }
 
     // ------------------------------------------------------------------ o aplikaci
