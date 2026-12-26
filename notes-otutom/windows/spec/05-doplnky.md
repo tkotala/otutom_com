@@ -127,7 +127,7 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
 - Od 0.9.40: `notes.record(open(kolekce, klic))` = ukázat jeden záznam nad hlavní obrazovkou (volá `__notes.record` ze sekce Doplňky). Zpět z něj
   vrátí výstup `konec: true` a aplikace se vrátí do sekce; `notes.ui.back(true)` v doplňku zůstane.
 - Od 0.9.40: sekce Doplňky (klíč menu `doplnky`) = vestavěný doplněk `otutom.doplnky` (`app/assets/plugin/prehled.js`, stejný na obou platformách)
-  se záložkami Štítky, Verše a Doplňky. Jen on má `notes.overview` (volání `prehled_*`: `revize`, `doplnky`, `zaznamy`, `stitky`), pouze ke čtení
+  se záložkami Štítky (od 0.9.41 seznam s hledáním a počty, klepnutí otevře záznamy štítku), Verše a Doplňky. Jen on má `notes.overview` (volání `prehled_*`: `revize`, `doplnky`, `zaznamy`, `stitky`), pouze ke čtení
   a jen pro zapnuté doplňky; ostatním je aplikace odmítne. Testy: `tests/prehled-test.js`, `PluginRuntimeTests`.
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.

@@ -82,10 +82,13 @@ public sealed class PluginRuntimeTests
         using var rt = new PluginRuntime(overview.Package, new Memory(), null, data);
         JsonElement r = rt.Render();
         Assert.False(r.TryGetProperty("chyba", out _), r.ToString());
-        Assert.Equal("Naděje (1)", Body(r, 0).GetProperty("polozky")[0].GetProperty("text").GetString());
+        r = rt.Event(Fn(r.GetProperty("obrazovka").GetProperty("nahore")[1], "onChange"), "NADE");
+        Assert.Equal("Naděje", Body(r, 0).GetProperty("polozky")[0].GetProperty("text").GetString());
+        Assert.Equal("1 záznam", Body(r, 0).GetProperty("polozky")[0].GetProperty("popis").GetString());
         r = rt.Event(Fn(Body(r, 0).GetProperty("polozky")[0], "onClick"));
-        r = rt.Event(Fn(Body(r, 2), "onClick"));
+        r = rt.Event(Fn(Body(r, 0), "onClick"));
         Assert.Equal("k1", r.GetProperty("ucinky")[0].GetProperty("data").GetProperty("klic").GetString());
+        r = rt.Event(0);
         r = rt.Event(Fn(r.GetProperty("obrazovka").GetProperty("nahore")[0].GetProperty("polozky")[1], "onClick"));
         Assert.Equal("Matouš", Body(r, 0).GetProperty("polozky")[0].GetProperty("text").GetString());
 

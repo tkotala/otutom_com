@@ -324,7 +324,11 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
 
     private void show(Map<?, ?> s, int no) {
         boolean fresh = no != screenNo;
-        if (fresh && screenNo >= 0) scrolls.put(screenNo, scroll.getScrollY());
+        if (fresh && screenNo >= 0) {
+            scrolls.put(screenNo, scroll.getScrollY());
+            // Klávesnice z hledání by na nové obrazovce zakryla obsah a první Zpět by jen zavřelo ji.
+            Ui.hideKeyboard(this);
+        }
         shown = s;
         String title = PluginScreen.str(s, "nazev");
         bar.setTitle(title.isEmpty() ? plugin.pkg.section : title, PluginScreen.str(s, "podnazev"));

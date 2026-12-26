@@ -217,25 +217,39 @@ const dalsi = (n) => n > pocet && { typ: 'tlacitko', klic: 'dalsi', text: 'Zobra
 const otevri = (z) => () => O.open(z.p.id, z.kolekce, z.klic);
 const hlavicka = (z) => ({ typ: 'radek', klic: 'hlava', obsah: [Object.assign(drobne(z.p.sekce || z.p.nazev), { klic: 'zdroj' }), Object.assign(drobne(kdy(z.cas)), { klic: 'cas', vpravo: true })] });
 
+/** Seznam štítků: hledání bez ohledu na diakritiku a velikost písmen, abecedně, u každého počet záznamů. */
+let hledat = '';
 function stitky() {
-  const d = nacti(), pocty = {}, l = d.zaznamy.filter((z) => z.st.length);
-  const vse = {};
+  const pocty = {};
+  nacti().zaznamy.forEach((z) => z.st.forEach((n) => { pocty[n] = (pocty[n] || 0) + 1; }));
+  const vse = Object.keys(pocty), q = bezZnamenek(hledat), l = vse.filter((n) => bezZnamenek(n).indexOf(q) >= 0).sort((a, b) => a.localeCompare(b, 'cs'));
+  if (!vse.length) return [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: 'Žádný záznam v doplňcích nemá štítek' }];
+  if (!l.length) return [{ typ: 'prazdno', klic: 'nic', ikona: 'hledat', text: 'Žádný štítek neodpovídá hledání' }];
+  return [{ typ: 'seznam', klic: 'seznam', polozky: l.map((n) => ({ klic: 's' + n, ikona: 'stitek', text: n, popis: zaznamu(pocty[n]),
+    onClick: () => { S.stitky = [n]; pocet = NARAZ; UI.open(stitekObr); } })) }];
+}
+/** Záznamy vybraného štítku; další štítky, které se u nich vyskytují, výběr zúží. */
+function stitekObr() {
+  const pocty = {}, l = nacti().zaznamy.filter((z) => z.st.length), vse = {};
   l.forEach((z) => z.st.forEach((n) => { vse[n] = 1; }));
   // Štítek mezitím smazaný nebo přejmenovaný z výběru zmizí.
   S.stitky = S.stitky.filter((n) => vse[n]);
+  uloz();
+  if (!S.stitky.length) return { nazev: 'Štítky', obsah: [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: 'Štítek už žádný záznam nemá' }] };
   const vybrane = l.filter((z) => S.stitky.every((n) => z.st.indexOf(n) >= 0));
   vybrane.forEach((z) => z.st.forEach((n) => { pocty[n] = (pocty[n] || 0) + 1; }));
-  if (!l.length) return [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: 'Žádný záznam v doplňcích nemá štítek' }];
   const pridej = (n) => () => { S.stitky = S.stitky.concat([n]); pocet = NARAZ; };
+  const uber = (n) => () => { S.stitky = S.stitky.filter((x) => x !== n); pocet = NARAZ; if (!S.stitky.length) UI.back(); };
   const nabidka = Object.keys(pocty).filter((n) => S.stitky.indexOf(n) < 0).sort((a, b) => a.localeCompare(b, 'cs'));
-  const obsah = [{ typ: 'stitky', klic: 'vyber', polozky: S.stitky.map((n) => ({ text: n, ikona: 'zavrit', vybrano: true, onClick: () => { S.stitky = S.stitky.filter((x) => x !== n); pocet = NARAZ; } }))
-    .concat(nabidka.map((n) => ({ text: n + ' (' + pocty[n] + ')', ikona: 'stitek', onClick: pridej(n) }))) }];
-  if (!S.stitky.length) return obsah;
-  return obsah.concat([{ typ: 'nadpis', klic: 'pocet', text: zaznamu(vybrane.length) }], vybrane.slice(0, pocet).map((z) => ({ typ: 'karta', klic: z.id, onClick: otevri(z), obsah: [
-    hlavicka(z),
-    z.nadpis && { typ: 'text', klic: 'nadpis', styl: 'tucny', text: z.nadpis },
-    { typ: 'text', klic: 'text', text: zkrat(z.text) },
-    { typ: 'stitky', klic: 'stitky', polozky: z.st.map((n) => ({ text: n, ikona: 'stitek', vybrano: S.stitky.indexOf(n) >= 0, onClick: S.stitky.indexOf(n) >= 0 ? otevri(z) : pridej(n) })) }] })), [dalsi(vybrane.length)]);
+  return { nazev: S.stitky.join(', '), podnazev: zaznamu(vybrane.length),
+    nahore: [{ typ: 'stitky', klic: 'vyber', posun: true, polozky: S.stitky.map((n) => ({ text: n, ikona: 'zavrit', vybrano: true, onClick: uber(n) }))
+      .concat(nabidka.map((n) => ({ text: n + ' (' + pocty[n] + ')', ikona: 'stitek', onClick: pridej(n) }))) }],
+    obsah: vybrane.slice(0, pocet).map((z) => ({ typ: 'karta', klic: z.id, onClick: otevri(z), obsah: [
+      hlavicka(z),
+      z.nadpis && { typ: 'text', klic: 'nadpis', styl: 'tucny', text: z.nadpis },
+      { typ: 'text', klic: 'text', text: zkrat(z.text) },
+      { typ: 'stitky', klic: 'stitky', polozky: z.st.map((n) => ({ text: n, ikona: 'stitek', vybrano: S.stitky.indexOf(n) >= 0, onClick: S.stitky.indexOf(n) >= 0 ? otevri(z) : pridej(n) })) }] }))
+      .concat([dalsi(vybrane.length)]) };
 }
 
 function verse() {
@@ -270,9 +284,12 @@ function doplnky() {
 
 notes.section(() => {
   S.kniha = S.kapitola = 0;
+  S.stitky = [];
   const obsah = { stitky: stitky, verse: verse, doplnky: doplnky }[S.zalozka]();
   uloz();
+  const hledani = S.zalozka === 'stitky' && obsah[0].klic !== 'prazdno' && { typ: 'pole', klic: 'hledat', ikona: 'hledat', napoveda: 'Hledat štítek', hodnota: hledat, onChange: (t) => { hledat = t; } };
   return { nazev: 'Doplňky', obsah: obsah,
-    nahore: [{ typ: 'zalozky', klic: 'zalozky', polozky: ZALOZKY.map((z) => ({ text: z[1], vybrano: S.zalozka === z[0], onClick: () => { S.zalozka = z[0]; pocet = NARAZ; } })) }] };
+    nahore: [{ typ: 'zalozky', klic: 'zalozky', polozky: ZALOZKY.map((z) => ({ text: z[1], vybrano: S.zalozka === z[0], onClick: () => { S.zalozka = z[0]; pocet = NARAZ; } })) }, hledani] };
 });
 if (S.zalozka === 'verse' && S.kniha) UI.open(knihaObr);
+else if (S.zalozka === 'stitky' && S.stitky.length) UI.open(stitekObr);
