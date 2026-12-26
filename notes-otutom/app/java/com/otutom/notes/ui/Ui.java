@@ -559,6 +559,28 @@ public final class Ui {
         }
     }
 
+    private static long linkOpened;
+
+    /** Adresy http(s) v textu doplňku; klepnutí jinam zůstává prvku nebo kartě. Volat před nastavením obsluhy klepnutí. */
+    public static void webLinks(TextView t) {
+        String s = t.getText().toString();
+        java.util.List<int[]> found = com.otutom.notes.core.Links.find(s);
+        if (found.isEmpty()) return;
+        android.text.SpannableString sp = new android.text.SpannableString(t.getText());
+        for (int[] f : found) sp.setSpan(new android.text.style.URLSpan(s.substring(f[0], f[1])), f[0], f[1], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        t.setText(sp);
+        t.setLinkTextColor(LINK);
+        t.setMovementMethod(PassThroughLinkMovementMethod.INSTANCE);
+        t.setClickable(false);
+        t.setLongClickable(false);
+        t.setFocusable(false);
+    }
+
+    /** Klepnutí na odkaz dostane i obsluha celého prvku; tou se hned po otevření odkazu nic neprovede. */
+    public static boolean linkJustOpened() {
+        return android.os.SystemClock.uptimeMillis() - linkOpened < 300;
+    }
+
     /**
      * LinkMovementMethod, který pohlcuje dotyk jen na skutečném odkazu.
      * Klepnutí mimo odkaz tak propadne na řádek seznamu (např. ve výsledcích
@@ -579,6 +601,13 @@ public final class Ui {
                 int off = layout.getOffsetForHorizontal(line, x);
                 ClickableSpan[] links = buffer.getSpans(off, off, ClickableSpan.class);
                 if (links == null || links.length == 0) return false;
+            } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                // Podržení otevírá nabídku, odkaz se po něm neotevře.
+                if (event.getEventTime() - event.getDownTime() >= android.view.ViewConfiguration.getLongPressTimeout()) {
+                    android.text.Selection.removeSelection(buffer);
+                    return true;
+                }
+                linkOpened = android.os.SystemClock.uptimeMillis();
             }
             return super.onTouchEvent(widget, buffer, event);
         }

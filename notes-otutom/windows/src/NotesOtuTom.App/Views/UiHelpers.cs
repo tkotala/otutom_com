@@ -10,6 +10,38 @@ namespace NotesOtuTom.App.Views;
 
 public static class UiHelpers
 {
+    /// <summary>Text s klikacími adresami http(s); bez adresy zůstane, jak je. Emoji.Wpf si kusy textu převede samo.</summary>
+    public static void WebLinks(TextBlock t, string text, Brush color)
+    {
+        var found = Core.Links.Find(text);
+        if (found.Count == 0) return;
+        t.Inlines.Clear();
+        int at = 0;
+        void Plain(int to)
+        {
+            if (to <= at) return;
+            var part = new Emoji.Wpf.TextBlock { FontSize = t.FontSize, FontWeight = t.FontWeight, Foreground = t.Foreground, Text = text[at..to] };
+            while (part.Inlines.FirstInline is { } i) { part.Inlines.Remove(i); t.Inlines.Add(i); }
+        }
+        foreach ((int start, int end) in found)
+        {
+            Plain(start);
+            string url = text[start..end];
+            var link = new System.Windows.Documents.Hyperlink(new System.Windows.Documents.Run(url)) { Foreground = color, Cursor = Cursors.Hand };
+            link.Click += (_, e) => { e.Handled = true; OpenWeb(url); };
+            t.Inlines.Add(link);
+            at = end;
+        }
+        Plain(text.Length);
+    }
+
+    public static void OpenWeb(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? u) || u.Scheme is not ("http" or "https")) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { NotesOtuTom.Core.Engine.Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
+    }
+
     private static readonly string[] AvatarColors =
     {
         "#455A64", "#795548", "#9C27B0", "#3F51B5", "#00796B",

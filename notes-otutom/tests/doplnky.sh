@@ -10,7 +10,7 @@ mkdir "$OUT/d" "$OUT/l"
 javac -encoding UTF-8 --release 11 -Xlint:-options -d "$OUT/c" app/java/com/otutom/notes/core/*.java \
   app/java/com/otutom/notes/plugin/{PluginPackage,PluginStore,PluginHost,PluginImport,PluginReminder,SvgIcon,RssFeed,JsonFeed,JwPub}.java \
   app/java/com/otutom/notes/tasks/{Agenda,QuietHours,Task,TaskTime,TaskTree}.java nastroje/PodepsatDoplnek.java \
-  tests/{PluginStoreTest,PluginHostMain,PluginPageMain,TasksTest,RssTest,JwPubTest,PluginReminderTest,MenuLayoutTest,MessageImportTest,TagListTest,TagSyncTest,RunHistoryTest}.java
+  tests/{PluginStoreTest,PluginHostMain,PluginPageMain,TasksTest,RssTest,JwPubTest,LinksTest,PluginReminderTest,MenuLayoutTest,MessageImportTest,TagListTest,TagSyncTest,RunHistoryTest}.java
 # SvgIconTest potřebuje java.awt, proto bez --release.
 javac -encoding UTF-8 -cp "$OUT/c" -d "$OUT/c" tests/SvgIconTest.java
 J=(java -XX:TieredStopAtLevel=1 -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$OUT/c")
@@ -28,6 +28,7 @@ t chrome node tests/doplnky-chrome.js "$OUT/c" "$OUT/d.notesplugin" "$@"
 t Tasks "${J[@]}" $P.tasks.TasksTest $V/tasks.json
 t Rss "${J[@]}" $P.plugin.RssTest $V/rss
 t JwPub "${J[@]}" $P.plugin.JwPubTest $V/jwpub.json
+t Links "${J[@]}" $P.core.LinksTest $V/links.json
 t SvgIcon "${J[@]}" $P.plugin.SvgIconTest
 t PluginReminder "${J[@]}" $P.plugin.PluginReminderTest $V/plugin-reminder.json
 t MenuLayout "${J[@]}" $P.core.MenuLayoutTest $V/menu-layout.json

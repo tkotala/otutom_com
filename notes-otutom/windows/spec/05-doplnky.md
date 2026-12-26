@@ -120,6 +120,7 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   (účinky `stitky`, `stitky_filtr`), `NONE` = „Bez štítku“. Starší aplikace balíček s tímto oprávněním odmítne, proto `minAplikace` 0.9.37.
 - Od 0.9.37: `karta` a `text` bez `onClick` umí `onDvojklik` (dvojí klepnutí, dvojklik mimo tlačítka). Jednořádkové `pole` s ikonou `hledat`
   má na konci křížek, který ho vymaže (`onChange('')`).
+- Od 0.9.39: `text` `odkazy: true` = adresy http(s) v textu (`Links`, vektory `links.json`) otevře klepnutí samo; jinam platí obsluha prvku.
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.

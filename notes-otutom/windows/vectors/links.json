@@ -1,0 +1,93 @@
+[
+ {
+  "text": "Viz https://www.jw.org/cs/ a dál",
+  "odkazy": [
+   "https://www.jw.org/cs/"
+  ]
+ },
+ {
+  "text": "Viz https://a.cz/x.",
+  "odkazy": [
+   "https://a.cz/x"
+  ]
+ },
+ {
+  "text": "(https://a.cz/x)",
+  "odkazy": [
+   "https://a.cz/x"
+  ]
+ },
+ {
+  "text": "https://cs.wikipedia.org/wiki/Jan_(jméno), další",
+  "odkazy": [
+   "https://cs.wikipedia.org/wiki/Jan_(jméno)"
+  ]
+ },
+ {
+  "text": "HTTP://A.cz",
+  "odkazy": [
+   "HTTP://A.cz"
+  ]
+ },
+ {
+  "text": "http://a.cz\nhttps://b.cz?q=1&r=2#k",
+  "odkazy": [
+   "http://a.cz",
+   "https://b.cz?q=1&r=2#k"
+  ]
+ },
+ {
+  "text": "bez odkazu www.a.cz",
+  "odkazy": []
+ },
+ {
+  "text": "https://",
+  "odkazy": []
+ },
+ {
+  "text": "https://...",
+  "odkazy": []
+ },
+ {
+  "text": "ftp://a.cz",
+  "odkazy": []
+ },
+ {
+  "text": "„https://a.cz“",
+  "odkazy": [
+   "https://a.cz"
+  ]
+ },
+ {
+  "text": "😀 https://a.cz/😀 x",
+  "odkazy": [
+   "https://a.cz/😀"
+  ]
+ },
+ {
+  "text": "xhttp://a.cz",
+  "odkazy": []
+ },
+ {
+  "text": "https://a.cz b",
+  "odkazy": [
+   "https://a.cz"
+  ]
+ },
+ {
+  "text": "javascript://a https://a.cz/a,b;c",
+  "odkazy": [
+   "https://a.cz/a,b;c"
+  ]
+ },
+ {
+  "text": "https://a.cz/(((((((",
+  "odkazy": [
+   "https://a.cz/"
+  ]
+ },
+ {
+  "text": "",
+  "odkazy": []
+ }
+]

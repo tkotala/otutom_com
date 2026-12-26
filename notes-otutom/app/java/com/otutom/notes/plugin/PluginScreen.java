@@ -344,6 +344,8 @@ public final class PluginScreen {
             t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, p.noteFontSp());
             taskTouch(n, t);
         }
+        // odkazy (od 0.9.39): adresy http(s) v textu jdou otevřít klepnutím.
+        else if (yes(s, "odkazy")) Ui.webLinks(t);
         // radku (od 0.9.26): nejvýš tolik řádků, zbytek „…“.
         int scroll = 0;
         Object lines = s.get("radku");
@@ -364,7 +366,7 @@ public final class PluginScreen {
             t.setBackground(bar);
             t.setPadding(Ui.dp(a, 12), Ui.dp(a, 2), 0, Ui.dp(a, 2));
         }
-        if (fn(s, "onClick") >= 0) t.setOnClickListener(v -> fire(n.spec, "onClick", null));
+        if (fn(s, "onClick") >= 0) t.setOnClickListener(v -> { if (!Ui.linkJustOpened()) fire(n.spec, "onClick", null); });
         else if (fn(s, "onDvojklik") >= 0) doubleTap(n, t);
         if (fn(s, "onPodrzeni") >= 0) t.setOnLongClickListener(v -> { fire(n.spec, "onPodrzeni", null); return true; });
         return scroll > 0 ? new com.otutom.notes.ui.LinesView(t, scroll) : t;
@@ -374,6 +376,7 @@ public final class PluginScreen {
     private void doubleTap(Node n, View v) {
         long[] last = {0};
         v.setOnClickListener(x -> {
+            if (Ui.linkJustOpened()) return;
             long now = android.os.SystemClock.uptimeMillis();
             boolean twice = now - last[0] <= 400;
             last[0] = twice ? 0 : now;

@@ -1013,14 +1013,16 @@ public sealed class ChatView : UserControl
         // text
         if (!string.IsNullOrEmpty(m.Text))
         {
-            content.Children.Add(new TextBlock
+            var body = new TextBlock
             {
                 Text = m.Text,
                 FontSize = 16,
                 Foreground = outgoing ? Brushes.White : UiHelpers.Brush("TextBrush"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 4, 0, 0)
-            });
+            };
+            UiHelpers.WebLinks(body, m.Text, outgoing ? Brushes.White : UiHelpers.Brush("LinkBrush"));
+            content.Children.Add(body);
         }
 
         // štítky

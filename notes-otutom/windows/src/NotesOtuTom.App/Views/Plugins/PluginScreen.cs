@@ -350,6 +350,8 @@ internal sealed class PluginScreen
         string style = Str(s, "styl");
         FrameworkElement v = Yes(s, "znacky") ? Markup(n)
             : Label(Str(s, "text"), style == "drobny" ? 14 : style == "velky" ? 20 : 16, Tone(s, "TextBrush"), style is "tucny" or "velky");
+        // odkazy (od 0.9.39): adresy http(s) v textu jdou otevřít klepnutím.
+        if (Yes(s, "odkazy") && v is TextBlock web) UiHelpers.WebLinks(web, Str(s, "text"), UiHelpers.Brush("LinkBrush"));
         if (Yes(s, "vpravo") && v is TextBlock tb) { tb.TextAlignment = TextAlignment.Right; tb.HorizontalAlignment = HorizontalAlignment.Right; }
         // radku (od 0.9.26): nejvýš tolik řádků, zbytek „…“.
         if (Get(s, "radku") is { ValueKind: JsonValueKind.Number } lines && lines.GetDouble() >= 1 && v is TextBlock lt)
