@@ -35,6 +35,8 @@ public final class PluginRuntime {
         void onFailed(String message);
     }
 
+    /** Přehled Doplňky: součást aplikace, běží jako doplněk (assets/plugin/prehled.js). */
+    public static final String OVERVIEW = "otutom.doplnky";
     private static final int TIMEOUT_MS = 10_000;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Callback callback;
@@ -43,7 +45,8 @@ public final class PluginRuntime {
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     public PluginRuntime(Context ctx, PluginStore.Installed p, Callback callback) {
         this.callback = callback;
-        PluginHost host = new PluginHost(p.pkg, store(App.get(ctx), p));
+        App app = App.get(ctx);
+        PluginHost host = new PluginHost(p.pkg, store(app, p), p.pkg.id.equals(OVERVIEW) ? overview(app) : null);
         web = new WebView(ctx);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
@@ -77,7 +80,7 @@ public final class PluginRuntime {
 
     private void start(Context ctx, PluginPackage pkg) {
         try {
-            evaluate(PluginHost.startScript(asset(ctx), PluginPackage.utf8(pkg.file(pkg.entry))));
+            evaluate(PluginHost.startScript(PluginPackage.utf8(asset(ctx, "runtime.js")), PluginPackage.utf8(pkg.file(pkg.entry))));
         } catch (IOException e) {
             fail(e.getMessage());
         }
@@ -88,6 +91,9 @@ public final class PluginRuntime {
 
     /** Otevře obrazovku nastavení doplňku (notes.settings), pokud ji má. */
     public void settings() { evaluate("__notes.settings()"); }
+
+    /** Ukáže jeden záznam (klepnutí v přehledu Doplňky). */
+    public void record(String collection, String key) { evaluate("__notes.record(" + Json.quote(collection) + "," + Json.quote(key) + ")"); }
 
     /** Událost z obrazovky; id 0 = zpět, jsonValue = hodnota jako JSON. */
     public void event(int id, String jsonValue) {
@@ -126,14 +132,36 @@ public final class PluginRuntime {
         callback.onFailed(message);
     }
 
-    private static String asset(Context ctx) throws IOException {
-        try (InputStream in = ctx.getAssets().open("plugin/runtime.js")) {
+    private static byte[] asset(Context ctx, String name) throws IOException {
+        try (InputStream in = ctx.getAssets().open("plugin/" + name)) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[8192];
             int r;
             while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
-            return PluginPackage.utf8(out.toByteArray());
+            return out.toByteArray();
         }
+    }
+
+    /** Přehled Doplňky jako nainstalovaný doplněk; vlastní data nemá. */
+    public static PluginStore.Installed overviewPlugin(Context ctx) {
+        try {
+            return new PluginStore.Installed(PluginPackage.builtIn(asset(ctx, "prehled.json"), "prehled.js", asset(ctx, "prehled.js")), true, "");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static PluginHost.Overview overview(App app) {
+        return new PluginHost.Overview() {
+            @Override
+            public List<PluginStore.Installed> plugins() { return app.plugins.list(); }
+
+            @Override
+            public PluginHost.Store store(PluginStore.Installed p) { return PluginRuntime.store(app, p); }
+
+            @Override
+            public String revision() { return app.db.pluginRevision(); }
+        };
     }
 
     private static PluginHost.Store store(App app, PluginStore.Installed p) {

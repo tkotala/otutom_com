@@ -23,6 +23,16 @@ internal sealed class PluginView : UserControl
     /// <summary>Doplněk přešel na jiná data, sekci je třeba otevřít znovu.</summary>
     public event Action? SpaceChanged;
 
+    /// <summary>Uživatel zavřel záznam otevřený z přehledu Doplňky.</summary>
+    public event Action? RecordClosed;
+
+    /// <summary>Vestavěný přehled Doplňky: smí otevírat záznamy a spravovat doplňky.</summary>
+    private readonly bool _overview;
+    private (string Collection, string Key)? _openRecord;
+
+    /// <summary>Po spuštění rovnou ukáže jeden záznam.</summary>
+    public void OpenRecordOnStart(string collection, string key) => _openRecord = (collection, key);
+
     /// <summary>Víc ikon by v úzkém okně nenechalo místo názvu.</summary>
     private const int MaxIcons = 2;
 
@@ -51,6 +61,7 @@ internal sealed class PluginView : UserControl
     public PluginView(Engine engine, Prefs prefs, InstalledPlugin plugin)
     {
         (_engine, _prefs, _plugin) = (engine, prefs, plugin);
+        _overview = plugin.Package.Id == PluginRuntime.Overview;
         // Dole místo, aby plovoucí tlačítko nezakrylo poslední řádek.
         var content = _content = new StackPanel { MaxWidth = 760, Margin = new Thickness(16, 16, 16, 88) };
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = content };
@@ -108,12 +119,13 @@ internal sealed class PluginView : UserControl
     }
 
     /// <summary>Bez vlastních dat doplněk rovnou ukáže data, která s námi někdo sdílí. true = přešel na ně.</summary>
-    private bool AdoptShared() => !_engine.Db.HasPluginData(_plugin.SpaceId, _plugin.Package.Id)
+    private bool AdoptShared() => !_overview && !_engine.Db.HasPluginData(_plugin.SpaceId, _plugin.Package.Id)
         && _engine.OtherPluginSpace(_plugin.SpaceId, _plugin.Package.Id) is { } g && UseSpace(g.Id);
 
     /// <summary>Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení.</summary>
     private bool OfferShared()
     {
+        if (_overview) return false;
         // Pozvánka v chatu se snadno přehlédne: nepotvrzenou nabídne přímo doplněk.
         if (_engine.Db.GetPendingPluginInvite(_plugin.Package.Name) is { } inv && _engine.Db.GetGroup(inv.GroupId) == null)
         {
@@ -229,7 +241,7 @@ internal sealed class PluginView : UserControl
                 if (_closed) return;
                 try
                 {
-                    _runtime ??= new PluginRuntime(_plugin.Package, _engine.PluginData(_plugin));
+                    _runtime ??= new PluginRuntime(_plugin.Package, _engine.PluginData(_plugin), null, _overview ? _engine.PluginOverview() : null);
                     JsonElement r = call(_runtime);
                     Dispatcher.BeginInvoke(() => OnResult(r, no));
                 }
@@ -273,6 +285,13 @@ internal sealed class PluginView : UserControl
         }
         foreach (JsonElement e in PluginScreen.Maps(PluginScreen.Get(r, "ucinky")))
             if (!_closed) RunEffect(PluginScreen.Str(e, "druh"), PluginScreen.Get(e, "data"));
+        if (_closed) return;
+        if (PluginScreen.Yes(r, "konec") && RecordClosed != null) RecordClosed();
+        else if (_openRecord is { } x)
+        {
+            _openRecord = null;
+            Run(rt => rt.Record(x.Collection, x.Key));
+        }
     }
 
     private void ShowScreen(JsonElement s, int screenNo, int answered)
@@ -460,6 +479,12 @@ internal sealed class PluginView : UserControl
         catch (System.ComponentModel.Win32Exception) { Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
     }
 
+    private PluginManager Manager(Window? win) => new(win, _engine, () =>
+    {
+        (win as MainWindow)?.PluginsChanged();
+        if (!_closed) Run(r => r.Render());
+    });
+
     private void RunEffect(string kind, JsonElement m)
     {
         Window? win = Window.GetWindow(this);
@@ -477,6 +502,15 @@ internal sealed class PluginView : UserControl
                 break;
             case "odkaz":
                 OpenLink(m.ValueKind == JsonValueKind.String ? m.GetString()! : "");
+                break;
+            case "zaznam" when _overview:
+                (win as MainWindow)?.OpenPluginRecord(PluginScreen.Str(m, "doplnek"), PluginScreen.Str(m, "kolekce"), PluginScreen.Str(m, "klic"));
+                break;
+            case "doplnek" when _overview:
+                if (_engine.Plugins.Get(PluginScreen.Str(m, "doplnek")) is { } p) Manager(win).Menu(p);
+                break;
+            case "instalace" when _overview:
+                Manager(win).Install();
                 break;
             case "jwpub":
                 PickJwPub(win, PluginScreen.Fn(m, "onHotovo"));

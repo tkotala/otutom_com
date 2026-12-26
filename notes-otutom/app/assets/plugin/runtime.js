@@ -11,9 +11,12 @@
   });
 
   var nextId = 1, screenHandlers = {}, dialogHandlers = {}, rssHandlers = {}, cellHandlers = [];
-  var stack = [], effects = [], screenNo = 0, onBack = null, settingsRender = null;
+  var stack = [], effects = [], screenNo = 0, onBack = null, settingsRender = null, recordOpen = null, done = false;
 
   function screen(render) { return { f: render, no: ++screenNo }; }
+
+  /** Zavře horní obrazovku; záznam otevřený z přehledu Doplňky tím končí a aplikace se vrátí, odkud uživatel přišel. */
+  function pop(stay) { if (stack.pop().zaznam && !stay) done = true; }
 
   function inSettings() { return stack.some(function (x) { return x.nast; }); }
 
@@ -49,6 +52,7 @@
     // Nastavení doplňku (od 0.9.25): aplikace ho nabídne pod ⋮, dokud v něm uživatel není.
     if (settingsRender) out.nastaveni = !inSettings();
     effects = [];
+    if (done) { out.konec = true; done = false; }
     if (error) out.chyba = String(error && error.message || error);
     if (!keep) {
       screenHandlers = {};
@@ -91,6 +95,18 @@
     section: function (render) { stack = [screen(render)]; },
     /** Obrazovka nastavení doplňku (od 0.9.25); aplikace ji otevře z ⋮ i z Nastavení → Doplňky. */
     settings: function (render) { settingsRender = render; },
+    /** Otevření jednoho záznamu z přehledu Doplňky (od 0.9.40): open(kolekce, klic) ho ukáže přes notes.ui.open. */
+    record: function (open) { recordOpen = open; },
+    /** Jen vestavěný přehled Doplňky (prehled.js, od 0.9.40): čte záznamy zapnutých doplňků; ostatním doplňkům hostitel volání odmítne. */
+    overview: Object.freeze({
+      revision: function () { return host('prehled_revize'); },
+      plugins: function () { return host('prehled_doplnky'); },
+      records: function (id, c) { return host('prehled_zaznamy', c, id).map(function (r) { return { key: r.klic, value: JSON.parse(r.json) }; }); },
+      tags: function (id, c) { return host('prehled_stitky', c, id); },
+      open: function (id, c, key) { effects.push({ druh: 'zaznam', data: { doplnek: id, kolekce: c, klic: key } }); },
+      menu: function (id) { effects.push({ druh: 'doplnek', data: { doplnek: id } }); },
+      install: function () { effects.push({ druh: 'instalace', data: {} }); }
+    }),
     /**
      * Kanál RSS/Atom (od 0.9.26, oprávnění „rss“): aplikace stáhne https adresu a zavolá hotovo(vysledek) s objektem
      * {ok, nazev, polozky: [{guid, titulek, odkaz, souhrn, autor, obrazek, publikovano}]} nebo {ok: false, chyba}. Jinou síť doplněk nemá.
@@ -157,7 +173,8 @@
     ui: Object.freeze({
       open: function (render) { stack.push(screen(render)); },
       replace: function (render) { stack[stack.length - 1] = screen(render); },
-      back: function () { if (stack.length > 1) stack.pop(); },
+      /** back(true) u záznamu otevřeného z přehledu (od 0.9.40) zůstane v doplňku na jeho hlavní obrazovce. */
+      back: function (stay) { if (stack.length > 1) pop(stay === true); },
       toast: function (text) { effects.push({ druh: 'zprava', data: String(text) }); },
       /** Otevře https odkaz mimo aplikaci; jen s oprávněním „odkazy“. */
       link: function (url) { effects.push({ druh: 'odkaz', data: String(url) }); },
@@ -181,12 +198,19 @@
       if (settingsRender && !inSettings()) { var x = screen(settingsRender); x.nast = true; stack.push(x); }
       return result(null, false);
     },
+    /** Ukáže jeden záznam nad hlavní obrazovkou (od 0.9.40); doplněk bez notes.record zůstane na ní. */
+    record: function (c, key) {
+      var n = stack.length;
+      try { if (recordOpen) recordOpen(c, key); } catch (e) { return result(e, false); }
+      if (stack.length > n) stack[n].zaznam = true;
+      return result(null, false);
+    },
     /** Obsluha, která vrátí false, obrazovku nepřekreslí (např. psaní do pole). */
     event: function (id, value) {
       if (id === 0) {
         // Obrazovka s onZpet (od 0.9.33) rozhodne sama: zeptá se, nebo zavolá notes.ui.back().
-        if (onBack && stack.length > 1) { try { onBack(); return result(null, false); } catch (e) { stack.pop(); return result(e, false); } }
-        if (stack.length > 1) stack.pop();
+        if (onBack && stack.length > 1) { try { onBack(); return result(null, false); } catch (e) { pop(); return result(e, false); } }
+        if (stack.length > 1) pop();
         return result(null, false);
       }
       var f = handler(id);

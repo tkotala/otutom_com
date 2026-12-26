@@ -22,6 +22,8 @@ t() { local n=$1; shift; N+=("$n"); { if "$@" > "$OUT/l/$n" 2>&1; then echo 0; e
 t PluginStore "${J[@]}" $P.plugin.PluginStoreTest $V/plugin-manifests.json $V/plugin-signed.json "$OUT" $V/plugin-imports.json
 # Běh doplňku: runtime.js ve V8, hostitel v Javě.
 t runtime node tests/doplnky-runtime.js "$OUT/c" "$OUT/d.notesplugin"
+# Přehled Doplňky (součást aplikace).
+t prehled node tests/prehled-test.js
 # Stejná stránka a skript jako ve WebView, ve skutečném Chromu (CSP v samotném V8 neplatí).
 t chrome node tests/doplnky-chrome.js "$OUT/c" "$OUT/d.notesplugin" "$@"
 # Stejné případy jako v C#.

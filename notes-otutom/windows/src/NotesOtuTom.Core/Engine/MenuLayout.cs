@@ -3,7 +3,7 @@ namespace NotesOtuTom.Core.Engine;
 /// <summary>
 /// Pořadí a skrytí položek menu a úvodní obrazovka (0.9.30); totéž v MenuLayout.java,
 /// společné případy vectors/menu-layout.json. Klíče: zarizeni, skupiny, poznamky, ukoly,
-/// doplnek:&lt;id&gt;, cara, pismo, nastaveni.
+/// doplnky (přehled, od 0.9.40), doplnek:&lt;id&gt;, cara, pismo, nastaveni.
 /// </summary>
 public static class MenuLayout
 {
@@ -11,13 +11,14 @@ public static class MenuLayout
     public const string Groups = "skupiny";
     public const string Notes = "poznamky";
     public const string Tasks = "ukoly";
+    public const string Plugins = "doplnky";
     public const string Line = "cara";
     public const string Font = "pismo";
     public const string Settings = "nastaveni";
     public const string Plugin = "doplnek:";
     public const string Last = "posledni";
 
-    private static readonly string[] Top = { Devices, Groups, Notes, Tasks };
+    private static readonly string[] Top = { Devices, Groups, Notes, Tasks, Plugins };
     private static readonly string[] Bottom = { Line, Font, Settings };
 
     public sealed record Entry(string Key, bool Hidden)
@@ -26,6 +27,13 @@ public static class MenuLayout
         public string? PluginId => IsPlugin ? Key[Plugin.Length..] : null;
         public bool IsScreen => MenuLayout.IsScreen(Key);
     }
+
+    /// <summary>Doplněk, který položka otevře (overview = id přehledu Doplňky), null = sekce hlavní obrazovky.</summary>
+    public static string? PluginOf(string key, string overview)
+        => key == Plugins ? overview : key.StartsWith(Plugin, StringComparison.Ordinal) ? key[Plugin.Length..] : null;
+
+    /// <summary>Klíč položky menu pro otevřený doplněk.</summary>
+    public static string KeyOfPlugin(string? id, string overview) => id == overview ? Plugins : Plugin + id;
 
     public static bool IsScreen(string key) => key != Line && key != Font;
 

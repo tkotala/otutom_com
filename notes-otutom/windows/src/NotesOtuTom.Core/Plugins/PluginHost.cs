@@ -28,13 +28,25 @@ public interface IPluginData
     void AdoptTags(string collection, IReadOnlyDictionary<string, List<string>> tags, IReadOnlyList<string> names);
 }
 
+/// <summary>Podklad vestavěného přehledu Doplňky (od 0.9.40): čte záznamy zapnutých doplňků.</summary>
+public interface IPluginOverview
+{
+    IReadOnlyList<InstalledPlugin> Plugins();
+    IPluginData Data(InstalledPlugin p);
+    /// <summary>Změní se s každou změnou záznamů a štítků.</summary>
+    string Revision();
+}
+
 /// <summary>Jediné, co doplněk od aplikace dostane: záznamy vlastních kolekcí (PluginHost.java).</summary>
 public sealed class PluginHost
 {
     private readonly PluginPackage _pkg;
     private readonly IPluginData _data;
 
-    public PluginHost(PluginPackage pkg, IPluginData data) => (_pkg, _data) = (pkg, data);
+    private readonly IPluginOverview? _overview;
+
+    /// <summary>overview smí dostat jen přehled, který je součástí aplikace.</summary>
+    public PluginHost(PluginPackage pkg, IPluginData data, IPluginOverview? overview = null) => (_pkg, _data, _overview) = (pkg, data, overview);
 
     public string Call(string request)
     {
@@ -76,10 +88,11 @@ public sealed class PluginHost
             _data.SetLocal(PluginReminder.LocalKey, PluginReminder.Normalize(_pkg, value));
             return null;
         }
+        if (op!.StartsWith("prehled_", StringComparison.Ordinal)) return Overview(op, r);
         if (!_pkg.Permissions.Contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
         string? c = r[1].GetString();
         if (c == null || _pkg.Collections.All(x => x.Id != c)) throw new IOException("Doplněk nemá kolekci " + c);
-        if (op!.StartsWith("stitky_", StringComparison.Ordinal) && !_pkg.Permissions.Contains("stitky"))
+        if (op.StartsWith("stitky_", StringComparison.Ordinal) && !_pkg.Permissions.Contains("stitky"))
             throw new IOException("Doplněk nemá oprávnění ke štítkům");
         switch (op)
         {
@@ -97,8 +110,7 @@ public sealed class PluginHost
                 _data.AdoptTags(c, r[2].EnumerateObject().ToDictionary(p => Key(p.Name), p => Strings(p.Value), StringComparer.Ordinal), Strings(r[3]));
                 return null;
             case "vse":
-                return _data.All(c).Select(x => new Dictionary<string, object>
-                    { ["klic"] = x.Key, ["json"] = x.Json, ["zmeneno"] = x.Updated, ["autor"] = x.Author }).ToList();
+                return Rows(_data, c);
             case "cti":
                 return _data.Get(c, Key(r, 2));
             case "uloz":
@@ -112,6 +124,33 @@ public sealed class PluginHost
             default:
                 throw new IOException("Neznámé volání " + op);
         }
+    }
+
+    private static object Rows(IPluginData data, string c) => data.All(c).Select(x => new Dictionary<string, object>
+        { ["klic"] = x.Key, ["json"] = x.Json, ["zmeneno"] = x.Updated, ["autor"] = x.Author }).ToList();
+
+    /// <summary>Volání přehledu Doplňky; záznamy a štítky jen ze zapnutého doplňku, který je sám uvádí ve svém popisu.</summary>
+    private object? Overview(string op, JsonElement r)
+    {
+        if (_overview == null) throw new IOException("Doplněk nemá oprávnění k přehledu");
+        IReadOnlyList<InstalledPlugin> all = _overview.Plugins();
+        if (op == "prehled_doplnky")
+            return all.Select(p => new Dictionary<string, object>
+            {
+                ["id"] = p.Package.Id, ["nazev"] = p.Package.Name, ["sekce"] = p.Package.Section ?? "", ["verze"] = p.Package.Version,
+                ["autor"] = p.Package.Author, ["cizi"] = !p.Package.ByAuthor, ["zapnuto"] = p.Enabled,
+                ["manifest"] = System.Text.Encoding.UTF8.GetString(p.Package.File(PluginPackage.Manifest)!)
+            }).ToList();
+        if (op == "prehled_revize")
+            return _overview.Revision() + string.Concat(all.Select(p => $" {p.Package.Id} {p.Package.Version} {p.Enabled} {p.SpaceId}"));
+        string? c = r[1].GetString();
+        string id = Key(r, 2);
+        InstalledPlugin? x = all.FirstOrDefault(p => p.Package.Id == id && p.Enabled && p.Package.Permissions.Contains("data")
+            && p.Package.Collections.Any(k => k.Id == c));
+        if (x != null && op == "prehled_zaznamy") return Rows(_overview.Data(x), c!);
+        if (x != null && op == "prehled_stitky")
+            return CanTag(x.Package, c!) ? _overview.Data(x).Tags(c!) : new Dictionary<string, List<string>>();
+        throw new IOException("Neznámé volání " + op);
     }
 
     private static List<string> Strings(JsonElement l) => l.EnumerateArray().Select(x => x.GetString() ?? "").ToList();

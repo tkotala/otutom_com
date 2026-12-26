@@ -10,7 +10,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <AssemblyName>NotesOtuTom</AssemblyName>
     <RootNamespace>NotesOtuTom.App</RootNamespace>
-    <Version>0.9.39</Version>
+    <Version>0.9.40</Version>
     <ApplicationIcon>Assets\notesotutom.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

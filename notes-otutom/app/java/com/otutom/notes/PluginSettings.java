@@ -20,11 +20,30 @@ import com.otutom.notes.ui.Dialogs;
 import com.otutom.notes.ui.MembersDialog;
 import com.otutom.notes.ui.Ui;
 
-/** Nastavení → Doplňky: seznam, instalace ze souboru, zapnutí, sdílení a odinstalace. */
+/** Nastavení → Doplňky a sekce Doplňky: seznam, instalace ze souboru, zapnutí, sdílení a odinstalace. */
 final class PluginSettings {
     private interface Action { void run() throws Exception; }
 
+    private static final int REQ_FILE = 52;
+    private static final int REQ_DATA = 53;
+
     private PluginSettings() {}
+
+    /** Vybraný soubor doplňku nebo dat; false = výsledek patří někomu jinému. */
+    static boolean onFile(BaseActivity a, int request, int result, Intent data) {
+        if (request != REQ_FILE && request != REQ_DATA) return false;
+        Uri uri = result == Activity.RESULT_OK && data != null ? data.getData() : null;
+        if (uri != null && request == REQ_FILE) install(a, uri);
+        else if (uri != null) importData(a, a.pluginDataFor, uri);
+        return true;
+    }
+
+    static void pickPlugin(BaseActivity a) { pick(a, REQ_FILE); }
+
+    static void menu(BaseActivity a, String pluginId) {
+        PluginStore.Installed p = App.get(a).plugins.get(pluginId);
+        if (p != null) menu(a, p);
+    }
 
     static View card(MainActivity a) {
         LinearLayout card = Ui.card(a);
@@ -39,11 +58,11 @@ final class PluginSettings {
             card.addView(row);
             card.addView(Ui.divider(a, Ui.DIVIDER, 1));
         }
-        card.addView(a.valueRow(a.getString(R.string.plugin_install), null, () -> pick(a, MainActivity.REQ_PLUGIN_FILE)));
+        card.addView(a.valueRow(a.getString(R.string.plugin_install), null, () -> pickPlugin(a)));
         return card;
     }
 
-    private static void pick(MainActivity a, int request) {
+    private static void pick(BaseActivity a, int request) {
         Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         try {
             a.startActivityForResult(i, request);
@@ -52,12 +71,12 @@ final class PluginSettings {
         }
     }
 
-    static void install(MainActivity a, Uri uri) {
+    static void install(BaseActivity a, Uri uri) {
         attempt(a, () -> confirmInstall(a, read(a, uri, PluginPackage.MAX_PACKAGE), a::refreshSettings));
     }
 
     /** Víc doplňků najednou (sdílení více souborů): jeden dotaz se seznamem, pak instalace všech. */
-    static void installMany(MainActivity a, List<Uri> uris) {
+    static void installMany(BaseActivity a, List<Uri> uris) {
         if (uris.size() == 1) { install(a, uris.get(0)); return; }
         App app = App.get(a);
         List<byte[]> zips = new ArrayList<>();
@@ -141,7 +160,7 @@ final class PluginSettings {
                 }));
     }
 
-    private static byte[] read(MainActivity a, Uri uri, int max) throws IOException {
+    private static byte[] read(BaseActivity a, Uri uri, int max) throws IOException {
         try (InputStream in = a.getContentResolver().openInputStream(uri)) {
             if (in == null) throw new IOException(a.getString(R.string.error));
             ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -154,7 +173,7 @@ final class PluginSettings {
     }
 
     /** Čtení i ukládání běží mimo hlavní vlákno: každý záznam se podepisuje. */
-    static void importData(MainActivity a, String pluginId, Uri uri) {
+    static void importData(BaseActivity a, String pluginId, Uri uri) {
         App app = App.get(a);
         background(a, () -> {
             PluginStore.Installed p = app.plugins.get(pluginId);
@@ -171,7 +190,7 @@ final class PluginSettings {
         });
     }
 
-    private static void background(MainActivity a, Action r) {
+    private static void background(BaseActivity a, Action r) {
         new Thread(() -> {
             try {
                 r.run();
@@ -181,13 +200,13 @@ final class PluginSettings {
         }, "notesotutom-plugin-import").start();
     }
 
-    private static void onUi(MainActivity a, Runnable r) {
+    private static void onUi(BaseActivity a, Runnable r) {
         a.runOnUiThread(() -> {
             if (!a.isFinishing() && !a.isDestroyed()) r.run();
         });
     }
 
-    private static void menu(MainActivity a, PluginStore.Installed p) {
+    private static void menu(BaseActivity a, PluginStore.Installed p) {
         App app = App.get(a);
         List<String> labels = new ArrayList<>();
         List<Action> actions = new ArrayList<>();
@@ -206,7 +225,7 @@ final class PluginSettings {
             labels.add(a.getString(R.string.plugin_import));
             actions.add(() -> {
                 a.pluginDataFor = p.pkg.id;
-                pick(a, MainActivity.REQ_PLUGIN_DATA);
+                pick(a, REQ_DATA);
             });
         }
         labels.add(a.getString(R.string.plugin_uninstall));
@@ -266,7 +285,7 @@ final class PluginSettings {
         }
     }
 
-    private static void uninstall(MainActivity a, PluginStore.Installed p, boolean data) {
+    private static void uninstall(BaseActivity a, PluginStore.Installed p, boolean data) {
         attempt(a, () -> {
             App app = App.get(a);
             app.plugins.uninstall(p.pkg.id, data);

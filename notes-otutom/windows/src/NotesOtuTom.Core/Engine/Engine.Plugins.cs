@@ -148,6 +148,16 @@ public sealed partial class Engine
     /// <summary>Data nainstalovaného doplňku v jeho prostoru (podklad pro PluginRuntime).</summary>
     public NotesOtuTom.Core.Plugins.IPluginData PluginData(NotesOtuTom.Core.Plugins.InstalledPlugin p) => new PluginSpaceData(this, p);
 
+    /// <summary>Podklad přehledu Doplňky: záznamy a štítky všech zapnutých doplňků.</summary>
+    public NotesOtuTom.Core.Plugins.IPluginOverview PluginOverview() => new OverviewData(this);
+
+    private sealed record OverviewData(Engine Owner) : NotesOtuTom.Core.Plugins.IPluginOverview
+    {
+        public IReadOnlyList<NotesOtuTom.Core.Plugins.InstalledPlugin> Plugins() => Owner.Plugins.List();
+        public NotesOtuTom.Core.Plugins.IPluginData Data(NotesOtuTom.Core.Plugins.InstalledPlugin p) => Owner.PluginData(p);
+        public string Revision() => Owner._db.PluginRevision();
+    }
+
     private sealed record PluginSpaceData(Engine Owner, NotesOtuTom.Core.Plugins.InstalledPlugin P) : NotesOtuTom.Core.Plugins.IPluginData
     {
         public IEnumerable<NotesOtuTom.Core.Plugins.PluginEntry> All(string collection)

@@ -33,6 +33,8 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     public static final String EXTRA_PLUGIN = "plugin";
     /** Z Nastavení → Doplňky: po spuštění rovnou otevře nastavení doplňku. */
     public static final String EXTRA_SETTINGS = "settings";
+    /** Z přehledu Doplňky: „kolekce/klíč“ záznamu, který se má po spuštění ukázat. */
+    public static final String EXTRA_RECORD = "record";
     private static final int MAX_WIDTH_DP = 760;
     /** Víc ikon by na telefonu nenechalo místo názvu. */
     private static final int MAX_ICONS = 2;
@@ -57,6 +59,9 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private boolean canGoBack;
     // Doplněk má vlastní nastavení a uživatel v něm právě není.
     private boolean hasSettings, openSettings;
+    /** Vestavěný přehled Doplňky: smí otevírat záznamy a spravovat doplňky. */
+    private boolean overview;
+    private String openRecord;
     // První odpověď přijde na spuštění, které se nikam neposílá.
     private int sent = 1;
     /** Obsluha čekající na výběr souboru .jwpub. */
@@ -66,13 +71,16 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        plugin = App.get(this).plugins.get(getIntent().getStringExtra(EXTRA_PLUGIN));
+        String id = getIntent().getStringExtra(EXTRA_PLUGIN);
+        overview = PluginRuntime.OVERVIEW.equals(id);
+        plugin = overview ? PluginRuntime.overviewPlugin(this) : App.get(this).plugins.get(id);
         if (plugin == null || !plugin.enabled) {
             finish();
             return;
         }
+        openRecord = getIntent().getStringExtra(EXTRA_RECORD);
         if (adoptShared()) plugin = App.get(this).plugins.get(plugin.pkg.id);
-        App.get(this).prefs.setLastKey(com.otutom.notes.core.MenuLayout.PLUGIN + plugin.pkg.id);
+        App.get(this).prefs.setLastKey(com.otutom.notes.core.MenuLayout.keyOfPlugin(plugin.pkg.id, PluginRuntime.OVERVIEW));
         openSettings = getIntent().getBooleanExtra(EXTRA_SETTINGS, false);
         buildUi();
         offerShared();
@@ -211,6 +219,12 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         return sent;
     }
 
+    @Override
+    protected void refreshSettings() {
+        super.refreshSettings();
+        scheduleRefresh();
+    }
+
     private static String json(Object value) {
         if (value instanceof String) return Json.quote((String) value);
         if (!(value instanceof String[])) return String.valueOf(value);
@@ -276,6 +290,16 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             Dialogs.info(this, plugin.pkg.name, error);
         }
         for (Map<?, ?> e : PluginScreen.maps(r.get("ucinky"))) effect(PluginScreen.str(e, "druh"), e.get("data"));
+        if (PluginScreen.yes(r, "konec") && getIntent().hasExtra(EXTRA_RECORD)) {
+            finish();
+            return;
+        }
+        if (openRecord != null && runtime != null && !isFinishing()) {
+            String[] k = openRecord.split("/", 2);
+            openRecord = null;
+            sent++;
+            runtime.record(k[0], k[1]);
+        }
         if (hasSettings && openSettings) {
             openSettings = false;
             openSettings();
@@ -377,6 +401,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
 
     /** Bez vlastních dat doplněk rovnou ukáže data, která s námi někdo sdílí. true = přešel na ně. */
     private boolean adoptShared() {
+        if (overview) return false;
         App app = App.get(this);
         if (app.db.hasPluginData(plugin.spaceId, plugin.pkg.id)) return false;
         com.otutom.notes.data.Group g = app.engine.otherPluginSpace(plugin.spaceId, plugin.pkg.id);
@@ -392,6 +417,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
 
     /** Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení. */
     private void offerShared() {
+        if (overview) return;
         App app = App.get(this);
         // Pozvánka v chatu se snadno přehlédne: nepotvrzenou nabídne přímo doplněk.
         com.otutom.notes.data.Db.GroupInvite inv = app.db.getPendingPluginInvite(plugin.pkg.name);
@@ -509,6 +535,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (PluginSettings.onFile(this, requestCode, resultCode, data)) return;
         if (requestCode != REQ_JWPUB || jwpubDone < 0 || runtime == null) return;
         int done = jwpubDone;
         jwpubDone = -1;
@@ -581,6 +608,19 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }
         if (!(data instanceof Map)) return;
         Map<?, ?> m = (Map<?, ?>) data;
+        if (overview && "zaznam".equals(kind)) {
+            startActivity(new Intent(this, PluginActivity.class).putExtra(EXTRA_PLUGIN, PluginScreen.str(m, "doplnek"))
+                    .putExtra(EXTRA_RECORD, PluginScreen.str(m, "kolekce") + "/" + PluginScreen.str(m, "klic")));
+            return;
+        }
+        if (overview && "doplnek".equals(kind)) {
+            PluginSettings.menu(this, PluginScreen.str(m, "doplnek"));
+            return;
+        }
+        if (overview && "instalace".equals(kind)) {
+            PluginSettings.pickPlugin(this);
+            return;
+        }
         if ("rss".equals(kind) || "json".equals(kind)) {
             fetch(kind, PluginScreen.str(m, "adresa"), PluginScreen.fn(m, "onHotovo"));
             return;

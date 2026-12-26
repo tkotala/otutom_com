@@ -43,10 +43,26 @@ public abstract class BaseActivity extends Activity {
         super.attachBaseContext(newBase.createConfigurationContext(cfg));
     }
 
+    private static final String STATE_PLUGIN = "plugin_data_for";
+    /** Doplněk, pro který se právě vybírá soubor s daty (PluginSettings). */
+    String pluginDataFor;
+
+    /** Změnil se seznam doplňků nebo jejich stav. */
+    protected void refreshSettings() {
+        if (sideMenu != null) sideMenu.updatePlugins();
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString(STATE_PLUGIN, pluginDataFor);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         applyChosenTheme();
         super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) pluginDataFor = savedInstanceState.getString(STATE_PLUGIN);
         ticker.removeCallbacks(tick);
     }
 

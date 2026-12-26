@@ -101,6 +101,14 @@ public final class PluginPackage {
         return read(zip, AUTHOR_KEY);
     }
 
+    /** Doplněk, který je součástí aplikace (přehled Doplňky); podpis nepotřebuje, chrání ho podpis aplikace. */
+    static PluginPackage builtIn(byte[] manifest, String entry, byte[] code) throws IOException {
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        files.put(MANIFEST, manifest);
+        files.put(entry, code);
+        return new PluginPackage((Map<?, ?>) Json.parse(utf8(manifest)), files, true);
+    }
+
     /** Co autor podepisuje: otisky všech souborů kromě podpisu, seřazené podle názvu. */
     public static byte[] signedData(Map<String, byte[]> files) {
         StringBuilder b = new StringBuilder("vatra/plugin-package/1\n");

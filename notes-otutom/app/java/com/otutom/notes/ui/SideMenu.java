@@ -33,6 +33,7 @@ import com.otutom.notes.MainActivity;
 import com.otutom.notes.PluginActivity;
 import com.otutom.notes.R;
 import com.otutom.notes.net.NetInfo;
+import com.otutom.notes.plugin.PluginRuntime;
 import com.otutom.notes.plugin.PluginStore;
 
 /** Vysouvací menu se sekcemi, společné všem obrazovkám. */
@@ -404,6 +405,7 @@ public final class SideMenu {
             case MenuLayout.GROUPS: return a.getString(R.string.nav_groups);
             case MenuLayout.NOTES: return a.getString(R.string.nav_notes);
             case MenuLayout.TASKS: return a.getString(R.string.nav_tasks);
+            case MenuLayout.PLUGINS: return a.getString(R.string.settings_plugins);
             case MenuLayout.FONT: return a.getString(R.string.settings_font_size);
             case MenuLayout.SETTINGS: return a.getString(R.string.nav_settings);
             case MenuLayout.LINE: return a.getString(R.string.menu_line);
@@ -421,6 +423,7 @@ public final class SideMenu {
             case MenuLayout.GROUPS: res = R.drawable.ic_chat; break;
             case MenuLayout.NOTES: res = R.drawable.ic_notes; break;
             case MenuLayout.TASKS: res = R.drawable.ic_list_check; break;
+            case MenuLayout.PLUGINS: res = R.drawable.ic_extension; break;
             case MenuLayout.FONT: res = R.drawable.ic_font_size; break;
             case MenuLayout.SETTINGS: res = R.drawable.ic_settings; break;
             default:
@@ -442,8 +445,8 @@ public final class SideMenu {
             row.setOnClickListener(v -> showFontDialog());
             return row;
         }
-        if (e.isPlugin()) {
-            String id = e.pluginId();
+        String id = MenuLayout.pluginOf(e.key, PluginRuntime.OVERVIEW);
+        if (id != null) {
             row.setOnClickListener(v -> {
                 close();
                 host.openPlugin(id);
@@ -563,7 +566,7 @@ public final class SideMenu {
 
     /** Zvýrazní v draweru sekci odpovídající právě otevřené obrazovce. */
     private void updateSelection() {
-        String sel = host.plugin() != null ? MenuLayout.PLUGIN + host.plugin()
+        String sel = host.plugin() != null ? MenuLayout.keyOfPlugin(host.plugin(), PluginRuntime.OVERVIEW)
                 : host.tab() >= 0 ? keyOf(host.tab()) : null;
         for (Item item : items) {
             boolean selected = item.key.equals(sel);

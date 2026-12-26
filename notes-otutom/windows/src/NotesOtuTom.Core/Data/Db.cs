@@ -2663,6 +2663,16 @@ public sealed class Db : IDisposable
         => PluginRows("space_id=$space AND plugin_id=$plugin AND pos>$after", limit,
             ("$space", spaceId), ("$plugin", pluginId), ("$after", after));
 
+    /// <summary>Změní se s každou změnou záznamů doplňků nebo štítků.</summary>
+    public string PluginRevision()
+    {
+        lock (_sync)
+        {
+            return AsLong(Scalar("SELECT COUNT(*) FROM plugin_data", null)) + "-" + AsLong(Scalar("SELECT IFNULL(SUM(updated),0) FROM plugin_data", null))
+                + "-" + AsLong(Scalar("SELECT IFNULL(SUM(deleted),0) FROM plugin_data", null)) + "-" + TagRevision();
+        }
+    }
+
     /// <summary>Prostory, ve kterých má doplněk nějaká data.</summary>
     public List<string> GetPluginSpaces(string pluginId)
     {

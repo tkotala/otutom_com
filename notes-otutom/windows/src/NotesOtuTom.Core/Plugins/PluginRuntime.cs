@@ -11,18 +11,31 @@ namespace NotesOtuTom.Core.Plugins;
 /// </summary>
 public sealed class PluginRuntime : IDisposable
 {
+    /// <summary>Přehled Doplňky: součást aplikace, běží jako doplněk (assets/plugin/prehled.js).</summary>
+    public const string Overview = "otutom.doplnky";
+
+    /// <summary>Přehled Doplňky jako nainstalovaný doplněk; vlastní data nemá.</summary>
+    public static InstalledPlugin OverviewPlugin() => new(PluginPackage.BuiltIn(Asset("prehled.json"), "prehled.js", Asset("prehled.js")), true, "");
+
+    private static byte[] Asset(string name)
+    {
+        using Stream s = typeof(PluginRuntime).Assembly.GetManifestResourceStream("plugin/" + name)!;
+        var o = new MemoryStream();
+        s.CopyTo(o);
+        return o.ToArray();
+    }
+
     private readonly Jint.Engine _js;
 
-    public PluginRuntime(PluginPackage pkg, IPluginData data, TimeSpan? timeout = null)
+    public PluginRuntime(PluginPackage pkg, IPluginData data, TimeSpan? timeout = null, IPluginOverview? overview = null)
     {
-        var host = new PluginHost(pkg, data);
+        var host = new PluginHost(pkg, data, overview);
         _js = new Jint.Engine(o => o.TimeoutInterval(timeout ?? TimeSpan.FromSeconds(10))
             .LimitMemory(256_000_000).LimitRecursion(500));
         _js.SetValue("__host", new Func<string, string>(host.Call));
         Guard(() =>
         {
-            using Stream s = typeof(PluginRuntime).Assembly.GetManifestResourceStream("plugin/runtime.js")!;
-            _js.Execute(new StreamReader(s, Encoding.UTF8).ReadToEnd(), "runtime.js");
+            _js.Execute(Encoding.UTF8.GetString(Asset("runtime.js")), "runtime.js");
             _js.Execute(new UTF8Encoding(false, true).GetString(pkg.File(pkg.Entry)!), pkg.Entry);
             return "{}";
         });
@@ -34,6 +47,10 @@ public sealed class PluginRuntime : IDisposable
     /// <summary>Událost z obrazovky; id 0 = zpět, hodnota je text, číslo, bool nebo null.</summary>
     /// <summary>Otevře obrazovku nastavení doplňku (notes.settings), pokud ji má.</summary>
     public JsonElement Settings() => Guard(() => _js.Evaluate("__notes.settings()").AsString());
+
+    /// <summary>Ukáže jeden záznam (klepnutí v přehledu Doplňky).</summary>
+    public JsonElement Record(string collection, string key)
+        => Guard(() => _js.Evaluate($"__notes.record({JsonSerializer.Serialize(collection)},{JsonSerializer.Serialize(key)})").AsString());
 
     public JsonElement Event(int id, object? value = null)
         => Guard(() => _js.Evaluate($"__notes.event({id},{JsonSerializer.Serialize(value)})").AsString());

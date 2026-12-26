@@ -1,16 +1,16 @@
 {
   "resolve": [
-    {"poradi": "", "skryte": "", "doplnky": [], "vysledek": ["zarizeni", "skupiny", "poznamky", "ukoly", "cara", "pismo", "nastaveni"], "skryto": []},
-    {"poradi": "", "skryte": "", "doplnky": ["otutom.bible", "otutom.rss"], "vysledek": ["zarizeni", "skupiny", "poznamky", "ukoly", "doplnek:otutom.bible", "doplnek:otutom.rss", "cara", "pismo", "nastaveni"], "skryto": []},
-    {"poradi": "poznamky,ukoly,cara,zarizeni,skupiny,pismo,nastaveni", "skryte": "skupiny", "doplnky": [], "vysledek": ["poznamky", "ukoly", "cara", "zarizeni", "skupiny", "pismo", "nastaveni"], "skryto": ["skupiny"]},
-    {"poradi": "doplnek:otutom.bible,zarizeni,skupiny,poznamky,ukoly,cara,pismo,nastaveni", "skryte": "", "doplnky": ["otutom.bible", "otutom.rss"], "vysledek": ["doplnek:otutom.bible", "doplnek:otutom.rss", "zarizeni", "skupiny", "poznamky", "ukoly", "cara", "pismo", "nastaveni"], "skryto": []},
-    {"poradi": "nastaveni,doplnek:pryc,zarizeni,zarizeni,nic,cara", "skryte": "nastaveni,cara,doplnek:pryc,pismo", "doplnky": [], "vysledek": ["nastaveni", "zarizeni", "skupiny", "poznamky", "ukoly", "cara", "pismo"], "skryto": ["pismo"]}
+    {"poradi": "", "skryte": "", "doplnky": [], "vysledek": ["zarizeni", "skupiny", "poznamky", "ukoly", "doplnky", "cara", "pismo", "nastaveni"], "skryto": []},
+    {"poradi": "", "skryte": "", "doplnky": ["otutom.bible", "otutom.rss"], "vysledek": ["zarizeni", "skupiny", "poznamky", "ukoly", "doplnky", "doplnek:otutom.bible", "doplnek:otutom.rss", "cara", "pismo", "nastaveni"], "skryto": []},
+    {"poradi": "poznamky,ukoly,cara,zarizeni,skupiny,pismo,nastaveni", "skryte": "skupiny", "doplnky": [], "vysledek": ["poznamky", "ukoly", "doplnky", "cara", "zarizeni", "skupiny", "pismo", "nastaveni"], "skryto": ["skupiny"]},
+    {"poradi": "doplnek:otutom.bible,zarizeni,skupiny,poznamky,ukoly,cara,pismo,nastaveni", "skryte": "", "doplnky": ["otutom.bible", "otutom.rss"], "vysledek": ["doplnek:otutom.bible", "doplnek:otutom.rss", "zarizeni", "skupiny", "poznamky", "ukoly", "doplnky", "cara", "pismo", "nastaveni"], "skryto": []},
+    {"poradi": "nastaveni,doplnek:pryc,zarizeni,zarizeni,nic,cara", "skryte": "nastaveni,cara,doplnek:pryc,pismo", "doplnky": [], "vysledek": ["nastaveni", "zarizeni", "skupiny", "poznamky", "ukoly", "doplnky", "cara", "pismo"], "skryto": ["pismo"]}
   ],
   "move": [
-    {"poradi": "", "doplnky": [], "klic": "ukoly", "o": -1, "vysledek": "zarizeni,skupiny,ukoly,poznamky,cara,pismo,nastaveni"},
-    {"poradi": "", "doplnky": [], "klic": "zarizeni", "o": -1, "vysledek": "zarizeni,skupiny,poznamky,ukoly,cara,pismo,nastaveni"},
-    {"poradi": "", "doplnky": [], "klic": "nastaveni", "o": 1, "vysledek": "zarizeni,skupiny,poznamky,ukoly,cara,pismo,nastaveni"},
-    {"poradi": "", "doplnky": ["a"], "klic": "cara", "o": -1, "vysledek": "zarizeni,skupiny,poznamky,ukoly,cara,doplnek:a,pismo,nastaveni"}
+    {"poradi": "", "doplnky": [], "klic": "ukoly", "o": -1, "vysledek": "zarizeni,skupiny,ukoly,poznamky,doplnky,cara,pismo,nastaveni"},
+    {"poradi": "", "doplnky": [], "klic": "zarizeni", "o": -1, "vysledek": "zarizeni,skupiny,poznamky,ukoly,doplnky,cara,pismo,nastaveni"},
+    {"poradi": "", "doplnky": [], "klic": "nastaveni", "o": 1, "vysledek": "zarizeni,skupiny,poznamky,ukoly,doplnky,cara,pismo,nastaveni"},
+    {"poradi": "", "doplnky": ["a"], "klic": "cara", "o": -1, "vysledek": "zarizeni,skupiny,poznamky,ukoly,doplnky,cara,doplnek:a,pismo,nastaveni"}
   ],
   "hide": [
     {"skryte": "", "klic": "skupiny", "skryt": true, "vysledek": "skupiny"},
@@ -18,10 +18,11 @@
     {"skryte": "skupiny", "klic": "nastaveni", "skryt": true, "vysledek": "skupiny"}
   ],
   "start": [
+    {"poradi": "", "skryte": "", "doplnky": [], "uvod": "doplnky", "posledni": "", "vysledek": "doplnky"},
     {"poradi": "", "skryte": "", "doplnky": [], "uvod": "skupiny", "posledni": "zarizeni", "vysledek": "skupiny"},
     {"poradi": "", "skryte": "", "doplnky": ["a"], "uvod": "posledni", "posledni": "doplnek:a", "vysledek": "doplnek:a"},
     {"poradi": "", "skryte": "", "doplnky": [], "uvod": "posledni", "posledni": "doplnek:a", "vysledek": "zarizeni"},
     {"poradi": "", "skryte": "zarizeni", "doplnky": [], "uvod": "zarizeni", "posledni": "", "vysledek": "skupiny"},
-    {"poradi": "pismo,cara,nastaveni", "skryte": "zarizeni,skupiny,poznamky,ukoly", "doplnky": [], "uvod": "pismo", "posledni": "", "vysledek": "nastaveni"}
+    {"poradi": "pismo,cara,nastaveni", "skryte": "zarizeni,skupiny,poznamky,ukoly,doplnky", "doplnky": [], "uvod": "pismo", "posledni": "", "vysledek": "nastaveni"}
   ]
 }

@@ -2484,6 +2484,14 @@ public final class Db extends SQLiteOpenHelper {
                 new String[]{spaceId, pluginId, after}, limit);
     }
 
+    /** Změní se s každou změnou záznamů doplňků nebo štítků. */
+    public synchronized String pluginRevision() {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT (SELECT COUNT(*) || '-' || IFNULL(SUM(updated),0) || '-' || IFNULL(SUM(deleted),0) FROM plugin_data) || '-' || "
+                + "(SELECT COUNT(*) || '-' || IFNULL(SUM(updated),0) FROM tag_state)", null)) {
+            return c.moveToFirst() ? c.getString(0) : "";
+        }
+    }
+
     /** Prostory, ve kterých má doplněk nějaká data. */
     public synchronized List<String> getPluginSpaces(String pluginId) {
         List<String> out = new ArrayList<>();

@@ -79,6 +79,13 @@ public sealed class PluginPackage
         Collections = ReadCollections(Field(m, "kolekce"));
     }
 
+    /// <summary>Doplněk, který je součástí aplikace (přehled Doplňky); podpis nepotřebuje.</summary>
+    internal static PluginPackage BuiltIn(byte[] manifest, string entry, byte[] code)
+    {
+        using JsonDocument doc = JsonDocument.Parse(manifest);
+        return new PluginPackage(doc.RootElement, new Dictionary<string, byte[]>(StringComparer.Ordinal) { [Manifest] = manifest, [entry] = code }, true);
+    }
+
     /// <summary>Co autor podepisuje: otisky všech souborů kromě podpisu, seřazené podle názvu.</summary>
     internal static byte[] SignedData(Dictionary<string, byte[]> files)
     {

@@ -91,6 +91,13 @@ try {
   s = render(); s = ev(body()[4].onClick);
   assert.deepEqual([s.ucinky[0].druh, s.ucinky[0].data.vybrane], ['stitky_filtr', ['\u0000bez']]);
   assert.deepEqual(ev(s.ucinky[0].data.onHotovo, ['A', 'B']).ucinky, [{ druh: 'zprava', data: 'A,B' }]);
+  // Záznam z přehledu Doplňky (od 0.9.40): Zpět z něj aplikaci řekne, že končí; back(true) v doplňku zůstane. Cizí doplněk přehled číst nesmí.
+  vm.runInContext("var otevren = []; notes.section(function () { return { nazev: 'S', obsah: [{ typ: 'tlacitko', onClick: function () { notes.overview.plugins(); } }] }; }); notes.record(function (k, id) { otevren.push(k + '/' + id); notes.ui.open(function () { return { nazev: 'Z', obsah: [{ typ: 'tlacitko', onClick: function () { notes.ui.back(true); } }] }; }); })", ctx);
+  assert.ok(ev(render().obrazovka.obsah[0].onClick).chyba.includes('přehledu'));
+  const zaznam = () => JSON.parse(vm.runInContext("__notes.record('osoby', 'k1')", ctx));
+  s = zaznam(); assert.deepEqual([s.obrazovka.nazev, s.zpet, s.konec], ['Z', true, undefined]);
+  s = ev(0); assert.deepEqual([s.obrazovka.nazev, s.konec], ['S', true]); assert.equal(render().konec, undefined);
+  s = zaznam(); s = ev(s.obrazovka.obsah[0].onClick); assert.deepEqual([s.obrazovka.nazev, s.konec], ['S', undefined]);
   console.log('doplnky-runtime: OK');
 } finally {
   java.kill();

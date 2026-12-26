@@ -20,6 +20,7 @@ internal static class MenuItems
         MenuLayout.Groups => "Skupiny",
         MenuLayout.Notes => "Poznámky",
         MenuLayout.Tasks => "Úkoly",
+        MenuLayout.Plugins => "Doplňky",
         MenuLayout.Font => "Velikost písma",
         MenuLayout.Settings => "Nastavení",
         MenuLayout.Line => "Zelená čára",
@@ -33,6 +34,7 @@ internal static class MenuItems
         MenuLayout.Groups => "\uE8F2",
         MenuLayout.Notes => "\uE70B",
         MenuLayout.Tasks => NotesOtuTom.App.Views.Tasks.TaskUi.Nav,
+        MenuLayout.Plugins => "\uEA86",
         MenuLayout.Font => "\uE8D2",
         MenuLayout.Settings => "\uE713",
         _ => "\uE74C"

@@ -1,0 +1,20 @@
+{
+  "id": "otutom.doplnky",
+  "nazev": "Doplňky",
+  "verze": "1.0.0",
+  "autor": "OtuTom",
+  "popis": "Přehled záznamů ze všech doplňků",
+  "minAplikace": "0.9.40",
+  "platformy": [
+    "android",
+    "windows"
+  ],
+  "opravneni": [
+    "odkazy"
+  ],
+  "vstup": "prehled.js",
+  "sekce": {
+    "nazev": "Doplňky"
+  },
+  "kolekce": []
+}

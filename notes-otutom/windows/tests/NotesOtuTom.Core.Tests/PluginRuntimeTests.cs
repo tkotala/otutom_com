@@ -42,13 +42,13 @@ public sealed class PluginRuntimeTests
         public void SetLocal(string key, string? json) { if (json == null) Locals.Remove(key); else Locals[key] = json; }
     }
 
-    private static PluginPackage Package(string code, string permissions = "\"data\"")
+    private static PluginPackage Package(string code, string permissions = "\"data\"", string collection = "")
     {
         var o = new MemoryStream();
         using (var z = new ZipArchive(o, ZipArchiveMode.Create))
             foreach ((string name, string text) in new[] { ("main.js", code), ("doplnek.json",
                 """{"id":"jan.lide","nazev":"L","verze":"1","autor":"A","minAplikace":"0.9.10","platformy":["windows"],"opravneni":["""
-                + permissions + """],"vstup":"main.js","kolekce":[{"id":"osoby","nazev":"Osoby"}]}""") })
+                + permissions + """],"vstup":"main.js","kolekce":[{"nazev":"Osoby","id":"osoby" """ + collection + "}]}") })
             {
                 using Stream s = z.CreateEntry(name).Open();
                 s.Write(Encoding.UTF8.GetBytes(text));
@@ -59,6 +59,42 @@ public sealed class PluginRuntimeTests
     private static JsonElement Body(JsonElement r, int i) => r.GetProperty("obrazovka").GetProperty("obsah")[i];
     private static int Fn(JsonElement e, string name) => e.GetProperty(name).GetProperty("$f").GetInt32();
     private static string? Error(JsonElement r) => r.TryGetProperty("chyba", out JsonElement e) ? e.GetString() : null;
+
+    private sealed class OverviewMemory(params InstalledPlugin[] plugins) : IPluginOverview
+    {
+        public readonly Memory Rows = new();
+        public IReadOnlyList<InstalledPlugin> Plugins() => plugins;
+        public IPluginData Data(InstalledPlugin p) => Rows;
+        public string Revision() => string.Join(",", Rows.Rows.Values);
+    }
+
+    /// <summary>Přehled Doplňky (od 0.9.40) v Jint: záznam jen ze zapnutého doplňku, štítek, verš, otevření; cizí doplněk přehled číst nesmí.</summary>
+    [Fact]
+    public void Overview_Lists_Records_By_Tag_And_Verse()
+    {
+        const string code = "notes.section(function () { return { obsah: [{ typ: 'tlacitko', onClick: function () { notes.overview.plugins(); } }] }; });";
+        PluginPackage pkg = Package(code, "\"data\",\"stitky\"", ",\"vypis\":{\"text\":[\"t\"],\"cas\":\"c\"}");
+        InstalledPlugin overview = PluginRuntime.OverviewPlugin();
+        Assert.Equal(PluginRuntime.Overview, overview.Package.Id);
+        var data = new OverviewMemory(new InstalledPlugin(pkg, true, "a"));
+        data.Rows.Rows["k1"] = """{"t":"Úvod\nMt 5:3 text","c":"2026-12-26"}""";
+        data.Rows.SetTag("osoby", new[] { "k1" }, "Naděje", true);
+        using var rt = new PluginRuntime(overview.Package, new Memory(), null, data);
+        JsonElement r = rt.Render();
+        Assert.False(r.TryGetProperty("chyba", out _), r.ToString());
+        Assert.Equal("Naděje (1)", Body(r, 0).GetProperty("polozky")[0].GetProperty("text").GetString());
+        r = rt.Event(Fn(Body(r, 0).GetProperty("polozky")[0], "onClick"));
+        r = rt.Event(Fn(Body(r, 2), "onClick"));
+        Assert.Equal("k1", r.GetProperty("ucinky")[0].GetProperty("data").GetProperty("klic").GetString());
+        r = rt.Event(Fn(r.GetProperty("obrazovka").GetProperty("nahore")[0].GetProperty("polozky")[1], "onClick"));
+        Assert.Equal("Matouš", Body(r, 0).GetProperty("polozky")[0].GetProperty("text").GetString());
+
+        using var off = new PluginRuntime(overview.Package, new Memory(), null, new OverviewMemory(new InstalledPlugin(pkg, false, "a")));
+        Assert.Equal("prazdno", Body(off.Render(), 0).GetProperty("typ").GetString());
+
+        using var foreign = new PluginRuntime(pkg, new Memory());
+        Assert.Contains("přehledu", foreign.Event(Fn(Body(foreign.Render(), 0), "onClick")).GetProperty("chyba").GetString());
+    }
 
     /// <summary>Společné štítky (od 0.9.37); stejný scénář jako tests/doplnky-runtime.js.</summary>
     [Fact]

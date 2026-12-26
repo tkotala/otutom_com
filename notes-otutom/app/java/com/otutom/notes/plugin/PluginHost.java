@@ -45,12 +45,25 @@ public final class PluginHost {
         void adoptTags(String collection, Map<String, List<String>> tags, List<String> names);
     }
 
+    /** Podklad vestavěného přehledu Doplňky (od 0.9.40): čte záznamy zapnutých doplňků. */
+    public interface Overview {
+        List<PluginStore.Installed> plugins();
+        Store store(PluginStore.Installed p);
+        /** Změní se s každou změnou záznamů a štítků. */
+        String revision();
+    }
+
     private final PluginPackage pkg;
     private final Store store;
+    private final Overview overview;
 
-    public PluginHost(PluginPackage pkg, Store store) {
+    public PluginHost(PluginPackage pkg, Store store) { this(pkg, store, null); }
+
+    /** overview smí dostat jen přehled, který je součástí aplikace. */
+    public PluginHost(PluginPackage pkg, Store store, Overview overview) {
         this.pkg = pkg;
         this.store = store;
+        this.overview = overview;
     }
 
     public String call(String request) {
@@ -84,6 +97,7 @@ public final class PluginHost {
             store.setLocal(PluginReminder.LOCAL_KEY, PluginReminder.normalize(pkg, r.size() > 1 ? (String) r.get(1) : null));
             return "null";
         }
+        if (op.startsWith("prehled_")) return overview(op, r);
         if (!pkg.permissions.contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
         String c = (String) r.get(1);
         if (!hasCollection(pkg, c)) throw new IOException("Doplněk nemá kolekci " + c);
@@ -96,15 +110,7 @@ public final class PluginHost {
                 }
                 return b.append(']').toString();
             }
-            case "stitky_vse": {
-                StringBuilder b = new StringBuilder("{");
-                for (Map.Entry<String, List<String>> e : store.tags(c).entrySet()) {
-                    b.append(b.length() > 1 ? "," : "").append(Json.quote(e.getKey())).append(":[");
-                    for (int i = 0; i < e.getValue().size(); i++) b.append(i > 0 ? "," : "").append(Json.quote(e.getValue().get(i)));
-                    b.append(']');
-                }
-                return b.append('}').toString();
-            }
+            case "stitky_vse": return tags(store, c);
             case "stitky_nastav": {
                 List<String> keys = new ArrayList<>();
                 List<?> l = (List<?>) r.get(2);
@@ -127,15 +133,7 @@ public final class PluginHost {
                 store.adoptTags(c, tags, strings(r.get(3)));
                 return "null";
             }
-            case "vse": {
-                StringBuilder b = new StringBuilder("[");
-                for (Object[] x : store.all(c)) {
-                    if (b.length() > 1) b.append(',');
-                    b.append("{\"klic\":").append(Json.quote((String) x[0])).append(",\"json\":").append(Json.quote((String) x[1]))
-                            .append(",\"zmeneno\":").append(x[2]).append(",\"autor\":").append(Json.quote((String) x[3])).append('}');
-                }
-                return b.append(']').toString();
-            }
+            case "vse": return rows(store, c);
             case "cti": {
                 String j = store.get(c, key(r, 2));
                 return j == null ? "null" : Json.quote(j);
@@ -153,6 +151,54 @@ public final class PluginHost {
             default:
                 throw new IOException("Neznámé volání " + op);
         }
+    }
+
+    private static String rows(Store store, String c) {
+        StringBuilder b = new StringBuilder("[");
+        for (Object[] x : store.all(c)) {
+            if (b.length() > 1) b.append(',');
+            b.append("{\"klic\":").append(Json.quote((String) x[0])).append(",\"json\":").append(Json.quote((String) x[1]))
+                    .append(",\"zmeneno\":").append(x[2]).append(",\"autor\":").append(Json.quote((String) x[3])).append('}');
+        }
+        return b.append(']').toString();
+    }
+
+    private static String tags(Store store, String c) {
+        StringBuilder b = new StringBuilder("{");
+        for (Map.Entry<String, List<String>> e : store.tags(c).entrySet()) {
+            b.append(b.length() > 1 ? "," : "").append(Json.quote(e.getKey())).append(":[");
+            for (int i = 0; i < e.getValue().size(); i++) b.append(i > 0 ? "," : "").append(Json.quote(e.getValue().get(i)));
+            b.append(']');
+        }
+        return b.append('}').toString();
+    }
+
+    /** Volání přehledu Doplňky; záznamy a štítky jen ze zapnutého doplňku, který je sám uvádí ve svém popisu. */
+    private String overview(String op, List<?> r) throws IOException {
+        if (overview == null) throw new IOException("Doplněk nemá oprávnění k přehledu");
+        List<PluginStore.Installed> all = overview.plugins();
+        if (op.equals("prehled_doplnky")) {
+            StringBuilder b = new StringBuilder("[");
+            for (PluginStore.Installed p : all) {
+                b.append(b.length() > 1 ? "," : "").append("{\"id\":").append(Json.quote(p.pkg.id)).append(",\"nazev\":").append(Json.quote(p.pkg.name))
+                        .append(",\"sekce\":").append(Json.quote(p.pkg.section == null ? "" : p.pkg.section)).append(",\"verze\":").append(Json.quote(p.pkg.version))
+                        .append(",\"autor\":").append(Json.quote(p.pkg.author)).append(",\"cizi\":").append(!p.pkg.byAuthor).append(",\"zapnuto\":").append(p.enabled)
+                        .append(",\"manifest\":").append(Json.quote(PluginPackage.utf8(p.pkg.file(PluginPackage.MANIFEST)))).append('}');
+            }
+            return b.append(']').toString();
+        }
+        if (op.equals("prehled_revize")) {
+            StringBuilder b = new StringBuilder(overview.revision());
+            for (PluginStore.Installed p : all) b.append(' ').append(p.pkg.id).append(' ').append(p.pkg.version).append(' ').append(p.enabled).append(' ').append(p.spaceId);
+            return Json.quote(b.toString());
+        }
+        String c = (String) r.get(1), id = key(r, 2);
+        for (PluginStore.Installed p : all) {
+            if (!p.pkg.id.equals(id) || !p.enabled || !p.pkg.permissions.contains("data") || !hasCollection(p.pkg, c)) continue;
+            if (op.equals("prehled_zaznamy")) return rows(overview.store(p), c);
+            if (op.equals("prehled_stitky")) return canTag(p.pkg, c) ? tags(overview.store(p), c) : "{}";
+        }
+        throw new IOException("Neznámé volání " + op);
     }
 
     private static List<String> strings(Object o) {

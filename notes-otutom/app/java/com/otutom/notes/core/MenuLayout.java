@@ -10,7 +10,7 @@ import java.util.Set;
  * Pořadí a skrytí položek menu a úvodní obrazovka (0.9.30, uživatel 19. 12.).
  * Totéž v C# (MenuLayout.cs), společné případy windows/vectors/menu-layout.json.
  *
- * Klíče: zarizeni, skupiny, poznamky, ukoly, doplnek:&lt;id&gt;, cara (zelený oddělovač),
+ * Klíče: zarizeni, skupiny, poznamky, ukoly, doplnky (přehled, od 0.9.40), doplnek:&lt;id&gt;, cara (zelený oddělovač),
  * pismo (Velikost písma), nastaveni. Pořadí se ukládá jako klíče oddělené čárkou;
  * chybějící klíč (nový doplněk, nová sekce) se vloží za svého předchůdce ve výchozím pořadí.
  */
@@ -19,13 +19,14 @@ public final class MenuLayout {
     public static final String GROUPS = "skupiny";
     public static final String NOTES = "poznamky";
     public static final String TASKS = "ukoly";
+    public static final String PLUGINS = "doplnky";
     public static final String LINE = "cara";
     public static final String FONT = "pismo";
     public static final String SETTINGS = "nastaveni";
     public static final String PLUGIN = "doplnek:";
     public static final String LAST = "posledni";
 
-    private static final List<String> TOP = Arrays.asList(DEVICES, GROUPS, NOTES, TASKS);
+    private static final List<String> TOP = Arrays.asList(DEVICES, GROUPS, NOTES, TASKS, PLUGINS);
     private static final List<String> BOTTOM = Arrays.asList(LINE, FONT, SETTINGS);
 
     public static final class Entry {
@@ -46,6 +47,14 @@ public final class MenuLayout {
     }
 
     private MenuLayout() {}
+
+    /** Doplněk, který položka otevře (overview = id přehledu Doplňky), null = sekce hlavní obrazovky. */
+    public static String pluginOf(String key, String overview) {
+        return PLUGINS.equals(key) ? overview : key.startsWith(PLUGIN) ? key.substring(PLUGIN.length()) : null;
+    }
+
+    /** Klíč položky menu pro otevřený doplněk. */
+    public static String keyOfPlugin(String id, String overview) { return id.equals(overview) ? PLUGINS : PLUGIN + id; }
 
     public static boolean isScreen(String key) {
         return !LINE.equals(key) && !FONT.equals(key);

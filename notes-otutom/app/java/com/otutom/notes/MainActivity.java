@@ -72,11 +72,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     /** Denní upozornění doplňku (od 0.9.29): data doplnek:<id> otevře jeho sekci. */
     public static final String ACTION_PLUGIN = "com.otutom.notes.PLUGIN";
     private static final int REQ_CAST_FILE = 51;
-    static final int REQ_PLUGIN_FILE = 52;
-    static final int REQ_PLUGIN_DATA = 53;
-    private static final String STATE_PLUGIN = "plugin_data_for";
-    /** Doplněk, pro který se právě vybírá soubor s daty. */
-    String pluginDataFor;
     public static final String EXTRA_CAST = "cast";
     /** Sekce vybraná v menu jiné obrazovky. */
     public static final String EXTRA_TAB = "tab";
@@ -137,7 +132,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         coldStart = savedInstanceState == null;
-        if (savedInstanceState != null) pluginDataFor = savedInstanceState.getString(STATE_PLUGIN);
         app = App.get(this);
         prefs = app.prefs;
         notesNotebookId = prefs.lastNotebook();
@@ -161,7 +155,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt(STATE_TAB, tab);
-        out.putString(STATE_PLUGIN, pluginDataFor);
     }
 
     @Override
@@ -402,9 +395,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             }
         }
         switchTab(startTab);
-        if (startKey.startsWith(MenuLayout.PLUGIN) && pendingTab < 0 && coldStart
+        String startPlugin = MenuLayout.pluginOf(startKey, com.otutom.notes.plugin.PluginRuntime.OVERVIEW);
+        if (startPlugin != null && pendingTab < 0 && coldStart
                 && getIntent() != null && getIntent().getAction() != null && Intent.ACTION_MAIN.equals(getIntent().getAction())) {
-            openPlugin(startKey.substring(MenuLayout.PLUGIN.length()));
+            openPlugin(startPlugin);
         }
         coldStart = false;
         if (pendingTab >= 0) {
@@ -520,7 +514,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     }
 
     /** Znovu postaví Nastavení, pokud je otevřené (změnil se seznam doplňků). */
-    void refreshSettings() {
+    @Override
+    protected void refreshSettings() {
         menu.updatePlugins();
         if (tab == TAB_SETTINGS) switchTab(TAB_SETTINGS);
     }
@@ -555,14 +550,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == REQ_PLUGIN_FILE && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            PluginSettings.install(this, data.getData());
-            return;
-        }
-        if (requestCode == REQ_PLUGIN_DATA && resultCode == RESULT_OK && data != null && data.getData() != null) {
-            PluginSettings.importData(this, pluginDataFor, data.getData());
-            return;
-        }
+        if (PluginSettings.onFile(this, requestCode, resultCode, data)) return;
         if (requestCode != REQ_CAST_FILE || resultCode != RESULT_OK || data == null || data.getData() == null) return;
         // Systém mohl obrazovku mezitím zahodit a postavit znovu na jiné sekci.
         if (castPanel == null) switchTab(TAB_CAST);

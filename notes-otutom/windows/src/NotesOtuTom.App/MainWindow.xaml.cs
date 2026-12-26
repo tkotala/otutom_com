@@ -14,6 +14,7 @@ using NotesOtuTom.Core;
 using NotesOtuTom.Core.Data;
 using NotesOtuTom.Core.Engine;
 using NotesOtuTom.Core.Net;
+using NotesOtuTom.Core.Plugins;
 using Microsoft.Win32;
 using DataContact = NotesOtuTom.Core.Data.Contact;
 using DataGroup = NotesOtuTom.Core.Data.Group;
@@ -187,9 +188,9 @@ public partial class MainWindow : Window
     /// <summary>Otevře položku menu podle klíče MenuLayout.</summary>
     private void OpenKey(string key)
     {
-        if (key.StartsWith(MenuLayout.Plugin, StringComparison.Ordinal))
+        if (MenuLayout.PluginOf(key, PluginRuntime.Overview) is { } id)
         {
-            _pluginId = key[MenuLayout.Plugin.Length..];
+            _pluginId = id;
             SwitchTab(TabPlugin);
         }
         else SwitchTab(TabOf(key));
@@ -207,7 +208,7 @@ public partial class MainWindow : Window
     /// <summary>Klíč MenuLayout otevřené sekce (Fronta patří k Zařízením).</summary>
     private string CurrentKey() => _tab switch
     {
-        TabPlugin => MenuLayout.Plugin + _pluginId,
+        TabPlugin => MenuLayout.KeyOfPlugin(_pluginId, PluginRuntime.Overview),
         TabGroups => MenuLayout.Groups,
         TabNotes => MenuLayout.Notes,
         TabTasks => MenuLayout.Tasks,
@@ -311,7 +312,7 @@ public partial class MainWindow : Window
         CloseDrawer();
         _tab = tab;
         if (tab != TabSettings && (tab != TabPlugin || _pluginId != null))
-            _prefs.SetLastKey(tab == TabPlugin ? MenuLayout.Plugin + _pluginId : CurrentKey());
+            _prefs.SetLastKey(CurrentKey());
         HeaderBorder.Visibility = Visibility.Visible;
         ContentHost.Children.Clear();
         _notes = null;
@@ -363,7 +364,7 @@ public partial class MainWindow : Window
                     { OpenConversation = (id, g) => OpenChat(id, g) });
                 break;
             case TabPlugin:
-                if (_pluginId == null || _engine.Plugins.Get(_pluginId) is not { Enabled: true } plugin)
+                if (_pluginId == null || (_pluginId == PluginRuntime.Overview ? PluginRuntime.OverviewPlugin() : _engine.Plugins.Get(_pluginId)) is not { Enabled: true } plugin)
                 {
                     SwitchTab(TabDevices);
                     return;
@@ -408,6 +409,15 @@ public partial class MainWindow : Window
     {
         _pluginId = id;
         SwitchTab(TabPlugin);
+    }
+
+    /// <summary>Klepnutí na záznam v přehledu Doplňky: ukáže ho jeho doplněk, Zpět se vrátí do přehledu.</summary>
+    public void OpenPluginRecord(string id, string collection, string key)
+    {
+        OpenPlugin(id);
+        if (_pluginView is not { } view) return;
+        view.OpenRecordOnStart(collection, key);
+        view.RecordClosed += () => OpenPlugin(PluginRuntime.Overview);
     }
 
     /// <summary>Nastavení → Doplňky → Nastavení doplňku: sekce doplňku otevřená rovnou v jeho nastavení.</summary>

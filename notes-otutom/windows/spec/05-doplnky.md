@@ -47,6 +47,9 @@ Vzor: `plugin/PluginPackage.java`, `plugin/PluginStore.java`; Windows `Plugins/`
 - Povinné: `id`, `nazev`, `verze`, `autor`, `minAplikace`, `platformy` (`android`, `windows`), `vstup` (soubor JS v balíčku).
   Nepovinné: `popis`, `opravneni` (`data`; od 0.9.12 `odkazy`), `sekce.nazev`, `kolekce` (`id`, `nazev`, `vyzaduje`).
   Neznámé pole se přeskočí, neznámé oprávnění balíček odmítne.
+- Od 0.9.40: kolekce smí mít `vypis` = jak se její záznamy ukážou v sekci Doplňky: `text` [pole], `cas`, `nadpis`,
+  `odkazy {pole: kolekce}` (záznam patří k jinému, jeho text je nadpis), `stitkyZ` (pole z `odkazy`, od kterého přebírá štítky),
+  `misto: true` (text může začínat celou kapitolou), `jenOdkaz: true` (sám se nevypisuje). Bez `vypis` se kolekce v sekci neukáže.
 - Stav vedle balíčku: zapnuto a prostor dat. Odinstalace bez smazání dat ho ponechá. Starší verzi nelze nainstalovat přes novější.
 - Dva druhy doplňků. **Od autora aplikace:** soubor `podpis` = ECDSA P-256/SHA-256 (DER) klíčem autora nad textem
   `vatra/plugin-package/1\n` a řádky `název:sha256hex\n` všech ostatních souborů podle ASCII. **Cizí:** bez `podpis`.
@@ -121,6 +124,11 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
 - Od 0.9.37: `karta` a `text` bez `onClick` umí `onDvojklik` (dvojí klepnutí, dvojklik mimo tlačítka). Jednořádkové `pole` s ikonou `hledat`
   má na konci křížek, který ho vymaže (`onChange('')`).
 - Od 0.9.39: `text` `odkazy: true` = adresy http(s) v textu (`Links`, vektory `links.json`) otevře klepnutí samo; jinam platí obsluha prvku.
+- Od 0.9.40: `notes.record(open(kolekce, klic))` = ukázat jeden záznam nad hlavní obrazovkou (volá `__notes.record` ze sekce Doplňky). Zpět z něj
+  vrátí výstup `konec: true` a aplikace se vrátí do sekce; `notes.ui.back(true)` v doplňku zůstane.
+- Od 0.9.40: sekce Doplňky (klíč menu `doplnky`) = vestavěný doplněk `otutom.doplnky` (`app/assets/plugin/prehled.js`, stejný na obou platformách)
+  se záložkami Štítky, Verše a Doplňky. Jen on má `notes.overview` (volání `prehled_*`: `revize`, `doplnky`, `zaznamy`, `stitky`), pouze ke čtení
+  a jen pro zapnuté doplňky; ostatním je aplikace odmítne. Testy: `tests/prehled-test.js`, `PluginRuntimeTests`.
 - Od 0.9.20: `text` `vpravo` = zarovnání doprava; v `radek` zabere jen svou šířku (jako tlačítko), např. čas vpravo nahoře v kartě.
 - Od 0.9.22: nepotvrzenou pozvánku ke sdílení doplňku (group_invites kind=2, název = název doplňku) nabídne aplikace hned po otevření doplňku.
 - Účinky: `dotaz {nazev, text, ano, ne?, nebezpecne, onAno, onNe}`, `nabidka {nazev, polozky}`, `text {nazev, napoveda, hodnota, vice, onAno}`, `datum`.
