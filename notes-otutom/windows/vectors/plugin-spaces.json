@@ -1,0 +1,15 @@
+[
+ {"co": "nic sdíleného", "ted": "bb", "prostory": [], "cil": null, "z": []},
+ {"co": "místní prostor přejde do sdíleného", "ted": "aa", "prostory": [["cc", ["jmr"]]], "cil": "cc", "z": ["aa"]},
+ {"co": "dva sdílené: nejmenší ID", "ted": "bb", "prostory": [["bb", ["jmr"]], ["aa", ["jmr"]]], "cil": "aa", "z": ["bb"]},
+ {"co": "totéž z druhého zařízení", "ted": "aa", "prostory": [["aa", ["jmr"]], ["bb", ["jmr"]]], "cil": "aa", "z": ["bb"]},
+ {"co": "pozvaný, který ještě nepřijal, cíl neurčuje", "ted": "aa", "prostory": [["aa", ["mr"]], ["bb", ["jmr"]]], "cil": "bb", "z": ["aa"]},
+ {"co": "můj pozvaný bez aktualizace nevadí", "ted": "aa", "prostory": [["aa", ["jmr", "m"]]], "cil": "aa", "z": []},
+ {"co": "cizí člen v používaném prostoru: neslučovat", "ted": "aa", "prostory": [["aa", ["jmr", "jr"]], ["bb", ["jmr"]]], "cil": null, "z": []},
+ {"co": "cizí pozvaný v používaném prostoru: neslučovat", "ted": "aa", "prostory": [["aa", ["r"]], ["bb", ["jmr"]]], "cil": null, "z": []},
+ {"co": "cizí člen v jiném prostoru: ten se vynechá", "ted": "cc", "prostory": [["aa", ["jr"]], ["bb", ["jmr"]]], "cil": "bb", "z": ["cc"]},
+ {"co": "starší verze v používaném prostoru: počkat", "ted": "bb", "prostory": [["bb", ["jm"]], ["aa", ["jmr"]]], "cil": null, "z": []},
+ {"co": "tři zařízení", "ted": "cc", "prostory": [["cc", ["jmr"]], ["bb", ["jmr", "jmr"]], ["dd", ["jmr"]]], "cil": "bb", "z": ["cc", "dd"]},
+ {"co": "doplněk tu není nainstalovaný", "ted": null, "prostory": [["bb", ["jmr"]], ["aa", ["jmr"]]], "cil": "aa", "z": ["bb"]},
+ {"co": "zůstal jsem sám", "ted": "aa", "prostory": [["aa", []]], "cil": null, "z": []}
+]

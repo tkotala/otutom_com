@@ -166,10 +166,13 @@ public final class PluginRuntime {
 
     private static PluginHost.Store store(App app, PluginStore.Installed p) {
         return new PluginHost.Store() {
+            /** Po sloučení ten společný, i když obrazovka zůstala otevřená. */
+            private String space() { return app.db.pluginSpace(p.spaceId); }
+
             @Override
             public List<Object[]> all(String collection) {
                 List<Object[]> out = new ArrayList<>();
-                for (Db.PluginRow r : app.db.getPluginCollection(p.spaceId, p.pkg.id, collection)) {
+                for (Db.PluginRow r : app.db.getPluginCollection(space(), p.pkg.id, collection)) {
                     out.add(new Object[]{r.record.key, r.record.json, r.record.updated, r.record.authorName});
                 }
                 return out;
@@ -177,7 +180,7 @@ public final class PluginRuntime {
 
             @Override
             public String get(String collection, String key) {
-                Db.PluginRow r = app.db.getPluginRecord(p.spaceId, p.pkg.id, collection + "/" + key);
+                Db.PluginRow r = app.db.getPluginRecord(space(), p.pkg.id, collection + "/" + key);
                 return r == null || r.record.deleted ? null : r.record.json;
             }
 
@@ -186,7 +189,7 @@ public final class PluginRuntime {
                 app.engine.savePluginRecord(p.spaceId, p.pkg.id, collection, key, json, json == null);
             }
 
-            private String scope(String collection) { return Db.pluginTagScope(p.spaceId, p.pkg.id, collection); }
+            private String scope(String collection) { return Db.pluginTagScope(space(), p.pkg.id, collection); }
 
             @Override
             public Map<String, List<String>> tags(String collection) { return app.db.getPluginTags(scope(collection)); }

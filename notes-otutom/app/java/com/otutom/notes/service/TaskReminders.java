@@ -105,7 +105,7 @@ public final class TaskReminders extends BroadcastReceiver {
                 LocalDateTime due = r.dueBetween(lastT, nowT);
                 if (due != null) {
                     List<String> rows = new ArrayList<>();
-                    for (Db.PluginRow x : app.db.getPluginCollection(p.spaceId, p.pkg.id, r.collection)) rows.add(x.record.json);
+                    for (Db.PluginRow x : app.db.getPluginCollection(app.db.pluginSpace(p.spaceId), p.pkg.id, r.collection)) rows.add(x.record.json);
                     if (!PluginReminder.doneOn(rows, due.toLocalDate())) showPlugin(c, p, r);
                 }
             } catch (Throwable t) {

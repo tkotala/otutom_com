@@ -205,6 +205,7 @@ public sealed partial class Engine
             try { _db.CleanupInvites(); }
             catch (Exception t) { LogStore.Warn(TAG, "úklid pozvánek", t); }
 
+            SchedulePluginMerge();
             LogStore.Log(TAG, "engine start, " + AppInfo.VersionLabel + ", ID " + id.Id);
         }
     }

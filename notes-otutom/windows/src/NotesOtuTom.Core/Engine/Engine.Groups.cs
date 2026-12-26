@@ -150,7 +150,9 @@ public sealed partial class Engine
         return id;
     }
 
-    public void InviteToGroup(string groupId, string peerId)
+    public void InviteToGroup(string groupId, string peerId) => InviteToGroup(groupId, peerId, true);
+
+    private void InviteToGroup(string groupId, string peerId, bool toast)
     {
         DataGroup? g = _db.GetGroup(groupId);
         DataContact? ct = _db.GetContact(peerId);
@@ -168,7 +170,7 @@ public sealed partial class Engine
         _db.SetGroupMembersUpdated(groupId, now);
         SendGroupInvite(groupId, peerId);
         BroadcastMembers(groupId);
-        ToastInvite(g, ct);
+        if (toast) ToastInvite(g, ct);
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -291,6 +293,7 @@ public sealed partial class Engine
         DataGroup? existing = _db.GetGroup(data.Group.Id);
         if (existing == null)
         {
+            if (AcceptOwnPluginInvite(c, sender, data, payload)) return;
             // Do nové skupiny/sešitu jen po potvrzení: pozvánka jako zpráva v chatu.
             OfferGroupInvite(sender, ct.Name, data, payload);
             return;
@@ -423,6 +426,7 @@ public sealed partial class Engine
             SyncPluginSpace(c, data.Group.Id);
             SendPluginVersions(c, data.Group.Id);
         }
+        if (isNew && data.Group.Kind == 2) SchedulePluginMerge();
         if (isNew)
         {
             string joinedText = (data.Group.Kind == 2 ? "Sdílíte doplněk " : "Byli jste přidáni do skupiny ") + data.Group.Name;
@@ -482,6 +486,7 @@ public sealed partial class Engine
         {
             SyncPluginSpace(c, d.GroupId);
             SendPluginVersions(c, d.GroupId);
+            SchedulePluginMerge();
         }
         else
             BackfillHistory(d.GroupId, c.PeerId);
@@ -672,7 +677,7 @@ public sealed partial class Engine
         if (newer && (self == null || self.Status == Protocol.MemberLeft))
         {
             // Novější seznam, ve kterém nejsme, znamená, že nás někdo odebral.
-            _db.DeleteGroup(d.GroupId);
+            DropGroup(g, c.PeerId);
             Bus.Toast("Byli jste odebráni ze skupiny " + g.Name);
             Bus.Post(Bus.REFRESH, null);
             return;
@@ -1052,6 +1057,9 @@ public sealed partial class Engine
             string name = string.IsNullOrEmpty(target.Name) ? NetInfo.ShortId(peerId) : target.Name!;
             Bus.Toast(name + " byl(a) odebrán(a) ze skupiny");
         }
+        // Odebírá se i ze sloučených prostorů, jinak by se přes ně zařízení vrátilo.
+        if (g.PluginSpace())
+            foreach (string s in _db.PluginSpacesIn(groupId)) KickFromGroupInternal(s, peerId, false);
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -1077,7 +1085,7 @@ public sealed partial class Engine
         string selfId = EnsureIdentity().Id;
         if (d.TargetId == selfId)
         {
-            _db.DeleteGroup(d.GroupId);
+            DropGroup(g, c.PeerId);
             Bus.Toast("Byli jste odebráni ze skupiny " + g.Name);
             Bus.Post(Bus.REFRESH, null);
             return;

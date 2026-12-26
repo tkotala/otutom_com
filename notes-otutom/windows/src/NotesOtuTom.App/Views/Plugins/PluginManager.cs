@@ -52,7 +52,7 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
                 return PluginImport.Read(File.ReadAllBytes(dlg.FileName), p.Package);
             });
             string msg = $"Záznamů v souboru: {rows.Count}\n\nZáznamy, které už v doplňku jsou, se přepíšou podle souboru.";
-            if (engine.Db.GetGroup(p.SpaceId) != null) msg += "\n\nData dostanou i zařízení, se kterými doplněk sdílíte.";
+            if (engine.Db.GetGroup(engine.Db.PluginSpace(p.SpaceId)) != null) msg += "\n\nData dostanou i zařízení, se kterými doplněk sdílíte.";
             if (!Dialogs.Confirm(win, $"Načíst data do doplňku „{p.Package.Name}“?", msg, "Načíst")) return;
             int n = await Task.Run(() => engine.ImportPluginRecords(p.SpaceId, p.Package.Id, rows));
             Bus.Toast($"Načteno: {n}, beze změny: {rows.Count - n}");

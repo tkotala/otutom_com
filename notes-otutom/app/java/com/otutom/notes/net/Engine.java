@@ -40,6 +40,7 @@ import com.otutom.notes.data.Group;
 import com.otutom.notes.data.Member;
 import com.otutom.notes.data.Message;
 import com.otutom.notes.data.Note;
+import com.otutom.notes.core.PluginSpaces;
 import com.otutom.notes.data.PluginRecord;
 import com.otutom.notes.data.PendingRequest;
 import com.otutom.notes.media.AttachmentStore;
@@ -175,6 +176,7 @@ public final class Engine implements Connection.Host {
         }
         applySettings();
         app.db.cleanupInvites();
+        schedulePluginMerge();
         Log.i(TAG, "Engine spuštěn, ID " + id.id);
         LogStore.log(TAG, "engine start, " + App.versionLabel(ctx) + ", ID " + id.id);
     }
@@ -2643,6 +2645,10 @@ public final class Engine implements Connection.Host {
     }
 
     public void inviteToGroup(String groupId, String peerId) {
+        inviteToGroup(groupId, peerId, true);
+    }
+
+    private void inviteToGroup(String groupId, String peerId, boolean toast) {
         Group g = app.db.getGroup(groupId);
         Contact ct = app.db.getContact(peerId);
         if (g == null || ct == null || !ct.accepted()) return;
@@ -2656,7 +2662,7 @@ public final class Engine implements Connection.Host {
         app.db.setGroupMembersUpdated(groupId, now);
         sendGroupInvite(groupId, peerId);
         broadcastMembers(groupId);
-        toastInvite(g, ct);
+        if (toast) toastInvite(g, ct);
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -2747,6 +2753,7 @@ public final class Engine implements Connection.Host {
 
         Group existing = app.db.getGroup(data.group.id);
         if (existing == null) {
+            if (acceptOwnPluginInvite(c, data, payload)) return;
             // Do nové skupiny/sešitu jen po potvrzení: pozvánka jako zpráva v chatu.
             offerGroupInvite(c.peerId, ct.name, data, payload);
             return;
@@ -2855,6 +2862,7 @@ public final class Engine implements Connection.Host {
             syncPluginSpace(c, data.group.id);
             sendPluginVersions(c, data.group.id);
         }
+        if (isNew && data.group.pluginSpace()) schedulePluginMerge();
         if (isNew) {
             String joined = ctx.getString(data.group.pluginSpace() ? R.string.plugin_joined
                     : R.string.group_joined, data.group.name);
@@ -2897,6 +2905,7 @@ public final class Engine implements Connection.Host {
         else if (g.pluginSpace()) {
             syncPluginSpace(c, d.groupId);
             sendPluginVersions(c, d.groupId);
+            schedulePluginMerge();
         }
         else backfillHistory(d.groupId, c.peerId);
         Bus.toast(ctx.getString(R.string.group_member_joined,
@@ -3065,7 +3074,7 @@ public final class Engine implements Connection.Host {
         }
         if (newer && (self == null || self.status == Protocol.MEMBER_LEFT)) {
             // Novější seznam, ve kterém nejsme, znamená, že nás někdo odebral.
-            app.db.deleteGroup(d.groupId);
+            dropGroup(g, c.peerId);
             Bus.toast(ctx.getString(R.string.group_kicked_self, g.name));
             Bus.post(Bus.REFRESH, null);
             return;
@@ -3357,6 +3366,8 @@ public final class Engine implements Connection.Host {
         sendMembersTo(groupId, peerId);
         if (toast) Bus.toast(ctx.getString(R.string.group_member_kicked,
                 target.name == null || target.name.isEmpty() ? NetInfo.shortId(peerId) : target.name));
+        // Odebírá se i ze sloučených prostorů, jinak by se přes ně zařízení vrátilo.
+        if (g.pluginSpace()) for (String s : app.db.pluginSpacesIn(groupId)) kickFromGroup(s, peerId, false);
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -3372,7 +3383,7 @@ public final class Engine implements Connection.Host {
         Member target = app.db.getMember(d.groupId, d.targetId);
         String selfId = IdentityStore.get(ctx).id;
         if (d.targetId.equals(selfId)) {
-            app.db.deleteGroup(d.groupId);
+            dropGroup(g, c.peerId);
             Bus.toast(ctx.getString(R.string.group_kicked_self, g.name));
             Bus.post(Bus.REFRESH, null);
             return;
@@ -3903,6 +3914,7 @@ public final class Engine implements Connection.Host {
             Connection c = anyConnection(peerId);
             if (c != null) startTagSync(c);
         });
+        schedulePluginMerge();
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -3919,6 +3931,7 @@ public final class Engine implements Connection.Host {
         if (ct == null || !ct.accepted()) return;
         app.db.setMarkedByPeer(c.peerId, on);
         startTagSync(c);
+        if (on) schedulePluginMerge();
     }
 
     /** Porovnání začíná vždy zařízení s menším ID, aby neběželo dvakrát. */
@@ -3986,6 +3999,11 @@ public final class Engine implements Connection.Host {
         for (TagSync.Row r : changed) if (!came.contains(r.pos() + r.hash())) derived.add(r);
         sendTags(c, derived);
         shareTags(changed, c.peerId);
+        for (TagSync.Row r : changed) {
+            if (r.kind != TagSync.PLUGIN || !app.db.pluginSpaceMerged(r.id.substring(0, 32))) continue;
+            schedulePluginMerge();
+            break;
+        }
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -4015,6 +4033,7 @@ public final class Engine implements Connection.Host {
      * se nemění) a členové je dostanou po přijetí pozvánky.
      */
     public Group sharePluginSpace(String spaceId, String name, List<String> contactIds) {
+        if (spaceId != null) spaceId = app.db.pluginSpace(spaceId);
         name = name == null ? "" : name.trim();
         if (name.isEmpty() || spaceId == null || !spaceId.matches("[0-9a-f]{32}")) {
             throw new IllegalArgumentException("Neplatný prostor doplňku");
@@ -4070,6 +4089,7 @@ public final class Engine implements Connection.Host {
     /** null = skipSame a uložený záznam je stejný. */
     private PluginRecord storePluginRecord(String spaceId, String pluginId, String collection,
                                            String key, String json, boolean deleted, boolean skipSame) {
+        spaceId = app.db.pluginSpace(spaceId); // obrazovka otevřená před sloučením zná ještě starý prostor
         IdentityStore.Identity id = IdentityStore.get(ctx);
         Group g = app.db.getGroup(spaceId);
         if (g != null) {
@@ -4111,6 +4131,7 @@ public final class Engine implements Connection.Host {
      * Přijetím pozvánky data dorazí, ale doplněk by dál ukazoval svůj dosavadní prostor. null = nic.
      */
     public Group otherPluginSpace(String spaceId, String pluginId) {
+        spaceId = app.db.pluginSpace(spaceId);
         String selfId = IdentityStore.get(ctx).id;
         if (app.db.hasPluginData(spaceId, pluginId) && app.db.getGroup(spaceId) != null) {
             for (Member m : app.db.getMembers(spaceId)) {
@@ -4118,7 +4139,7 @@ public final class Engine implements Connection.Host {
             }
         }
         for (Group g : app.db.getGroups(2)) {
-            if (g.id.equals(spaceId)) continue;
+            if (g.id.equals(spaceId) || app.db.pluginSpaceMerged(g.id)) continue;
             Member me = app.db.getMember(g.id, selfId);
             if (me != null && me.status == Protocol.MEMBER_JOINED && app.db.hasPluginData(g.id, pluginId)) return g;
         }
@@ -4127,8 +4148,11 @@ public final class Engine implements Connection.Host {
 
     /** Smaže data doplňku v tomto zařízení; ze sdíleného prostoru zároveň odejde, ostatním data zůstanou. */
     public void deletePluginSpace(String spaceId) {
-        if (app.db.getGroup(spaceId) != null) leaveGroup(spaceId);
-        else app.db.deleteGroup(spaceId);
+        spaceId = app.db.pluginSpace(spaceId);
+        // I sloučené prostory: jinak by se smazaná data vrátila ze zálohy.
+        List<String> all = app.db.pluginSpacesIn(spaceId);
+        all.add(spaceId);
+        forget(all);
     }
 
     private boolean pluginPeerAllowed(String spaceId, String peerId) {
@@ -4146,6 +4170,7 @@ public final class Engine implements Connection.Host {
             syncPluginSpace(c, g.id);
             sendPluginVersions(c, g.id);
         }
+        schedulePluginMerge();
     }
 
     // ---------------- stejná verze doplňku na obou stranách ----------------
@@ -4176,6 +4201,7 @@ public final class Engine implements Connection.Host {
 
     /** Po instalaci nebo aktualizaci doplňku: ať si o novější verzi řeknou i ostatní. */
     public void announcePlugins() {
+        schedulePluginMerge();
         pool.execute(() -> {
             for (Group g : app.db.getGroups(2)) {
                 for (Member m : app.db.getMembers(g.id)) {
@@ -4331,7 +4357,225 @@ public final class Engine implements Connection.Host {
             changed = app.db.putPluginRecord(r, PluginCodec.digest(r), d.signature);
             if (changed && r.pluginId.equals(com.otutom.notes.tasks.Task.PLUGIN)) com.otutom.notes.service.TaskReminders.changed(ctx);
         }
-        if (changed) Bus.post(Bus.REFRESH, null);
+        if (!changed) return;
+        if (!settledSpaces.contains(r.spaceId)) schedulePluginMerge();
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    // ---------------- slučování prostorů (0.9.43): jeden společný prostor doplňku mezi mými zařízeními ----------------
+
+    /** První verze, která prostory slučuje. Dokud ji nemají všechna zařízení prostoru, nic se nemění. */
+    private static final String PLUGIN_MERGE_SINCE = "0.9.43";
+    private static final long PLUGIN_MERGE_DELAY_MS = 1500;
+    private final Object mergeLock = new Object();
+    private final java.util.concurrent.atomic.AtomicBoolean mergePlanned = new java.util.concurrent.atomic.AtomicBoolean();
+    /** Prostory, u kterých nová data slučování nevyžadují (společné a cizí). */
+    private volatile java.util.Set<String> settledSpaces = new java.util.HashSet<>();
+
+    /** Moje zařízení: označili jsme se navzájem. */
+    private boolean ownDevice(String peerId) {
+        Contact ct = app.db.getContact(peerId);
+        return ct != null && ct.accepted() && app.db.myDevice(peerId) == 1 && app.db.markedByPeer(peerId);
+    }
+
+    /** Naplánuje kontrolu prostorů; víc podnětů za sebou proběhne jednou. */
+    private void schedulePluginMerge() {
+        if (!mergePlanned.compareAndSet(false, true)) return;
+        handler.postDelayed(() -> {
+            mergePlanned.set(false);
+            if (!running) return;
+            pool.execute(() -> {
+                try {
+                    mergePluginSpaces();
+                } catch (Throwable t) {
+                    LogStore.warn(TAG, "slučování doplňků", t);
+                }
+            });
+        }, PLUGIN_MERGE_DELAY_MS);
+    }
+
+    private static final class SharedSpace {
+        final Group group;
+        final List<String> plugins;
+        final List<Member> others = new ArrayList<>();
+
+        SharedSpace(Group group, List<String> plugins) {
+            this.group = group;
+            this.plugins = plugins;
+        }
+    }
+
+    /** Každý doplněk sdílený jen mezi mými zařízeními převede do jednoho společného prostoru. Jde opakovat. */
+    private void mergePluginSpaces() throws Exception {
+        java.util.Set<String> changed = new java.util.LinkedHashSet<>();
+        List<TagSync.Row> tags = new ArrayList<>();
+        synchronized (mergeLock) {
+            String selfId = IdentityStore.get(ctx).id;
+            Map<String, com.otutom.notes.plugin.PluginStore.Installed> installed = new HashMap<>();
+            for (com.otutom.notes.plugin.PluginStore.Installed p : app.plugins.list()) {
+                if (p.pkg.permissions.contains("data")) installed.put(p.pkg.id, p);
+            }
+            java.util.TreeSet<String> plugins = new java.util.TreeSet<>(installed.keySet());
+            List<SharedSpace> spaces = new ArrayList<>();
+            for (Group g : app.db.getGroups(2)) {
+                Member me = app.db.getMember(g.id, selfId);
+                if (me == null || me.status != Protocol.MEMBER_JOINED) continue;
+                SharedSpace s = new SharedSpace(g, app.db.getPluginIds(g.id));
+                for (Member m : app.db.getActiveMembers(g.id)) if (!m.peerId.equals(selfId)) s.others.add(m);
+                spaces.add(s);
+                plugins.addAll(s.plugins);
+            }
+            // Úkoly ne: každý projekt je samostatný prostor schválně.
+            plugins.remove(com.otutom.notes.tasks.Task.PLUGIN);
+            for (String plugin : plugins) {
+                com.otutom.notes.plugin.PluginStore.Installed p = installed.get(plugin);
+                String current = p == null ? null : app.db.pluginSpace(p.spaceId);
+                List<PluginSpaces.Space> infos = new ArrayList<>();
+                for (SharedSpace s : spaces) {
+                    // Přijatý prostor, kam data teprve dorazí, se pozná podle názvu doplňku.
+                    if (!s.group.id.equals(current) && !s.plugins.contains(plugin)
+                            && !(s.plugins.isEmpty() && p != null && p.pkg.name.equals(s.group.name))) continue;
+                    List<PluginSpaces.Peer> peers = new ArrayList<>();
+                    for (Member m : s.others) {
+                        peers.add(new PluginSpaces.Peer(m.status == Protocol.MEMBER_JOINED, ownDevice(m.peerId),
+                                !App.versionOlder(app.db.getContactAppVersion(m.peerId), PLUGIN_MERGE_SINCE)));
+                    }
+                    infos.add(new PluginSpaces.Space(s.group.id, peers));
+                }
+                String target = PluginSpaces.target(current, infos);
+                if (target == null) continue;
+                for (String source : PluginSpaces.sources(current, infos, target)) {
+                    if (movePluginData(source, target, plugin, tags) > 0) changed.add(target);
+                    // Moje zařízení, které zná jen slučovaný prostor, patří do společného také. Kdo z něj odešel nebo byl odebrán, se nezve.
+                    for (SharedSpace s : spaces) {
+                        if (!s.group.id.equals(source)) continue;
+                        for (Member m : s.others) if (app.db.getMember(target, m.peerId) == null) inviteToGroup(target, m.peerId, false);
+                    }
+                }
+                if (p != null && !p.spaceId.equals(target)) app.plugins.setSpace(plugin, target);
+            }
+            java.util.Set<String> settled = new java.util.HashSet<>();
+            for (SharedSpace s : spaces) if (!s.plugins.isEmpty() && !app.db.pluginSpaceMerged(s.group.id)) settled.add(s.group.id);
+            settledSpaces = settled;
+        }
+        sendMerged(changed, tags);
+    }
+
+    /** Až mimo zámek: odesílání může čekat na protistranu, která právě slučuje také. */
+    private void sendMerged(java.util.Collection<String> spaces, List<TagSync.Row> tags) {
+        for (String space : spaces) {
+            for (Member m : app.db.getMembers(space)) {
+                Connection c = pluginPeerAllowed(space, m.peerId) ? anyConnection(m.peerId) : null;
+                if (c != null) syncPluginSpace(c, space);
+            }
+        }
+        if (!tags.isEmpty()) shareTags(tags, null);
+        if (!spaces.isEmpty() || !tags.isEmpty()) Bus.post(Bus.REFRESH, null);
+    }
+
+    /**
+     * Přidá data doplňku ze source do target: u stejného klíče platí novější, přepsaný záznam se odloží do zálohy.
+     * Source zůstane celý, jen se přestane ukazovat. Čas a autor se zachovají, podepisuje toto zařízení. Vrací počet převedených.
+     */
+    private int movePluginData(String source, String target, String plugin, List<TagSync.Row> tags) throws Exception {
+        IdentityStore.Identity id = IdentityStore.get(ctx);
+        int moved = 0;
+        synchronized (pluginLock) {
+            for (com.otutom.notes.data.Db.PluginRow row : app.db.newerPluginRows(source, target, plugin)) {
+                PluginRecord r = row.record;
+                com.otutom.notes.data.Db.PluginRow old = app.db.getPluginRecord(target, plugin, r.position());
+                if (old != null && !old.record.deleted && !old.record.json.equals(r.json)) app.db.backupPluginRecord(old.record);
+                PluginCodec.Data d = PluginCodec.decode(PluginCodec.encode(new PluginRecord(target, plugin, r.collection, r.key,
+                        r.json, r.updated, r.deleted, id.id, r.authorName), id.priv));
+                if (app.db.putPluginRecord(d.record, PluginCodec.digest(d.record), d.signature)) moved++;
+            }
+            List<TagSync.Row> rows = new ArrayList<>();
+            for (TagSync.Row t : app.db.pluginTagState(source, plugin)) {
+                rows.add(new TagSync.Row(TagSync.PLUGIN, target + t.id.substring(32), t.tag, "", t.updated, t.deleted));
+            }
+            tags.addAll(app.db.applyTags(rows));
+            app.db.setPluginMerged(source, target);
+        }
+        if (moved > 0) {
+            LogStore.log(TAG, "doplněk " + plugin + ": " + NetInfo.shortId(source) + " → " + NetInfo.shortId(target) + ", převedeno " + moved);
+        }
+        return moved;
+    }
+
+    /** Uživatel souhlasil: dosavadní data doplňku se sloučí se sdíleným prostorem a doplněk ho začne používat. */
+    public void joinPluginSpace(String pluginId, String spaceId) throws java.io.IOException {
+        List<TagSync.Row> tags = new ArrayList<>();
+        synchronized (mergeLock) {
+            com.otutom.notes.plugin.PluginStore.Installed p = app.plugins.get(pluginId);
+            if (p == null) throw new java.io.IOException("Doplněk není nainstalovaný");
+            String current = app.db.pluginSpace(p.spaceId);
+            try {
+                if (!current.equals(spaceId)) movePluginData(current, spaceId, pluginId, tags);
+            } catch (Exception e) {
+                throw new java.io.IOException("Data doplňku se nepodařilo sloučit", e);
+            }
+            app.plugins.setSpace(pluginId, spaceId);
+        }
+        // Volá se i z obrazovky, síť patří na pozadí.
+        pool.execute(() -> sendMerged(java.util.Collections.singletonList(spaceId), tags));
+        schedulePluginMerge();
+    }
+
+    /**
+     * Pozvánka do prostoru jen mezi mými zařízeními se přijme sama. false = nabídnout v chatu
+     * (je tam někdo cizí, nebo ji uživatel už odmítl či z prostoru odešel).
+     */
+    private boolean acceptOwnPluginInvite(Connection c, Codec.InviteData data, byte[] payload) {
+        if (!data.group.pluginSpace() || !ownDevice(c.peerId)) return false;
+        String selfId = IdentityStore.get(ctx).id;
+        for (Member m : data.members) {
+            if (!m.peerId.equals(selfId) && m.status != Protocol.MEMBER_LEFT && !ownDevice(m.peerId)) return false;
+        }
+        com.otutom.notes.data.Db.GroupInvite old = app.db.getGroupInvite(data.group.id);
+        if (old != null && (old.state == INVITE_DECLINED || old.state == INVITE_ACCEPTED && data.updated <= old.updated)) return false;
+        app.db.putGroupInvite(data.group.id, c.peerId, old == null ? "" : old.msgId, data.group.name, data.group.kind, payload, data.updated);
+        app.db.setGroupInviteState(data.group.id, INVITE_ACCEPTED);
+        LogStore.log(TAG, "pozvánka " + NetInfo.shortId(data.group.id) + " od mého zařízení přijata");
+        applyGroupInvite(data, c);
+        return true;
+    }
+
+    /**
+     * Někdo nás odebral. Data skupiny zmizí, ale když doplněk odebralo jiné moje zařízení, zůstane tu jejich samostatná kopie:
+     * po sloučení v nich jsou i záznamy, které vznikly tady.
+     */
+    private void dropGroup(Group g, String byPeer) throws Exception {
+        if (!g.pluginSpace()) {
+            app.db.deleteGroup(g.id);
+            return;
+        }
+        List<TagSync.Row> tags = new ArrayList<>();
+        List<String> merged;
+        synchronized (mergeLock) {
+            merged = app.db.pluginSpacesIn(g.id);
+            String copy = null;
+            if (byPeer != null && app.db.myDevice(byPeer) == 1 && !app.db.pluginSpaceMerged(g.id)) {
+                for (String plugin : app.db.getPluginIds(g.id)) {
+                    com.otutom.notes.plugin.PluginStore.Installed p = app.plugins.get(plugin);
+                    if (p == null || !app.db.pluginSpace(p.spaceId).equals(g.id)) continue;
+                    copy = randomId();
+                    movePluginData(g.id, copy, plugin, tags);
+                    app.plugins.setSpace(plugin, copy);
+                }
+            }
+            app.db.deleteGroup(g.id);
+            if (copy != null) app.db.setPluginMerged(g.id, copy); // otevřená obrazovka zná ještě starý prostor
+        }
+        forget(merged);
+        if (!tags.isEmpty()) shareTags(tags, null);
+    }
+
+    /** Smaže prostory v tomto zařízení; ze sdílených zároveň odejde. */
+    private void forget(List<String> spaces) {
+        for (String s : spaces) {
+            if (app.db.getGroup(s) != null) leaveGroup(s);
+            else app.db.deleteGroup(s);
+        }
     }
 
     /** Stáhne soubor vložený do poznámky od kteréhokoli člena sešitu. */
@@ -4541,6 +4785,7 @@ public final class Engine implements Connection.Host {
             }
         }
         sendMyDevice(c);
+        schedulePluginMerge();
         autoSendUpdate(c.peerId, version);
         Bus.post(Bus.REFRESH, null);
     }

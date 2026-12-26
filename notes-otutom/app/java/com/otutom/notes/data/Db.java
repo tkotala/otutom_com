@@ -25,7 +25,7 @@ import com.otutom.notes.net.PluginCodec;
 
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 12;
+    private static final int VERSION = 13;
     /** Stav štítků pro synchronizaci (core/TagSync); tabulky tags a note_tags z něj vycházejí. */
     private static final String[] TAG_STATE_SQL = {
             "CREATE TABLE IF NOT EXISTS tag_state(" +
@@ -59,6 +59,20 @@ public final class Db extends SQLiteOpenHelper {
             "digest BLOB NOT NULL," +
             "sig BLOB NOT NULL," +
             "PRIMARY KEY(space_id, plugin_id, pos))";
+    /** Slučování prostorů (0.9.43). */
+    private static final String[] PLUGIN_MERGE_SQL = {
+            // Prostor sloučený do jiného: data v něm zůstávají jako záloha, nikde se neukazuje.
+            "CREATE TABLE IF NOT EXISTS plugin_merged(" +
+                    "space_id TEXT PRIMARY KEY," +
+                    "into_id TEXT NOT NULL)",
+            // Záznamy, které při slučování přepsal novější.
+            "CREATE TABLE IF NOT EXISTS plugin_backup(" +
+                    "space_id TEXT NOT NULL," +
+                    "plugin_id TEXT NOT NULL," +
+                    "pos TEXT NOT NULL," +
+                    "json TEXT NOT NULL," +
+                    "updated INTEGER NOT NULL," +
+                    "PRIMARY KEY(space_id, plugin_id, pos, updated))"};
     private static Db instance;
 
     public static synchronized Db get(Context ctx) {
@@ -200,10 +214,12 @@ public final class Db extends SQLiteOpenHelper {
                 "payload BLOB NOT NULL)");
         db.execSQL(PLUGIN_DATA_SQL);
         for (String q : TAG_STATE_SQL) db.execSQL(q);
+        for (String q : PLUGIN_MERGE_SQL) db.execSQL(q);
     }
 
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+        if (oldVersion < 13) for (String q : PLUGIN_MERGE_SQL) db.execSQL(q);
         if (oldVersion < 2) {
             db.execSQL("CREATE TABLE IF NOT EXISTS post_receipts(" +
                     "message_id TEXT NOT NULL," +
@@ -643,6 +659,9 @@ public final class Db extends SQLiteOpenHelper {
                 new String[]{id});
         db.delete("notes", "notebook_id=?", new String[]{id});
         db.delete("plugin_data", "space_id=?", new String[]{id});
+        db.delete("plugin_backup", "space_id=?", new String[]{id});
+        db.delete("plugin_merged", "space_id=? OR into_id=?", new String[]{id, id});
+        merged = null;
     }
 
     // ---------------- členové skupiny ----------------
@@ -1508,7 +1527,8 @@ public final class Db extends SQLiteOpenHelper {
     private static final String PLUGIN_TAGS = " FROM tag_state s LEFT JOIN tag_state n ON n.kind='t' AND n.deleted=0 AND n.key=s.key " +
             "JOIN plugin_data p ON p.deleted=0 AND p.space_id=substr(s.id,1,32) " +
             "AND p.plugin_id=substr(s.id,34,instr(substr(s.id,34),'/')-1) " +
-            "AND p.pos=substr(s.id,34+instr(substr(s.id,34),'/')) WHERE s.kind='d' AND s.deleted=0";
+            "AND p.pos=substr(s.id,34+instr(substr(s.id,34),'/')) WHERE s.kind='d' AND s.deleted=0 " +
+            "AND p.space_id NOT IN (SELECT space_id FROM plugin_merged)";
     /** '0' je v ASCII hned za '/': rozsah pokryje právě jednu kolekci. */
     private static final String IN_SCOPE = " AND s.id>? AND s.id<?";
 
@@ -2128,10 +2148,13 @@ public final class Db extends SQLiteOpenHelper {
             db.delete("note_tags", null, null);
             db.delete("note_payloads", null, null);
             db.delete("plugin_data", null, null);
+            db.delete("plugin_merged", null, null);
+            db.delete("plugin_backup", null, null);
             db.delete("contact_meta", null, null);
             db.setTransactionSuccessful();
         } finally {
             db.endTransaction();
+            merged = null;
         }
     }
 
@@ -2518,6 +2541,73 @@ public final class Db extends SQLiteOpenHelper {
                 "SELECT DISTINCT plugin_id FROM plugin_data WHERE space_id=? ORDER BY plugin_id",
                 new String[]{spaceId})) {
             while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
+    // ---------------- sloučené prostory (0.9.43) ----------------
+
+    /** Obsah plugin_merged v paměti (prostor se zjišťuje při každém čtení a zápisu doplňku); null = načíst znovu. */
+    private java.util.TreeMap<String, String> merged;
+
+    private java.util.TreeMap<String, String> merged() {
+        if (merged == null) {
+            java.util.TreeMap<String, String> m = new java.util.TreeMap<>();
+            try (Cursor c = getReadableDatabase().rawQuery("SELECT space_id, into_id FROM plugin_merged", null)) {
+                while (c.moveToNext()) m.put(c.getString(0), c.getString(1));
+            }
+            merged = m;
+        }
+        return merged;
+    }
+
+    /** Prostor, ve kterém data opravdu jsou: u sloučeného ten společný, jinak stejný. */
+    public synchronized String pluginSpace(String spaceId) {
+        for (int i = 0; i < 16; i++) {
+            String into = merged().get(spaceId);
+            if (into == null) break;
+            spaceId = into;
+        }
+        return spaceId;
+    }
+
+    public boolean pluginSpaceMerged(String spaceId) { return !pluginSpace(spaceId).equals(spaceId); }
+
+    /** Prostory sloučené do tohoto. */
+    public synchronized List<String> pluginSpacesIn(String target) {
+        List<String> out = new ArrayList<>();
+        for (String s : merged().keySet()) if (pluginSpace(s).equals(target)) out.add(s);
+        return out;
+    }
+
+    public synchronized void setPluginMerged(String source, String target) {
+        if (source.equals(target)) return;
+        SQLiteDatabase db = getWritableDatabase();
+        // Cíl nesmí sám nikam ukazovat, jinak by vznikl kruh.
+        db.delete("plugin_merged", "space_id=?", new String[]{target});
+        db.execSQL("INSERT OR REPLACE INTO plugin_merged(space_id,into_id) VALUES(?,?)", new Object[]{source, target});
+        merged = null;
+    }
+
+    /** Záznamy (i smazané), které jsou ve zdroji novější než v cíli nebo v cíli chybí. */
+    public synchronized List<PluginRow> newerPluginRows(String source, String target, String pluginId) {
+        return pluginRows("space_id=? AND plugin_id=? AND NOT EXISTS (SELECT 1 FROM plugin_data t WHERE t.space_id=? "
+                + "AND t.plugin_id=plugin_data.plugin_id AND t.pos=plugin_data.pos AND t.updated>=plugin_data.updated)",
+                new String[]{source, pluginId, target}, -1);
+    }
+
+    /** Odloží záznam, který se má při slučování přepsat. */
+    public synchronized void backupPluginRecord(PluginRecord r) {
+        getWritableDatabase().execSQL("INSERT OR REPLACE INTO plugin_backup(space_id,plugin_id,pos,json,updated) VALUES(?,?,?,?,?)",
+                new Object[]{r.spaceId, r.pluginId, r.position(), r.json, r.updated});
+    }
+
+    /** Stav štítků (i smazaných) u záznamů doplňku v prostoru. */
+    public synchronized List<TagSync.Row> pluginTagState(String spaceId, String pluginId) {
+        List<TagSync.Row> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT id, tag, updated, deleted FROM tag_state WHERE kind='d' AND id>? AND id<?",
+                new String[]{spaceId + "/" + pluginId + "/", spaceId + "/" + pluginId + "0"})) {
+            while (c.moveToNext()) out.add(new TagSync.Row(TagSync.PLUGIN, c.getString(0), c.getString(1), "", c.getLong(2), c.getInt(3) != 0));
         }
         return out;
     }

@@ -39,6 +39,7 @@ public sealed partial class Engine
     /// </summary>
     public DataGroup SharePluginSpace(string spaceId, string? name, List<string>? contactIds)
     {
+        spaceId = _db.PluginSpace(spaceId);
         string n = name == null ? "" : name.Trim();
         if (n.Length == 0 || !CodecUtil.IsHex32(spaceId))
             throw new ArgumentException("Neplatný prostor doplňku");
@@ -98,6 +99,7 @@ public sealed partial class Engine
     private PluginRecord? StorePluginRecord(string spaceId, string pluginId, string collection,
         string key, string? json, bool deleted, bool skipSame)
     {
+        spaceId = _db.PluginSpace(spaceId); // okno otevřené před sloučením zná ještě starý prostor
         IdentityStore.Identity id = EnsureIdentity();
         DataGroup? g = _db.GetGroup(spaceId);
         if (g != null)
@@ -141,8 +143,13 @@ public sealed partial class Engine
     /// <summary>Smaže data doplňku v tomto zařízení; ze sdíleného prostoru zároveň odejde, ostatním data zůstanou.</summary>
     public void DeletePluginSpace(string spaceId)
     {
-        if (_db.GetGroup(spaceId) != null) LeaveGroup(spaceId);
-        else _db.DeleteGroup(spaceId);
+        spaceId = _db.PluginSpace(spaceId);
+        // I sloučené prostory: jinak by se smazaná data vrátila ze zálohy.
+        foreach (string s in _db.PluginSpacesIn(spaceId).Append(spaceId))
+        {
+            if (_db.GetGroup(s) != null) LeaveGroup(s);
+            else _db.DeleteGroup(s);
+        }
     }
 
     /// <summary>Data nainstalovaného doplňku v jeho prostoru (podklad pro PluginRuntime).</summary>
@@ -160,17 +167,19 @@ public sealed partial class Engine
 
     private sealed record PluginSpaceData(Engine Owner, NotesOtuTom.Core.Plugins.InstalledPlugin P) : NotesOtuTom.Core.Plugins.IPluginData
     {
+        private string Space => Owner._db.PluginSpace(P.SpaceId);
+
         public IEnumerable<NotesOtuTom.Core.Plugins.PluginEntry> All(string collection)
-            => Owner._db.GetPluginCollection(P.SpaceId, P.Package.Id, collection).Select(r =>
+            => Owner._db.GetPluginCollection(Space, P.Package.Id, collection).Select(r =>
                 new NotesOtuTom.Core.Plugins.PluginEntry(r.Record.Key, r.Record.Json, r.Record.Updated, r.Record.AuthorName));
 
         public string? Get(string collection, string key)
-            => Owner._db.GetPluginRecord(P.SpaceId, P.Package.Id, collection + "/" + key)?.Record is { Deleted: false } r ? r.Json : null;
+            => Owner._db.GetPluginRecord(Space, P.Package.Id, collection + "/" + key)?.Record is { Deleted: false } r ? r.Json : null;
 
         public void Put(string collection, string key, string? json)
-            => Owner.SavePluginRecord(P.SpaceId, P.Package.Id, collection, key, json, json == null);
+            => Owner.SavePluginRecord(Space, P.Package.Id, collection, key, json, json == null);
 
-        private string Scope(string collection) => NotesOtuTom.Core.Data.Db.PluginTagScope(P.SpaceId, P.Package.Id, collection);
+        private string Scope(string collection) => NotesOtuTom.Core.Data.Db.PluginTagScope(Space, P.Package.Id, collection);
 
         public IReadOnlyDictionary<string, List<string>> Tags(string collection) => Owner._db.GetPluginTags(Scope(collection));
 
@@ -207,6 +216,7 @@ public sealed partial class Engine
             SyncPluginSpace(c, g.Id);
             SendPluginVersions(c, g.Id);
         }
+        SchedulePluginMerge();
     }
 
     // ---------------- stejná verze doplňku na obou stranách ----------------
@@ -237,6 +247,7 @@ public sealed partial class Engine
     /// <summary>Po instalaci nebo aktualizaci doplňku: ať si o novější verzi řeknou i ostatní.</summary>
     public void AnnouncePlugins() => _ = Task.Run(() =>
     {
+        SchedulePluginMerge();
         foreach (DataGroup g in _db.GetGroups(2))
         {
             foreach (DataMember m in _db.GetMembers(g.Id))
@@ -391,11 +402,12 @@ public sealed partial class Engine
     /// </summary>
     public DataGroup? OtherPluginSpace(string spaceId, string pluginId)
     {
+        spaceId = _db.PluginSpace(spaceId);
         string selfId = EnsureIdentity().Id;
         if (_db.HasPluginData(spaceId, pluginId) && _db.GetGroup(spaceId) != null
             && _db.GetMembers(spaceId).Any(m => m.PeerId != selfId && m.Status == Protocol.MemberJoined))
             return null;
-        return _db.GetGroups(2).FirstOrDefault(g => g.Id != spaceId
+        return _db.GetGroups(2).FirstOrDefault(g => g.Id != spaceId && !_db.PluginSpaceMerged(g.Id)
             && _db.GetMember(g.Id, selfId)?.Status == Protocol.MemberJoined
             && _db.HasPluginData(g.Id, pluginId));
     }
@@ -425,7 +437,8 @@ public sealed partial class Engine
         bool changed;
         lock (_pluginLock)
             changed = _db.PutPluginRecord(r, PluginCodec.Digest(r), d.Signature);
-        if (changed)
-            Bus.Post(Bus.REFRESH, null);
+        if (!changed) return;
+        if (!_settledSpaces.Contains(r.SpaceId)) SchedulePluginMerge();
+        Bus.Post(Bus.REFRESH, null);
     }
 }

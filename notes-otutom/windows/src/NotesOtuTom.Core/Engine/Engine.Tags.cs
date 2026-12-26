@@ -27,6 +27,7 @@ public sealed partial class Engine
             foreach (Connection x in AllConnections(peerId)) SendMyDevice(x);
             if (AnyConnection(peerId) is { } c) StartTagSync(c);
         });
+        SchedulePluginMerge();
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -44,6 +45,7 @@ public sealed partial class Engine
         if (c.PeerId is not { } peer || _db.GetContact(peer)?.Accepted() != true) return;
         _db.SetMarkedByPeer(peer, on);
         StartTagSync(c);
+        if (on) SchedulePluginMerge();
     }
 
     /// <summary>Porovnání začíná vždy zařízení s menším ID, aby neběželo dvakrát.</summary>
@@ -114,6 +116,7 @@ public sealed partial class Engine
         HashSet<(string, long)> came = rows.Select(r => (r.Pos(), r.Hash())).ToHashSet();
         SendTags(c, changed.Where(r => !came.Contains((r.Pos(), r.Hash()))).ToList());
         ShareTags(changed, peer);
+        if (changed.Any(r => r.Kind == TagSync.Plugin && _db.PluginSpaceMerged(r.Id[..32]))) SchedulePluginMerge();
         Bus.Post(Bus.REFRESH, null);
     }
 

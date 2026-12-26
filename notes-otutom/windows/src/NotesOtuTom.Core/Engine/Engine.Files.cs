@@ -894,6 +894,7 @@ public sealed partial class Engine
         if (!knewPlugins && SupportsPlugins(pid))
             SendPluginInvites(pid);
         SendMyDevice(c);
+        SchedulePluginMerge();
         AutoSendUpdate(pid, d.VersionName);
         Bus.Post(Bus.REFRESH, null);
     }

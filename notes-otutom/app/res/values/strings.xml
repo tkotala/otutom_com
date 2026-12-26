@@ -834,7 +834,7 @@
     <string name="access_resend">Odeslat pozvánku znovu</string>
     <string name="plugin_installed">Doplněk %1$s nainstalován</string>
     <string name="plugin_invite_title">Sdílet „%1$s“?</string>
-    <string name="plugin_invite_msg">%1$s vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data.</string>
+    <string name="plugin_invite_msg">%1$s vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data; vaše dosavadní se k nim přidají.</string>
     <string name="plugin_invite_later">Později</string>
     <string name="plugin_many_title">Nainstalovat doplňky (%1$d)?</string>
     <string name="plugin_many_same">už je nainstalovaný</string>
@@ -844,9 +844,9 @@
     <string name="plugin_turn_on">Zapnout</string>
     <string name="plugin_turn_off">Vypnout</string>
     <string name="plugin_share">Sdílet se zařízeními</string>
-    <string name="plugin_use_shared">Použít sdílená data „%1$s“</string>
-    <string name="plugin_use_shared_msg">Doplněk začne pracovat s těmito sdílenými daty. Jeho dosavadní data zůstanou uložená, ale přestanou se zobrazovat.</string>
-    <string name="plugin_use">Použít</string>
+    <string name="plugin_use_shared">Sloučit se sdílenými daty „%1$s“</string>
+    <string name="plugin_use_shared_msg">Data doplňku z tohoto zařízení se přidají ke sdíleným a uvidí je všichni, kdo je sdílejí. U stejného záznamu zůstane novější.</string>
+    <string name="plugin_use">Sloučit</string>
     <string name="import_messages">Import zpráv</string>
     <string name="import_messages_title">Importovat do skupiny „%1$s“?</string>
     <string name="import_messages_msg">Zpráv v souboru: %1$d\n\nUloží se pod vaším jménem s původním datem a dostanou je i ostatní členové skupiny. Zprávy, které už tu jsou, se nezdvojí.</string>

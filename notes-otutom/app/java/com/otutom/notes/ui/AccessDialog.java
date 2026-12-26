@@ -53,15 +53,16 @@ public final class AccessDialog {
         for (int kind = 0; kind <= 3; kind++) {
             List<Group> groups = new ArrayList<>();
             for (Group g : app.db.getGroups(Math.min(kind, 2))) {
-                if (kind >= 2 && taskSpaces.contains(g.id) != (kind == 3)) continue;
+                if (kind >= 2 && (taskSpaces.contains(g.id) != (kind == 3) || app.db.pluginSpaceMerged(g.id))) continue;
                 Member me = app.db.getMember(g.id, selfId);
                 if (me != null && me.status == Protocol.MEMBER_JOINED) groups.add(g);
             }
             if (kind == 2) {
                 // Doplněk, který se zatím s nikým nesdílí: skupina vznikne až zaškrtnutím.
                 for (PluginStore.Installed p : app.plugins.list()) {
-                    if (p.pkg.permissions.contains("data") && app.db.getGroup(p.spaceId) == null) {
-                        groups.add(new Group(p.spaceId, p.pkg.name, null, selfId, "", 0, null, 0, 0, 0, 0, 2));
+                    String space = app.db.pluginSpace(p.spaceId);
+                    if (p.pkg.permissions.contains("data") && app.db.getGroup(space) == null) {
+                        groups.add(new Group(space, p.pkg.name, null, selfId, "", 0, null, 0, 0, 0, 0, 2));
                     }
                 }
             }

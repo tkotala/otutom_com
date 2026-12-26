@@ -10,8 +10,8 @@ namespace NotesOtuTom.App.Views.Plugins;
 /// <summary>Sdílení dat doplňku (PluginSettings.share): z Nastavení i přímo ze sekce doplňku.</summary>
 internal static class PluginSharing
 {
-    public const string UseSharedText = "Doplněk začne pracovat s těmito sdílenými daty. Jeho dosavadní data "
-        + "zůstanou uložená, ale přestanou se zobrazovat.";
+    public const string UseSharedText = "Data doplňku z tohoto zařízení se přidají ke sdíleným a uvidí je všichni, kdo je sdílejí. "
+        + "U stejného záznamu zůstane novější.";
 
     /// <summary>Ověří balíček, zeptá se a nainstaluje. Stejně z Nastavení i z chatu.</summary>
     public static bool ConfirmInstall(Window? win, Engine engine, byte[] zip)
@@ -73,30 +73,31 @@ internal static class PluginSharing
 
     public static List<(string Label, Action Run)> Items(Window? win, Engine engine, InstalledPlugin p, Action changed)
     {
+        string space = engine.Db.PluginSpace(p.SpaceId);
         var items = new List<(string Label, Action Run)>
         {
             ("Sdílet se zařízeními", () =>
             {
-                if (engine.Db.GetGroup(p.SpaceId) == null)
+                if (engine.Db.GetGroup(space) == null)
                 {
                     if (engine.Db.GetContacts().Count == 0)
                     {
                         Dialogs.Info(win, p.Package.Name, "Nejdřív přidejte alespoň jedno zařízení.");
                         return;
                     }
-                    engine.SharePluginSpace(p.SpaceId, p.Package.Name, null);
+                    engine.SharePluginSpace(space, p.Package.Name, null);
                 }
-                MembersDialogWindow.Show(win, engine, p.SpaceId);
+                MembersDialogWindow.Show(win, engine, space);
             })
         };
-        foreach (DataGroup g in engine.Db.GetGroups(2))
+        // Moje zařízení se slučují sama, tohle zbývá pro data sdílená s někým jiným.
+        if (engine.OtherPluginSpace(space, p.Package.Id) is { } g)
         {
-            if (g.Id == p.SpaceId || !engine.Db.GetPluginIds(g.Id).Contains(p.Package.Id)) continue;
-            string label = $"Použít sdílená data „{g.Name}“";
+            string label = $"Sloučit se sdílenými daty „{g.Name}“";
             items.Add((label, () =>
             {
-                if (!Dialogs.Confirm(win, label, UseSharedText, "Použít")) return;
-                engine.Plugins.SetSpace(p.Package.Id, g.Id);
+                if (!Dialogs.Confirm(win, label, UseSharedText, "Sloučit")) return;
+                engine.JoinPluginSpace(p.Package.Id, g.Id);
                 changed();
             }));
         }

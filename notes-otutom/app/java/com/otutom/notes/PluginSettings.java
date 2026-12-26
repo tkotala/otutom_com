@@ -180,7 +180,7 @@ final class PluginSettings {
             if (p == null) throw new IOException(a.getString(R.string.error));
             List<PluginImport.Row> rows = PluginImport.read(read(a, uri, PluginImport.MAX_FILE), p.pkg);
             String msg = a.getString(R.string.plugin_import_msg, rows.size());
-            if (app.db.getGroup(p.spaceId) != null) msg += "\n\n" + a.getString(R.string.plugin_import_shared);
+            if (app.db.getGroup(app.db.pluginSpace(p.spaceId)) != null) msg += "\n\n" + a.getString(R.string.plugin_import_shared);
             String text = msg;
             onUi(a, () -> Dialogs.confirm(a, a.getString(R.string.plugin_import_title, p.pkg.name), text,
                     a.getString(R.string.plugin_import_yes), () -> background(a, () -> {
@@ -262,27 +262,45 @@ final class PluginSettings {
 
     private static void sharing(Activity a, PluginStore.Installed p, Runnable changed, List<String> labels, List<Action> actions) {
         App app = App.get(a);
+        String space = app.db.pluginSpace(p.spaceId);
         labels.add(a.getString(R.string.plugin_share));
         actions.add(() -> {
-            if (app.db.getGroup(p.spaceId) == null) {
+            if (app.db.getGroup(space) == null) {
                 if (app.db.getContacts().isEmpty()) {
                     Dialogs.info(a, p.pkg.name, a.getString(R.string.no_contacts_for_group));
                     return;
                 }
-                app.engine.sharePluginSpace(p.spaceId, p.pkg.name, null);
+                app.engine.sharePluginSpace(space, p.pkg.name, null);
             }
-            MembersDialog.show(a, p.spaceId);
+            MembersDialog.show(a, space);
         });
-        for (Group g : app.db.getGroups(2)) {
-            if (g.id.equals(p.spaceId) || !app.db.getPluginIds(g.id).contains(p.pkg.id)) continue;
+        // Moje zařízení se slučují sama, tohle zbývá pro data sdílená s někým jiným.
+        Group g = app.engine.otherPluginSpace(space, p.pkg.id);
+        if (g != null) {
             String label = a.getString(R.string.plugin_use_shared, g.name);
             labels.add(label);
             actions.add(() -> Dialogs.confirm(a, label, a.getString(R.string.plugin_use_shared_msg),
-                    a.getString(R.string.plugin_use), () -> attempt(a, () -> {
-                        app.plugins.setSpace(p.pkg.id, g.id);
-                        changed.run();
-                    })));
+                    a.getString(R.string.plugin_use), () -> join(a, p, g.id, changed)));
         }
+    }
+
+    /** Sloučí data doplňku se sdílenými; na pozadí, záznamů mohou být tisíce. */
+    static void join(Activity a, PluginStore.Installed p, String spaceId, Runnable changed) {
+        App app = App.get(a);
+        new Thread(() -> {
+            Exception failed = null;
+            try {
+                app.engine.joinPluginSpace(p.pkg.id, spaceId);
+            } catch (IOException | RuntimeException e) {
+                failed = e;
+            }
+            Exception f = failed;
+            a.runOnUiThread(() -> {
+                if (a.isFinishing() || a.isDestroyed()) return;
+                if (f == null) changed.run();
+                else error(a, f);
+            });
+        }, "notesotutom-plugin-join").start();
     }
 
     private static void uninstall(BaseActivity a, PluginStore.Installed p, boolean data) {

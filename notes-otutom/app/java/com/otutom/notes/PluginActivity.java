@@ -431,11 +431,11 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private boolean adoptShared() {
         if (overview) return false;
         App app = App.get(this);
-        if (app.db.hasPluginData(plugin.spaceId, plugin.pkg.id)) return false;
+        if (app.db.hasPluginData(app.db.pluginSpace(plugin.spaceId), plugin.pkg.id)) return false;
         com.otutom.notes.data.Group g = app.engine.otherPluginSpace(plugin.spaceId, plugin.pkg.id);
         if (g == null) return false;
         try {
-            app.plugins.setSpace(plugin.pkg.id, g.id);
+            app.engine.joinPluginSpace(plugin.pkg.id, g.id);
             return true;
         } catch (java.io.IOException e) {
             LogStore.warn("Doplněk", "přechod na sdílená data", e);
@@ -459,12 +459,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                             Ui.toast(this, getString(R.string.invite_answer_failed));
                             return;
                         }
-                        try {
-                            app.plugins.setSpace(plugin.pkg.id, inv.groupId);
-                            recreate();
-                        } catch (java.io.IOException e) {
-                            Dialogs.info(this, plugin.pkg.name, String.valueOf(e.getMessage()));
-                        }
+                        PluginSettings.join(this, plugin, inv.groupId, this::recreate);
                     })
                     .setNeutralButton(R.string.decline, (d, w) -> app.engine.answerGroupInvite(inv.groupId, false))
                     .setNegativeButton(R.string.plugin_invite_later, null).show();
@@ -476,14 +471,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         if (app.prefs.flag(asked)) return;
         app.prefs.setFlag(asked);
         Dialogs.confirm(this, getString(R.string.plugin_use_shared, g.name), getString(R.string.plugin_use_shared_msg),
-                getString(R.string.plugin_use), () -> {
-                    try {
-                        app.plugins.setSpace(plugin.pkg.id, g.id);
-                        recreate();
-                    } catch (java.io.IOException e) {
-                        Dialogs.info(this, plugin.pkg.name, String.valueOf(e.getMessage()));
-                    }
-                });
+                getString(R.string.plugin_use), () -> PluginSettings.join(this, plugin, g.id, this::recreate));
     }
 
     private void share() {
@@ -593,7 +581,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             LogStore.log("Doplněk", plugin.pkg.id + ": štítky nepovoleny");
             return;
         }
-        String scope = com.otutom.notes.data.Db.pluginTagScope(plugin.spaceId, plugin.pkg.id, collection);
+        String scope = com.otutom.notes.data.Db.pluginTagScope(App.get(this).db.pluginSpace(plugin.spaceId), plugin.pkg.id, collection);
         List<String> list = strings(m.get(filter ? "vybrane" : "klice")), words = strings(m.get("tvary"));
         int done = PluginScreen.fn(m, "onHotovo");
         if (filter) com.otutom.notes.ui.TagPicker.pluginFilter(this, scope, list, words, h -> fire(done, list.toArray(new String[0])));

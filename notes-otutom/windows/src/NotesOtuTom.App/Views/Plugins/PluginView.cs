@@ -118,9 +118,12 @@ internal sealed class PluginView : UserControl
         });
     }
 
+    /// <summary>Prostor doplňku; po sloučení ten společný, i když okno zůstalo otevřené.</summary>
+    private string Space => _engine.Db.PluginSpace(_plugin.SpaceId);
+
     /// <summary>Bez vlastních dat doplněk rovnou ukáže data, která s námi někdo sdílí. true = přešel na ně.</summary>
-    private bool AdoptShared() => !_overview && !_engine.Db.HasPluginData(_plugin.SpaceId, _plugin.Package.Id)
-        && _engine.OtherPluginSpace(_plugin.SpaceId, _plugin.Package.Id) is { } g && UseSpace(g.Id);
+    private bool AdoptShared() => !_overview && !_engine.Db.HasPluginData(Space, _plugin.Package.Id)
+        && _engine.OtherPluginSpace(Space, _plugin.Package.Id) is { } g && UseSpace(g.Id);
 
     /// <summary>Vlastní data se sama neskryjí: na sdílená se jednou zeptáme, později to jde přes ikonu sdílení.</summary>
     private bool OfferShared()
@@ -132,7 +135,7 @@ internal sealed class PluginView : UserControl
             string who = _engine.Db.GetContact(inv.PeerId)?.Name ?? inv.PeerId[..8];
             Window? win = Window.GetWindow(this);
             if (!Dialogs.Confirm(win, $"Sdílet „{_plugin.Package.Name}“?",
-                    who + " vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data.", "Přijmout"))
+                    who + " vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data; vaše dosavadní se k nim přidají.", "Přijmout"))
                 return false;
             if (!_engine.AnswerGroupInvite(inv.GroupId, true) || _engine.Db.GetGroup(inv.GroupId) == null)
             {
@@ -141,11 +144,11 @@ internal sealed class PluginView : UserControl
             }
             return UseSpace(inv.GroupId);
         }
-        if (_engine.OtherPluginSpace(_plugin.SpaceId, _plugin.Package.Id) is not { } g) return false;
+        if (_engine.OtherPluginSpace(Space, _plugin.Package.Id) is not { } g) return false;
         string asked = "plugin_space:" + _plugin.Package.Id + ":" + g.Id;
         if (_prefs.Flag(asked)) return false;
         _prefs.SetFlag(asked);
-        return Dialogs.Confirm(Window.GetWindow(this), $"Použít sdílená data „{g.Name}“", PluginSharing.UseSharedText, "Použít")
+        return Dialogs.Confirm(Window.GetWindow(this), $"Sloučit se sdílenými daty „{g.Name}“", PluginSharing.UseSharedText, "Sloučit")
             && UseSpace(g.Id);
     }
 
@@ -153,13 +156,18 @@ internal sealed class PluginView : UserControl
     {
         try
         {
-            _engine.Plugins.SetSpace(_plugin.Package.Id, spaceId);
+            System.Windows.Input.Mouse.OverrideCursor = System.Windows.Input.Cursors.Wait;
+            _engine.JoinPluginSpace(_plugin.Package.Id, spaceId);
             return true;
         }
-        catch (System.IO.IOException e)
+        catch (Exception e) when (e is System.IO.IOException or InvalidOperationException)
         {
             LogStore.Warn("Doplněk", "přechod na sdílená data", e);
             return false;
+        }
+        finally
+        {
+            System.Windows.Input.Mouse.OverrideCursor = null;
         }
     }
 
@@ -453,7 +461,7 @@ internal sealed class PluginView : UserControl
             LogStore.Log("Doplněk", _plugin.Package.Id + ": štítky nepovoleny");
             return;
         }
-        string scope = NotesOtuTom.Core.Data.Db.PluginTagScope(_plugin.SpaceId, _plugin.Package.Id, collection);
+        string scope = NotesOtuTom.Core.Data.Db.PluginTagScope(Space, _plugin.Package.Id, collection);
         List<string> list = Strings(PluginScreen.Get(m, filter ? "vybrane" : "klice")), words = Strings(PluginScreen.Get(m, "tvary"));
         int done = PluginScreen.Fn(m, "onHotovo");
         if (filter)

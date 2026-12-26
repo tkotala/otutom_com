@@ -171,7 +171,19 @@ public sealed class Db : IDisposable
         "CREATE TABLE IF NOT EXISTS my_devices(" +
             "peer_id TEXT PRIMARY KEY," +
             "mine INTEGER NOT NULL DEFAULT 0," +
-            "theirs INTEGER NOT NULL DEFAULT 0)"
+            "theirs INTEGER NOT NULL DEFAULT 0)",
+        // Prostor doplňku sloučený do jiného (0.9.43): data v něm zůstávají jako záloha, nikde se neukazuje.
+        "CREATE TABLE IF NOT EXISTS plugin_merged(" +
+            "space_id TEXT PRIMARY KEY," +
+            "into_id TEXT NOT NULL)",
+        // Záznamy, které při slučování přepsal novější.
+        "CREATE TABLE IF NOT EXISTS plugin_backup(" +
+            "space_id TEXT NOT NULL," +
+            "plugin_id TEXT NOT NULL," +
+            "pos TEXT NOT NULL," +
+            "json TEXT NOT NULL," +
+            "updated INTEGER NOT NULL," +
+            "PRIMARY KEY(space_id, plugin_id, pos, updated))"
     };
 
     private readonly SqliteConnection _conn;
@@ -736,6 +748,9 @@ public sealed class Db : IDisposable
                 "(SELECT id FROM notes WHERE notebook_id=$id)", null, ("$id", id));
             ExecNonQuery("DELETE FROM notes WHERE notebook_id=$id", null, ("$id", id));
             ExecNonQuery("DELETE FROM plugin_data WHERE space_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM plugin_backup WHERE space_id=$id", null, ("$id", id));
+            ExecNonQuery("DELETE FROM plugin_merged WHERE space_id=$id OR into_id=$id", null, ("$id", id));
+            _merged = null;
         }
     }
 
@@ -1672,7 +1687,8 @@ public sealed class Db : IDisposable
     private const string PluginTagRows = " FROM tag_state s LEFT JOIN tag_state n ON n.kind='t' AND n.deleted=0 AND n.key=s.key " +
         "JOIN plugin_data p ON p.deleted=0 AND p.space_id=substr(s.id,1,32) " +
         "AND p.plugin_id=substr(s.id,34,instr(substr(s.id,34),'/')-1) " +
-        "AND p.pos=substr(s.id,34+instr(substr(s.id,34),'/')) WHERE s.kind='d' AND s.deleted=0";
+        "AND p.pos=substr(s.id,34+instr(substr(s.id,34),'/')) WHERE s.kind='d' AND s.deleted=0 " +
+        "AND p.space_id NOT IN (SELECT space_id FROM plugin_merged)";
     /// <summary>'0' je v ASCII hned za '/': rozsah pokryje právě jednu kolekci.</summary>
     private const string InScope = " AND s.id>$from AND s.id<$to";
 
@@ -2308,8 +2324,11 @@ public sealed class Db : IDisposable
             ExecNonQuery("DELETE FROM my_devices", tx);
             ExecNonQuery("DELETE FROM note_payloads", tx);
             ExecNonQuery("DELETE FROM plugin_data", tx);
+            ExecNonQuery("DELETE FROM plugin_merged", tx);
+            ExecNonQuery("DELETE FROM plugin_backup", tx);
             ExecNonQuery("DELETE FROM contact_meta", tx);
             tx.Commit();
+            _merged = null;
         }
     }
 
@@ -2712,6 +2731,80 @@ public sealed class Db : IDisposable
             while (r.Read()) output.Add(r.GetString(0));
             return output;
         }
+    }
+
+    // ---------------- sloučené prostory (0.9.43) ----------------
+
+    /// <summary>Obsah plugin_merged v paměti (prostor se zjišťuje při každém čtení a zápisu doplňku); null = načíst znovu. Pod _sync.</summary>
+    private Dictionary<string, string>? _merged;
+
+    private Dictionary<string, string> Merged() => _merged ??=
+        QueryList("SELECT space_id, into_id FROM plugin_merged", r => (From: GetStr(r, 0), Into: GetStr(r, 1))).ToDictionary(x => x.From, x => x.Into, StringComparer.Ordinal);
+
+    /// <summary>Prostor, ve kterém data opravdu jsou: u sloučeného ten společný, jinak stejný.</summary>
+    public string PluginSpace(string spaceId)
+    {
+        lock (_sync)
+        {
+            Dictionary<string, string> merged = Merged();
+            for (int i = 0; i < 16 && merged.TryGetValue(spaceId, out string? into); i++) spaceId = into;
+            return spaceId;
+        }
+    }
+
+    public bool PluginSpaceMerged(string spaceId) => PluginSpace(spaceId) != spaceId;
+
+    /// <summary>Prostory sloučené do tohoto.</summary>
+    public List<string> PluginSpacesIn(string target)
+    {
+        lock (_sync)
+            return Merged().Keys.Where(s => PluginSpace(s) == target).OrderBy(s => s, StringComparer.Ordinal).ToList();
+    }
+
+    public void SetPluginMerged(string source, string target)
+    {
+        if (source == target) return;
+        lock (_sync)
+        {
+            MarkWrite();
+            // Cíl nesmí sám nikam ukazovat, jinak by vznikl kruh.
+            ExecNonQuery("DELETE FROM plugin_merged WHERE space_id=$id", null, ("$id", target));
+            ExecNonQuery("INSERT OR REPLACE INTO plugin_merged(space_id,into_id) VALUES($id,$into)", null, ("$id", source), ("$into", target));
+            _merged = null;
+        }
+    }
+
+    /// <summary>Záznamy (i smazané), které jsou ve zdroji novější než v cíli nebo v cíli chybí.</summary>
+    public List<PluginRow> NewerPluginRows(string source, string target, string pluginId)
+        => PluginRows("space_id=$space AND plugin_id=$plugin AND NOT EXISTS (SELECT 1 FROM plugin_data t WHERE t.space_id=$target " +
+            "AND t.plugin_id=plugin_data.plugin_id AND t.pos=plugin_data.pos AND t.updated>=plugin_data.updated)", -1,
+            ("$space", source), ("$plugin", pluginId), ("$target", target));
+
+    /// <summary>Odloží záznam, který se má při slučování přepsat.</summary>
+    public void BackupPluginRecord(PluginRecord r)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("INSERT OR REPLACE INTO plugin_backup(space_id,plugin_id,pos,json,updated) VALUES($space,$plugin,$pos,$json,$updated)", null,
+                ("$space", r.SpaceId), ("$plugin", r.PluginId), ("$pos", r.Position), ("$json", r.Json), ("$updated", r.Updated));
+        }
+    }
+
+    public List<string> PluginBackups(string spaceId, string pluginId)
+    {
+        lock (_sync)
+            return QueryList("SELECT json FROM plugin_backup WHERE space_id=$space AND plugin_id=$plugin ORDER BY pos, updated", r => GetStr(r, 0),
+                ("$space", spaceId), ("$plugin", pluginId));
+    }
+
+    /// <summary>Stav štítků (i smazaných) u záznamů doplňku v prostoru.</summary>
+    public List<TagSync.Row> PluginTagState(string spaceId, string pluginId)
+    {
+        lock (_sync)
+            return QueryList("SELECT id, tag, updated, deleted FROM tag_state WHERE kind='d' AND id>$from AND id<$to",
+                r => new TagSync.Row(TagSync.Plugin, GetStr(r, 0), GetStr(r, 1), "", GetLong(r, 2), GetInt(r, 3) != 0),
+                ("$from", spaceId + "/" + pluginId + "/"), ("$to", spaceId + "/" + pluginId + "0"));
     }
 
     private List<PluginRow> PluginRows(string where, int limit, params (string, object?)[] args)

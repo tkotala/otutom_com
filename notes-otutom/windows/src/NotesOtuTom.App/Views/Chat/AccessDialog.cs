@@ -104,7 +104,7 @@ internal sealed class AccessDialogWindow : Window
             var rows = new List<(DataGroup Group, DataMember? Member, bool IsMember)>();
             foreach (DataGroup g in _engine.Db.GetGroups(Math.Min(kind, 2)))
             {
-                if (kind >= 2 && _taskSpaces.Contains(g.Id) != (kind == 3)) continue;
+                if (kind >= 2 && (_taskSpaces.Contains(g.Id) != (kind == 3) || _engine.Db.PluginSpaceMerged(g.Id))) continue;
                 DataMember? me = _engine.Db.GetMember(g.Id, _selfId);
                 if (me == null || me.Status != Protocol.MemberJoined) continue;
                 DataMember? m = _engine.Db.GetMember(g.Id, _peerId);
@@ -117,8 +117,9 @@ internal sealed class AccessDialogWindow : Window
                 // Doplněk, který se zatím s nikým nesdílí: skupina vznikne až zaškrtnutím.
                 foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
                 {
-                    if (p.Package.Permissions.Contains("data") && _engine.Db.GetGroup(p.SpaceId) == null)
-                        rows.Add((new DataGroup(p.SpaceId, p.Package.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
+                    string space = _engine.Db.PluginSpace(p.SpaceId);
+                    if (p.Package.Permissions.Contains("data") && _engine.Db.GetGroup(space) == null)
+                        rows.Add((new DataGroup(space, p.Package.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
                 }
             }
             if (kind == 3)

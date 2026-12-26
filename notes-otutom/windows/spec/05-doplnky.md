@@ -38,7 +38,19 @@ str authorName · bytes podpis`. Podepisuje se `str "vatra/plugin/1"` a stejná 
 
 ## Sdílená data na přijímající straně (od 0.9.14)
 - Nemá-li doplněk ve svém prostoru žádná platná data, přejde na sdílený prostor, kde jeho data jsou, sám.
-- Má-li vlastní data a s nikým je nesdílí, aplikace se jednou zeptá. Sdílí-li je už s někým, nic se nemění.
+- Má-li vlastní data a s nikým je nesdílí, aplikace se jednou zeptá, jestli je sloučit se sdílenými (`JoinPluginSpace`). Sdílí-li je už s někým, nic se nemění.
+
+## Jeden prostor mezi mými zařízeními (od 0.9.43)
+Vzor: `PluginSpaces.java/.cs` (výběr, vektory `plugin-spaces.json`), `Engine.java` oddíl „slučování prostorů“, `Engine.PluginMerge.cs`.
+- Moje zařízení = přijatý kontakt označený oboustranně (07-stitky.md). Prostor je „vlastní“, když jsou všichni členové i pozvaní moje zařízení
+  a každý, kdo už přijal, má verzi ≥ 0.9.43. Vlastní prostory téhož doplňku a jeho dosavadní místní prostor se sloučí do toho sdíleného s nejmenším ID.
+  Ukazuje-li doplněk prostor s cizím nebo starším zařízením, nic se neslučuje.
+- Převod: záznam (i smazaný) se do cíle zapíše, jen když tam chybí nebo je starší. `updated` a jméno autora zůstanou, podepíše ho převádějící zařízení. Převádí každé
+  zařízení samo, výsledek je stejný a jde opakovat. Štítky (`d`) se převedou stejně. Úkoly se neslučují, každý projekt je samostatný prostor.
+- Zdroj zůstane celý jako záloha; tabulka `plugin_merged` (space_id → into_id) ho skryje a přesměruje na něj čtení i zápis. Přepsaný záznam cíle je v `plugin_backup`.
+- Členové zdroje, které cíl nezná, se do cíle pozvou. Pozvánku do prostoru, kde jsou jen moje zařízení, přijme aplikace sama; odmítnutou nebo opuštěnou ne.
+- Odebrání zařízení a smazání dat platí i pro sloučené prostory. Odebrané moje zařízení si nechá samostatnou kopii dat doplňku.
+- Spouští se 1,5 s po startu, spojení, `APP_INFO`, `MY_DEVICE`, přijetí pozvánky, instalaci doplňku a po datech nebo štítcích z prostoru, který není společný.
 
 ## Balíček .notesplugin
 Vzor: `plugin/PluginPackage.java`, `plugin/PluginStore.java`; Windows `Plugins/`. Společné případy: `windows/vectors/plugin-manifests.json`.

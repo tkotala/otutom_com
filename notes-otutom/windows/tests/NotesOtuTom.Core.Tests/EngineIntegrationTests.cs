@@ -519,6 +519,179 @@ public class EngineIntegrationTests
         Assert.Equal(new[] { "Další B", "Soukromý B" }, TagNames(h.B));
     }
 
+    // ------------------------------------------------------------------ jeden prostor doplňku mezi mými zařízeními (0.9.43)
+
+    private static byte[] DataPkg() => PluginStoreTests.Zip(("main.js", "// 1.0"), ("doplnek.json",
+        """{"id":"con","nazev":"Test","verze":"1.0","autor":"A","minAplikace":"0.9.10","platformy":["windows"],"opravneni":["data"],"vstup":"main.js","kolekce":[{"id":"osoby","nazev":"Osoby"}]}"""));
+
+    private static string Value(EngineType e, string key) =>
+        e.Db.GetPluginRecord(Space(e), "con", "osoby/" + key)?.Record is { Deleted: false } r ? r.Json : "";
+
+    private static string Space(EngineType e) => e.Plugins.Get("con")!.SpaceId;
+
+    private static string TagScope(EngineType e) => NotesOtuTom.Core.Data.Db.PluginTagScope(Space(e), "con", "osoby");
+
+    /// <summary>Každé zařízení má vlastní prostor se svými daty a sdílí ho druhému (dvojice z verzí do 0.9.42).</summary>
+    private static (string A, string B) TwoSpaces(Harness h, bool mine)
+    {
+        string a = new('b', 32), b = new('a', 32);
+        h.A.Plugins.Install(DataPkg());
+        h.B.Plugins.Install(DataPkg());
+        h.A.Plugins.SetSpace("con", a);
+        h.B.Plugins.SetSpace("con", b);
+        h.A.SavePluginRecord(a, "con", "osoby", "jenA", "1");
+        h.A.SavePluginRecord(a, "con", "osoby", "oba", "\"starší A\"");
+        h.A.SavePluginRecord(a, "con", "osoby", "smazany", "1");
+        h.B.SavePluginRecord(b, "con", "osoby", "smazany", "1");
+        Thread.Sleep(20);
+        h.B.SavePluginRecord(b, "con", "osoby", "oba", "\"novější B\"");
+        h.B.SavePluginRecord(b, "con", "osoby", "jenB", "2");
+        h.A.SavePluginRecord(a, "con", "osoby", "smazany", null, true);
+        h.A.Db.SetTag(NotesOtuTom.Core.Data.Db.PluginTagScope(a, "con", "osoby"), new[] { "jenA" }, "Rodina", true);
+        h.A.SharePluginSpace(a, "Test", new List<string> { h.IdB });
+        h.B.SharePluginSpace(b, "Test", new List<string> { h.IdA });
+        WaitFor(() => h.B.Db.GetGroupInvite(a) != null && h.A.Db.GetGroupInvite(b) != null, "pozvánky nedorazily");
+        Assert.True(h.B.AnswerGroupInvite(a, true));
+        Assert.True(h.A.AnswerGroupInvite(b, true));
+        WaitFor(() => h.B.Db.HasPluginData(a, "con") && h.A.Db.HasPluginData(b, "con"), "data nedorazila");
+        if (mine) MarkMine(h);
+        return (a, b);
+    }
+
+    private static void MarkMine(Harness h)
+    {
+        h.A.SetMyDevice(h.IdB, true);
+        h.B.SetMyDevice(h.IdA, true);
+        WaitFor(() => h.B.Db.MarkedByPeer(h.IdA) && h.A.Db.MarkedByPeer(h.IdB), "označení nedorazilo");
+    }
+
+    [Fact]
+    public void Plugin_Spaces_Of_My_Devices_Become_One()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        (string a, string b) = TwoSpaces(h, true);
+        foreach (EngineType e in new[] { h.A, h.B })
+        {
+            WaitFor(() => Space(e) == b && Value(e, "jenA") == "1" && Value(e, "jenB") == "2"
+                && Value(e, "oba") == "\"novější B\"" && Value(e, "smazany") == "", "data se nesloučila");
+            WaitFor(() => e.Db.GetPluginTags(TagScope(e)).TryGetValue("jenA", out List<string>? t) && t.SequenceEqual(new[] { "Rodina" }), "štítek se nepřevedl");
+            Assert.True(e.Db.PluginSpaceMerged(a));
+            Assert.False(e.Db.PluginSpaceMerged(b));
+            Assert.Equal(1, e.Db.TagEntries(TagScope(e)).Single(t => t.Name == "Rodina").Count);
+            // Starý prostor zůstal beze změny jako záloha.
+            Assert.Equal("\"starší A\"", e.Db.GetPluginRecord(a, "con", "osoby/oba")!.Record.Json);
+            Assert.Null(e.OtherPluginSpace(a, "con"));
+        }
+        // Živě oběma směry; okno otevřené před sloučením zapisuje do starého prostoru.
+        h.A.SavePluginRecord(a, "con", "osoby", "novy", "3");
+        WaitFor(() => Value(h.B, "novy") == "3", "B nedostal nový záznam");
+        h.B.SavePluginRecord(b, "con", "osoby", "novy", "4");
+        WaitFor(() => Value(h.A, "novy") == "4", "A nedostal úpravu");
+        // Opakování nic nezmění.
+        string before = h.A.Db.PluginRevision();
+        h.A.MergePluginSpaces();
+        Assert.Equal(before, h.A.Db.PluginRevision());
+    }
+
+    [Fact]
+    public void Plugin_Merge_Backs_Up_Overwritten_Record()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string shared = new('c', 32), own = new('d', 32);
+        h.A.Plugins.Install(DataPkg());
+        h.B.Plugins.Install(DataPkg());
+        h.A.Plugins.SetSpace("con", shared);
+        h.B.Plugins.SetSpace("con", own);
+        h.A.SavePluginRecord(shared, "con", "osoby", "x", "\"staré\"");
+        Thread.Sleep(20);
+        h.B.SavePluginRecord(own, "con", "osoby", "x", "\"nové\"");
+        MarkMine(h);
+        // Pozvánka od mého zařízení se přijme sama a místní data přejdou do sdílených.
+        h.A.SharePluginSpace(shared, "Test", new List<string> { h.IdB });
+        WaitFor(() => Space(h.B) == shared && Value(h.B, "x") == "\"nové\"", "B nepřešel na společný prostor");
+        WaitFor(() => Value(h.A, "x") == "\"nové\"", "A nedostal novější záznam");
+        Assert.DoesNotContain(h.B.Db.GetMessages(false, h.IdA, 50), m => m.Text?.StartsWith("Pozvánka") == true);
+        WaitFor(() => h.A.Db.GetMember(shared, h.IdB)?.Status == Protocol.MemberJoined, "A nevidí B jako člena");
+        Assert.Equal("\"nové\"", h.B.Db.GetPluginRecord(own, "con", "osoby/x")!.Record.Json);
+        // Data ze sdíleného prostoru dorazila dřív, než je B přepsal: starší hodnota je v záloze.
+        Assert.Equal(new[] { "\"staré\"" }, h.B.Db.PluginBackups(shared, "con"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Plugin_Spaces_Stay_Apart_For_Other_People_And_Old_Versions(bool old)
+    {
+        using var h = Harness.Start();
+        if (old) h.B.ReportedVersion = "0.9.42";
+        h.Pair();
+        (string a, string b) = TwoSpaces(h, old);
+        Thread.Sleep(2500);
+        Assert.Equal(a, Space(h.A));
+        Assert.Equal("", Value(h.A, "jenB"));
+        Assert.False(h.A.Db.PluginSpaceMerged(a) || h.A.Db.PluginSpaceMerged(b));
+        if (old) return;
+        // Se zařízením někoho jiného jen na výslovný pokyn.
+        h.A.JoinPluginSpace("con", b);
+        Assert.Equal(b, Space(h.A));
+        Assert.Equal("1", Value(h.A, "jenA"));
+        Assert.Equal("2", Value(h.A, "jenB"));
+        WaitFor(() => Value(h.B, "jenA") == "1", "B nedostal sloučená data");
+    }
+
+    [Fact]
+    public void Removed_Own_Device_Keeps_Its_Copy_And_Does_Not_Return()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        (string a, string b) = TwoSpaces(h, true);
+        foreach (EngineType e in new[] { h.A, h.B })
+            WaitFor(() => Space(e) == b && Value(e, "jenA") == "1" && Value(e, "jenB") == "2", "data se nesloučila");
+        WaitFor(() => h.A.Db.PluginSpaceMerged(a) && h.B.Db.PluginSpaceMerged(a), "prostor není označený");
+        h.A.KickFromGroup(b, h.IdB);
+        WaitFor(() => h.B.Db.GetGroup(b) == null && h.B.Db.GetGroup(a) == null, "B zůstal členem");
+        Thread.Sleep(2500);
+        Assert.NotEqual(b, Space(h.B));
+        Assert.Null(h.B.Db.GetGroup(Space(h.B)));
+        foreach (EngineType e in new[] { h.A, h.B })
+        {
+            Assert.Equal("1", Value(e, "jenA"));
+            Assert.Equal("2", Value(e, "jenB"));
+        }
+        Assert.Equal(b, Space(h.A));
+        h.A.SavePluginRecord(b, "con", "osoby", "po", "1");
+        h.B.SavePluginRecord(b, "con", "osoby", "poB", "1"); // okno otevřené před odebráním
+        Thread.Sleep(500);
+        Assert.Equal("", Value(h.B, "po"));
+        Assert.Equal("1", Value(h.B, "poB"));
+        Assert.Equal("", Value(h.A, "poB"));
+
+        // Nové pozvání data zase spojí.
+        h.A.InviteToGroup(b, h.IdB);
+        foreach (EngineType e in new[] { h.A, h.B })
+            WaitFor(() => Space(e) == b && Value(e, "po") == "1" && Value(e, "poB") == "1", "data se znovu nespojila");
+    }
+
+    [Fact]
+    public void Deleted_Plugin_Data_Do_Not_Come_Back_From_Merged_Space()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        (string a, string b) = TwoSpaces(h, true);
+        foreach (EngineType e in new[] { h.A, h.B })
+            WaitFor(() => Space(e) == b && Value(e, "jenA") == "1" && Value(e, "jenB") == "2" && e.Db.PluginSpaceMerged(a), "data se nesloučila");
+        h.B.Plugins.Uninstall("con", true);
+        h.B.DeletePluginSpace(b);
+        h.B.Plugins.Install(DataPkg());
+        h.B.AnnouncePlugins();
+        Thread.Sleep(2500);
+        Assert.Equal("", Value(h.B, "jenA"));
+        Assert.False(h.B.Db.HasPluginData(a, "con") || h.B.Db.HasPluginData(b, "con"));
+        Assert.Equal("1", Value(h.A, "jenA"));
+    }
+
     private sealed class Harness : IDisposable
     {
         private readonly string _dirA;
