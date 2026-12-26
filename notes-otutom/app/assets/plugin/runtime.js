@@ -68,6 +68,16 @@
     return JSON.stringify(out);
   }
 
+  /** Účinek, na který aplikace odpoví později: obsluha přežije překreslení i dialogy (nejvýš 20 čekajících). */
+  function later(kind, data, hotovo) {
+    var id = nextId++;
+    rssHandlers[id] = function (t) { delete rssHandlers[id]; return hotovo(JSON.parse(t)); };
+    var ids = Object.keys(rssHandlers);
+    if (ids.length > 20) delete rssHandlers[ids[0]];
+    data.onHotovo = { $f: id };
+    effects.push({ druh: kind, data: data });
+  }
+
   var random = function () { return host('nahodne'); };
 
   function handler(id) {
@@ -86,14 +96,18 @@
      * {ok, nazev, polozky: [{guid, titulek, odkaz, souhrn, autor, obrazek, publikovano}]} nebo {ok: false, chyba}. Jinou síť doplněk nemá.
      */
     rss: Object.freeze({
-      fetch: function (url, hotovo) {
-        // Odpověď přijde později: obsluha přežije překreslení i dialogy (nejvýš 20 čekajících).
-        var id = nextId++;
-        rssHandlers[id] = function (t) { delete rssHandlers[id]; return hotovo(JSON.parse(t)); };
-        var ids = Object.keys(rssHandlers);
-        if (ids.length > 20) delete rssHandlers[ids[0]];
-        effects.push({ druh: 'rss', data: { adresa: String(url), onHotovo: { $f: id } } });
-      }
+      fetch: function (url, hotovo) { later('rss', { adresa: String(url) }, hotovo); }
+    }),
+    /** JSON z https adresy (od 0.9.38, oprávnění „json“, nejvýš 5 MB): hotovo({ok, data}) nebo hotovo({ok: false, chyba}). */
+    json: Object.freeze({
+      fetch: function (url, hotovo) { later('json', { adresa: String(url) }, hotovo); }
+    }),
+    /**
+     * Uživatel vybere soubor .jwpub (od 0.9.38, oprávnění „jwpub“). Doplněk dostane jen údaje z manifestu:
+     * hotovo({ok, symbol, nazev, rok, cislo, typ, jazyk}), {ok: false, chyba} nebo {ok: false, zruseno: true}.
+     */
+    jwpub: Object.freeze({
+      pick: function (hotovo) { later('jwpub', {}, hotovo); }
     }),
     /**
      * Denní upozornění (od 0.9.29, oprávnění „upozorneni“): {cas: 'HH:MM', nazev, text, kolekce}. Aplikace ho v čas ukáže,

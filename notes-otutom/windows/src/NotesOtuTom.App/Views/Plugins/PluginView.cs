@@ -350,15 +350,17 @@ internal sealed class PluginView : UserControl
     };
 
     /// <summary>
-    /// notes.rss.fetch (od 0.9.26, jako PluginActivity.fetchRss): jen s oprávněním „rss“ a jen https, nejvýš 5 MB za 20 s,
-    /// rozbor RssFeed a doplňku se pošle JSON jako text. Doplněk sám síť nemá.
+    /// notes.rss.fetch (od 0.9.26) a notes.json.fetch (od 0.9.38, jako PluginActivity.fetch): jen se stejnojmenným oprávněním a jen https,
+    /// nejvýš 5 MB za 20 s, rozbor RssFeed nebo JsonFeed a doplňku se pošle JSON jako text. Doplněk sám síť nemá.
     /// </summary>
-    private async void FetchRss(string url, int done)
+    private async void Fetch(string kind, string url, int done)
     {
+        bool rss = kind == "rss";
+        string what = rss ? "Kanál" : "Soubor";
         if (done < 0) return;
-        if (!_plugin.Package.Permissions.Contains("rss") || !url.StartsWith("https://", StringComparison.Ordinal) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+        if (!_plugin.Package.Permissions.Contains(kind) || !url.StartsWith("https://", StringComparison.Ordinal) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
         {
-            Fire(done, RssFeed.Error("Doplněk nemá oprávnění RSS nebo adresa není https."));
+            Fire(done, RssFeed.Error("Doplněk nemá oprávnění " + (rss ? "RSS" : "json") + " nebo adresa není https."));
             return;
         }
         string result;
@@ -367,10 +369,10 @@ internal sealed class PluginView : UserControl
             result = await System.Threading.Tasks.Task.Run(async () =>
             {
                 using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, uri);
-                req.Headers.TryAddWithoutValidation("User-Agent", "NotesOtuTom/" + AppInfo.VersionName + " (RSS)");
-                req.Headers.TryAddWithoutValidation("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+                req.Headers.TryAddWithoutValidation("User-Agent", "NotesOtuTom/" + AppInfo.VersionName + (rss ? " (RSS)" : ""));
+                req.Headers.TryAddWithoutValidation("Accept", rss ? "application/rss+xml, application/atom+xml, application/xml, text/xml" : "application/json");
                 using var res = await Http.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
-                if (res.RequestMessage?.RequestUri?.Scheme != "https") return RssFeed.Error("Kanál přesměroval mimo https.");
+                if (res.RequestMessage?.RequestUri?.Scheme != "https") return RssFeed.Error(what + " přesměroval mimo https.");
                 if (!res.IsSuccessStatusCode) return RssFeed.Error("Server odpověděl " + (int)res.StatusCode + ".");
                 await using Stream s = await res.Content.ReadAsStreamAsync();
                 var b = new MemoryStream();
@@ -378,15 +380,47 @@ internal sealed class PluginView : UserControl
                 for (int n; (n = await s.ReadAsync(buf)) > 0;)
                 {
                     b.Write(buf, 0, n);
-                    if (b.Length > RssFeed.MaxBytes) return RssFeed.Error("Kanál je větší než 5 MB.");
+                    if (b.Length > RssFeed.MaxBytes) return RssFeed.Error(what + " je větší než 5 MB.");
                 }
-                return RssFeed.Parse(b.ToArray());
+                return rss ? RssFeed.Parse(b.ToArray()) : JsonFeed.Parse(b.ToArray());
             });
         }
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException)
         {
-            LogStore.Log("Doplněk", _plugin.Package.Id + ": RSS " + e.Message);
-            result = RssFeed.Error("Kanál se nepodařilo stáhnout.");
+            LogStore.Log("Doplněk", _plugin.Package.Id + ": " + kind + " " + e.Message);
+            result = RssFeed.Error(what + " se nepodařilo stáhnout.");
+        }
+        if (!_closed) Fire(done, result);
+    }
+
+    /// <summary>notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane jen údaje z manifestu.</summary>
+    private async void PickJwPub(Window? win, int done)
+    {
+        if (done < 0) return;
+        if (!_plugin.Package.Permissions.Contains("jwpub"))
+        {
+            Fire(done, RssFeed.Error("Doplněk nemá oprávnění jwpub."));
+            return;
+        }
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Vybrat publikaci", Filter = "Publikace JW Library (*.jwpub)|*.jwpub|Všechny soubory (*.*)|*.*" };
+        if (dlg.ShowDialog(win) != true)
+        {
+            Fire(done, "{\"ok\":false,\"zruseno\":true}");
+            return;
+        }
+        string result;
+        try
+        {
+            result = await System.Threading.Tasks.Task.Run(() =>
+            {
+                using FileStream f = File.OpenRead(dlg.FileName);
+                return JwPub.Read(f);
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            LogStore.Log("Doplněk", _plugin.Package.Id + ": jwpub " + e.Message);
+            result = RssFeed.Error("Soubor nelze přečíst.");
         }
         if (!_closed) Fire(done, result);
     }
@@ -444,8 +478,12 @@ internal sealed class PluginView : UserControl
             case "odkaz":
                 OpenLink(m.ValueKind == JsonValueKind.String ? m.GetString()! : "");
                 break;
+            case "jwpub":
+                PickJwPub(win, PluginScreen.Fn(m, "onHotovo"));
+                break;
             case "rss":
-                FetchRss(PluginScreen.Str(m, "adresa"), PluginScreen.Fn(m, "onHotovo"));
+            case "json":
+                Fetch(kind, PluginScreen.Str(m, "adresa"), PluginScreen.Fn(m, "onHotovo"));
                 break;
             case "stitky":
             case "stitky_filtr":

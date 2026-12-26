@@ -106,6 +106,10 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
 - Od 0.9.26: `notes.rss.fetch(url, hotovo)` s oprávněním `rss`: účinek `rss {adresa, onHotovo}`, aplikace stáhne jen https (nejvýš 5 MB, 20 s,
   přesměrování mimo https = chyba), rozebere `RssFeed` (RSS 2.0/Atom, bez DTD; vektory `windows/vectors/rss`) a pošle text JSON
   `{ok, nazev, polozky: [{guid, titulek, odkaz, souhrn, autor, obrazek, publikovano}]}` / `{ok: false, chyba}`. Obsluha přežije překreslení. Ikona `obnovit`.
+- Od 0.9.38: `notes.json.fetch(url, hotovo)` s oprávněním `json` = účinek `json {adresa, onHotovo}`, stejná pravidla stahování jako u `rss`;
+  odpověď `{ok, data}` / `{ok: false, chyba}` (`JsonFeed`). `notes.jwpub.pick(hotovo)` s oprávněním `jwpub` = účinek `jwpub {onHotovo}`: uživatel
+  vybere soubor .jwpub, aplikace přečte jen `manifest.json` (nejvýš 1 MB) a pošle `{ok, symbol, nazev, rok, cislo, typ, jazyk}` / `{ok: false, chyba}` /
+  `{ok: false, zruseno: true}`. U časopisů (`cislo` > 0) je `symbol` bez roku (`w97` → `w`). `JwPub`, vektory `windows/vectors/jwpub.json`.
 - Od 0.9.26: `text` `radku` = nejvýš tolik řádků, zbytek se zkrátí „…“ (starší verze vlastnost nezná a ukáže celý text).
 - Od 0.9.33: `text` `radku` + `posuv: true` = celý text, vidět je nejvýš tolik řádků a zbytek se posune (starší verze ho zkrátí „…“).
 - Od 0.9.33: obrazovka `onZpet()` = Zpět (tlačítko, gesto, šipka) nezavře obrazovku, ale zavolá funkci; ta se zeptá, nebo zavolá

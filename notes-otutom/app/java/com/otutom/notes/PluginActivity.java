@@ -36,6 +36,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private static final int MAX_WIDTH_DP = 760;
     /** Víc ikon by na telefonu nenechalo místo názvu. */
     private static final int MAX_ICONS = 2;
+    private static final int REQ_JWPUB = 41;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable refresh = this::refreshNow;
@@ -58,6 +59,8 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private boolean hasSettings, openSettings;
     // První odpověď přijde na spuštění, které se nikam neposílá.
     private int sent = 1;
+    /** Obsluha čekající na výběr souboru .jwpub. */
+    private int jwpubDone = -1;
     private int answered;
 
     @Override
@@ -442,13 +445,15 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     }
 
     /**
-     * notes.rss.fetch (od 0.9.26): jen s oprávněním „rss“ a jen https; stáhne nejvýš 5 MB za 20 s mimo hlavní vlákno,
-     * rozebere (RssFeed) a pošle doplňku JSON jako text. Doplněk sám síť nemá.
+     * notes.rss.fetch (od 0.9.26) a notes.json.fetch (od 0.9.38): jen se stejnojmenným oprávněním a jen https; stáhne nejvýš 5 MB
+     * za 20 s mimo hlavní vlákno, rozebere (RssFeed, JsonFeed) a pošle doplňku JSON jako text. Doplněk sám síť nemá.
      */
-    private void fetchRss(String url, int done) {
+    private void fetch(String kind, String url, int done) {
         if (done < 0) return;
-        if (!plugin.pkg.permissions.contains("rss") || !url.startsWith("https://")) {
-            fire(done, com.otutom.notes.plugin.RssFeed.error("Doplněk nemá oprávnění RSS nebo adresa není https."));
+        boolean rss = kind.equals("rss");
+        String what = rss ? "Kanál" : "Soubor";
+        if (!plugin.pkg.permissions.contains(kind) || !url.startsWith("https://")) {
+            fire(done, com.otutom.notes.plugin.RssFeed.error("Doplněk nemá oprávnění " + (rss ? "RSS" : "json") + " nebo adresa není https."));
             return;
         }
         new Thread(() -> {
@@ -459,10 +464,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                 c.setConnectTimeout(15_000);
                 c.setReadTimeout(20_000);
                 c.setInstanceFollowRedirects(true);
-                c.setRequestProperty("User-Agent", "NotesOtuTom/" + App.versionName(this) + " (RSS)");
-                c.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml");
+                c.setRequestProperty("User-Agent", "NotesOtuTom/" + App.versionName(this) + (rss ? " (RSS)" : ""));
+                c.setRequestProperty("Accept", !rss ? "application/json" : "application/rss+xml, application/atom+xml, application/xml, text/xml");
                 int code = c.getResponseCode();
-                if (!c.getURL().getProtocol().equals("https")) out = com.otutom.notes.plugin.RssFeed.error("Kanál přesměroval mimo https.");
+                if (!c.getURL().getProtocol().equals("https")) out = com.otutom.notes.plugin.RssFeed.error(what + " přesměroval mimo https.");
                 else if (code / 100 != 2) out = com.otutom.notes.plugin.RssFeed.error("Server odpověděl " + code + ".");
                 else {
                     java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
@@ -470,20 +475,60 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                         byte[] buf = new byte[16384];
                         for (int n; (n = in.read(buf)) > 0; ) {
                             b.write(buf, 0, n);
-                            if (b.size() > com.otutom.notes.plugin.RssFeed.MAX_BYTES) throw new java.io.IOException("Kanál je větší než 5 MB.");
+                            if (b.size() > com.otutom.notes.plugin.RssFeed.MAX_BYTES) throw new java.io.IOException(what + " je větší než 5 MB.");
                         }
                     }
-                    out = com.otutom.notes.plugin.RssFeed.parse(b.toByteArray());
+                    out = rss ? com.otutom.notes.plugin.RssFeed.parse(b.toByteArray()) : com.otutom.notes.plugin.JsonFeed.parse(b.toByteArray());
                 }
             } catch (java.io.IOException | RuntimeException e) {
-                out = com.otutom.notes.plugin.RssFeed.error(e.getMessage() != null && e.getMessage().contains("5 MB") ? e.getMessage() : "Kanál se nepodařilo stáhnout.");
-                LogStore.log("Doplněk", plugin.pkg.id + ": RSS " + e);
+                out = com.otutom.notes.plugin.RssFeed.error(e.getMessage() != null && e.getMessage().contains("5 MB") ? e.getMessage() : what + " se nepodařilo stáhnout.");
+                LogStore.log("Doplněk", plugin.pkg.id + ": " + kind + " " + e);
             } finally {
                 if (c != null) c.disconnect();
             }
             String result = out;
             runOnUiThread(() -> { if (!isFinishing()) fire(done, result); });
-        }, "rss").start();
+        }, kind).start();
+    }
+
+    /** notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane jen údaje z manifestu. */
+    private void pickJwpub(int done) {
+        if (done < 0) return;
+        if (!plugin.pkg.permissions.contains("jwpub")) {
+            fire(done, com.otutom.notes.plugin.RssFeed.error("Doplněk nemá oprávnění jwpub."));
+            return;
+        }
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_JWPUB);
+            jwpubDone = done;
+        } catch (RuntimeException e) {
+            fire(done, com.otutom.notes.plugin.RssFeed.error(getString(R.string.no_app_for_file)));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQ_JWPUB || jwpubDone < 0 || runtime == null) return;
+        int done = jwpubDone;
+        jwpubDone = -1;
+        Uri uri = resultCode == RESULT_OK && data != null ? data.getData() : null;
+        if (uri == null) {
+            fire(done, "{\"ok\":false,\"zruseno\":true}");
+            return;
+        }
+        new Thread(() -> {
+            String out;
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("prázdný soubor");
+                out = com.otutom.notes.plugin.JwPub.read(in);
+            } catch (java.io.IOException | RuntimeException e) {
+                LogStore.log("Doplněk", plugin.pkg.id + ": jwpub " + e);
+                out = com.otutom.notes.plugin.RssFeed.error("Soubor nelze přečíst.");
+            }
+            String result = out;
+            runOnUiThread(() -> { if (!isFinishing()) fire(done, result); });
+        }, "jwpub").start();
     }
 
     /** notes.tags.edit a filter (od 0.9.37): společné okno štítků nad záznamy doplňku. */
@@ -536,8 +581,12 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }
         if (!(data instanceof Map)) return;
         Map<?, ?> m = (Map<?, ?>) data;
-        if ("rss".equals(kind)) {
-            fetchRss(PluginScreen.str(m, "adresa"), PluginScreen.fn(m, "onHotovo"));
+        if ("rss".equals(kind) || "json".equals(kind)) {
+            fetch(kind, PluginScreen.str(m, "adresa"), PluginScreen.fn(m, "onHotovo"));
+            return;
+        }
+        if ("jwpub".equals(kind)) {
+            pickJwpub(PluginScreen.fn(m, "onHotovo"));
             return;
         }
         if ("stitky".equals(kind) || "stitky_filtr".equals(kind)) {

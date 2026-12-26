@@ -1,0 +1,107 @@
+[
+ {
+  "nazev": "brožura",
+  "manifest": "{\"name\": \"x\", \"publication\": {\"title\": \"Dobrá zpráva od  Boha\", \"symbol\": \"fg\", \"undatedSymbol\": \"fg\", \"language\": 53, \"year\": 2012, \"issueId\": 0, \"publicationType\": \"Brochure\", \"issueProperties\": {\"title\": \"\"}}}",
+  "vysledek": {
+   "ok": true,
+   "symbol": "fg",
+   "nazev": "Dobrá zpráva od Boha",
+   "rok": 2012,
+   "cislo": 0,
+   "typ": "Brochure",
+   "jazyk": 53
+  }
+ },
+ {
+  "nazev": "zkratka s rokem zůstane u knihy",
+  "manifest": "{\"name\": \"x\", \"publication\": {\"title\": \"Program 2026\", \"symbol\": \"CO-pgm26\", \"undatedSymbol\": \"CO-pgm\", \"language\": 53, \"year\": 2026, \"issueId\": 0, \"publicationType\": \"Program\"}}",
+  "vysledek": {
+   "ok": true,
+   "symbol": "CO-pgm26",
+   "nazev": "Program 2026",
+   "rok": 2026,
+   "cislo": 0,
+   "typ": "Program",
+   "jazyk": 53
+  }
+ },
+ {
+  "nazev": "starší časopis",
+  "manifest": "{\"name\": \"x\", \"publication\": {\"title\": \"Strážná věž – 1997\", \"symbol\": \"w97\", \"undatedSymbol\": \"w97\", \"language\": 53, \"year\": 1997, \"issueId\": 19970415, \"publicationType\": \"Watchtower\", \"issueProperties\": {\"title\": \"Strážná věž, <em>15. dubna</em> 1997\"}}}",
+  "vysledek": {
+   "ok": true,
+   "symbol": "w",
+   "nazev": "Strážná věž, 15. dubna 1997",
+   "rok": 1997,
+   "cislo": 19970415,
+   "typ": "Watchtower",
+   "jazyk": 53
+  }
+ },
+ {
+  "nazev": "nový časopis bez názvu čísla",
+  "manifest": "{\"name\": \"x\", \"publication\": {\"title\": \"Pracovní sešit\", \"symbol\": \"mwb26\", \"undatedSymbol\": \"mwb\", \"language\": 53, \"year\": 2026, \"issueId\": 20260100, \"publicationType\": \"Meeting Workbook\", \"issueProperties\": {\"title\": \" \"}}}",
+  "vysledek": {
+   "ok": true,
+   "symbol": "mwb",
+   "nazev": "Pracovní sešit",
+   "rok": 2026,
+   "cislo": 20260100,
+   "typ": "Meeting Workbook",
+   "jazyk": 53
+  }
+ },
+ {
+  "nazev": "BOM",
+  "manifest": "﻿{\"name\": \"x\", \"publication\": {\"title\": \"A\", \"symbol\": \"a\", \"language\": 0, \"year\": 1}}",
+  "vysledek": {
+   "ok": true,
+   "symbol": "a",
+   "nazev": "A",
+   "rok": 1,
+   "cislo": 0,
+   "typ": "",
+   "jazyk": 0
+  }
+ },
+ {
+  "nazev": "bez názvu",
+  "manifest": "{\"name\": \"x\", \"publication\": {\"symbol\": \"a\", \"language\": 53}}",
+  "vysledek": {
+   "ok": false,
+   "chyba": "Soubor není publikace .jwpub."
+  }
+ },
+ {
+  "nazev": "bez publikace",
+  "manifest": "{\"name\":\"x\"}",
+  "vysledek": {
+   "ok": false,
+   "chyba": "Soubor není publikace .jwpub."
+  }
+ },
+ {
+  "nazev": "pole",
+  "manifest": "[]",
+  "vysledek": {
+   "ok": false,
+   "chyba": "Soubor není publikace .jwpub."
+  }
+ },
+ {
+  "nazev": "neplatný JSON",
+  "manifest": "{\"publication\":",
+  "vysledek": {
+   "ok": false,
+   "chyba": "Soubor není publikace .jwpub."
+  }
+ },
+ {
+  "nazev": "špatné typy",
+  "manifest": "{\"name\": \"x\", \"publication\": {\"title\": 5, \"symbol\": \"a\"}}",
+  "vysledek": {
+   "ok": false,
+   "chyba": "Soubor není publikace .jwpub."
+  }
+ }
+]

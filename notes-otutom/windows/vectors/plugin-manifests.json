@@ -5,6 +5,11 @@
   "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"odkazy\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
  },
  {
+  "nazev": "oprávnění json a jwpub",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"json\", \"jwpub\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
   "nazev": "úplný",
   "ok": true,
   "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
