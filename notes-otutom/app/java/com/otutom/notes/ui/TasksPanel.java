@@ -340,10 +340,9 @@ public final class TasksPanel {
         box.addView(line);
         // Ikony pod řádkem, aby nezakryly název.
         if (openRow.equals(it.key)) {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.gravity = openLeft ? Gravity.END : Gravity.START;
-            lp.leftMargin = openLeft ? 0 : project == null ? indent(it.level) : Ui.dp(a, 10);
-            box.addView(actions(it, project != null), lp);
+            // Ikony na straně, kam se přejíždí: doprava = vpravo, doleva = vlevo (uživatel 27. 12.).
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            box.addView(actions(it, project != null, project == null ? indent(it.level) : Ui.dp(a, 10)), lp);
         }
         row.addView(box);
         list.addView(row);
@@ -407,11 +406,26 @@ public final class TasksPanel {
 
     // ------------------------------------------------------------------ gesta a akce
 
-    private View actions(Item it, boolean inAgenda) {
-        LinearLayout r = Ui.linear(a, LinearLayout.HORIZONTAL);
-        r.setPadding(Ui.dp(a, 6), 0, Ui.dp(a, 6), 0);
-        for (TaskSwipe.Action x : TaskSwipe.chosen(a, inAgenda, openLeft)) round(r, x.icon, x.glyph, x.label, () -> run(it, x.id));
-        return r;
+    /** indent = odsazení ikon vlevo; když se nevejdou, nejdřív se zmenší a pak ikony pokračují na dalším řádku. */
+    private View actions(Item it, boolean inAgenda, int indent) {
+        List<TaskSwipe.Action> all = TaskSwipe.chosen(a, inAgenda, openLeft);
+        int side = Ui.dp(a, 6), one = Ui.dp(a, 46) + 2 * Ui.dp(a, 4);
+        int width = (list.getWidth() > 0 ? list.getWidth() - list.getPaddingLeft() - list.getPaddingRight() : a.getResources().getDisplayMetrics().widthPixels) - 2 * side;
+        int perRow = Math.max(1, width / one);
+        int left = openLeft ? Math.max(0, Math.min(indent, width - Math.min(all.size(), perRow) * one)) : 0;
+        LinearLayout box = Ui.linear(a, LinearLayout.VERTICAL);
+        box.setPadding(side + left, 0, side, 0);
+        LinearLayout r = null;
+        for (int i = 0; i < all.size(); i++) {
+            if (i % perRow == 0) {
+                r = Ui.linear(a, LinearLayout.HORIZONTAL);
+                r.setGravity(openLeft ? Gravity.START : Gravity.END);
+                box.addView(r, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            TaskSwipe.Action x = all.get(i);
+            round(r, x.icon, x.glyph, x.label, () -> run(it, x.id));
+        }
+        return box;
     }
 
     /** Akce z tlačítek po přejetí (TaskSwipe). */

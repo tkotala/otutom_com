@@ -28,7 +28,8 @@ Společné případy: `windows/vectors/tasks.json` (`tests/TasksTest.java`, `Tas
   Od 0.9.28 má nový úkol výchozí termín Dnes (i v projektu); tlačítko Smazat v dialogu Termín ho zruší.
 - Tlačítka po přejetí (od 0.9.25, `ui/TaskSwipe.java`, Windows `Views/Tasks/TaskSwipe.cs`): předvolby `task_swipe_{project|agenda}_{left|right}`
   = jména akcí oddělená mezerou (done due remind postpone edit show new-above new-under new-below move-up move-down move-left move-right delete).
-  Android: jediná vybraná akce proběhne hned po přejetí, žádná = přejetí nic nedělá. Windows: sada „doprava“ na řádku pod myší, obě sady v nabídce
+  Android: jediná vybraná akce proběhne hned po přejetí, žádná = přejetí nic nedělá. Ikony jsou od 0.9.44 na straně, kam se přejíždí
+  (doprava = vpravo, doleva = vlevo s odsazením podle úrovně); co se nevejde, pokračuje na dalším řádku. Windows: sada „doprava“ na řádku pod myší, obě sady v nabídce
   pravého tlačítka. Odložit nabídne +15 min, +1 h, +3 h, zítra, týden, vlastní čas. Nastavení Úkolů: ⋮ v Agendě, menu projektu, Nastavení → Doplňky → Úkoly.
 - Sbalení a otevřený projekt jsou jen místní.
 - Nahoře jsou dvě pilulky: Agenda a projekt (otevřený, v Agendě naposledy otevřený). Od dvou projektů má pilulka projektu šipku, která otevře okno se seznamem; nový projekt se pak zakládá tam (od 0.9.16).
