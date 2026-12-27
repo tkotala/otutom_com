@@ -53,13 +53,13 @@ public static class SetDialog
 
         HashSet<string> sharedPlugins = shares.Where(g => engine.Db.GetGroup(g) != null).SelectMany(engine.Db.GetPluginIds).ToHashSet();
         var items = new List<(DataGroup Group, ShareItems.Row Row)>();
-        foreach ((string head, List<DataGroup> groups) in ShareItems.Sections(engine, sharedPlugins.Contains))
+        foreach ((string head, List<DataGroup> groups) in ShareItems.Sections(engine, sharedPlugins.Contains, id => shares.Contains(id)))
         {
             content.Children.Add(ShareItems.Head(head, false));
             foreach (DataGroup g in groups)
             {
                 ShareItems.Row r = Add(new ShareItems.Row(g.Name, shares.Contains(g.Id)));
-                r.Sub(ShareItems.Who(engine, g, groups), "Text2Brush");
+                r.Sub(head == ShareItems.Uninstalled ? ShareItems.UninstalledSub : ShareItems.Who(engine, g, groups), "Text2Brush");
                 items.Add((g, r));
             }
         }

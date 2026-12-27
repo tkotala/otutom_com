@@ -33,6 +33,7 @@ internal sealed class AccessDialogWindow : Window
         public required bool Invited { get; init; }
         public required ShareItems.Row Row { get; init; }
         public required string Who { get; init; }
+        public required bool Left { get; init; }
         public bool FromSet { get; set; }
     }
 
@@ -101,9 +102,11 @@ internal sealed class AccessDialogWindow : Window
             _sets.Add((set, row));
         }
         // Co se se zařízením už sdílí, se podruhé nenabízí.
-        foreach ((string head, List<DataGroup> groups) in ShareItems.Sections(engine, id => engine.PluginSharedWith(id, peerId)))
+        foreach ((string head, List<DataGroup> groups) in ShareItems.Sections(engine, id => engine.PluginSharedWith(id, peerId),
+            id => engine.Db.GetMember(id, peerId)?.Status is Protocol.MemberInvited or Protocol.MemberJoined || _sets.Any(s => s.Set.Shares.Contains(id))))
         {
             content.Children.Add(ShareItems.Head(head, false));
+            bool left = head == ShareItems.Uninstalled;
             foreach (DataGroup g in groups)
             {
                 int? status = engine.Db.GetMember(g.Id, peerId)?.Status;
@@ -112,7 +115,7 @@ internal sealed class AccessDialogWindow : Window
                 if (invited && canEdit)
                     row.AddRight(NotesOtuTom.App.MainWindow.HeaderIcon("\uE724", "Odeslat pozvánku znovu", () => _engine.ResendInvite(g.Id, _peerId)));
                 content.Children.Add(row.Line);
-                _items.Add(new Item { Group = g, Member = member, Invited = invited, Row = row, Who = ShareItems.Who(engine, g, groups) });
+                _items.Add(new Item { Group = g, Member = member, Invited = invited, Row = row, Left = left, Who = left ? ShareItems.UninstalledSub : ShareItems.Who(engine, g, groups) });
             }
         }
         RefreshItems();
@@ -139,7 +142,7 @@ internal sealed class AccessDialogWindow : Window
             it.FromSet = from.Count > 0 && (it.Member || from.Any(s => !s.Was));
             if (it.FromSet) it.Row.Box.IsChecked = true;
             else if (before) it.Row.Box.IsChecked = it.Member && !sets.Any(s => s.Was);
-            it.Row.Box.IsEnabled = _canEdit && !it.FromSet;
+            it.Row.Box.IsEnabled = _canEdit && !it.FromSet && (it.Member || !it.Left);
             string state = !it.Member ? "" : it.Invited ? "pozváno – čeká na připojení" : "přijato";
             if (it.FromSet) state += (state.Length == 0 ? "" : " · ") + "ze sady " + string.Join(", ", from.Select(s => s.Name));
             if (it.Who.Length > 0) state += (state.Length == 0 ? "" : " · ") + it.Who;
@@ -149,6 +152,8 @@ internal sealed class AccessDialogWindow : Window
 
     private void SaveChanges()
     {
+        List<string> stopped = _items.Where(i => i.Left && i.Member && !i.Row.Checked).Select(i => i.Group.Name).ToList();
+        if (stopped.Count > 0 && !Dialogs.Confirm(this, "Ukončit sdílení?", $"{_peerName} už nebude mít přístup k datům: {string.Join(", ", stopped)}.\n\nV tomto zařízení data zůstanou, v druhém mohou zmizet.", "Ukončit sdílení")) return;
         if (!ShareItems.ConfirmPlugins(this, _items.Where(i => i.Row.Checked && !i.Member && ShareItems.IsPlugin(_engine, i.Group))
                 .Select(i => i.Group.Name).ToList(), _peerName)) return;
         int changed = 0;

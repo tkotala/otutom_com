@@ -28,17 +28,18 @@ public final class AccessDialog {
 
     private static final class Item {
         final Group g;
-        final boolean member, invited;
+        final boolean member, invited, left;
         final ShareItems.Row row;
         final String who;
         boolean fromSet, wasFromSet;
 
-        Item(Group g, boolean member, boolean invited, ShareItems.Row row, String who) {
+        Item(Group g, boolean member, boolean invited, ShareItems.Row row, String who, boolean left) {
             this.g = g;
             this.member = member;
             this.invited = invited;
             this.row = row;
             this.who = who;
+            this.left = left;
         }
     }
 
@@ -63,7 +64,13 @@ public final class AccessDialog {
             sets.put(s, r);
         }
         // Co se se zařízením už sdílí, se podruhé nenabízí.
-        for (Map.Entry<Integer, List<Group>> s : ShareItems.sections(a, id -> app.engine.pluginSharedWith(id, peerId)).entrySet()) {
+        for (Map.Entry<Integer, List<Group>> s : ShareItems.sections(a, id -> app.engine.pluginSharedWith(id, peerId), id -> {
+            Member m = app.db.getMember(id, peerId);
+            if (m != null && (m.status == Protocol.MEMBER_INVITED || m.status == Protocol.MEMBER_JOINED)) return true;
+            for (Engine.SetInfo set : sets.keySet()) if (set.shares.contains(id)) return true;
+            return false;
+        }).entrySet()) {
+            boolean left = s.getKey() == ShareItems.UNINSTALLED;
             box.addView(ShareItems.head(a, a.getString(s.getKey()), false));
             for (Group g : s.getValue()) {
                 Member m = app.db.getMember(g.id, peerId);
@@ -75,7 +82,7 @@ public final class AccessDialog {
                             Ui.GREEN_DARK, 40, v -> app.engine.resendInvite(g.id, peerId)));
                 }
                 box.addView(r.view);
-                items.add(new Item(g, member, invited, r, ShareItems.who(a, g, s.getValue())));
+                items.add(new Item(g, member, invited, r, left ? a.getString(R.string.access_uninstalled_sub) : ShareItems.who(a, g, s.getValue()), left));
             }
         }
         refresh.run();
@@ -85,9 +92,18 @@ public final class AccessDialog {
         Dialogs.Builder b = new Dialogs.Builder(a).setTitle(a.getString(R.string.access_title, ct.name)).setView(sv);
         if (canEdit) {
             b.setPositiveButton(R.string.save, (d, w) -> {
-                List<String> newPlugins = new ArrayList<>();
-                for (Item it : items) if (it.row.box.isChecked() && !it.member && ShareItems.plugin(app, it.g)) newPlugins.add(it.g.name);
-                ShareItems.confirmPlugins(a, newPlugins, ct.name, () -> save(a, peerId, sets, items));
+                List<String> newPlugins = new ArrayList<>(), stopped = new ArrayList<>();
+                for (Item it : items) {
+                    boolean now = it.row.box.isChecked();
+                    if (now && !it.member && ShareItems.plugin(app, it.g)) newPlugins.add(it.g.name);
+                    if (it.left && it.member && !now) stopped.add(it.g.name);
+                }
+                Runnable save = () -> ShareItems.confirmPlugins(a, newPlugins, ct.name, () -> save(a, peerId, sets, items));
+                if (stopped.isEmpty()) save.run();
+                else new Dialogs.Builder(a).setTitle(R.string.access_stop_title).setDanger(true)
+                        .setMessage(a.getString(R.string.access_stop_text, ShareItems.name(ct), ShareItems.names(stopped)))
+                        .setPositiveButton(R.string.access_stop, (d2, w2) -> save.run())
+                        .setNegativeButton(R.string.cancel, null).show();
             }).setNegativeButton(R.string.cancel, null);
         } else {
             b.setPositiveButton(R.string.close, null);
@@ -118,7 +134,7 @@ public final class AccessDialog {
             if (it.fromSet) it.row.box.setChecked(true);
             else if (it.wasFromSet) it.row.box.setChecked(it.member && !original);
             it.wasFromSet = it.fromSet;
-            it.row.enable(canEdit && !it.fromSet);
+            it.row.enable(canEdit && !it.fromSet && (it.member || !it.left));
             String state = !it.member ? "" : a.getString(it.invited ? R.string.member_invited_waiting : R.string.access_accepted);
             if (it.fromSet) state += (state.isEmpty() ? "" : " · ") + a.getString(R.string.set_from, ShareItems.names(from));
             if (!it.who.isEmpty()) state += (state.isEmpty() ? "" : " · ") + it.who;

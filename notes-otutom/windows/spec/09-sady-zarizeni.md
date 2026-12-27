@@ -33,3 +33,8 @@ Jen mezi mými zařízeními s verzí ≥ 0.9.45. `u8 verze (1)`, `u8 druh`:
 - `0` součet: `i64` = XOR otisků všech řádků (prvních 8 bajtů SHA-256 z `kind:set:id \0 name \0 updated \0 deleted`).
 - `1` řádky: `u16` n, n× (`u8 kind`, `str(32) set`, `str(255) id`, `str(255) name`, `i64 updated`, `u8 deleted`), nejvýš 40 na rámec.
 Součet pošlou obě strany po `MY_DEVICE`; komu nesedí, pošle všechny své řádky. Změnu dostanou ostatní moje připojená zařízení hned.
+
+## Doplňky v Přístupech a v sadě (0.9.46)
+
+- Doplněk se pozná podle id, ne podle jména skupiny: ta si drží jméno z doby nasdílení (Lidé = dnešní Vděčnost). Ukazuje se jméno nainstalovaného balíčku.
+- Odinstalovaný doplněk se ke sdílení nenabízí. Když se jeho data ještě sdílejí, jsou zvlášť v oddíle „Odinstalované doplňky“; jdou jen ukončit, po dotazu. Samo se nic nemaže.

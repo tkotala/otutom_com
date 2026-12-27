@@ -105,7 +105,7 @@ public final class MembersDialog {
                                 engine.inviteToGroup(groupId, c.id);
                                 show(a, groupId);
                             };
-                            if (g.pluginSpace() && !app(a).db.getPluginIds(groupId).contains(com.otutom.notes.tasks.Task.PLUGIN)) confirmPluginShare(a, g.name, c.name, invite);
+                            if (g.pluginSpace() && !app(a).db.getPluginIds(groupId).contains(com.otutom.notes.tasks.Task.PLUGIN)) confirmPluginShare(a, ShareItems.title(app(a), g), c.name, invite);
                             else invite.run();
                         })
                         .setNegativeButton(R.string.cancel, null)

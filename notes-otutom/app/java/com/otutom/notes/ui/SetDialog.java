@@ -73,11 +73,11 @@ public final class SetDialog {
         Set<String> sharedPlugins = new HashSet<>();
         for (String g : shares) if (app.db.getGroup(g) != null) sharedPlugins.addAll(app.db.getPluginIds(g));
         Map<Group, ShareItems.Row> items = new java.util.LinkedHashMap<>();
-        for (Map.Entry<Integer, List<Group>> s : ShareItems.sections(a, sharedPlugins::contains).entrySet()) {
+        for (Map.Entry<Integer, List<Group>> s : ShareItems.sections(a, sharedPlugins::contains, shares::contains).entrySet()) {
             box.addView(ShareItems.head(a, a.getString(s.getKey()), false));
             for (Group g : s.getValue()) {
                 ShareItems.Row r = add(box, ShareItems.row(a, g.name, shares.contains(g.id), null));
-                r.sub(ShareItems.who(a, g, s.getValue()), Ui.TEXT2);
+                r.sub(s.getKey() == ShareItems.UNINSTALLED ? a.getString(R.string.access_uninstalled_sub) : ShareItems.who(a, g, s.getValue()), Ui.TEXT2);
                 items.put(g, r);
             }
         }

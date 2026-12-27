@@ -35,6 +35,7 @@ import com.otutom.notes.tasks.TaskStore;
 /** Společné pro Přístupy zařízení, okno sady a členy: co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou. */
 final class ShareItems {
     private static final int[] HEADS = {R.string.groups, R.string.access_notebooks, R.string.settings_plugins, R.string.nav_tasks};
+    static final int UNINSTALLED = R.string.access_uninstalled;
 
     static final class Row {
         final LinearLayout view;
@@ -61,18 +62,23 @@ final class ShareItems {
 
     private ShareItems() {}
 
-    /** Nadpis oddílu → co se v něm dá sdílet. Doplněk, který se zatím s nikým nesdílí, vynechá shared (už sdílenou sadu dat má). */
-    static Map<Integer, List<Group>> sections(Activity a, Predicate<String> shared) {
+    /** Nadpis oddílu → co se v něm dá sdílet. Doplněk, který se zatím s nikým nesdílí, vynechá shared (už sdílenou sadu dat má).
+     *  Data odinstalovaného doplňku se nenabízejí; jsou zvlášť v UNINSTALLED, když o nich used řekne, že se sdílejí. */
+    static Map<Integer, List<Group>> sections(Activity a, Predicate<String> shared, Predicate<String> used) {
         App app = App.get(a);
         String selfId = IdentityStore.get(a).id;
         Set<String> taskSpaces = new HashSet<>(app.db.getPluginSpaces(Task.PLUGIN));
         Map<Integer, List<Group>> out = new java.util.LinkedHashMap<>();
+        List<Group> left = new ArrayList<>();
         for (int kind = 0; kind < HEADS.length; kind++) {
             List<Group> groups = new ArrayList<>();
             for (Group g : app.db.getGroups(Math.min(kind, 2))) {
                 if (kind >= 2 && (taskSpaces.contains(g.id) != (kind == 3) || app.db.pluginSpaceMerged(g.id))) continue;
                 Member me = app.db.getMember(g.id, selfId);
-                if (me != null && me.status == Protocol.MEMBER_JOINED) groups.add(g);
+                if (me == null || me.status != Protocol.MEMBER_JOINED) continue;
+                if (kind != 2) groups.add(g);
+                else if (installed(app, g) != null) groups.add(local(g.id, title(app, g), selfId));
+                else if (used.test(g.id)) left.add(local(g.id, title(app, g), selfId));
             }
             // Co se zatím nesdílí: skupina vznikne až uložením.
             if (kind == 2) {
@@ -88,7 +94,25 @@ final class ShareItems {
             }
             if (!groups.isEmpty()) out.put(HEADS[kind], groups);
         }
+        if (!left.isEmpty()) out.put(UNINSTALLED, left);
         return out;
+    }
+
+    /** Nainstalovaný doplněk, kterému prostor patří; null = odinstalovaný. Prázdný prostor (pozvánka bez dat) se pozná podle jména. */
+    private static PluginStore.Installed installed(App app, Group g) {
+        List<String> ids = app.db.getPluginIds(g.id);
+        for (PluginStore.Installed p : app.plugins.list())
+            if (ids.isEmpty() ? app.db.pluginSpace(p.spaceId).equals(g.id) || p.pkg.name.equals(g.name) : ids.contains(p.pkg.id)) return p;
+        return null;
+    }
+
+    /** Dnešní jméno: skupina doplňku si drží to, které měl při nasdílení. */
+    static String title(App app, Group g) {
+        if (!g.pluginSpace()) return g.name;
+        List<String> ids = app.db.getPluginIds(g.id);
+        if (ids.contains(Task.PLUGIN)) return g.name;
+        PluginStore.Installed p = installed(app, g);
+        return p != null ? p.pkg.name : ids.contains("otutom.lide") ? "Vděčnost" : g.name;
     }
 
     private static Group local(String space, String name, String selfId) { return new Group(space, name, null, selfId, "", 0, null, 0, 0, 0, 0, 2); }
@@ -181,7 +205,7 @@ final class ShareItems {
             Member m = app.db.getMember(p.group, p.peer);
             Group g = app.db.getGroup(p.group);
             String who = c != null ? name(c) : m != null && m.name != null && !m.name.isEmpty() ? m.name : NetInfo.shortId(p.peer);
-            byDevice.computeIfAbsent(who, k -> new ArrayList<>()).add(g == null ? "" : g.name);
+            byDevice.computeIfAbsent(who, k -> new ArrayList<>()).add(g == null ? "" : title(app, g));
         }
         StringBuilder text = new StringBuilder(a.getString(R.string.set_loss_text));
         for (Map.Entry<String, List<String>> e : byDevice.entrySet()) text.append("\n• ").append(e.getKey()).append(": ").append(names(e.getValue()));
@@ -205,7 +229,7 @@ final class ShareItems {
         if (on) shares.add(g.id);
         else shares.remove(g.id);
         List<String> plugins = new ArrayList<>();
-        if (on && plugin(app, g)) plugins.add(g.name);
+        if (on && plugin(app, g)) plugins.add(title(app, g));
         confirmPlugins(a, plugins, set.name, () -> confirmLosses(a, app.engine.deviceSetLosses(set.id, null, shares, false), kick -> {
             ensureShared(app, g);
             app.engine.saveDeviceSet(set.id, null, null, shares, kick, false);

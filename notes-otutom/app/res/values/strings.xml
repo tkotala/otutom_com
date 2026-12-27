@@ -837,6 +837,11 @@
     <string name="set_this_device">toto zařízení</string>
     <string name="set_saved">Sada uložena</string>
     <string name="set_from">ze sady %1$s</string>
+    <string name="access_uninstalled">Odinstalované doplňky</string>
+    <string name="access_uninstalled_sub">doplněk tu není nainstalovaný</string>
+    <string name="access_stop_title">Ukončit sdílení?</string>
+    <string name="access_stop_text">%1$s už nebude mít přístup k datům: %2$s.\n\nV tomto zařízení data zůstanou, v druhém mohou zmizet.</string>
+    <string name="access_stop">Ukončit sdílení</string>
     <string name="set_with">sdíleno s: %1$s</string>
     <string name="set_delete">Smazat sadu</string>
     <string name="set_delete_q">Smazat sadu „%1$s“? Skupiny, sešity ani data se nesmažou.</string>

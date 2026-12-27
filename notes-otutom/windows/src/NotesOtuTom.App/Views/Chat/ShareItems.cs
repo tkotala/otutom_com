@@ -14,6 +14,7 @@ namespace NotesOtuTom.App.Views.Chat;
 /// <summary>Společné pro Přístupy zařízení, okno sady a členy (ui/ShareItems.java): co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou.</summary>
 internal static class ShareItems
 {
+    public const string Uninstalled = "Odinstalované doplňky", UninstalledSub = "doplněk tu není nainstalovaný";
     public const string WaitText = "Čeká se, až druhé zařízení označí za své i toto.";
 
     /// <summary>Řádek se zaškrtávátkem a stavem pod názvem; Line = celý řádek i s případným tlačítkem.</summary>
@@ -65,14 +66,16 @@ internal static class ShareItems
         Margin = new Thickness(0, first ? 4 : 16, 0, 4)
     };
 
-    /// <summary>Nadpis oddílu a co se v něm dá sdílet. Doplněk, který se zatím s nikým nesdílí, vynechá shared (už sdílenou sadu dat má).</summary>
-    public static List<(string Head, List<DataGroup> Groups)> Sections(Engine engine, Func<string, bool> shared)
+    /// <summary>Nadpis oddílu a co se v něm dá sdílet. Doplněk, který se zatím s nikým nesdílí, vynechá shared (už sdílenou sadu dat má).
+    /// Data odinstalovaného doplňku se nenabízejí; jsou zvlášť v Uninstalled, když o nich used řekne, že se sdílejí.</summary>
+    public static List<(string Head, List<DataGroup> Groups)> Sections(Engine engine, Func<string, bool> shared, Func<string, bool> used)
     {
         string selfId = IdentityStore.Get(engine.Prefs).Id;
         var taskSpaces = new HashSet<string>(engine.Db.GetPluginSpaces(TaskItem.Plugin));
         DataGroup Local(string space, string name) => new(space, name, null, selfId, "", 0, null, 0, 0, 0, 0, 2);
         var result = new List<(string, List<DataGroup>)>();
         string[] heads = { "Skupiny", "Sešity poznámek", "Doplňky", "Úkoly" };
+        var left = new List<DataGroup>();
         for (int kind = 0; kind < heads.Length; kind++)
         {
             List<DataGroup> groups = engine.Db.GetGroups(Math.Min(kind, 2))
@@ -80,17 +83,39 @@ internal static class ShareItems
                 .Where(g => engine.Db.GetMember(g.Id, selfId)?.Status == Protocol.MemberJoined).ToList();
             // Co se zatím nesdílí: skupina vznikne až uložením.
             if (kind == 2)
+            {
+                left = groups.Where(g => Installed(engine, g) == null && used(g.Id)).Select(g => Local(g.Id, Title(engine, g))).ToList();
+                groups = groups.Where(g => Installed(engine, g) != null).Select(g => Local(g.Id, Title(engine, g))).ToList();
                 foreach (InstalledPlugin p in engine.Plugins.List())
                 {
                     string space = engine.Db.PluginSpace(p.SpaceId);
                     if (p.Package.Permissions.Contains("data") && engine.Db.GetGroup(space) == null && !shared(p.Package.Id))
                         groups.Add(Local(space, p.Package.Name));
                 }
+            }
             if (kind == 3)
                 groups.AddRange(new TaskStore(engine).Projects().Where(p => engine.Db.GetGroup(p.Space) == null).Select(p => Local(p.Space, p.Name)));
             if (groups.Count > 0) result.Add((heads[kind], groups));
         }
+        if (left.Count > 0) result.Add((Uninstalled, left));
         return result;
+    }
+
+    /// <summary>Nainstalovaný doplněk, kterému prostor patří; null = odinstalovaný. Prázdný prostor (pozvánka bez dat) se pozná podle jména.</summary>
+    private static InstalledPlugin? Installed(Engine engine, DataGroup g)
+    {
+        List<string> ids = engine.Db.GetPluginIds(g.Id);
+        return engine.Plugins.List().FirstOrDefault(p => ids.Count == 0
+            ? engine.Db.PluginSpace(p.SpaceId) == g.Id || p.Package.Name == g.Name : ids.Contains(p.Package.Id));
+    }
+
+    /// <summary>Dnešní jméno: skupina doplňku si drží to, které měl při nasdílení.</summary>
+    public static string Title(Engine engine, DataGroup g)
+    {
+        if (!g.PluginSpace()) return g.Name;
+        List<string> ids = engine.Db.GetPluginIds(g.Id);
+        if (ids.Contains(TaskItem.Plugin)) return g.Name;
+        return Installed(engine, g)?.Package.Name ?? (ids.Contains("otutom.lide") ? "Vděčnost" : g.Name);
     }
 
     /// <summary>Kdo v ní je, když je stejně pojmenovaných víc (doplněk sdílený zvlášť s různými lidmi), jinak prázdné.</summary>
@@ -128,7 +153,7 @@ internal static class ShareItems
         string Who(DeviceSets.Pair p) => engine.Db.GetContact(p.Peer) is { } c ? Name(c)
             : engine.Db.GetMember(p.Group, p.Peer)?.Name is { Length: > 0 } n ? n : NetInfo.ShortId(p.Peer);
         string list = string.Join("\n", losses.GroupBy(Who).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
-            .Select(g => "• " + g.Key + ": " + string.Join(", ", g.Select(p => engine.Db.GetGroup(p.Group)?.Name))));
+            .Select(g => "• " + g.Key + ": " + string.Join(", ", g.Select(p => engine.Db.GetGroup(p.Group) is { } x ? Title(engine, x) : ""))));
         int answer = Dialogs.Choice(owner, "Odebrat přístup?", "Ze sady už se nebude sdílet:\n" + list, "Odebrat přístup", "Nechat přístup");
         return answer < 0 ? null : answer == 1;
     }
@@ -142,7 +167,7 @@ internal static class ShareItems
         HashSet<string> shares = set.Shares.ToHashSet();
         if (on) shares.Add(g.Id);
         else shares.Remove(g.Id);
-        if (on && IsPlugin(engine, g) && !ConfirmPlugins(owner, new[] { g.Name }, set.Name)) return false;
+        if (on && IsPlugin(engine, g) && !ConfirmPlugins(owner, new[] { Title(engine, g) }, set.Name)) return false;
         if (ConfirmLosses(owner, engine, engine.DeviceSetLosses(set.Id, null, shares)) is not { } kick) return false;
         EnsureShared(engine, g);
         engine.SaveDeviceSet(set.Id, null, null, shares, kick);
