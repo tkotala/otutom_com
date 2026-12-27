@@ -10,7 +10,7 @@ namespace NotesOtuTom.App.Views.Chat;
 /// </summary>
 public static class MyDevices
 {
-    private const string Text = "Mezi vašimi zařízeními se synchronizují štítky zpráv a poznámek. Zařízení jiných lidí je nedostanou. "
+    private const string Text = "Mezi vašimi zařízeními se synchronizují štítky a sady a samo se s nimi sdílí, co vyberete v sadě Moje zařízení. Zařízení jiných lidí to nedostanou. "
         + "Na druhém zařízení je potřeba odpovědět také.";
     private static readonly HashSet<string> Asked = new();
 

@@ -592,6 +592,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
         FrameLayout holder = new FrameLayout(this);
         contacts = app.db.getDeviceList();
+        if (!contacts.isEmpty()) wrap.addView(setsRow());
         contactsList = new ListView(this);
         contactsList.setBackgroundColor(Ui.BG);
         contactsList.setDivider(new ColorDrawable(Ui.DIVIDER));
@@ -620,6 +621,31 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         wrap.addView(holder, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         return wrap;
+    }
+
+    /** Sady zařízení nad seznamem: klepnutí otevře, co se s nimi sdílí. */
+    private View setsRow() {
+        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
+        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
+        for (com.otutom.notes.net.Engine.SetInfo s : engine.deviceSets()) {
+            row.addView(setChip(s.name, () -> com.otutom.notes.ui.SetDialog.show(this, s.id, this::refreshTab)));
+        }
+        row.addView(setChip("+ " + getString(R.string.set_new), () -> com.otutom.notes.ui.SetDialog.create(this, this::refreshTab)));
+        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(row);
+        return scroll;
+    }
+
+    private View setChip(String label, Runnable open) {
+        TextView t = Ui.chip(this, label, false);
+        t.setTextSize(16);
+        t.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
+        t.setOnClickListener(v -> open.run());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = Ui.dp(this, 8);
+        t.setLayoutParams(lp);
+        return t;
     }
 
     private View pendingBanner(List<PendingRequest> reqs, List<Contact> pendingOut) {
@@ -2521,7 +2547,33 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     // ------------------------------------------------------------------ navigace a události
 
+    /** Doplněk, projekt úkolů a sešit nemají chat: místo prázdné konverzace otevřít přímo je. */
+    private boolean openShared(String groupId) {
+        Group g = app.db.getGroup(groupId);
+        if (g == null) return false;
+        if (g.notebook()) {
+            selectNotebook(g.id);
+            switchTab(TAB_NOTES);
+            return true;
+        }
+        if (!g.pluginSpace()) return false;
+        List<String> ids = app.db.getPluginIds(g.id);
+        if (ids.contains(com.otutom.notes.tasks.Task.PLUGIN)) {
+            switchTab(TAB_TASKS);
+            return true;
+        }
+        String space = app.db.pluginSpace(g.id);
+        for (com.otutom.notes.plugin.PluginStore.Installed p : app.plugins.list())
+            if (ids.contains(p.pkg.id) || app.db.pluginSpace(p.spaceId).equals(space)) {
+                openPlugin(p.pkg.id);
+                return true;
+            }
+        openPlugin(com.otutom.notes.plugin.PluginRuntime.OVERVIEW);
+        return true;
+    }
+
     private void openChat(String id, boolean group) {
+        if (group && openShared(id)) return;
         Intent i = new Intent(this, ChatActivity.class);
         if (group) i.putExtra(ChatActivity.EXTRA_GROUP, id);
         else i.putExtra(ChatActivity.EXTRA_PEER, id);

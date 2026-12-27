@@ -17,11 +17,12 @@ public class PluginSpacesTests
             string name = c.GetProperty("co").GetString()!;
             string? now = c.GetProperty("ted").GetString();
             var spaces = c.GetProperty("prostory").EnumerateArray().Select(s => new PluginSpaces.Space(s[0].GetString()!,
-                s[1].EnumerateArray().Select(p => p.GetString()!).Select(p => new PluginSpaces.Peer(p.Contains('j'), p.Contains('m'), p.Contains('r'))).ToList())).ToList();
-            string? target = PluginSpaces.Target(now, spaces);
-            Assert.True(target == c.GetProperty("cil").GetString(), name + ": " + target);
-            string[] sources = target == null ? Array.Empty<string>() : PluginSpaces.Sources(now, spaces, target).ToArray();
-            Assert.True(sources.SequenceEqual(c.GetProperty("z").EnumerateArray().Select(x => x.GetString()!)), name + ": " + string.Join(",", sources));
+                s[1].EnumerateArray().Select(p => p.GetString()!).Select(p => p.Split(':'))
+                    .Select(p => new PluginSpaces.Peer(p.Length > 1 ? p[1] : "", p[0].Contains('j'), p[0].Contains('m'), p[0].Contains('r'), p[0].Contains('n'))).ToList())).ToList();
+            string plan = string.Join(" ", PluginSpaces.Plan(now, spaces).Select(m => m.Target + "<" + string.Join(",", m.Sources)));
+            string want = string.Join(" ", c.GetProperty("plan").EnumerateArray()
+                .Select(m => m[0].GetString() + "<" + string.Join(",", m[1].EnumerateArray().Select(x => x.GetString()))));
+            Assert.True(plan == want, name + ": " + plan);
         }
     }
 }

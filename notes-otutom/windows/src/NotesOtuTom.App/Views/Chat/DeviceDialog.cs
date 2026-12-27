@@ -92,7 +92,16 @@ internal sealed class DeviceDialogWindow : Window
         };
         mine.Click += (_, _) =>
         {
-            _engine.SetMyDevice(_peerId, mine.IsChecked == true);
+            if (mine.IsChecked == true) _engine.SetMyDevice(_peerId, true);
+            else
+            {
+                // Přestane být moje: co dostávalo ze sady Moje zařízení, jde rovnou odebrat.
+                HashSet<string> rest = ShareItems.Marked(_engine);
+                rest.Remove(_peerId);
+                if (ShareItems.ConfirmLosses(this, _engine, _engine.DeviceSetLosses(DeviceSets.Mine, rest, null)) is { } kick)
+                    _engine.SaveDeviceSet(DeviceSets.Mine, null, rest, null, kick);
+                else mine.IsChecked = true;
+            }
             ShowMine();
         };
         content.Children.Add(mine);

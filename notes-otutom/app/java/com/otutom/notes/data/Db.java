@@ -19,13 +19,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
+import com.otutom.notes.core.DeviceSets;
 import com.otutom.notes.core.Protocol;
 
 import com.otutom.notes.net.PluginCodec;
 
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 13;
+    private static final int VERSION = 14;
     /** Stav štítků pro synchronizaci (core/TagSync); tabulky tags a note_tags z něj vycházejí. */
     private static final String[] TAG_STATE_SQL = {
             "CREATE TABLE IF NOT EXISTS tag_state(" +
@@ -45,6 +46,17 @@ public final class Db extends SQLiteOpenHelper {
                     "peer_id TEXT PRIMARY KEY," +
                     "mine INTEGER NOT NULL DEFAULT 0," +
                     "theirs INTEGER NOT NULL DEFAULT 0)"};
+    /** Sady zařízení (0.9.45, core/DeviceSets); pos = druh, sada a id. since = odkdy je zařízení moje. */
+    private static final String[] DEVICE_SETS_SQL = {
+            "CREATE TABLE IF NOT EXISTS device_sets(" +
+                    "pos TEXT PRIMARY KEY," +
+                    "kind TEXT NOT NULL," +
+                    "set_id TEXT NOT NULL," +
+                    "id TEXT NOT NULL," +
+                    "name TEXT NOT NULL," +
+                    "updated INTEGER NOT NULL," +
+                    "deleted INTEGER NOT NULL DEFAULT 0)",
+            "ALTER TABLE my_devices ADD COLUMN since INTEGER NOT NULL DEFAULT 0"};
 
     /** Data doplňků; pos = kolekce/klíč (pořadí úseků synchronizace). */
     private static final String PLUGIN_DATA_SQL = "CREATE TABLE IF NOT EXISTS plugin_data(" +
@@ -215,6 +227,7 @@ public final class Db extends SQLiteOpenHelper {
         db.execSQL(PLUGIN_DATA_SQL);
         for (String q : TAG_STATE_SQL) db.execSQL(q);
         for (String q : PLUGIN_MERGE_SQL) db.execSQL(q);
+        for (String q : DEVICE_SETS_SQL) db.execSQL(q);
     }
 
     @Override
@@ -307,6 +320,7 @@ public final class Db extends SQLiteOpenHelper {
         } else if (oldVersion < 12) {
             for (String q : TAG_STATE_SQL) db.execSQL(q);
         }
+        if (oldVersion < 14) for (String q : DEVICE_SETS_SQL) db.execSQL(q);
     }
 
     /** Dosavadní štítky do společného seznamu; nejstarší možný čas, aby se s jinými zařízeními jen sloučily. */
@@ -1823,7 +1837,52 @@ public final class Db extends SQLiteOpenHelper {
     private void setDeviceFlag(String peerId, String col, int value) {
         SQLiteDatabase db = getWritableDatabase();
         db.execSQL("INSERT OR IGNORE INTO my_devices(peer_id) VALUES(?)", new Object[]{peerId});
-        db.execSQL("UPDATE my_devices SET " + col + "=? WHERE peer_id=?", new Object[]{value, peerId});
+        db.execSQL("UPDATE my_devices SET since=CASE WHEN ?=1 AND " + col + "<>1 THEN ? ELSE since END, " + col + "=? WHERE peer_id=?",
+                new Object[]{value, System.currentTimeMillis(), value, peerId});
+    }
+
+    /** Zařízení označená oboustranně jako moje a odkdy (0 = od doby před 0.9.45). */
+    public synchronized java.util.Map<String, Long> myDevicesSince() {
+        java.util.Map<String, Long> out = new java.util.HashMap<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT peer_id, since FROM my_devices WHERE mine=1 AND theirs=1", null)) {
+            while (c.moveToNext()) out.put(c.getString(0), c.getLong(1));
+        }
+        return out;
+    }
+
+    // ---------------- sady zařízení (0.9.45) ----------------
+
+    public synchronized List<DeviceSets.Row> deviceSetRows() {
+        List<DeviceSets.Row> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT kind, set_id, id, name, updated, deleted FROM device_sets ORDER BY pos", null)) {
+            while (c.moveToNext()) {
+                out.add(new DeviceSets.Row(c.getString(0).charAt(0), c.getString(1), c.getString(2), c.getString(3), c.getLong(4), c.getInt(5) != 0));
+            }
+        }
+        return out;
+    }
+
+    /** Zapíše platné novější řádky a vrátí ty, které něco změnily. */
+    public synchronized List<DeviceSets.Row> putDeviceSetRows(List<DeviceSets.Row> rows) {
+        java.util.Map<String, DeviceSets.Row> old = new java.util.HashMap<>();
+        for (DeviceSets.Row r : deviceSetRows()) old.put(r.pos(), r);
+        List<DeviceSets.Row> changed = new ArrayList<>();
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            for (DeviceSets.Row r : rows) {
+                DeviceSets.Row o = old.get(r.pos());
+                if (!DeviceSets.valid(r, System.currentTimeMillis()) || o != null && DeviceSets.compare(r, o) <= 0) continue;
+                db.execSQL("INSERT OR REPLACE INTO device_sets(pos,kind,set_id,id,name,updated,deleted) VALUES(?,?,?,?,?,?,?)",
+                        new Object[]{r.pos(), String.valueOf(r.kind), r.set, r.id, r.name, r.updated, r.deleted ? 1 : 0});
+                old.put(r.pos(), r);
+                changed.add(r);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return changed;
     }
 
     /** Přidaná zařízení, u kterých uživatel ještě neřekl, jestli jsou jeho. */
@@ -2138,6 +2197,7 @@ public final class Db extends SQLiteOpenHelper {
             db.delete("tags", null, null);
             db.delete("tag_state", null, null);
             db.delete("my_devices", null, null);
+            db.delete("device_sets", null, null);
             db.delete("messages", null, null);
             db.delete("members", null, null);
             db.delete("groups", null, null);
@@ -2586,6 +2646,11 @@ public final class Db extends SQLiteOpenHelper {
         // Cíl nesmí sám nikam ukazovat, jinak by vznikl kruh.
         db.delete("plugin_merged", "space_id=?", new String[]{target});
         db.execSQL("INSERT OR REPLACE INTO plugin_merged(space_id,into_id) VALUES(?,?)", new Object[]{source, target});
+        merged = null;
+    }
+
+    public synchronized void clearPluginMerged(String spaceId) {
+        getWritableDatabase().delete("plugin_merged", "space_id=?", new String[]{spaceId});
         merged = null;
     }
 

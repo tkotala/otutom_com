@@ -1,0 +1,151 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using NotesOtuTom.Core;
+using NotesOtuTom.Core.Data;
+using NotesOtuTom.Core.Engine;
+using NotesOtuTom.Core.Net;
+using NotesOtuTom.Core.Plugins;
+using NotesOtuTom.Core.Tasks;
+using DataGroup = NotesOtuTom.Core.Data.Group;
+
+namespace NotesOtuTom.App.Views.Chat;
+
+/// <summary>Společné pro Přístupy zařízení, okno sady a členy (ui/ShareItems.java): co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou.</summary>
+internal static class ShareItems
+{
+    public const string WaitText = "Čeká se, až druhé zařízení označí za své i toto.";
+
+    /// <summary>Řádek se zaškrtávátkem a stavem pod názvem; Line = celý řádek i s případným tlačítkem.</summary>
+    public sealed class Row
+    {
+        public DockPanel Line { get; } = new();
+        public CheckBox Box { get; }
+        private readonly TextBlock _sub = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+
+        public Row(string name, bool isChecked, Action? changed = null)
+        {
+            var col = new StackPanel();
+            col.Children.Add(new Emoji.Wpf.TextBlock { Text = name, FontSize = 16, Foreground = UiHelpers.Brush("TextBrush"), TextWrapping = TextWrapping.Wrap });
+            col.Children.Add(_sub);
+            Box = new CheckBox
+            {
+                Content = col,
+                IsChecked = isChecked,
+                MinHeight = 40,
+                Margin = new Thickness(0, 4, 0, 4),
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
+            if (changed != null) Box.Click += (_, _) => changed();
+            Line.Children.Add(Box);
+        }
+
+        public bool Checked => Box.IsChecked == true;
+
+        public void Sub(string text, string brush)
+        {
+            _sub.Text = text;
+            _sub.Foreground = UiHelpers.Brush(brush);
+            _sub.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        public void AddRight(UIElement e)
+        {
+            DockPanel.SetDock(e, Dock.Right);
+            Line.Children.Insert(0, e);
+        }
+    }
+
+    public static TextBlock Head(string text, bool first) => new()
+    {
+        Text = text,
+        FontSize = 14,
+        FontWeight = FontWeights.SemiBold,
+        Foreground = UiHelpers.Brush("AccentDarkBrush"),
+        Margin = new Thickness(0, first ? 4 : 16, 0, 4)
+    };
+
+    /// <summary>Nadpis oddílu a co se v něm dá sdílet. Doplněk, který se zatím s nikým nesdílí, vynechá shared (už sdílenou sadu dat má).</summary>
+    public static List<(string Head, List<DataGroup> Groups)> Sections(Engine engine, Func<string, bool> shared)
+    {
+        string selfId = IdentityStore.Get(engine.Prefs).Id;
+        var taskSpaces = new HashSet<string>(engine.Db.GetPluginSpaces(TaskItem.Plugin));
+        DataGroup Local(string space, string name) => new(space, name, null, selfId, "", 0, null, 0, 0, 0, 0, 2);
+        var result = new List<(string, List<DataGroup>)>();
+        string[] heads = { "Skupiny", "Sešity poznámek", "Doplňky", "Úkoly" };
+        for (int kind = 0; kind < heads.Length; kind++)
+        {
+            List<DataGroup> groups = engine.Db.GetGroups(Math.Min(kind, 2))
+                .Where(g => kind < 2 || taskSpaces.Contains(g.Id) == (kind == 3) && !engine.Db.PluginSpaceMerged(g.Id))
+                .Where(g => engine.Db.GetMember(g.Id, selfId)?.Status == Protocol.MemberJoined).ToList();
+            // Co se zatím nesdílí: skupina vznikne až uložením.
+            if (kind == 2)
+                foreach (InstalledPlugin p in engine.Plugins.List())
+                {
+                    string space = engine.Db.PluginSpace(p.SpaceId);
+                    if (p.Package.Permissions.Contains("data") && engine.Db.GetGroup(space) == null && !shared(p.Package.Id))
+                        groups.Add(Local(space, p.Package.Name));
+                }
+            if (kind == 3)
+                groups.AddRange(new TaskStore(engine).Projects().Where(p => engine.Db.GetGroup(p.Space) == null).Select(p => Local(p.Space, p.Name)));
+            if (groups.Count > 0) result.Add((heads[kind], groups));
+        }
+        return result;
+    }
+
+    /// <summary>Kdo v ní je, když je stejně pojmenovaných víc (doplněk sdílený zvlášť s různými lidmi), jinak prázdné.</summary>
+    public static string Who(Engine engine, DataGroup g, List<DataGroup> all)
+    {
+        if (all.Count(x => x.Name == g.Name) < 2) return "";
+        string selfId = IdentityStore.Get(engine.Prefs).Id;
+        List<string> names = engine.Db.GetActiveMembers(g.Id).Where(m => m.PeerId != selfId)
+            .Select(m => engine.Db.GetContact(m.PeerId) is { } c ? Name(c) : string.IsNullOrEmpty(m.Name) ? NetInfo.ShortId(m.PeerId) : m.Name).ToList();
+        return names.Count == 0 ? "" : "sdíleno s: " + string.Join(", ", names);
+    }
+
+    /// <summary>Doplněk (ne projekt úkolů): před sdílením se ptá, protože se s daty posílá i on.</summary>
+    public static bool IsPlugin(Engine engine, DataGroup g) => g.PluginSpace() && !engine.Db.GetPluginSpaces(TaskItem.Plugin).Contains(g.Id)
+        && (engine.Db.GetGroup(g.Id) != null || engine.Plugins.List().Any(p => engine.Db.PluginSpace(p.SpaceId) == g.Id));
+
+    /// <summary>Prostor, který je zatím jen místní, se začne sdílet, aby do něj šlo zvát.</summary>
+    public static void EnsureShared(Engine engine, DataGroup g)
+    {
+        if (g.PluginSpace() && engine.Db.GetGroup(g.Id) == null) engine.SharePluginSpace(g.Id, g.Name, null);
+    }
+
+    public static string Name(Contact c) => string.IsNullOrWhiteSpace(c.Name) ? NetInfo.ShortId(c.Id) : c.Name;
+
+    /// <summary>Zařízení, která jsem označil za své (i ta, která ještě neodpověděla).</summary>
+    public static HashSet<string> Marked(Engine engine) => engine.Db.GetContacts().Where(c => engine.Db.MyDevice(c.Id) == 1).Select(c => c.Id).ToHashSet();
+
+    public static bool InSet(Engine engine, Engine.SetInfo s, string peerId) =>
+        s.Id == DeviceSets.Mine ? engine.Db.MyDevice(peerId) == 1 : s.Devices.ContainsKey(peerId);
+
+    /// <summary>Přijde-li někdo změnou o přístup, zeptá se: true = odebrat hned, false = přístup nechat, null = zrušeno.</summary>
+    public static bool? ConfirmLosses(Window? owner, Engine engine, List<DeviceSets.Pair> losses)
+    {
+        if (losses.Count == 0) return false;
+        string Who(DeviceSets.Pair p) => engine.Db.GetContact(p.Peer) is { } c ? Name(c)
+            : engine.Db.GetMember(p.Group, p.Peer)?.Name is { Length: > 0 } n ? n : NetInfo.ShortId(p.Peer);
+        string list = string.Join("\n", losses.GroupBy(Who).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
+            .Select(g => "• " + g.Key + ": " + string.Join(", ", g.Select(p => engine.Db.GetGroup(p.Group)?.Name))));
+        int answer = Dialogs.Choice(owner, "Odebrat přístup?", "Ze sady už se nebude sdílet:\n" + list, "Odebrat přístup", "Nechat přístup");
+        return answer < 0 ? null : answer == 1;
+    }
+
+    public static bool ConfirmPlugins(Window? owner, IReadOnlyCollection<string> plugins, string with) =>
+        plugins.Count == 0 || Plugins.PluginSharing.ConfirmShare(owner, string.Join(", ", plugins), with);
+
+    /// <summary>Sada s touto položkou navíc nebo bez ní; false = uživatel to zrušil.</summary>
+    public static bool Toggle(Window? owner, Engine engine, Engine.SetInfo set, DataGroup g, bool on)
+    {
+        HashSet<string> shares = set.Shares.ToHashSet();
+        if (on) shares.Add(g.Id);
+        else shares.Remove(g.Id);
+        if (on && IsPlugin(engine, g) && !ConfirmPlugins(owner, new[] { g.Name }, set.Name)) return false;
+        if (ConfirmLosses(owner, engine, engine.DeviceSetLosses(set.Id, null, shares)) is not { } kick) return false;
+        EnsureShared(engine, g);
+        engine.SaveDeviceSet(set.Id, null, null, shares, kick);
+        return true;
+    }
+}

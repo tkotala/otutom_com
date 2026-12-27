@@ -40,16 +40,20 @@ str authorName · bytes podpis`. Podepisuje se `str "vatra/plugin/1"` a stejná 
 - Nemá-li doplněk ve svém prostoru žádná platná data, přejde na sdílený prostor, kde jeho data jsou, sám.
 - Má-li vlastní data a s nikým je nesdílí, aplikace se jednou zeptá, jestli je sloučit se sdílenými (`JoinPluginSpace`). Sdílí-li je už s někým, nic se nemění.
 
-## Jeden prostor mezi mými zařízeními (od 0.9.43)
+## Jedna společná sada dat doplňku (mezi mými zařízeními od 0.9.43, s ostatními od 0.9.45)
 Vzor: `PluginSpaces.java/.cs` (výběr, vektory `plugin-spaces.json`), `Engine.java` oddíl „slučování prostorů“, `Engine.PluginMerge.cs`.
 - Moje zařízení = přijatý kontakt označený oboustranně (07-stitky.md). Prostor je „vlastní“, když jsou všichni členové i pozvaní moje zařízení
   a každý, kdo už přijal, má verzi ≥ 0.9.43. Vlastní prostory téhož doplňku a jeho dosavadní místní prostor se sloučí do toho sdíleného s nejmenším ID.
-  Ukazuje-li doplněk prostor s cizím nebo starším zařízením, nic se neslučuje.
+- Ostatní prostory téhož doplňku se sloučí, když mají přesně stejné členy i pozvané a každý, kdo přijal, má verzi ≥ 0.9.45 (od 0.9.45).
+  Nikdo se tak nedozví nic, co s ním už sdílené není. Je-li v jednom někdo navíc, zůstanou zvlášť a sloučí je jen uživatel („Sloučit se sdílenými daty“).
+  Místní data, která se zatím s nikým nesdílejí, přejdou samy jen mezi moje zařízení; s ostatními po souhlasu, prázdný doplněk přejde rovnou.
+- Přístupy ukazují doplněk jednou: místní data se nenabízejí zařízení, které už s námi nějakou sadu doplňku sdílí.
 - Převod: záznam (i smazaný) se do cíle zapíše, jen když tam chybí nebo je starší. `updated` a jméno autora zůstanou, podepíše ho převádějící zařízení. Převádí každé
   zařízení samo, výsledek je stejný a jde opakovat. Štítky (`d`) se převedou stejně. Úkoly se neslučují, každý projekt je samostatný prostor.
 - Zdroj zůstane celý jako záloha; tabulka `plugin_merged` (space_id → into_id) ho skryje a přesměruje na něj čtení i zápis. Přepsaný záznam cíle je v `plugin_backup`.
 - Členové zdroje, které cíl nezná, se do cíle pozvou. Pozvánku do prostoru, kde jsou jen moje zařízení, přijme aplikace sama; odmítnutou nebo opuštěnou ne.
-- Odebrání zařízení a smazání dat platí i pro sloučené prostory. Odebrané moje zařízení si nechá samostatnou kopii dat doplňku.
+- Odebrání zařízení a smazání dat platí i pro sloučené prostory. Odebrané moje zařízení, a od 0.9.45 každé, jehož data se do prostoru sloučila
+  (příznak `plugin_own_in:<prostor>`), si nechá samostatnou kopii dat doplňku.
 - Spouští se 1,5 s po startu, spojení, `APP_INFO`, `MY_DEVICE`, přijetí pozvánky, instalaci doplňku a po datech nebo štítcích z prostoru, který není společný.
 
 ## Balíček .notesplugin

@@ -12,7 +12,7 @@ namespace NotesOtuTom.Core.Data;
 /// </summary>
 public sealed class Db : IDisposable
 {
-    private const int VERSION = 12;
+    private const int VERSION = 13;
     private const long INVITE_TTL_MS = 7L * 24 * 3600 * 1000;
     private const long UNCONFIRMED_TTL_MS = 7L * 24 * 60 * 60 * 1000;
     private const long DELETED_TTL_MS = 30L * 24 * 60 * 60 * 1000;
@@ -171,7 +171,17 @@ public sealed class Db : IDisposable
         "CREATE TABLE IF NOT EXISTS my_devices(" +
             "peer_id TEXT PRIMARY KEY," +
             "mine INTEGER NOT NULL DEFAULT 0," +
-            "theirs INTEGER NOT NULL DEFAULT 0)",
+            "theirs INTEGER NOT NULL DEFAULT 0," +
+            "since INTEGER NOT NULL DEFAULT 0)",
+        // Sady zařízení (0.9.45, DeviceSets); pos = druh, sada a id.
+        "CREATE TABLE IF NOT EXISTS device_sets(" +
+            "pos TEXT PRIMARY KEY," +
+            "kind TEXT NOT NULL," +
+            "set_id TEXT NOT NULL," +
+            "id TEXT NOT NULL," +
+            "name TEXT NOT NULL," +
+            "updated INTEGER NOT NULL," +
+            "deleted INTEGER NOT NULL DEFAULT 0)",
         // Prostor doplňku sloučený do jiného (0.9.43): data v něm zůstávají jako záloha, nikde se neukazuje.
         "CREATE TABLE IF NOT EXISTS plugin_merged(" +
             "space_id TEXT PRIMARY KEY," +
@@ -229,6 +239,8 @@ public sealed class Db : IDisposable
         {
             foreach (string sql in SchemaStatements)
                 ExecNonQuery(sql, null);
+            if (AsInt(Scalar("SELECT COUNT(*) FROM pragma_table_info('my_devices') WHERE name='since'", null)) == 0)
+                ExecNonQuery("ALTER TABLE my_devices ADD COLUMN since INTEGER NOT NULL DEFAULT 0", null);
             if (version < 11) MigrateTags();
             ExecNonQuery("PRAGMA user_version=" + VERSION.ToString(CultureInfo.InvariantCulture), null);
         }
@@ -1961,7 +1973,47 @@ public sealed class Db : IDisposable
         {
             MarkWrite();
             ExecNonQuery("INSERT OR IGNORE INTO my_devices(peer_id) VALUES($id)", null, ("$id", peerId));
-            ExecNonQuery("UPDATE my_devices SET " + column + "=$v WHERE peer_id=$id", null, ("$v", value), ("$id", peerId));
+            ExecNonQuery("UPDATE my_devices SET since=CASE WHEN $v=1 AND " + column + "<>1 THEN $now ELSE since END, " + column + "=$v WHERE peer_id=$id",
+                null, ("$v", value), ("$now", NowMillis()), ("$id", peerId));
+        }
+    }
+
+    /// <summary>Zařízení označená oboustranně jako moje a odkdy (0 = od doby před 0.9.45).</summary>
+    public Dictionary<string, long> MyDevicesSince()
+    {
+        lock (_sync)
+            return QueryList("SELECT peer_id, since FROM my_devices WHERE mine=1 AND theirs=1", r => (GetStr(r, 0), r.GetInt64(1)))
+                .ToDictionary(x => x.Item1, x => x.Item2, StringComparer.Ordinal);
+    }
+
+    // ---------------- sady zařízení (0.9.45) ----------------
+
+    public List<DeviceSets.Row> DeviceSetRows()
+    {
+        lock (_sync)
+            return QueryList("SELECT kind, set_id, id, name, updated, deleted FROM device_sets ORDER BY pos",
+                r => new DeviceSets.Row(GetStr(r, 0)[0], GetStr(r, 1), GetStr(r, 2), GetStr(r, 3), r.GetInt64(4), r.GetInt64(5) != 0));
+    }
+
+    /// <summary>Zapíše platné novější řádky a vrátí ty, které něco změnily.</summary>
+    public List<DeviceSets.Row> PutDeviceSetRows(IEnumerable<DeviceSets.Row> rows)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            Dictionary<string, DeviceSets.Row> old = DeviceSetRows().ToDictionary(r => r.Pos(), StringComparer.Ordinal);
+            var changed = new List<DeviceSets.Row>();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            foreach (DeviceSets.Row r in rows)
+            {
+                if (!DeviceSets.Valid(r, NowMillis()) || old.TryGetValue(r.Pos(), out DeviceSets.Row? o) && DeviceSets.Compare(r, o) <= 0) continue;
+                ExecNonQuery("INSERT OR REPLACE INTO device_sets(pos,kind,set_id,id,name,updated,deleted) VALUES($p,$k,$s,$i,$n,$u,$d)", tx,
+                    ("$p", r.Pos()), ("$k", r.Kind.ToString()), ("$s", r.SetId), ("$i", r.Id), ("$n", r.Name), ("$u", r.Updated), ("$d", r.Deleted ? 1 : 0));
+                old[r.Pos()] = r;
+                changed.Add(r);
+            }
+            tx.Commit();
+            return changed;
         }
     }
 
@@ -2322,6 +2374,7 @@ public sealed class Db : IDisposable
             ExecNonQuery("DELETE FROM note_tags", tx);
             ExecNonQuery("DELETE FROM tag_state", tx);
             ExecNonQuery("DELETE FROM my_devices", tx);
+            ExecNonQuery("DELETE FROM device_sets", tx);
             ExecNonQuery("DELETE FROM note_payloads", tx);
             ExecNonQuery("DELETE FROM plugin_data", tx);
             ExecNonQuery("DELETE FROM plugin_merged", tx);
@@ -2770,6 +2823,16 @@ public sealed class Db : IDisposable
             // Cíl nesmí sám nikam ukazovat, jinak by vznikl kruh.
             ExecNonQuery("DELETE FROM plugin_merged WHERE space_id=$id", null, ("$id", target));
             ExecNonQuery("INSERT OR REPLACE INTO plugin_merged(space_id,into_id) VALUES($id,$into)", null, ("$id", source), ("$into", target));
+            _merged = null;
+        }
+    }
+
+    public void ClearPluginMerged(string spaceId)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            ExecNonQuery("DELETE FROM plugin_merged WHERE space_id=$id", null, ("$id", spaceId));
             _merged = null;
         }
     }

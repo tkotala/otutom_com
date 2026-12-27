@@ -6,7 +6,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 /** Výběr společného prostoru doplňku: společné případy s C# (windows/vectors/plugin-spaces.json). */
 public final class PluginSpacesTest {
@@ -20,14 +19,15 @@ public final class PluginSpacesTest {
                 List<PluginSpaces.Peer> peers = new ArrayList<>();
                 for (Object p : (List<?>) ((List<?>) s).get(1)) {
                     String f = (String) p;
-                    peers.add(new PluginSpaces.Peer(f.contains("j"), f.contains("m"), f.contains("r")));
+                    int i = f.indexOf(':');
+                    String flags = i < 0 ? f : f.substring(0, i);
+                    peers.add(new PluginSpaces.Peer(i < 0 ? "" : f.substring(i + 1), flags.contains("j"), flags.contains("m"), flags.contains("r"), flags.contains("n")));
                 }
                 spaces.add(new PluginSpaces.Space((String) ((List<?>) s).get(0), peers));
             }
-            String target = PluginSpaces.target(now, spaces);
-            if (!Objects.equals(target, c.get("cil"))) throw new AssertionError(c.get("co") + ": " + target);
-            List<String> sources = target == null ? new ArrayList<>() : PluginSpaces.sources(now, spaces, target);
-            if (!sources.equals(c.get("z"))) throw new AssertionError(c.get("co") + ": " + sources);
+            List<Object> plan = new ArrayList<>();
+            for (PluginSpaces.Merge m : PluginSpaces.plan(now, spaces)) plan.add(java.util.Arrays.asList(m.target, m.sources));
+            if (!plan.equals(c.get("plan"))) throw new AssertionError(c.get("co") + ": " + plan);
             n++;
         }
         System.out.println("PluginSpaces: " + n + " případů OK");

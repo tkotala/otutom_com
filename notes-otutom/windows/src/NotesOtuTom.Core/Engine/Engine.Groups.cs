@@ -405,6 +405,8 @@ public sealed partial class Engine
             data.Group.Created, data.Group.LastMessage, data.Group.LastMessageTime,
             data.Group.Unread, data.Members.Count, data.Updated, data.Group.Kind);
         _db.UpsertGroup(group);
+        // Po dřívějším odebrání ukazoval prostor na místní kopii; nové sdílení se nesmí skrýt za ni.
+        if (isNew && data.Group.Kind == 2) _db.ClearPluginMerged(data.Group.Id);
         List<DataMember> members = ToDataMembers(data.Members);
         var selfJoined = new DataMember(data.Group.Id, selfId, _prefs.Name(), id.Pub,
             Protocol.MemberJoined, self.Joined > 0 ? self.Joined : NowMillis());
@@ -541,7 +543,8 @@ public sealed partial class Engine
         || type == Protocol.AppInfo || type == Protocol.FileRequest
         || type == Protocol.PluginSyncRequest || type == Protocol.PluginVersions
         || type == Protocol.PluginWant || type == Protocol.TagState
-        || type == Protocol.TagData || type == Protocol.MyDevice;
+        || type == Protocol.TagData || type == Protocol.MyDevice
+        || type == Protocol.DeviceSets;
 
     /// <summary>
     /// Ozvalo se zařízení, které tu není přidané (odebrali jsme ho, nebo mu
@@ -990,6 +993,7 @@ public sealed partial class Engine
         {
             // Oznámení odchodu nesmí zabránit smazání místní kopie.
         }
+        ExceptFromSets(groupId, id.Id);
         _db.DeleteGroup(groupId);
         if (!g.PluginSpace())
             Bus.Toast("Skupina opuštěna");
@@ -1010,6 +1014,7 @@ public sealed partial class Engine
                 return;
         }
         _db.RemoveMember(d.GroupId, d.PeerId, d.Timestamp);
+        ExceptFromSets(d.GroupId, d.PeerId);
         Bus.Toast((m.Name ?? "") + " opustil(a) skupinu");
         Bus.Post(Bus.REFRESH, null);
     }
@@ -1049,6 +1054,7 @@ public sealed partial class Engine
         }
         _db.RemoveMember(groupId, peerId, now);
         _db.SetGroupMembersUpdated(groupId, now);
+        ExceptFromSets(groupId, peerId);
         BroadcastMembers(groupId);
         // Vykopnutý se to dozví i z nového seznamu členů (kdyby rámec KICK nedošel).
         SendMembersTo(groupId, peerId);
@@ -1093,6 +1099,7 @@ public sealed partial class Engine
         if (target == null)
             return;
         _db.RemoveMember(d.GroupId, d.TargetId, d.Timestamp);
+        ExceptFromSets(d.GroupId, d.TargetId);
         string name = string.IsNullOrEmpty(target.Name)
             ? NetInfo.ShortId(d.TargetId) : target.Name!;
         Bus.Toast(name + " byl(a) odebrán(a) ze skupiny");

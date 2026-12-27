@@ -56,8 +56,18 @@ public final class DeviceDialog {
                 : app.db.markedByPeer(peerId) ? R.string.my_device_on : R.string.my_device_wait);
         showMine.run();
         mine.setOnClickListener(v -> {
-            engine.setMyDevice(peerId, mine.isChecked());
-            showMine.run();
+            if (mine.isChecked()) {
+                engine.setMyDevice(peerId, true);
+                showMine.run();
+                return;
+            }
+            // Přestane být moje: co dostávalo ze sady Moje zařízení, jde rovnou odebrat.
+            java.util.Set<String> rest = ShareItems.marked(app);
+            rest.remove(peerId);
+            ShareItems.confirmLosses(a, engine.deviceSetLosses(com.otutom.notes.core.DeviceSets.MINE, rest, null, false), kick -> {
+                engine.saveDeviceSet(com.otutom.notes.core.DeviceSets.MINE, null, rest, null, kick, false);
+                showMine.run();
+            }, () -> mine.setChecked(true));
         });
 
         TextView sec = Ui.text(a, a.getString(R.string.device_addresses), 14, Ui.TEXT2, true);

@@ -68,6 +68,8 @@ public static class Protocol
     public const int TagData = 69;
     /// <summary>Označil jsem toto zařízení za své?</summary>
     public const int MyDevice = 70;
+    /// <summary>Sady zařízení, jen mezi mými zařízeními (0.9.45).</summary>
+    public const int DeviceSets = 71;
 
     public const int MaxPluginId = 64;
     public const int MaxPluginCollection = 32;

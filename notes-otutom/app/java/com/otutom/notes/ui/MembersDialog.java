@@ -21,7 +21,7 @@ import com.otutom.notes.data.Member;
 import com.otutom.notes.net.Engine;
 import com.otutom.notes.net.NetInfo;
 
-/** Členové skupiny nebo sešitu: odebrat (koš) a přidat zařízení. Stejné pro obojí. */
+/** Členové skupiny, sešitu, doplňku nebo projektu: sady, se kterými se sdílí, zařízení (koš) a přidání dalšího. */
 public final class MembersDialog {
     private MembersDialog() {}
 
@@ -36,6 +36,19 @@ public final class MembersDialog {
         int pad = Ui.dp(a, 24);
         box.setPadding(pad, Ui.dp(a, 8), pad, Ui.dp(a, 4));
         final Dialogs.Box[] holder = new Dialogs.Box[1];
+        box.addView(ShareItems.head(a, a.getString(R.string.sets), true));
+        for (Engine.SetInfo s : engine.deviceSets()) {
+            boolean on = s.shares.contains(groupId);
+            ShareItems.Row r = ShareItems.row(a, s.name, on, () -> {
+                if (holder[0] != null) holder[0].dismiss();
+                ShareItems.toggle(a, s, g, !on, () -> show(a, groupId));
+            });
+            List<String> names = new ArrayList<>();
+            for (java.util.Map.Entry<String, String> e : s.devices.entrySet()) if (!e.getKey().equals(selfId)) names.add(e.getValue());
+            r.sub(ShareItems.names(names), Ui.TEXT2);
+            box.addView(r.view);
+        }
+        box.addView(ShareItems.head(a, a.getString(R.string.contacts), false));
         for (Member m : app.db.getActiveMembers(groupId)) {
             LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);

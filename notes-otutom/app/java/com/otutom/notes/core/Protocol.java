@@ -72,6 +72,8 @@ public final class Protocol {
     public static final int TAG_DATA = 69;
     /** Označil jsem toto zařízení za své? */
     public static final int MY_DEVICE = 70;
+    /** Sady zařízení, jen mezi mými zařízeními (0.9.45). */
+    public static final int DEVICE_SETS = 71;
 
     public static final int MAX_PLUGIN_ID = 64;
     public static final int MAX_PLUGIN_COLLECTION = 32;

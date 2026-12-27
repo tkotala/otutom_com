@@ -32,6 +32,7 @@ import com.otutom.notes.R;
 import com.otutom.notes.core.Crypto;
 import com.otutom.notes.core.Invite;
 import com.otutom.notes.core.Protocol;
+import com.otutom.notes.core.DeviceSets;
 import com.otutom.notes.core.TagSync;
 import com.otutom.notes.core.Wire;
 import com.otutom.notes.data.Contact;
@@ -859,6 +860,9 @@ public final class Engine implements Connection.Host {
                     break;
                 case Protocol.MY_DEVICE:
                     handleMyDevice(c, payload);
+                    break;
+                case Protocol.DEVICE_SETS:
+                    handleDeviceSets(c, payload);
                     break;
                 default:
                     Log.w(TAG, "Neznámý rámec " + type);
@@ -1899,6 +1903,7 @@ public final class Engine implements Connection.Host {
         // znovu ho lze kdykoli pozvat.
         String selfId = IdentityStore.get(ctx).id;
         int kicked = 0;
+        removeFromSets(peerId);
         for (Group g : app.db.getGroups()) {
             Member me = app.db.getMember(g.id, selfId);
             Member target = app.db.getMember(g.id, peerId);
@@ -2844,6 +2849,8 @@ public final class Engine implements Connection.Host {
             return;
         }
         app.db.upsertGroup(data.group);
+        // Po dřívějším odebrání ukazoval prostor na místní kopii; nové sdílení se nesmí skrýt za ni.
+        if (isNew && data.group.pluginSpace()) app.db.clearPluginMerged(data.group.id);
         List<Member> members = new ArrayList<>(data.members);
         Member selfJoined = new Member(data.group.id, selfId, app.prefs.name(),
                 IdentityStore.get(ctx).pub, Protocol.MEMBER_JOINED,
@@ -2952,7 +2959,7 @@ public final class Engine implements Connection.Host {
                 || type == Protocol.NOTE_SYNC_REQUEST || type == Protocol.APP_INFO
                 || type == Protocol.PLUGIN_SYNC_REQUEST || type == Protocol.PLUGIN_VERSIONS
                 || type == Protocol.PLUGIN_WANT || type == Protocol.TAG_STATE
-                || type == Protocol.TAG_DATA || type == Protocol.MY_DEVICE
+                || type == Protocol.TAG_DATA || type == Protocol.MY_DEVICE || type == Protocol.DEVICE_SETS
                 || type == Protocol.FILE_REQUEST;
     }
 
@@ -3317,6 +3324,7 @@ public final class Engine implements Connection.Host {
             }
         } catch (Throwable ignored) {
         }
+        exceptFromSets(groupId, id.id);
         app.db.deleteGroup(groupId);
         if (!g.pluginSpace()) Bus.toast(ctx.getString(R.string.group_left));
         Bus.post(Bus.REFRESH, null);
@@ -3329,6 +3337,7 @@ public final class Engine implements Connection.Host {
         if (!Crypto.same(m.pub, c.peerPub)) return;
         if (!Codec.verifyLeave(d, Crypto.decodePublic(m.pub))) return;
         app.db.removeMember(d.groupId, d.peerId, d.timestamp);
+        exceptFromSets(d.groupId, d.peerId);
         Bus.toast(ctx.getString(R.string.group_member_left, m.name));
         Bus.post(Bus.REFRESH, null);
     }
@@ -3361,6 +3370,7 @@ public final class Engine implements Connection.Host {
         }
         app.db.removeMember(groupId, peerId, now);
         app.db.setGroupMembersUpdated(groupId, now);
+        exceptFromSets(groupId, peerId);
         broadcastMembers(groupId);
         // Vykopnutý se to dozví i z nového seznamu členů (kdyby rámec KICK nedošel).
         sendMembersTo(groupId, peerId);
@@ -3390,6 +3400,7 @@ public final class Engine implements Connection.Host {
         }
         if (target == null) return;
         app.db.removeMember(d.groupId, d.targetId, d.timestamp);
+        exceptFromSets(d.groupId, d.targetId);
         Bus.toast(ctx.getString(R.string.group_member_kicked,
                 target.name == null || target.name.isEmpty()
                         ? NetInfo.shortId(d.targetId) : target.name));
@@ -3912,7 +3923,10 @@ public final class Engine implements Connection.Host {
         pool.execute(() -> {
             for (Connection c : allConnections(peerId)) sendMyDevice(c);
             Connection c = anyConnection(peerId);
-            if (c != null) startTagSync(c);
+            if (c != null) {
+                startTagSync(c);
+                startSetSync(c);
+            }
         });
         schedulePluginMerge();
         Bus.post(Bus.REFRESH, null);
@@ -3931,6 +3945,7 @@ public final class Engine implements Connection.Host {
         if (ct == null || !ct.accepted()) return;
         app.db.setMarkedByPeer(c.peerId, on);
         startTagSync(c);
+        startSetSync(c);
         if (on) schedulePluginMerge();
     }
 
@@ -4013,6 +4028,261 @@ public final class Engine implements Connection.Host {
             if (ct.id.equals(except) || !sharesTags(ct.id)) continue;
             Connection c = anyConnection(ct.id);
             if (c != null) sendTags(c, rows);
+        }
+    }
+
+    // ---------------- sady zařízení (0.9.45), popis windows/spec/09-sady-zarizeni.md ----------------
+
+    /** První verze se sadami zařízení. */
+    private static final String SETS_SINCE = "0.9.45";
+
+    /** Sada pro obrazovku. */
+    public static final class SetInfo {
+        public final String id, name;
+        /** ID → název zařízení (může tu být i zařízení, které zná jen jiné moje). */
+        public final Map<String, String> devices = new java.util.TreeMap<>();
+        public final java.util.Set<String> shares;
+
+        SetInfo(String id, String name, java.util.Set<String> shares) {
+            this.id = id;
+            this.name = name;
+            this.shares = shares;
+        }
+
+        public boolean mine() { return id.equals(DeviceSets.MINE); }
+    }
+
+    private boolean sharesSets(String peerId) {
+        return peerId != null && ownDevice(peerId) && !App.versionOlder(app.db.getContactAppVersion(peerId), SETS_SINCE);
+    }
+
+    private Map<String, Long> mineSince() {
+        Map<String, Long> out = app.db.myDevicesSince();
+        out.keySet().removeIf(id -> {
+            Contact ct = app.db.getContact(id);
+            return ct == null || !ct.accepted();
+        });
+        return out;
+    }
+
+    /** Řádky s prostory doplňků převedenými na ty, do kterých se sloučily. */
+    private List<DeviceSets.Row> resolve(java.util.Collection<DeviceSets.Row> rows) {
+        List<DeviceSets.Row> out = new ArrayList<>();
+        for (DeviceSets.Row r : rows) {
+            String id = r.id;
+            if (r.kind == DeviceSets.SHARE) id = app.db.pluginSpace(id);
+            else if (r.kind == DeviceSets.EXCEPT) id = app.db.pluginSpace(id.substring(0, id.indexOf('/'))) + id.substring(id.indexOf('/'));
+            out.add(id.equals(r.id) ? r : new DeviceSets.Row(r.kind, r.set, id, r.name, r.updated, r.deleted));
+        }
+        return out;
+    }
+
+    /** Sdílené skupiny, kde jsem členem, a kdo v nich je nebo je pozvaný. */
+    private Map<String, java.util.Set<String>> setMembers(List<DeviceSets.Row> rows) {
+        String selfId = IdentityStore.get(ctx).id;
+        Map<String, java.util.Set<String>> out = new HashMap<>();
+        for (DeviceSets.Row r : rows) {
+            if (r.kind != DeviceSets.SHARE || out.containsKey(r.id)) continue;
+            Member me = app.db.getMember(r.id, selfId);
+            if (me == null || me.status != Protocol.MEMBER_JOINED || app.db.getGroup(r.id) == null) continue;
+            java.util.Set<String> in = new java.util.HashSet<>();
+            for (Member m : app.db.getActiveMembers(r.id)) in.add(m.peerId);
+            out.put(r.id, in);
+        }
+        return out;
+    }
+
+    /** Všechny sady, první je Moje zařízení. */
+    public List<SetInfo> deviceSets() {
+        List<DeviceSets.Row> rows = resolve(app.db.deviceSetRows());
+        Map<String, Long> mine = mineSince();
+        Map<String, String> names = new HashMap<>();
+        for (DeviceSets.Row r : rows) if (r.kind == DeviceSets.DEVICE) names.putIfAbsent(r.id, r.name);
+        List<SetInfo> out = new ArrayList<>();
+        for (DeviceSets.Row r : rows) {
+            if (r.kind == DeviceSets.SET && !r.deleted) out.add(new SetInfo(r.set, r.name, DeviceSets.shares(rows, r.set)));
+        }
+        java.text.Collator byName = java.text.Collator.getInstance(new java.util.Locale("cs"));
+        out.sort((a, b) -> byName.compare(a.name, b.name));
+        out.add(0, new SetInfo(DeviceSets.MINE, ctx.getString(R.string.set_mine), DeviceSets.shares(rows, DeviceSets.MINE)));
+        for (SetInfo s : out) {
+            for (String peer : DeviceSets.devices(rows, s.id, mine).keySet()) {
+                Contact ct = app.db.getContact(peer);
+                s.devices.put(peer, ct != null ? ct.name : names.getOrDefault(peer, ""));
+            }
+        }
+        return out;
+    }
+
+    /** Novější než cokoli dosud, aby poslední slovo mělo i zařízení s opožděnými hodinami. */
+    private static long nextSetTime(List<DeviceSets.Row> raw) {
+        long t = System.currentTimeMillis();
+        for (DeviceSets.Row r : raw) t = Math.max(t, r.updated + 1);
+        return t;
+    }
+
+    private static DeviceSets.Row deleted(DeviceSets.Row r, long at) { return new DeviceSets.Row(r.kind, r.set, r.id, r.name, at, true); }
+
+    /** Řádky, které uvedou sadu do nového stavu; null = beze změny. */
+    private List<DeviceSets.Row> setChanges(List<DeviceSets.Row> raw, String set, String name, java.util.Collection<String> devices,
+                                            java.util.Collection<String> shares, boolean delete) {
+        long at = nextSetTime(raw);
+        List<DeviceSets.Row> out = new ArrayList<>();
+        DeviceSets.Row old = null;
+        java.util.Set<String> hasDevices = new java.util.HashSet<>(), hasShares = new java.util.HashSet<>();
+        for (DeviceSets.Row r : raw) {
+            if (!r.set.equals(set)) continue;
+            if (r.kind == DeviceSets.SET) old = r;
+            if (r.deleted || delete) continue;
+            if (r.kind == DeviceSets.DEVICE && devices != null) {
+                hasDevices.add(r.id);
+                if (!devices.contains(r.id)) out.add(deleted(r, at));
+            } else if (r.kind == DeviceSets.SHARE && shares != null) {
+                String g = app.db.pluginSpace(r.id);
+                hasShares.add(g);
+                if (!shares.contains(g)) out.add(deleted(r, at));
+            }
+        }
+        if (delete) {
+            if (old != null) out.add(deleted(old, at));
+            return out;
+        }
+        boolean named = !set.equals(DeviceSets.MINE);
+        name = name == null ? "" : name.trim();
+        if (name.length() > DeviceSets.MAX_NAME) name = name.substring(0, DeviceSets.MAX_NAME);
+        if (named && !name.isEmpty() && (old == null || old.deleted || !old.name.equals(name))) {
+            out.add(new DeviceSets.Row(DeviceSets.SET, set, "", name, at, false));
+        }
+        if (named && devices != null) {
+            String selfId = IdentityStore.get(ctx).id;
+            for (String d : devices) {
+                if (hasDevices.contains(d)) continue;
+                Contact ct = app.db.getContact(d);
+                out.add(new DeviceSets.Row(DeviceSets.DEVICE, set, d, d.equals(selfId) ? app.prefs.name() : ct == null ? "" : ct.name, at, false));
+            }
+        }
+        if (shares != null) {
+            for (String g : shares) {
+                if (hasShares.contains(g)) continue;
+                Group group = app.db.getGroup(g);
+                out.add(new DeviceSets.Row(DeviceSets.SHARE, set, g, group == null ? "" : group.name, at, false));
+            }
+        }
+        return out;
+    }
+
+    private List<DeviceSets.Pair> losses(List<DeviceSets.Row> raw, List<DeviceSets.Row> changes, String set, java.util.Collection<String> devices) {
+        Map<String, DeviceSets.Row> after = new HashMap<>();
+        for (DeviceSets.Row r : raw) after.put(r.pos(), r);
+        for (DeviceSets.Row r : changes) after.put(r.pos(), r);
+        List<DeviceSets.Row> before = resolve(raw);
+        Map<String, Long> mine = mineSince(), mineAfter = new HashMap<>(mine);
+        if (set.equals(DeviceSets.MINE) && devices != null) mineAfter.keySet().retainAll(devices);
+        return DeviceSets.losses(before, mine, resolve(after.values()), mineAfter, IdentityStore.get(ctx).id, setMembers(before));
+    }
+
+    /** Kdo by změnou sady ztratil přístup (pro dotaz před uložením). */
+    public List<DeviceSets.Pair> deviceSetLosses(String set, java.util.Collection<String> devices, java.util.Collection<String> shares, boolean delete) {
+        List<DeviceSets.Row> raw = app.db.deviceSetRows();
+        return losses(raw, setChanges(raw, set, null, devices, shares, delete), set, devices);
+    }
+
+    /**
+     * Uloží sadu; null = beze změny. kick = kdo tím přístup ztratí, toho hned odebrat, jinak mu přístup zůstane.
+     * Pozvánky nových odejdou samy (applyDeviceSets). Místní doplněk musí být napřed sdílený (sharePluginSpace).
+     */
+    public void saveDeviceSet(String set, String name, java.util.Collection<String> devices, java.util.Collection<String> shares,
+                              boolean kick, boolean delete) {
+        List<DeviceSets.Row> raw = app.db.deviceSetRows(), changes = setChanges(raw, set, name, devices, shares, delete);
+        List<DeviceSets.Pair> losses = kick ? losses(raw, changes, set, devices) : new ArrayList<>();
+        List<DeviceSets.Row> changed = app.db.putDeviceSetRows(changes);
+        if (set.equals(DeviceSets.MINE) && devices != null) {
+            for (Contact c : app.db.getContacts()) {
+                if (devices.contains(c.id) != (app.db.myDevice(c.id) == 1)) setMyDevice(c.id, devices.contains(c.id));
+            }
+        }
+        // Volá se z obrazovky, síť patří na pozadí; napřed nový stav sady, potom odebrání.
+        pool.execute(() -> {
+            shareSetRows(changed, null);
+            for (DeviceSets.Pair p : losses) kickFromGroup(p.group, p.peer, false);
+            schedulePluginMerge();
+        });
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    public static String newDeviceSetId() { return randomId(); }
+
+    /** Podle sad pozve, kdo chybí, a přijme pozvánky do toho, co mi sdílí moje jiné zařízení. Jde opakovat. */
+    private void applyDeviceSets() {
+        List<DeviceSets.Row> rows = resolve(app.db.deviceSetRows());
+        if (rows.isEmpty()) return;
+        Map<String, Long> mine = mineSince();
+        for (DeviceSets.Pair p : DeviceSets.invites(rows, mine, IdentityStore.get(ctx).id, setMembers(rows))) inviteToGroup(p.group, p.peer, false);
+        for (String peer : mine.keySet()) {
+            for (com.otutom.notes.data.Db.GroupInvite i : app.db.getGroupInvitesFor(peer).values()) {
+                if (i.state == INVITE_PENDING && setGivesMe(rows, i.groupId)) answerGroupInvite(i.groupId, true);
+            }
+        }
+    }
+
+    /** Sdílí tuto skupinu nějaká sada i tomuto zařízení? */
+    private boolean setGivesMe(List<DeviceSets.Row> rows, String groupId) {
+        String g = app.db.pluginSpace(groupId);
+        return DeviceSets.shares(rows, DeviceSets.MINE).contains(g)
+                || DeviceSets.covers(rows, java.util.Collections.emptyMap(), g, IdentityStore.get(ctx).id);
+    }
+
+    /** Zařízení odešlo nebo ho někdo odebral: sada ho nevrátí, dokud ji uživatel znovu nezmění. */
+    private void exceptFromSets(String groupId, String peerId) {
+        List<DeviceSets.Row> raw = app.db.deviceSetRows(), rows = resolve(raw);
+        boolean covered = peerId.equals(IdentityStore.get(ctx).id) ? setGivesMe(rows, groupId)
+                : DeviceSets.covers(rows, mineSince(), app.db.pluginSpace(groupId), peerId);
+        if (!covered) return;
+        shareSetRows(app.db.putDeviceSetRows(java.util.Collections.singletonList(
+                new DeviceSets.Row(DeviceSets.EXCEPT, "", groupId + "/" + peerId, "", nextSetTime(raw), false))), null);
+    }
+
+    /** Odebraný kontakt zmizí i z pojmenovaných sad. */
+    private void removeFromSets(String peerId) {
+        List<DeviceSets.Row> raw = app.db.deviceSetRows(), out = new ArrayList<>();
+        long at = nextSetTime(raw);
+        for (DeviceSets.Row r : raw) if (r.kind == DeviceSets.DEVICE && r.id.equals(peerId) && !r.deleted) out.add(deleted(r, at));
+        shareSetRows(app.db.putDeviceSetRows(out), null);
+    }
+
+    /** Obě strany pošlou součet; komu nesedí, pošle všechny své řádky. */
+    private void startSetSync(Connection c) {
+        if (sharesSets(c.peerId)) c.send(Protocol.DEVICE_SETS, DeviceSets.encodeSum(DeviceSets.sum(app.db.deviceSetRows())));
+    }
+
+    private void handleDeviceSets(Connection c, byte[] payload) throws Exception {
+        if (!sharesSets(c.peerId)) return;
+        DeviceSets.Frame f = DeviceSets.decode(payload);
+        if (f.rows == null) {
+            List<DeviceSets.Row> all = app.db.deviceSetRows();
+            if (DeviceSets.sum(all) != f.sum) sendSetRows(c, all);
+            return;
+        }
+        List<DeviceSets.Row> changed = app.db.putDeviceSetRows(f.rows);
+        if (changed.isEmpty()) return;
+        shareSetRows(changed, c.peerId);
+        schedulePluginMerge();
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    private static void sendSetRows(Connection c, List<DeviceSets.Row> rows) {
+        for (int i = 0; i < rows.size(); i += DeviceSets.DATA_ROWS) {
+            if (!c.send(Protocol.DEVICE_SETS, DeviceSets.encodeRows(rows.subList(i, Math.min(rows.size(), i + DeviceSets.DATA_ROWS))))) return;
+        }
+    }
+
+    /** Změny pošle ostatním mým připojeným zařízením; nepřipojená je dostanou při spojení. */
+    private void shareSetRows(List<DeviceSets.Row> rows, String except) {
+        if (rows.isEmpty()) return;
+        for (Contact ct : app.db.getContacts()) {
+            if (ct.id.equals(except) || !sharesSets(ct.id)) continue;
+            Connection c = anyConnection(ct.id);
+            if (c != null) sendSetRows(c, rows);
         }
     }
 
@@ -4144,6 +4414,14 @@ public final class Engine implements Connection.Host {
             if (me != null && me.status == Protocol.MEMBER_JOINED && app.db.hasPluginData(g.id, pluginId)) return g;
         }
         return null;
+    }
+
+    /** Má už zařízení s tímto nějakou sadu dat doplňku? Pak se mu místní data nenabízejí jako druhá sada. */
+    public boolean pluginSharedWith(String pluginId, String peerId) {
+        for (Group g : app.db.getGroups(2)) {
+            if (pluginPeerAllowed(g.id, peerId) && !app.db.pluginSpaceMerged(g.id) && app.db.getPluginIds(g.id).contains(pluginId)) return true;
+        }
+        return false;
     }
 
     /** Smaže data doplňku v tomto zařízení; ze sdíleného prostoru zároveň odejde, ostatním data zůstanou. */
@@ -4362,11 +4640,15 @@ public final class Engine implements Connection.Host {
         Bus.post(Bus.REFRESH, null);
     }
 
-    // ---------------- slučování prostorů (0.9.43): jeden společný prostor doplňku mezi mými zařízeními ----------------
+    // ---------------- slučování prostorů: jeden společný prostor doplňku mezi mými zařízeními (0.9.43) i se stejnými členy (0.9.45) ----------------
 
     /** První verze, která prostory slučuje. Dokud ji nemají všechna zařízení prostoru, nic se nemění. */
     private static final String PLUGIN_MERGE_SINCE = "0.9.43";
+    /** První verze, která slučuje i prostory s ostatními, když v nich jsou titíž členové. */
+    private static final String PLUGIN_MERGE_ANY_SINCE = "0.9.45";
     private static final long PLUGIN_MERGE_DELAY_MS = 1500;
+    /** Příznak: do sdíleného prostoru se převedla i zdejší data, po odebrání tu proto zůstane kopie. */
+    private static final String OWN_DATA_IN = "plugin_own_in:";
     private final Object mergeLock = new Object();
     private final java.util.concurrent.atomic.AtomicBoolean mergePlanned = new java.util.concurrent.atomic.AtomicBoolean();
     /** Prostory, u kterých nová data slučování nevyžadují (společné a cizí). */
@@ -4385,6 +4667,11 @@ public final class Engine implements Connection.Host {
             mergePlanned.set(false);
             if (!running) return;
             pool.execute(() -> {
+                try {
+                    applyDeviceSets();
+                } catch (Throwable t) {
+                    LogStore.warn(TAG, "sady zařízení", t);
+                }
                 try {
                     mergePluginSpaces();
                 } catch (Throwable t) {
@@ -4405,7 +4692,7 @@ public final class Engine implements Connection.Host {
         }
     }
 
-    /** Každý doplněk sdílený jen mezi mými zařízeními převede do jednoho společného prostoru. Jde opakovat. */
+    /** Každý doplněk převede do jednoho prostoru mezi mými zařízeními a do jednoho s každou stejnou skupinou členů. Jde opakovat. */
     private void mergePluginSpaces() throws Exception {
         java.util.Set<String> changed = new java.util.LinkedHashSet<>();
         List<TagSync.Row> tags = new ArrayList<>();
@@ -4437,22 +4724,23 @@ public final class Engine implements Connection.Host {
                             && !(s.plugins.isEmpty() && p != null && p.pkg.name.equals(s.group.name))) continue;
                     List<PluginSpaces.Peer> peers = new ArrayList<>();
                     for (Member m : s.others) {
-                        peers.add(new PluginSpaces.Peer(m.status == Protocol.MEMBER_JOINED, ownDevice(m.peerId),
-                                !App.versionOlder(app.db.getContactAppVersion(m.peerId), PLUGIN_MERGE_SINCE)));
+                        String version = app.db.getContactAppVersion(m.peerId);
+                        peers.add(new PluginSpaces.Peer(m.peerId, m.status == Protocol.MEMBER_JOINED, ownDevice(m.peerId),
+                                !App.versionOlder(version, PLUGIN_MERGE_SINCE), !App.versionOlder(version, PLUGIN_MERGE_ANY_SINCE)));
                     }
                     infos.add(new PluginSpaces.Space(s.group.id, peers));
                 }
-                String target = PluginSpaces.target(current, infos);
-                if (target == null) continue;
-                for (String source : PluginSpaces.sources(current, infos, target)) {
-                    if (movePluginData(source, target, plugin, tags) > 0) changed.add(target);
-                    // Moje zařízení, které zná jen slučovaný prostor, patří do společného také. Kdo z něj odešel nebo byl odebrán, se nezve.
-                    for (SharedSpace s : spaces) {
-                        if (!s.group.id.equals(source)) continue;
-                        for (Member m : s.others) if (app.db.getMember(target, m.peerId) == null) inviteToGroup(target, m.peerId, false);
+                for (PluginSpaces.Merge x : PluginSpaces.plan(current, infos)) {
+                    for (String source : x.sources) {
+                        if (movePluginData(source, x.target, plugin, tags) > 0) changed.add(x.target);
+                        // Moje zařízení, které zná jen slučovaný prostor, patří do společného také. Kdo z něj odešel nebo byl odebrán, se nezve.
+                        for (SharedSpace s : spaces) {
+                            if (!s.group.id.equals(source)) continue;
+                            for (Member m : s.others) if (app.db.getMember(x.target, m.peerId) == null) inviteToGroup(x.target, m.peerId, false);
+                        }
                     }
                 }
-                if (p != null && !p.spaceId.equals(target)) app.plugins.setSpace(plugin, target);
+                if (p != null && app.db.pluginSpaceMerged(p.spaceId)) app.plugins.setSpace(plugin, app.db.pluginSpace(p.spaceId));
             }
             java.util.Set<String> settled = new java.util.HashSet<>();
             for (SharedSpace s : spaces) if (!s.plugins.isEmpty() && !app.db.pluginSpaceMerged(s.group.id)) settled.add(s.group.id);
@@ -4495,6 +4783,7 @@ public final class Engine implements Connection.Host {
             }
             tags.addAll(app.db.applyTags(rows));
             app.db.setPluginMerged(source, target);
+            if (app.db.getGroup(target) != null) app.prefs.setFlag(OWN_DATA_IN + target);
         }
         if (moved > 0) {
             LogStore.log(TAG, "doplněk " + plugin + ": " + NetInfo.shortId(source) + " → " + NetInfo.shortId(target) + ", převedeno " + moved);
@@ -4522,14 +4811,18 @@ public final class Engine implements Connection.Host {
     }
 
     /**
-     * Pozvánka do prostoru jen mezi mými zařízeními se přijme sama. false = nabídnout v chatu
+     * Pozvánka od mého zařízení se přijme sama, když je do prostoru doplňku jen mezi mými zařízeními, nebo do čehokoli,
+     * co tomuto zařízení dává sada. false = nabídnout v chatu
      * (je tam někdo cizí, nebo ji uživatel už odmítl či z prostoru odešel).
      */
     private boolean acceptOwnPluginInvite(Connection c, Codec.InviteData data, byte[] payload) {
-        if (!data.group.pluginSpace() || !ownDevice(c.peerId)) return false;
-        String selfId = IdentityStore.get(ctx).id;
-        for (Member m : data.members) {
-            if (!m.peerId.equals(selfId) && m.status != Protocol.MEMBER_LEFT && !ownDevice(m.peerId)) return false;
+        if (!ownDevice(c.peerId)) return false;
+        if (!setGivesMe(resolve(app.db.deviceSetRows()), data.group.id)) {
+            if (!data.group.pluginSpace()) return false;
+            String selfId = IdentityStore.get(ctx).id;
+            for (Member m : data.members) {
+                if (!m.peerId.equals(selfId) && m.status != Protocol.MEMBER_LEFT && !ownDevice(m.peerId)) return false;
+            }
         }
         com.otutom.notes.data.Db.GroupInvite old = app.db.getGroupInvite(data.group.id);
         if (old != null && (old.state == INVITE_DECLINED || old.state == INVITE_ACCEPTED && data.updated <= old.updated)) return false;
@@ -4541,8 +4834,8 @@ public final class Engine implements Connection.Host {
     }
 
     /**
-     * Někdo nás odebral. Data skupiny zmizí, ale když doplněk odebralo jiné moje zařízení, zůstane tu jejich samostatná kopie:
-     * po sloučení v nich jsou i záznamy, které vznikly tady.
+     * Někdo nás odebral. Data skupiny zmizí, ale když doplněk odebralo jiné moje zařízení nebo se do prostoru sloučila i zdejší data,
+     * zůstane tu jejich samostatná kopie: jsou v nich i záznamy, které vznikly tady.
      */
     private void dropGroup(Group g, String byPeer) throws Exception {
         if (!g.pluginSpace()) {
@@ -4554,7 +4847,7 @@ public final class Engine implements Connection.Host {
         synchronized (mergeLock) {
             merged = app.db.pluginSpacesIn(g.id);
             String copy = null;
-            if (byPeer != null && app.db.myDevice(byPeer) == 1 && !app.db.pluginSpaceMerged(g.id)) {
+            if (byPeer != null && (app.db.myDevice(byPeer) == 1 || app.prefs.flag(OWN_DATA_IN + g.id)) && !app.db.pluginSpaceMerged(g.id)) {
                 for (String plugin : app.db.getPluginIds(g.id)) {
                     com.otutom.notes.plugin.PluginStore.Installed p = app.plugins.get(plugin);
                     if (p == null || !app.db.pluginSpace(p.spaceId).equals(g.id)) continue;

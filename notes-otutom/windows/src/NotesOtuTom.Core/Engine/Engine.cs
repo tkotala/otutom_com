@@ -1052,6 +1052,9 @@ public sealed partial class Engine
                 case Protocol.MyDevice:
                     HandleMyDevice(c, payload);
                     break;
+                case Protocol.DeviceSets:
+                    HandleDeviceSets(c, payload);
+                    break;
                 default:
                     LogStore.Log(TAG, "Neznámý rámec " + type);
                     break;
@@ -1753,6 +1756,7 @@ public sealed partial class Engine
     {
         string selfId = EnsureIdentity().Id;
         int kicked = 0;
+        RemoveFromSets(peerId);
         foreach (DataGroup g in _db.GetGroups())
         {
             DataMember? me = _db.GetMember(g.Id, selfId);

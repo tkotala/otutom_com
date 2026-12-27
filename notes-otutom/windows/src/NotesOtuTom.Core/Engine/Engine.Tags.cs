@@ -25,7 +25,9 @@ public sealed partial class Engine
         _ = Task.Run(() =>
         {
             foreach (Connection x in AllConnections(peerId)) SendMyDevice(x);
-            if (AnyConnection(peerId) is { } c) StartTagSync(c);
+            if (AnyConnection(peerId) is not { } c) return;
+            StartTagSync(c);
+            StartSetSync(c);
         });
         SchedulePluginMerge();
         Bus.Post(Bus.REFRESH, null);
@@ -45,6 +47,7 @@ public sealed partial class Engine
         if (c.PeerId is not { } peer || _db.GetContact(peer)?.Accepted() != true) return;
         _db.SetMarkedByPeer(peer, on);
         StartTagSync(c);
+        StartSetSync(c);
         if (on) SchedulePluginMerge();
     }
 

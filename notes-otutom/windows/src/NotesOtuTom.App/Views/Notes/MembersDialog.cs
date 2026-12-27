@@ -14,7 +14,7 @@ using NotesOtuTom.Core.Net;
 
 namespace NotesOtuTom.App.Views.Notes;
 
-/// <summary>Členové sešitu nebo skupiny: seznam, koš a přidání člena (MembersDialog.java).</summary>
+/// <summary>Členové sešitu, skupiny, doplňku nebo projektu: sady, zařízení s košem a přidání dalšího (MembersDialog.java).</summary>
 internal sealed class MembersDialogWindow : Window
 {
     private readonly Engine _engine;
@@ -79,6 +79,19 @@ internal sealed class MembersDialogWindow : Window
         root.Children.Add(bottom);
 
         var content = new StackPanel();
+        content.Children.Add(Chat.ShareItems.Head("Sady", true));
+        foreach (Engine.SetInfo set in _engine.GetDeviceSets())
+        {
+            bool on = set.Shares.Contains(_groupId);
+            var row = new Chat.ShareItems.Row(set.Name, on, () =>
+            {
+                Chat.ShareItems.Toggle(this, _engine, set, g, !on);
+                Rebuild();
+            });
+            row.Sub(string.Join(", ", set.Devices.Where(d => d.Key != _selfId).Select(d => d.Value)), "Text2Brush");
+            content.Children.Add(row.Line);
+        }
+        content.Children.Add(Chat.ShareItems.Head("Zařízení", false));
         List<DataMember> members = _engine.Db.GetActiveMembers(_groupId);
         foreach (DataMember m in members)
             content.Children.Add(BuildMemberRow(m, g));

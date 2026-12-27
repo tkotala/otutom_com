@@ -1,0 +1,1445 @@
+{
+ "pozvat": [
+  {
+   "co": "nic nastaveného",
+   "radky": [],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": []
+  },
+  {
+   "co": "moje zařízení dostane sdílené",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5,
+    "pc": 20
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "pc"
+    ]
+   },
+   "pozvat": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab"
+   ]
+  },
+  {
+   "co": "nové moje zařízení dostane vše",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ],
+    [
+     "g",
+     "mine",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     11,
+     0
+    ]
+   ],
+   "moje": {
+    "novy": 50
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": []
+   },
+   "pozvat": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/novy",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/novy"
+   ]
+  },
+  {
+   "co": "kde nejsem členem, nezvu",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": []
+   },
+   "pozvat": []
+  },
+  {
+   "co": "pojmenovaná sada bez tohoto zařízení",
+   "radky": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     4,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena"
+   ]
+  },
+  {
+   "co": "smazaná sada nic nedává",
+   "radky": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     9,
+     1
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     4,
+     0
+    ]
+   ],
+   "moje": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": []
+  },
+  {
+   "co": "sada bez názvu ještě nedorazila celá",
+   "radky": [
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     4,
+     0
+    ]
+   ],
+   "moje": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": []
+  },
+  {
+   "co": "odebrané zařízení a zrušené sdílení",
+   "radky": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     3,
+     1
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     4,
+     1
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     4,
+     0
+    ]
+   ],
+   "moje": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": []
+   },
+   "pozvat": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/syn"
+   ]
+  },
+  {
+   "co": "ruční odebrání platí",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ],
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab",
+     "",
+     11,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": []
+  },
+  {
+   "co": "ruční odebrání ve stejném čase platí",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ],
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab",
+     "",
+     10,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": []
+  },
+  {
+   "co": "nové sdílení ruční odebrání ruší",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     12,
+     0
+    ],
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab",
+     "",
+     11,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab"
+   ]
+  },
+  {
+   "co": "nové zařazení ruční odebrání ruší",
+   "radky": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     12,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     4,
+     0
+    ],
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena",
+     "",
+     11,
+     0
+    ]
+   ],
+   "moje": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena"
+   ]
+  },
+  {
+   "co": "ruční odebrání jen v té skupině",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ],
+    [
+     "g",
+     "mine",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     10,
+     0
+    ],
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab",
+     "",
+     11,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": []
+   },
+   "pozvat": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/tab"
+   ]
+  },
+  {
+   "co": "dvě sady, jedna pozvánka",
+   "radky": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     10,
+     0
+    ],
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "tab",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     4,
+     0
+    ]
+   ],
+   "moje": {
+    "tab": 5
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": []
+   },
+   "pozvat": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab"
+   ]
+  }
+ ],
+ "ztrati": [
+  {
+   "co": "beze změny",
+   "pred": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePred": {},
+   "po": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePo": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "zena",
+     "syn"
+    ],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": [
+     "zena"
+    ]
+   },
+   "ztrati": []
+  },
+  {
+   "co": "zařízení ven ze sady",
+   "pred": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePred": {},
+   "po": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     9,
+     1
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePo": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "zena",
+     "syn"
+    ],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": [
+     "zena"
+    ]
+   },
+   "ztrati": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena",
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/zena"
+   ]
+  },
+  {
+   "co": "položka ven ze sady",
+   "pred": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePred": {},
+   "po": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     9,
+     1
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePo": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "zena",
+     "syn"
+    ],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": [
+     "zena"
+    ]
+   },
+   "ztrati": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/syn",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena"
+   ]
+  },
+  {
+   "co": "smazaná sada, toto zařízení zůstane",
+   "pred": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePred": {},
+   "po": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     9,
+     1
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePo": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "zena",
+     "ja"
+    ],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": []
+   },
+   "ztrati": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena"
+   ]
+  },
+  {
+   "co": "jiná sada přístup drží",
+   "pred": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ],
+    [
+     "s",
+     "22222222222222222222222222222222",
+     "",
+     "Práce",
+     1,
+     0
+    ],
+    [
+     "d",
+     "22222222222222222222222222222222",
+     "zena",
+     "",
+     1,
+     0
+    ],
+    [
+     "g",
+     "22222222222222222222222222222222",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     1,
+     0
+    ]
+   ],
+   "mojePred": {},
+   "po": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     9,
+     1
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ],
+    [
+     "s",
+     "22222222222222222222222222222222",
+     "",
+     "Práce",
+     1,
+     0
+    ],
+    [
+     "d",
+     "22222222222222222222222222222222",
+     "zena",
+     "",
+     1,
+     0
+    ],
+    [
+     "g",
+     "22222222222222222222222222222222",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     1,
+     0
+    ]
+   ],
+   "mojePo": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "zena"
+    ],
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": [
+     "zena"
+    ]
+   },
+   "ztrati": [
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb/zena"
+   ]
+  },
+  {
+   "co": "přestane být moje",
+   "pred": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     1,
+     0
+    ]
+   ],
+   "mojePred": {
+    "tab": 1,
+    "pc": 1
+   },
+   "po": [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     1,
+     0
+    ]
+   ],
+   "mojePo": {
+    "pc": 1
+   },
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "tab",
+     "pc"
+    ]
+   },
+   "ztrati": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab"
+   ]
+  },
+  {
+   "co": "samostatné sdílení se netýká",
+   "pred": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     1,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePred": {},
+   "po": [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     9,
+     1
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "syn",
+     "",
+     2,
+     0
+    ],
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "ja",
+     "",
+     2,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     3,
+     0
+    ],
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+     "",
+     3,
+     0
+    ]
+   ],
+   "mojePo": {},
+   "clenove": {
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": [
+     "zena"
+    ],
+    "cccccccccccccccccccccccccccccccc": [
+     "zena"
+    ]
+   },
+   "ztrati": [
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/zena"
+   ]
+  }
+ ],
+ "platne": {
+  "ted": 1000,
+  "radky": [
+   [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "Rodina",
+     5,
+     0
+    ],
+    1
+   ],
+   [
+    [
+     "s",
+     "mine",
+     "",
+     "Moje",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "  ",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "x",
+     0,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "s",
+     "11111111111111111111111111111111",
+     "",
+     "x",
+     90000000,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "zena",
+     "",
+     5,
+     0
+    ],
+    1
+   ],
+   [
+    [
+     "d",
+     "mine",
+     "zena",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "a/b",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "d",
+     "11111111111111111111111111111111",
+     "",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "g",
+     "mine",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     5,
+     0
+    ],
+    1
+   ],
+   [
+    [
+     "g",
+     "11111111111111111111111111111111",
+     "xyz",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "g",
+     "jina",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab",
+     "",
+     5,
+     0
+    ],
+    1
+   ],
+   [
+    [
+     "x",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/tab",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "x",
+     "",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     5,
+     0
+    ],
+    0
+   ],
+   [
+    [
+     "q",
+     "11111111111111111111111111111111",
+     "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+     "",
+     5,
+     0
+    ],
+    0
+   ]
+  ]
+ }
+}

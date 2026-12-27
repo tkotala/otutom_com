@@ -6,11 +6,15 @@ using DataMember = NotesOtuTom.Core.Data.Member;
 
 namespace NotesOtuTom.Core.Engine;
 
-// Jeden společný prostor doplňku mezi mými zařízeními (0.9.43), vzor: Engine.java, oddíl „slučování prostorů“; popis spec/05-doplnky.md.
+// Jeden společný prostor doplňku mezi mými zařízeními (0.9.43) i se stejnými členy (0.9.45), vzor: Engine.java, oddíl „slučování prostorů“; popis spec/05-doplnky.md.
 public sealed partial class Engine
 {
     /// <summary>První verze, která prostory slučuje. Dokud ji nemají všechna zařízení prostoru, nic se nemění.</summary>
     private const string PluginMergeSince = "0.9.43";
+    /// <summary>První verze, která slučuje i prostory s ostatními, když v nich jsou titíž členové.</summary>
+    private const string PluginMergeAnySince = "0.9.45";
+    /// <summary>Příznak: do sdíleného prostoru se převedla i zdejší data, po odebrání tu proto zůstane kopie.</summary>
+    private const string OwnDataIn = "plugin_own_in:";
     private const int PluginMergeDelayMs = 1500;
     private readonly object _mergeLock = new();
     private int _mergePlanned;
@@ -30,12 +34,14 @@ public sealed partial class Engine
             await Task.Delay(PluginMergeDelayMs).ConfigureAwait(false);
             Interlocked.Exchange(ref _mergePlanned, 0);
             if (!_running) return;
+            try { ApplyDeviceSets(); }
+            catch (Exception t) { LogStore.Warn(TAG, "sady zařízení", t); }
             try { MergePluginSpaces(); }
             catch (Exception t) { LogStore.Warn(TAG, "slučování doplňků", t); }
         });
     }
 
-    /// <summary>Každý doplněk sdílený jen mezi mými zařízeními převede do jednoho společného prostoru. Jde opakovat.</summary>
+    /// <summary>Každý doplněk převede do jednoho prostoru mezi mými zařízeními a do jednoho s každou stejnou skupinou členů. Jde opakovat.</summary>
     internal void MergePluginSpaces()
     {
         var changed = new HashSet<string>();
@@ -60,17 +66,17 @@ public sealed partial class Engine
                 // Přijatý prostor, kam data teprve dorazí, se pozná podle názvu doplňku.
                 var infos = spaces.Where(s => s.Group.Id == current || s.Plugins.Contains(plugin)
                         || s.Plugins.Count == 0 && s.Group.Name == p?.Package.Name)
-                    .Select(s => new PluginSpaces.Space(s.Group.Id, s.Others.Select(m => new PluginSpaces.Peer(m.Status == Protocol.MemberJoined,
-                        OwnDevice(m.PeerId), !AppInfo.VersionOlder(_db.GetContactAppVersion(m.PeerId), PluginMergeSince))).ToList())).ToList();
-                if (PluginSpaces.Target(current, infos) is not { } target) continue;
-                foreach (string source in PluginSpaces.Sources(current, infos, target))
+                    .Select(s => new PluginSpaces.Space(s.Group.Id, s.Others.Select(m => new PluginSpaces.Peer(m.PeerId, m.Status == Protocol.MemberJoined,
+                        OwnDevice(m.PeerId), !AppInfo.VersionOlder(_db.GetContactAppVersion(m.PeerId), PluginMergeSince),
+                        !AppInfo.VersionOlder(_db.GetContactAppVersion(m.PeerId), PluginMergeAnySince))).ToList())).ToList();
+                foreach ((string target, string source) in PluginSpaces.Plan(current, infos).SelectMany(x => x.Sources.Select(s => (x.Target, s))))
                 {
                     if (MovePluginData(source, target, plugin, tags) > 0) changed.Add(target);
                     // Moje zařízení, které zná jen slučovaný prostor, patří do společného také. Kdo z něj odešel nebo byl odebrán, se nezve.
                     foreach (DataMember m in spaces.FirstOrDefault(s => s.Group.Id == source).Others ?? new List<DataMember>())
                         if (_db.GetMember(target, m.PeerId) == null) InviteToGroup(target, m.PeerId, false);
                 }
-                if (p != null && p.SpaceId != target) Plugins.SetSpace(plugin, target);
+                if (p != null && _db.PluginSpaceMerged(p.SpaceId)) Plugins.SetSpace(plugin, _db.PluginSpace(p.SpaceId));
             }
             _settledSpaces = spaces.Where(s => s.Plugins.Count > 0 && !_db.PluginSpaceMerged(s.Group.Id)).Select(s => s.Group.Id).ToHashSet();
         }
@@ -113,11 +119,16 @@ public sealed partial class Engine
             tags.AddRange(_db.ApplyTags(_db.PluginTagState(source, plugin)
                 .Select(t => new TagSync.Row(TagSync.Plugin, target + t.Id[32..], t.Tag, "", t.Updated, t.Deleted)).ToList()));
             _db.SetPluginMerged(source, target);
+            if (_db.GetGroup(target) != null) Prefs.SetFlag(OwnDataIn + target);
         }
         if (moved > 0)
             LogStore.Log(TAG, "doplněk " + plugin + ": " + NetInfo.ShortId(source) + " → " + NetInfo.ShortId(target) + ", převedeno " + moved);
         return moved;
     }
+
+    /// <summary>Má už zařízení s tímto nějakou sadu dat doplňku? Pak se mu místní data nenabízejí jako druhá sada.</summary>
+    public bool PluginSharedWith(string pluginId, string peerId) => _db.GetGroups(2).Any(g =>
+        PluginPeerAllowed(g.Id, peerId) && !_db.PluginSpaceMerged(g.Id) && _db.GetPluginIds(g.Id).Contains(pluginId));
 
     /// <summary>Uživatel souhlasil: dosavadní data doplňku se sloučí se sdíleným prostorem a doplněk ho začne používat.</summary>
     public void JoinPluginSpace(string pluginId, string spaceId)
@@ -135,14 +146,15 @@ public sealed partial class Engine
     }
 
     /// <summary>
-    /// Pozvánka do prostoru jen mezi mými zařízeními se přijme sama. false = nabídnout v chatu
+    /// Pozvánka od mého zařízení se přijme sama, když je do prostoru doplňku jen mezi mými zařízeními, nebo do čehokoli,
+    /// co tomuto zařízení dává sada. false = nabídnout v chatu
     /// (je tam někdo cizí, nebo ji uživatel už odmítl či z prostoru odešel).
     /// </summary>
     private bool AcceptOwnPluginInvite(Connection c, string sender, InviteData data, byte[] payload)
     {
-        if (data.Group.Kind != 2 || !OwnDevice(sender)) return false;
+        if (!OwnDevice(sender)) return false;
         string selfId = EnsureIdentity().Id;
-        if (data.Members.Any(m => m.PeerId != selfId && m.Status != Protocol.MemberLeft && !OwnDevice(m.PeerId))) return false;
+        if (!SetGivesMe(Resolve(_db.DeviceSetRows()), data.Group.Id) && (data.Group.Kind != 2 || data.Members.Any(m => m.PeerId != selfId && m.Status != Protocol.MemberLeft && !OwnDevice(m.PeerId)))) return false;
         NotesOtuTom.Core.Data.GroupInvite? old = _db.GetGroupInvite(data.Group.Id);
         if (old != null && (old.State == InviteDeclined || old.State == InviteAccepted && data.Updated <= old.Updated)) return false;
         _db.PutGroupInvite(data.Group.Id, sender, old?.MsgId ?? "", data.Group.Name, data.Group.Kind, payload, data.Updated);
@@ -153,8 +165,8 @@ public sealed partial class Engine
     }
 
     /// <summary>
-    /// Někdo nás odebral. Data skupiny zmizí, ale když doplněk odebralo jiné moje zařízení, zůstane tu jejich samostatná kopie:
-    /// po sloučení v nich jsou i záznamy, které vznikly tady.
+    /// Někdo nás odebral. Data skupiny zmizí, ale když doplněk odebralo jiné moje zařízení nebo se do prostoru sloučila i zdejší data,
+    /// zůstane tu jejich samostatná kopie: jsou v nich i záznamy, které vznikly tady.
     /// </summary>
     private void DropGroup(DataGroup g, string? byPeer)
     {
@@ -169,7 +181,7 @@ public sealed partial class Engine
         {
             merged = _db.PluginSpacesIn(g.Id);
             string? copy = null;
-            if (byPeer != null && _db.MyDevice(byPeer) == 1 && !_db.PluginSpaceMerged(g.Id))
+            if (byPeer != null && (_db.MyDevice(byPeer) == 1 || Prefs.Flag(OwnDataIn + g.Id)) && !_db.PluginSpaceMerged(g.Id))
             {
                 foreach (string plugin in _db.GetPluginIds(g.Id))
                 {

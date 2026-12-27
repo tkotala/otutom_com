@@ -1,0 +1,35 @@
+# 09 – Sady zařízení (od 0.9.45)
+
+Komu se sdílí skupina, sešit, doplněk nebo projekt úkolů najednou. Kód: `core/DeviceSets.java` = `Core/Engine/DeviceSets.cs`
+(výběr, rámce, společné případy `vectors/device-sets.json`), `Engine.java` oddíl „sady zařízení“ = `Engine.DeviceSets.cs`.
+
+## Sady
+- **Moje zařízení** (`mine`) je vždy: zařízení označená oboustranně jako moje (07-stitky.md). Její zařízení se neukládají.
+- Další sady mají název a vybraná zařízení, i cizí. Toto zařízení je v nové sadě předem zaškrtnuté.
+- O sadách vědí jen moje zařízení. Cizí dostane obyčejnou pozvánku a potvrdí ji v chatu jako dosud.
+
+## Řádek stavu
+`kind`, `set`, `id`, `name`, `updated`, `deleted`; klíč `kind:set:id`. Platí novější `updated`, při shodě smazaný, pak větší `name`.
+
+| kind | set | id | Význam |
+|---|---|---|---|
+| `s` | ID sady (32 hex) | prázdné | sada a její název (nejvýš 64 znaků) |
+| `d` | ID sady | ID zařízení | zařízení v sadě |
+| `g` | `mine` nebo ID sady | ID skupiny | co sada sdílí |
+| `x` | prázdné | `skupina/zařízení` | zařízení bylo odebráno ručně nebo samo odešlo |
+
+- Prostor doplňku sloučený do jiného (05-doplnky.md) se při čtení převede na ten společný.
+- Čas nové změny je vždy vyšší než nejvyšší uložený, aby neprohrála kvůli opožděným hodinám.
+
+## Použití
+- Spouští se spolu se slučováním doplňků (1,5 s po startu, spojení, změně sady…). Kdo je v sadě a ve skupině chybí, dostane pozvánku od kteréhokoli
+  mého zařízení, které je členem. Neplatí to, když je řádek `x` stejně starý nebo novější než zařazení zařízení i sdílení položky.
+- Pozvánku od mého zařízení do toho, co sada tomuto zařízení dává, přijme aplikace sama, i když dorazila dřív než stav sady. Odmítnutou ne.
+- Sada sama nikoho neodebírá. Kdo změnou sady přijde o přístup (a nedává mu ho jiná sada), na toho se obrazovka zeptá: odebrat, nebo přístup nechat.
+- Odebraný kontakt zmizí ze všech pojmenovaných sad.
+
+## DEVICE_SETS = 71
+Jen mezi mými zařízeními s verzí ≥ 0.9.45. `u8 verze (1)`, `u8 druh`:
+- `0` součet: `i64` = XOR otisků všech řádků (prvních 8 bajtů SHA-256 z `kind:set:id \0 name \0 updated \0 deleted`).
+- `1` řádky: `u16` n, n× (`u8 kind`, `str(32) set`, `str(255) id`, `str(255) name`, `i64 updated`, `u8 deleted`), nejvýš 40 na rámec.
+Součet pošlou obě strany po `MY_DEVICE`; komu nesedí, pošle všechny své řádky. Změnu dostanou ostatní moje připojená zařízení hned.

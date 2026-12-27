@@ -532,7 +532,7 @@ public class EngineIntegrationTests
     private static string TagScope(EngineType e) => NotesOtuTom.Core.Data.Db.PluginTagScope(Space(e), "con", "osoby");
 
     /// <summary>Každé zařízení má vlastní prostor se svými daty a sdílí ho druhému (dvojice z verzí do 0.9.42).</summary>
-    private static (string A, string B) TwoSpaces(Harness h, bool mine)
+    private static (string A, string B) TwoSpaces(Harness h, bool mine, Action<EngineType, string>? shared = null)
     {
         string a = new('b', 32), b = new('a', 32);
         h.A.Plugins.Install(DataPkg());
@@ -551,7 +551,9 @@ public class EngineIntegrationTests
         h.A.SharePluginSpace(a, "Test", new List<string> { h.IdB });
         h.B.SharePluginSpace(b, "Test", new List<string> { h.IdA });
         WaitFor(() => h.B.Db.GetGroupInvite(a) != null && h.A.Db.GetGroupInvite(b) != null, "pozvánky nedorazily");
+        shared?.Invoke(h.A, a);
         Assert.True(h.B.AnswerGroupInvite(a, true));
+        shared?.Invoke(h.B, a);
         Assert.True(h.A.AnswerGroupInvite(b, true));
         WaitFor(() => h.B.Db.HasPluginData(a, "con") && h.A.Db.HasPluginData(b, "con"), "data nedorazila");
         if (mine) MarkMine(h);
@@ -625,7 +627,8 @@ public class EngineIntegrationTests
     public void Plugin_Spaces_Stay_Apart_For_Other_People_And_Old_Versions(bool old)
     {
         using var h = Harness.Start();
-        if (old) h.B.ReportedVersion = "0.9.42";
+        // Moje zařízení se slučují od 0.9.43, ostatní se stejnými členy od 0.9.45.
+        h.B.ReportedVersion = old ? "0.9.42" : "0.9.44";
         h.Pair();
         (string a, string b) = TwoSpaces(h, old);
         Thread.Sleep(2500);
@@ -639,6 +642,60 @@ public class EngineIntegrationTests
         Assert.Equal("1", Value(h.A, "jenA"));
         Assert.Equal("2", Value(h.A, "jenB"));
         WaitFor(() => Value(h.B, "jenA") == "1", "B nedostal sloučená data");
+    }
+
+    [Fact]
+    public void Plugin_Spaces_With_Same_People_Become_One()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        (string a, string b) = TwoSpaces(h, false);
+        foreach (EngineType e in new[] { h.A, h.B })
+        {
+            WaitFor(() => Space(e) == b && Value(e, "jenA") == "1" && Value(e, "jenB") == "2"
+                && Value(e, "oba") == "\"novější B\"" && Value(e, "smazany") == "" && e.Db.PluginSpaceMerged(a), "data se nesloučila");
+            Assert.Equal("\"starší A\"", e.Db.GetPluginRecord(a, "con", "osoby/oba")!.Record.Json);
+            Assert.True(e.PluginSharedWith("con", e == h.A ? h.IdB : h.IdA));
+        }
+        h.A.SavePluginRecord(a, "con", "osoby", "novy", "3");
+        WaitFor(() => Value(h.B, "novy") == "3", "B nedostal nový záznam");
+        // Odebrání někým jiným: B přijde o sdílení, ale ne o data, která do společné sady vložil.
+        h.A.KickFromGroup(b, h.IdB);
+        WaitFor(() => h.B.Db.GetGroup(b) == null && h.B.Db.GetGroup(a) == null, "B zůstal členem");
+        Assert.Equal("2", Value(h.B, "jenB"));
+        Assert.Null(h.B.Db.GetGroup(Space(h.B)));
+        Assert.Equal("1", Value(h.A, "jenA"));
+        h.A.SavePluginRecord(b, "con", "osoby", "po", "1");
+        Thread.Sleep(500);
+        Assert.Equal("", Value(h.B, "po"));
+
+        // Nové pozvání: B vidí sdílenou sadu jako nabídku a svou kopii do ní vloží až po souhlasu.
+        h.A.InviteToGroup(b, h.IdB);
+        WaitFor(() => h.B.Db.GetGroupInvite(b)?.State == EngineType.InvitePending, "nové pozvání nedorazilo");
+        Assert.True(h.B.AnswerGroupInvite(b, true));
+        WaitFor(() => h.B.Db.HasPluginData(b, "con"), "data nového sdílení nedorazila");
+        Assert.NotEqual(b, Space(h.B));
+        Assert.Equal(b, h.B.OtherPluginSpace(Space(h.B), "con")?.Id);
+        h.B.SavePluginRecord(Space(h.B), "con", "osoby", "jenKopie", "1");
+        h.B.JoinPluginSpace("con", b);
+        WaitFor(() => Value(h.B, "po") == "1" && Value(h.A, "jenKopie") == "1", "data se znovu nespojila");
+    }
+
+    [Fact]
+    public void Plugin_Spaces_Stay_Apart_When_Someone_Else_Would_See_More()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string third = new('3', 32);
+        (string a, string b) = TwoSpaces(h, false, (e, space) => e.Db.UpsertMember(new NotesOtuTom.Core.Data.Member(space, third, "Třetí",
+            IdentityStore.Get(h.A.Prefs).Pub, Protocol.MemberInvited, 1)));
+        Thread.Sleep(2500);
+        Assert.NotNull(h.A.Db.GetMember(a, third));
+        Assert.NotNull(h.B.Db.GetMember(a, third));
+        Assert.Equal(a, Space(h.A));
+        Assert.Equal(b, Space(h.B));
+        Assert.False(h.A.Db.PluginSpaceMerged(a) || h.A.Db.PluginSpaceMerged(b) || h.B.Db.PluginSpaceMerged(a) || h.B.Db.PluginSpaceMerged(b));
+        Assert.False(h.A.Db.HasPluginData(a, "con") && h.A.Db.GetPluginRecord(a, "con", "osoby/jenB") != null);
     }
 
     [Fact]
@@ -690,6 +747,100 @@ public class EngineIntegrationTests
         Assert.Equal("", Value(h.B, "jenA"));
         Assert.False(h.B.Db.HasPluginData(a, "con") || h.B.Db.HasPluginData(b, "con"));
         Assert.Equal("1", Value(h.A, "jenA"));
+    }
+
+    // ---------------- sady zařízení ----------------
+
+    private static bool Joined(EngineType e, string group, string peer) => e.Db.GetMember(group, peer)?.Status == Protocol.MemberJoined;
+
+    [Fact]
+    public void Set_Of_My_Devices_Gives_New_Device_Everything()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        // Sdíleno dřív, než je B moje: skupina, sešit a doplněk.
+        string group = h.A.CreateGroup("Skupina", null)!.Id, notebook = h.A.CreateNotebook("Sešit", null)!.Id, space = new('c', 32);
+        h.A.Plugins.Install(DataPkg());
+        h.A.Plugins.SetSpace("con", space);
+        h.A.SavePluginRecord(space, "con", "osoby", "x", "1");
+        h.A.SharePluginSpace(space, "Test", null);
+        h.A.SaveDeviceSet(DeviceSets.Mine, null, null, new[] { group, notebook, space }, false);
+        Thread.Sleep(2500);
+        Assert.Null(h.A.Db.GetMember(group, h.IdB));
+        MarkMine(h);
+        foreach (string g in new[] { group, notebook, space })
+            WaitFor(() => Joined(h.B, g, h.IdB) && Joined(h.A, g, h.IdB), "B nedostal " + g[..4]);
+        WaitFor(() => h.B.Db.HasPluginData(space, "con"), "data doplňku nedorazila");
+        Assert.DoesNotContain(h.B.Db.GetGroupInvitesFor(h.IdA).Values, i => i.State == EngineType.InvitePending);
+        Assert.Equal(3, h.B.GetDeviceSets()[0].Shares.Count);
+
+        // Ruční odebrání sada nevrátí, nová změna sady ano.
+        h.A.KickFromGroup(group, h.IdB);
+        WaitFor(() => h.B.Db.GetGroup(group) == null, "B zůstal ve skupině");
+        h.A.ApplyDeviceSets();
+        h.B.ApplyDeviceSets();
+        Thread.Sleep(2500);
+        Assert.Null(h.B.Db.GetGroup(group));
+        h.A.SaveDeviceSet(DeviceSets.Mine, null, null, new[] { notebook, space }, true);
+        h.A.SaveDeviceSet(DeviceSets.Mine, null, null, new[] { notebook, space, group }, true);
+        WaitFor(() => Joined(h.B, group, h.IdB), "nové sdílení B nepozvalo");
+
+        // Odebrání položky ze sady: dotaz ví, kdo přijde o přístup, uložení ho odebere.
+        Assert.Equal(new[] { new DeviceSets.Pair(notebook, h.IdB) }, h.A.DeviceSetLosses(DeviceSets.Mine, null, new[] { space, group }));
+        h.A.SaveDeviceSet(DeviceSets.Mine, null, null, new[] { space, group }, true);
+        WaitFor(() => h.B.Db.GetGroup(notebook) == null, "B zůstal v sešitu");
+        // Zařízení, které samo odejde, se nevrátí.
+        h.B.LeaveGroup(group);
+        WaitFor(() => !Joined(h.A, group, h.IdB), "A neví o odchodu");
+        Thread.Sleep(2500);
+        Assert.Null(h.B.Db.GetGroup(group));
+    }
+
+    [Fact]
+    public void Named_Set_Invites_Others_And_Stays_Private()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string group = h.A.CreateGroup("Skupina", null)!.Id, set = EngineType.NewDeviceSetId();
+        h.A.SaveDeviceSet(set, " Rodina ", new[] { h.IdA, h.IdB }, new[] { group }, false);
+        // Cizí zařízení dostane jen obyčejnou pozvánku a o sadách neví.
+        WaitFor(() => h.B.Db.GetGroupInvite(group)?.State == EngineType.InvitePending, "pozvánka nedorazila");
+        Assert.Empty(h.B.Db.DeviceSetRows());
+        Assert.True(h.B.AnswerGroupInvite(group, true));
+        WaitFor(() => Joined(h.A, group, h.IdB), "A nevidí B jako člena");
+        EngineType.SetInfo info = h.A.GetDeviceSets()[1];
+        Assert.Equal(("Rodina", 2, 1), (info.Name, info.Devices.Count, info.Shares.Count));
+
+        // Uložit bez odebrání přístup nechá; smazat sadu s odebráním ho vezme.
+        h.A.SaveDeviceSet(set, null, new[] { h.IdA }, null, false);
+        Thread.Sleep(500);
+        Assert.True(Joined(h.A, group, h.IdB));
+        h.A.SaveDeviceSet(set, null, new[] { h.IdA, h.IdB }, null, false);
+        Assert.Single(h.A.DeviceSetLosses(set, null, null, true));
+        h.A.SaveDeviceSet(set, null, null, null, true, true);
+        WaitFor(() => h.B.Db.GetGroup(group) == null, "B zůstal ve skupině");
+        Assert.Single(h.A.GetDeviceSets());
+    }
+
+    [Fact]
+    public void Sets_Sync_Only_Between_My_Devices()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string a = EngineType.NewDeviceSetId(), b = EngineType.NewDeviceSetId();
+        h.A.SaveDeviceSet(a, "Od A", new[] { h.IdA }, null, false);
+        h.B.SaveDeviceSet(b, "Od B", new[] { h.IdB }, null, false);
+        Thread.Sleep(500);
+        Assert.Equal(2, h.A.GetDeviceSets().Count);
+        MarkMine(h);
+        foreach (EngineType e in new[] { h.A, h.B })
+            WaitFor(() => e.GetDeviceSets().Select(s => s.Name).SequenceEqual(new[] { "Moje zařízení", "Od A", "Od B" }), "sady se nesešly");
+        h.B.SaveDeviceSet(a, "Nový název", null, null, false);
+        WaitFor(() => h.A.GetDeviceSets().Any(s => s.Name == "Nový název"), "přejmenování nedorazilo");
+        // Odebraný kontakt zmizí i ze sad.
+        h.A.SaveDeviceSet(a, null, new[] { h.IdA, h.IdB }, null, false);
+        h.A.DeleteContact(h.IdB);
+        Assert.Equal(new[] { h.IdA }, h.A.GetDeviceSets().Single(s => s.Id == a).Devices.Keys);
     }
 
     private sealed class Harness : IDisposable

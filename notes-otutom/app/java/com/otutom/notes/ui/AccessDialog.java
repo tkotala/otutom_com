@@ -1,133 +1,93 @@
 package com.otutom.notes.ui;
 
 import android.app.Activity;
-import android.content.res.ColorStateList;
-import android.view.Gravity;
-import android.view.ViewGroup;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 import com.otutom.notes.App;
-import com.otutom.notes.IdentityStore;
 import com.otutom.notes.R;
 import com.otutom.notes.core.Protocol;
 import com.otutom.notes.data.Contact;
 import com.otutom.notes.data.Group;
 import com.otutom.notes.data.Member;
-import com.otutom.notes.plugin.PluginStore;
+import com.otutom.notes.net.Engine;
 
 /**
- * „Přístupy“ zařízení: na jednom místě všechny skupiny, sešity a doplňky se zaškrtávátky.
- * Zaškrtnout = pozvat, odškrtnout = odebrat. Stejné akce jako ve správě členů jednotlivých skupin.
+ * „Přístupy“ zařízení: na jednom místě sady, ve kterých je, a všechny skupiny, sešity, doplňky a projekty se zaškrtávátky.
+ * Zaškrtnout = pozvat, odškrtnout = odebrat. Co zařízení dostává ze sady, se mění jen se sadou.
  */
 public final class AccessDialog {
     private AccessDialog() {}
 
     private static final class Item {
         final Group g;
-        final boolean was;
-        final CheckBox box;
-        Item(Group g, boolean was, CheckBox box) { this.g = g; this.was = was; this.box = box; }
+        final boolean member, invited;
+        final ShareItems.Row row;
+        final String who;
+        boolean fromSet, wasFromSet;
+
+        Item(Group g, boolean member, boolean invited, ShareItems.Row row, String who) {
+            this.g = g;
+            this.member = member;
+            this.invited = invited;
+            this.row = row;
+            this.who = who;
+        }
     }
 
     public static void show(Activity a, String peerId) {
         App app = App.get(a);
         Contact ct = app.db.getContact(peerId);
         if (ct == null) return;
-        String selfId = IdentityStore.get(a).id;
-
         LinearLayout box = Ui.linear(a, LinearLayout.VERTICAL);
         int pad = Ui.dp(a, 24);
         box.setPadding(pad, Ui.dp(a, 4), pad, Ui.dp(a, 4));
-        List<Item> items = new ArrayList<>();
-        ColorStateList tint = new ColorStateList(
-                new int[][]{{android.R.attr.state_checked}, {}}, new int[]{Ui.GREEN, Ui.TEXT2});
         boolean canEdit = ct.accepted() && !ct.removed();
-        int[] heads = {R.string.groups, R.string.access_notebooks, R.string.settings_plugins, R.string.nav_tasks};
-        java.util.Set<String> taskSpaces = new java.util.HashSet<>(app.db.getPluginSpaces(com.otutom.notes.tasks.Task.PLUGIN));
-        for (int kind = 0; kind <= 3; kind++) {
-            List<Group> groups = new ArrayList<>();
-            for (Group g : app.db.getGroups(Math.min(kind, 2))) {
-                if (kind >= 2 && (taskSpaces.contains(g.id) != (kind == 3) || app.db.pluginSpaceMerged(g.id))) continue;
-                Member me = app.db.getMember(g.id, selfId);
-                if (me != null && me.status == Protocol.MEMBER_JOINED) groups.add(g);
-            }
-            if (kind == 2) {
-                // Doplněk, který se zatím s nikým nesdílí: skupina vznikne až zaškrtnutím.
-                for (PluginStore.Installed p : app.plugins.list()) {
-                    String space = app.db.pluginSpace(p.spaceId);
-                    if (p.pkg.permissions.contains("data") && app.db.getGroup(space) == null) {
-                        groups.add(new Group(space, p.pkg.name, null, selfId, "", 0, null, 0, 0, 0, 0, 2));
-                    }
-                }
-            }
-            if (kind == 3) {
-                for (com.otutom.notes.tasks.TaskStore.Project p : new com.otutom.notes.tasks.TaskStore(a).projects()) {
-                    if (app.db.getGroup(p.space) == null) groups.add(new Group(p.space, p.name, null, selfId, "", 0, null, 0, 0, 0, 0, 2));
-                }
-            }
-            if (kind >= 2 && groups.isEmpty()) continue;
-            TextView head = Ui.text(a, a.getString(heads[kind]), 14, Ui.GREEN_DARK, true);
-            head.setPadding(0, Ui.dp(a, kind == 0 ? 4 : 16), 0, Ui.dp(a, 4));
-            box.addView(head);
-            for (Group g : groups) {
+
+        List<Item> items = new ArrayList<>();
+        Map<Engine.SetInfo, ShareItems.Row> sets = new LinkedHashMap<>();
+        Runnable refresh = () -> refresh(a, peerId, sets, items, canEdit);
+        box.addView(ShareItems.head(a, a.getString(R.string.sets), true));
+        for (Engine.SetInfo s : app.engine.deviceSets()) {
+            ShareItems.Row r = ShareItems.row(a, s.name, inSet(app, s, peerId), refresh);
+            if (s.mine() && app.db.myDevice(peerId) == 1 && !app.db.markedByPeer(peerId)) r.sub(a.getString(R.string.my_device_wait), Ui.WARN);
+            r.enable(canEdit);
+            box.addView(r.view);
+            sets.put(s, r);
+        }
+        // Co se se zařízením už sdílí, se podruhé nenabízí.
+        for (Map.Entry<Integer, List<Group>> s : ShareItems.sections(a, id -> app.engine.pluginSharedWith(id, peerId)).entrySet()) {
+            box.addView(ShareItems.head(a, a.getString(s.getKey()), false));
+            for (Group g : s.getValue()) {
                 Member m = app.db.getMember(g.id, peerId);
                 boolean invited = m != null && m.status == Protocol.MEMBER_INVITED;
                 boolean member = invited || m != null && m.status == Protocol.MEMBER_JOINED;
-                LinearLayout row = Ui.linear(a, LinearLayout.HORIZONTAL);
-                row.setGravity(Gravity.CENTER_VERTICAL);
-                row.setMinimumHeight(Ui.dp(a, 44));
-                row.setBackground(Ui.selectableRow(a));
-                CheckBox cb = new CheckBox(a);
-                cb.setChecked(member);
-                cb.setButtonTintList(tint);
-                cb.setClickable(false);
-                cb.setFocusable(false);
-                cb.setEnabled(canEdit);
-                row.addView(cb);
-                LinearLayout col = Ui.linear(a, LinearLayout.VERTICAL);
-                col.addView(Ui.text(a, g.name, 16, Ui.TEXT, false));
-                if (member) {
-                    col.addView(Ui.text(a, a.getString(invited ? R.string.member_invited_waiting
-                            : R.string.access_accepted), 13, invited ? Ui.WARN : Ui.GREEN_DARK, false));
-                }
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
-                        ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                clp.leftMargin = Ui.dp(a, 6);
-                row.addView(col, clp);
+                ShareItems.Row r = ShareItems.row(a, g.name, member, null);
                 if (invited && canEdit) {
-                    row.addView(Ui.iconButton(a, R.drawable.ic_send, a.getString(R.string.access_resend),
+                    r.view.addView(Ui.iconButton(a, R.drawable.ic_send, a.getString(R.string.access_resend),
                             Ui.GREEN_DARK, 40, v -> app.engine.resendInvite(g.id, peerId)));
                 }
-                if (canEdit) row.setOnClickListener(v -> cb.setChecked(!cb.isChecked()));
-                box.addView(row);
-                items.add(new Item(g, member, cb));
-            }
-            if (groups.isEmpty()) {
-                box.addView(Ui.text(a, a.getString(kind == 0 ? R.string.access_no_groups
-                        : R.string.access_no_notebooks), 14, Ui.TEXT2, false));
+                box.addView(r.view);
+                items.add(new Item(g, member, invited, r, ShareItems.who(a, g, s.getValue())));
             }
         }
+        refresh.run();
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
 
-        Dialogs.Builder b = new Dialogs.Builder(a)
-                .setTitle(a.getString(R.string.access_title, ct.name))
-                .setView(sv);
+        Dialogs.Builder b = new Dialogs.Builder(a).setTitle(a.getString(R.string.access_title, ct.name)).setView(sv);
         if (canEdit) {
             b.setPositiveButton(R.string.save, (d, w) -> {
                 List<String> newPlugins = new ArrayList<>();
-                for (Item it : items) {
-                    if (it.g.pluginSpace() && it.box.isChecked() && !it.was && !taskSpaces.contains(it.g.id)) newPlugins.add(it.g.name);
-                }
-                if (newPlugins.isEmpty()) save(a, peerId, items);
-                else MembersDialog.confirmPluginShare(a, android.text.TextUtils.join(", ", newPlugins), ct.name,
-                        () -> save(a, peerId, items));
+                for (Item it : items) if (it.row.box.isChecked() && !it.member && ShareItems.plugin(app, it.g)) newPlugins.add(it.g.name);
+                ShareItems.confirmPlugins(a, newPlugins, ct.name, () -> save(a, peerId, sets, items));
             }).setNegativeButton(R.string.cancel, null);
         } else {
             b.setPositiveButton(R.string.close, null);
@@ -135,17 +95,57 @@ public final class AccessDialog {
         b.show();
     }
 
-    private static void save(Activity a, String peerId, List<Item> items) {
+    private static boolean inSet(App app, Engine.SetInfo s, String peerId) {
+        return s.mine() ? app.db.myDevice(peerId) == 1 : s.devices.containsKey(peerId);
+    }
+
+    /** Položky ze zaškrtnutých sad jsou zaškrtnuté a zamčené; po odškrtnutí sady jde přístup nechat ručně. */
+    private static void refresh(Activity a, String peerId, Map<Engine.SetInfo, ShareItems.Row> sets, List<Item> items, boolean canEdit) {
+        App app = App.get(a);
+        for (Item it : items) {
+            List<String> from = new ArrayList<>();
+            boolean added = false, original = false;
+            for (Map.Entry<Engine.SetInfo, ShareItems.Row> s : sets.entrySet()) {
+                if (!s.getKey().shares.contains(it.g.id)) continue;
+                boolean was = inSet(app, s.getKey(), peerId);
+                original |= was;
+                if (!s.getValue().box.isChecked()) continue;
+                from.add(s.getKey().name);
+                added |= !was;
+            }
+            // Ručně odebrané zařízení v sadě zůstává bez přístupu, dokud se sada nezmění.
+            it.fromSet = !from.isEmpty() && (it.member || added);
+            if (it.fromSet) it.row.box.setChecked(true);
+            else if (it.wasFromSet) it.row.box.setChecked(it.member && !original);
+            it.wasFromSet = it.fromSet;
+            it.row.enable(canEdit && !it.fromSet);
+            String state = !it.member ? "" : a.getString(it.invited ? R.string.member_invited_waiting : R.string.access_accepted);
+            if (it.fromSet) state += (state.isEmpty() ? "" : " · ") + a.getString(R.string.set_from, ShareItems.names(from));
+            if (!it.who.isEmpty()) state += (state.isEmpty() ? "" : " · ") + it.who;
+            it.row.sub(state, it.invited ? Ui.WARN : Ui.GREEN_DARK);
+        }
+    }
+
+    private static void save(Activity a, String peerId, Map<Engine.SetInfo, ShareItems.Row> sets, List<Item> items) {
         App app = App.get(a);
         int changed = 0;
+        for (Map.Entry<Engine.SetInfo, ShareItems.Row> e : sets.entrySet()) {
+            Engine.SetInfo s = e.getKey();
+            boolean now = e.getValue().box.isChecked();
+            if (now == inSet(app, s, peerId)) continue;
+            Set<String> devices = s.mine() ? ShareItems.marked(app) : new HashSet<>(s.devices.keySet());
+            if (now) devices.add(peerId);
+            else devices.remove(peerId);
+            // Odebrání řeší zaškrtávátka položek níže.
+            app.engine.saveDeviceSet(s.id, null, devices, null, false, false);
+            changed++;
+        }
         for (Item it : items) {
-            boolean now = it.box.isChecked();
-            if (now == it.was) continue;
+            boolean now = it.row.box.isChecked();
+            if (it.fromSet || now == it.member) continue;
             if (!now) app.engine.kickFromGroup(it.g.id, peerId);
             else {
-                if (it.g.pluginSpace() && app.db.getGroup(it.g.id) == null) {
-                    app.engine.sharePluginSpace(it.g.id, it.g.name, null);
-                }
+                ShareItems.ensureShared(app, it.g);
                 app.engine.inviteToGroup(it.g.id, peerId);
             }
             changed++;

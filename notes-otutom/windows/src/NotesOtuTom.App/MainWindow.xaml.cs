@@ -730,8 +730,28 @@ public partial class MainWindow : Window
             return;
         }
 
+        list.Children.Add(BuildSetsRow());
         foreach (DataContact c in devices)
             list.Children.Add(BuildDeviceRow(c));
+    }
+
+    /// <summary>Sady zařízení nad seznamem: klepnutí otevře, co se s nimi sdílí.</summary>
+    private WrapPanel BuildSetsRow()
+    {
+        var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        void Add(string label, Action open)
+        {
+            var b = UiHelpers.Button(label, "SecondaryButton", (_, _) =>
+            {
+                open();
+                RefreshCurrent();
+            });
+            b.Margin = new Thickness(0, 0, 8, 8);
+            row.Children.Add(b);
+        }
+        foreach (Engine.SetInfo s in _engine.GetDeviceSets()) Add(s.Name, () => SetDialog.Show(this, _engine, s.Id));
+        Add("+ Nová sada", () => SetDialog.Create(this, _engine));
+        return row;
     }
 
     private Border BuildPendingBanner(List<PendingRequest> reqs, List<DataContact> pendingOut)
@@ -1295,8 +1315,34 @@ public partial class MainWindow : Window
 
     // ------------------------------------------------------------------ chat
 
+    /// <summary>Doplněk, projekt úkolů a sešit nemají chat: místo prázdné konverzace otevřít přímo je.</summary>
+    private bool OpenShared(string groupId)
+    {
+        if (_db.GetGroup(groupId) is not { } g || !(g.Notebook() || g.PluginSpace())) return false;
+        CloseChat();
+        CloseAllSubPages();
+        CloseDrawer();
+        if (g.Notebook())
+        {
+            _prefs.SetLastNotebook(g.Id);
+            SwitchTab(TabNotes);
+            return true;
+        }
+        List<string> ids = _db.GetPluginIds(g.Id);
+        if (ids.Contains(NotesOtuTom.Core.Tasks.TaskItem.Plugin))
+        {
+            SwitchTab(TabTasks);
+            return true;
+        }
+        string space = _db.PluginSpace(g.Id);
+        var plugin = _engine.Plugins.List().FirstOrDefault(p => ids.Contains(p.Package.Id) || _db.PluginSpace(p.SpaceId) == space);
+        OpenPlugin(plugin?.Package.Id ?? PluginRuntime.Overview);
+        return true;
+    }
+
     private void OpenChat(string id, bool group, string? jumpToMessage = null)
     {
+        if (group && OpenShared(id)) return;
         CloseChat();
         CloseAllSubPages();
         CloseDrawer();

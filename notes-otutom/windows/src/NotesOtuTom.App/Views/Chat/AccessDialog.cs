@@ -6,13 +6,12 @@ using NotesOtuTom.Core;
 using NotesOtuTom.Core.Data;
 using NotesOtuTom.Core.Engine;
 using DataGroup = NotesOtuTom.Core.Data.Group;
-using DataMember = NotesOtuTom.Core.Data.Member;
 
 namespace NotesOtuTom.App.Views.Chat;
 
 /// <summary>
-/// „Přístupy“ zařízení (obdoba Android AccessDialog.java): na jednom místě všechny
-/// skupiny, sešity a doplňky se zaškrtávátky. Zaškrtnout = pozvat, odškrtnout = odebrat.
+/// „Přístupy“ zařízení (obdoba Android AccessDialog.java): na jednom místě sady, ve kterých je, a všechny skupiny, sešity,
+/// doplňky a projekty. Zaškrtnout = pozvat, odškrtnout = odebrat. Co zařízení dostává ze sady, se mění jen se sadou.
 /// </summary>
 public static class AccessDialog
 {
@@ -29,32 +28,26 @@ internal sealed class AccessDialogWindow : Window
 {
     private sealed class Item
     {
-        public DataGroup Group { get; }
-        public bool Was { get; }
-        public CheckBox Box { get; }
-
-        public Item(DataGroup group, bool was, CheckBox box)
-        {
-            Group = group;
-            Was = was;
-            Box = box;
-        }
+        public required DataGroup Group { get; init; }
+        public required bool Member { get; init; }
+        public required bool Invited { get; init; }
+        public required ShareItems.Row Row { get; init; }
+        public required string Who { get; init; }
+        public bool FromSet { get; set; }
     }
 
     private readonly Engine _engine;
     private readonly string _peerId;
     private readonly string _peerName;
-    private readonly string _selfId;
     private readonly List<Item> _items = new();
-    private readonly HashSet<string> _taskSpaces;
+    private readonly List<(Engine.SetInfo Set, ShareItems.Row Row)> _sets = new();
+    private readonly bool _canEdit;
 
     public AccessDialogWindow(Window? owner, Engine engine, string peerId, Contact contact)
     {
         _engine = engine;
         _peerId = peerId;
         _peerName = contact.Name;
-        _selfId = IdentityStore.Get(engine.Prefs).Id;
-        _taskSpaces = new HashSet<string>(engine.Db.GetPluginSpaces(NotesOtuTom.Core.Tasks.TaskItem.Plugin));
 
         Title = $"Přístupy – {contact.Name}";
         Width = 460;
@@ -68,7 +61,7 @@ internal sealed class AccessDialogWindow : Window
         Background = UiHelpers.Brush("BgBrush");
         if (owner != null && owner.IsLoaded) Owner = owner;
 
-        bool canEdit = contact.Accepted() && !contact.Removed();
+        bool canEdit = _canEdit = contact.Accepted() && !contact.Removed();
 
         var root = new DockPanel { Margin = new Thickness(18, 12, 18, 14) };
 
@@ -98,103 +91,31 @@ internal sealed class AccessDialogWindow : Window
         root.Children.Add(bottom);
 
         var content = new StackPanel();
-        for (int kind = 0; kind <= 3; kind++)
+        content.Children.Add(ShareItems.Head("Sady", true));
+        foreach (Engine.SetInfo set in engine.GetDeviceSets())
         {
-            string heading = kind == 0 ? "Skupiny" : kind == 1 ? "Sešity poznámek" : kind == 2 ? "Doplňky" : "Úkoly";
-            var rows = new List<(DataGroup Group, DataMember? Member, bool IsMember)>();
-            foreach (DataGroup g in _engine.Db.GetGroups(Math.Min(kind, 2)))
+            var row = new ShareItems.Row(set.Name, ShareItems.InSet(engine, set, peerId), RefreshItems);
+            if (set.Id == DeviceSets.Mine && engine.Db.MyDevice(peerId) == 1 && !engine.Db.MarkedByPeer(peerId)) row.Sub(ShareItems.WaitText, "WarnBrush");
+            row.Box.IsEnabled = canEdit;
+            content.Children.Add(row.Line);
+            _sets.Add((set, row));
+        }
+        // Co se se zařízením už sdílí, se podruhé nenabízí.
+        foreach ((string head, List<DataGroup> groups) in ShareItems.Sections(engine, id => engine.PluginSharedWith(id, peerId)))
+        {
+            content.Children.Add(ShareItems.Head(head, false));
+            foreach (DataGroup g in groups)
             {
-                if (kind >= 2 && (_taskSpaces.Contains(g.Id) != (kind == 3) || _engine.Db.PluginSpaceMerged(g.Id))) continue;
-                DataMember? me = _engine.Db.GetMember(g.Id, _selfId);
-                if (me == null || me.Status != Protocol.MemberJoined) continue;
-                DataMember? m = _engine.Db.GetMember(g.Id, _peerId);
-                bool member = m != null
-                    && (m.Status == Protocol.MemberJoined || m.Status == Protocol.MemberInvited);
-                rows.Add((g, m, member));
-            }
-            if (kind == 2)
-            {
-                // Doplněk, který se zatím s nikým nesdílí: skupina vznikne až zaškrtnutím.
-                foreach (NotesOtuTom.Core.Plugins.InstalledPlugin p in _engine.Plugins.List())
-                {
-                    string space = _engine.Db.PluginSpace(p.SpaceId);
-                    if (p.Package.Permissions.Contains("data") && _engine.Db.GetGroup(space) == null)
-                        rows.Add((new DataGroup(space, p.Package.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
-                }
-            }
-            if (kind == 3)
-            {
-                foreach (NotesOtuTom.Core.Tasks.TaskProject p in new NotesOtuTom.Core.Tasks.TaskStore(_engine).Projects())
-                {
-                    if (_engine.Db.GetGroup(p.Space) == null)
-                        rows.Add((new DataGroup(p.Space, p.Name, null, _selfId, "", 0, null, 0, 0, 0, 0, 2), null, false));
-                }
-            }
-            if (rows.Count == 0) continue;
-
-            content.Children.Add(new TextBlock
-            {
-                Text = heading,
-                FontSize = 14,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = UiHelpers.Brush("AccentDarkBrush"),
-                Margin = new Thickness(0, kind == 0 ? 4 : 16, 0, 4)
-            });
-            foreach (var (g, m, member) in rows)
-            {
-                var col = new StackPanel();
-                col.Children.Add(new Emoji.Wpf.TextBlock
-                {
-                    Text = g.Name,
-                    FontSize = 16,
-                    Foreground = UiHelpers.Brush("TextBrush"),
-                    TextWrapping = TextWrapping.Wrap
-                });
-                bool invited = m != null && m.Status == Protocol.MemberInvited;
-                if (member)
-                {
-                    col.Children.Add(new TextBlock
-                    {
-                        Text = invited ? "pozváno – čeká na připojení" : "přijato",
-                        FontSize = 13,
-                        Foreground = UiHelpers.Brush(invited ? "WarnBrush" : "AccentDarkBrush"),
-                        TextWrapping = TextWrapping.Wrap
-                    });
-                }
-                var box = new CheckBox
-                {
-                    Content = col,
-                    IsChecked = member,
-                    IsEnabled = canEdit,
-                    IsHitTestVisible = canEdit,
-                    MinHeight = 40,
-                    Margin = new Thickness(0, 4, 0, 4),
-                    VerticalContentAlignment = VerticalAlignment.Center
-                };
-                var line = new DockPanel();
+                int? status = engine.Db.GetMember(g.Id, peerId)?.Status;
+                bool invited = status == Protocol.MemberInvited, member = invited || status == Protocol.MemberJoined;
+                var row = new ShareItems.Row(g.Name, member);
                 if (invited && canEdit)
-                {
-                    Button resend = NotesOtuTom.App.MainWindow.HeaderIcon("\uE724", "Odeslat pozvánku znovu",
-                        () => _engine.ResendInvite(g.Id, _peerId));
-                    DockPanel.SetDock(resend, Dock.Right);
-                    line.Children.Add(resend);
-                }
-                line.Children.Add(box);
-                content.Children.Add(line);
-                _items.Add(new Item(g, member, box));
+                    row.AddRight(NotesOtuTom.App.MainWindow.HeaderIcon("\uE724", "Odeslat pozvánku znovu", () => _engine.ResendInvite(g.Id, _peerId)));
+                content.Children.Add(row.Line);
+                _items.Add(new Item { Group = g, Member = member, Invited = invited, Row = row, Who = ShareItems.Who(engine, g, groups) });
             }
         }
-
-        if (_items.Count == 0)
-        {
-            content.Children.Add(new TextBlock
-            {
-                Text = "Zatím žádné skupiny, sešity ani doplňky.",
-                FontSize = 16,
-                Foreground = UiHelpers.Brush("Text2Brush"),
-                Margin = new Thickness(0, 8, 0, 8)
-            });
-        }
+        RefreshItems();
 
         root.Children.Add(new ScrollViewer
         {
@@ -205,20 +126,47 @@ internal sealed class AccessDialogWindow : Window
         Content = root;
     }
 
-    private void SaveChanges()
+    /// <summary>Položky ze zaškrtnutých sad jsou zaškrtnuté a zamčené; po odškrtnutí sady jde přístup nechat ručně.</summary>
+    private void RefreshItems()
     {
-        string plugins = string.Join(", ", _items.Where(i => i.Group.PluginSpace() && !_taskSpaces.Contains(i.Group.Id) && !i.Was && i.Box.IsChecked == true)
-            .Select(i => i.Group.Name));
-        if (plugins.Length > 0 && !Plugins.PluginSharing.ConfirmShare(this, plugins, _peerName)) return;
-        int changed = 0;
         foreach (Item it in _items)
         {
-            bool now = it.Box.IsChecked == true;
-            if (now == it.Was) continue;
-            if (now)
+            var sets = _sets.Where(s => s.Set.Shares.Contains(it.Group.Id))
+                .Select(s => (s.Set.Name, s.Row.Checked, Was: ShareItems.InSet(_engine, s.Set, _peerId))).ToList();
+            var from = sets.Where(s => s.Checked).ToList();
+            bool before = it.FromSet;
+            // Ručně odebrané zařízení v sadě zůstává bez přístupu, dokud se sada nezmění.
+            it.FromSet = from.Count > 0 && (it.Member || from.Any(s => !s.Was));
+            if (it.FromSet) it.Row.Box.IsChecked = true;
+            else if (before) it.Row.Box.IsChecked = it.Member && !sets.Any(s => s.Was);
+            it.Row.Box.IsEnabled = _canEdit && !it.FromSet;
+            string state = !it.Member ? "" : it.Invited ? "pozváno – čeká na připojení" : "přijato";
+            if (it.FromSet) state += (state.Length == 0 ? "" : " · ") + "ze sady " + string.Join(", ", from.Select(s => s.Name));
+            if (it.Who.Length > 0) state += (state.Length == 0 ? "" : " · ") + it.Who;
+            it.Row.Sub(state, it.Invited ? "WarnBrush" : "AccentDarkBrush");
+        }
+    }
+
+    private void SaveChanges()
+    {
+        if (!ShareItems.ConfirmPlugins(this, _items.Where(i => i.Row.Checked && !i.Member && ShareItems.IsPlugin(_engine, i.Group))
+                .Select(i => i.Group.Name).ToList(), _peerName)) return;
+        int changed = 0;
+        foreach ((Engine.SetInfo set, ShareItems.Row row) in _sets)
+        {
+            if (row.Checked == ShareItems.InSet(_engine, set, _peerId)) continue;
+            HashSet<string> devices = set.Id == DeviceSets.Mine ? ShareItems.Marked(_engine) : set.Devices.Keys.ToHashSet();
+            if (row.Checked) devices.Add(_peerId);
+            else devices.Remove(_peerId);
+            // Odebrání řeší zaškrtávátka položek níže.
+            _engine.SaveDeviceSet(set.Id, null, devices, null, false);
+            changed++;
+        }
+        foreach (Item it in _items.Where(i => !i.FromSet && i.Row.Checked != i.Member))
+        {
+            if (it.Row.Checked)
             {
-                if (it.Group.PluginSpace() && _engine.Db.GetGroup(it.Group.Id) == null)
-                    _engine.SharePluginSpace(it.Group.Id, it.Group.Name, null);
+                ShareItems.EnsureShared(_engine, it.Group);
                 _engine.InviteToGroup(it.Group.Id, _peerId);
             }
             else _engine.KickFromGroup(it.Group.Id, _peerId);
