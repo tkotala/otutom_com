@@ -7,3 +7,4 @@ keypass
 .gradle/
 local.properties
 *.iml
+web/out/

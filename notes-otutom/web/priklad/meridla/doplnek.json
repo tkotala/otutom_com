@@ -1,0 +1,16 @@
+{
+  "id": "priklad.meridla",
+  "nazev": "Měřidla",
+  "verze": "1.0.0",
+  "autor": "Příklad z návodu",
+  "popis": "Stavy elektroměru, plynu a vody s výpočtem spotřeby",
+  "minAplikace": "0.9.43",
+  "platformy": ["android", "windows"],
+  "opravneni": ["data"],
+  "vstup": "meridla.js",
+  "sekce": {"nazev": "Měřidla", "ikona": "kalendar"},
+  "kolekce": [
+    {"id": "meridla", "nazev": "Měřidla"},
+    {"id": "odecty", "nazev": "Odečty", "vyzaduje": ["meridla"]}
+  ]
+}

@@ -96,14 +96,33 @@ LAN, Tailscale nebo Bluetooth (BLE GATT).
   menu i v každém diagnostickém logu.
 - **Běh na pozadí** – volitelná foreground služba a obnova po restartu zařízení.
 
+## Doplňky
+
+Doplněk (`.notesplugin`) přidá do aplikace další sekci; stejný soubor funguje v Androidu i ve Windows. Jeho data se šifrovaně
+synchronizují mezi zařízeními, se kterými ho sdílíte, bez serveru. Instalace: Nastavení → Doplňky → Nainstalovat ze souboru.
+
+- **RSS** – čtečka kanálů RSS a Atom, přečtené se sdílí mezi zařízeními.
+- **Měsíční plán** – plán, skutečnost a poznámka po dnech, průběžně jestli jste v plusu, nebo v mínusu.
+- **Doplněk na míru** – napíše vám ho vaše umělá inteligence podle [návodu](web/navod/cs.md); vyzkoušený příklad je
+  ve [web/priklad/meridla](web/priklad/meridla). Doplněk vidí jen svá data a při instalaci se aplikace zeptá, jestli mu důvěřujete.
+
+Ke stažení na <https://notes.otutom.com/doplnky.html>.
+
+## Vysílání
+
+Telefon s Androidem spustí v místní síti vysílání s heslem nebo PINem. Ostatní otevřou adresu nebo QR kód v prohlížeči, zadají
+heslo a sdílejí s ním text, odkazy a soubory; nic neinstalují. Obsah se přenáší šifrovaně a po zastavení se z telefonu smaže.
+Protokol je popsaný ve [windows/spec/04-vysilani.md](windows/spec/04-vysilani.md).
+
 ## Bezpečnost
 
 - Identita je uložena v Android Keystore, soukromý klíč se neopouští zařízení.
 - Přímé zprávy: ECDH P-256 + HKDF-SHA256 + AES-256-GCM.
 - Skupinové příspěvky jsou podepsané ECDSA P-256; členství řeší podepsané
   pozvánky.
-- Aplikace neobsahuje žádnou komunikaci s internetovými servery. Dopravu tvoří
-  TCP v LAN/Tailscale a Bluetooth – BLE GATT.
+- Aplikace sama nekomunikuje s žádným internetovým serverem. Dopravu tvoří
+  TCP v LAN/Tailscale a Bluetooth – BLE GATT. Výjimkou jsou doplňky, které mají
+  v balíčku povolené stahování (např. RSS stahuje kanály, které zadáte).
 
 ## Stavba APK
 
