@@ -4,7 +4,7 @@
 ; Výsledný instalátor se zapíše jako windows\out\NotesOtuTom-Setup-<verze>.exe.
 
 #ifndef AppVersion
-  #define AppVersion "0.9.47"
+  #define AppVersion "0.9.48"
 #endif
 
 [Setup]
@@ -46,6 +46,9 @@ Name: "firewall"; Description: "{cm:FirewallTask}"; GroupDescription: "{cm:Addit
 
 [Files]
 Source: "..\out\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "NotesOtuTom-Setup-*.exe"
+Source: "..\..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "..\..\NOTICE"; DestDir: "{app}"; DestName: "NOTICE.txt"; Flags: ignoreversion
+Source: "..\..\app\assets\licence\third-party.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\Notes OtuTom"; Filename: "{app}\NotesOtuTom.exe"

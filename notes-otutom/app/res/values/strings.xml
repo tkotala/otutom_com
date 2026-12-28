@@ -299,8 +299,12 @@
     <string name="settings_delete_all_q">Opravdu smazat všechna data? Tuto akci nelze vrátit.</string>
     <string name="settings_delete_confirm">Smazat vše</string>
     <string name="about_title">O aplikaci Notes OtuTom</string>
-    <string name="about_text">%1$s\n\nMalý, šifrovaný peer-to-peer messenger pro Android. Bez Toru a bez internetových serverů. Komunikuje pouze přes místní LAN, Tailscale a Bluetooth (BLE GATT).\n\nZprávy jsou end-to-end šifrované (ECDH P-256 + AES-GCM). Podpisy skupinových příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh. Velké obrázky se automaticky převedou do JPEG a zmenší tak, aby se do limitu vešly.\n\nLicence: GNU GPL v3. Zdrojový kód je open source.</string>
-    <string name="about_license">Licence GPLv3</string>
+    <string name="about_text">%1$s\n\nMalý, šifrovaný peer-to-peer messenger pro Android. Bez Toru a bez internetových serverů. Komunikuje pouze přes místní LAN, Tailscale a Bluetooth (BLE GATT).\n\nZprávy jsou end-to-end šifrované (ECDH P-256 + AES-GCM). Podpisy skupinových příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh. Velké obrázky se automaticky převedou do JPEG a zmenší tak, aby se do limitu vešly.\n\nAutor: OtuTom, https://otutom.com\nWeb: https://notes.otutom.com\nZdrojový kód: https://github.com/tkotala/otutom_com\n\nLicence: Apache License 2.0. Aplikaci smíte používat, měnit i šířit; při šíření musí zůstat uvedený autor a web.</string>
+    <string name="about_license">Licence Apache 2.0</string>
+    <string name="about_web">Web aplikace</string>
+    <string name="about_source">Zdrojový kód na GitHubu</string>
+    <string name="about_libs">Cizí knihovny a licence</string>
+    <string name="about_libs_desc">ZXing, Shizuku API, Material Icons</string>
     <string name="storage_used">Využito %1$s</string>
     <string name="unavailable">Nedostupné</string>
     <string name="permission_bt_title">Bluetooth</string>

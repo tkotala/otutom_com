@@ -887,6 +887,12 @@ public sealed partial class SettingsView : UserControl
 
     // ------------------------------------------------------------------ o aplikaci
 
+    private static void OpenWeb(string url)
+    {
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
+    }
+
     private void BuildAbout(StackPanel panel)
     {
         panel.Children.Add(OtherUi.Section("O aplikaci"));
@@ -900,15 +906,27 @@ public sealed partial class SettingsView : UserControl
             + "příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; "
             + "v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh.\n\n"
             + $"Verze: {AppInfo.VersionName} (kód {AppInfo.VersionCode})\n\n"
-            + "Licence: GNU GPL v3. Zdrojový kód je open source.\n\n"
-            + "Web a stažení: https://notes.otutom.com/";
+            + "Autor: OtuTom, https://otutom.com\nWeb: https://notes.otutom.com\n"
+            + "Zdrojový kód: https://github.com/tkotala/otutom_com\n\n"
+            + "Licence: Apache License 2.0. Aplikaci smíte používat, měnit i šířit; při šíření musí zůstat uvedený autor a web.";
 
         var box = new StackPanel();
         box.Children.Add(OtherUi.ActionRow("O aplikaci Notes OtuTom",
-            version + " · Licence GPLv3", () =>
+            version + " · Licence Apache 2.0", () =>
             {
                 Dialogs.Info(Window.GetWindow(this), "O aplikaci Notes OtuTom", aboutText);
             }));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Web aplikace", "notes.otutom.com", () => OpenWeb("https://notes.otutom.com/")));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Zdrojový kód na GitHubu", "github.com/tkotala/otutom_com",
+            () => OpenWeb("https://github.com/tkotala/otutom_com")));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow("Cizí knihovny a licence", ".NET, SQLite, Jint, QRCoder, ZXing.Net, Emoji.Wpf", () =>
+        {
+            using var r = new System.IO.StreamReader(typeof(AppInfo).Assembly.GetManifestResourceStream("licence/third-party.txt")!);
+            Dialogs.Info(Window.GetWindow(this), "Cizí knihovny a licence", r.ReadToEnd());
+        }));
         panel.Children.Add(OtherUi.Card(box));
         panel.Children.Add(UiHelpers.Hint(
             "NotesOtuTom nikdy neposílá data na internet. LAN, Tailscale a Bluetooth jen mezi vašimi zařízeními."));

@@ -69,7 +69,7 @@ public partial class MainWindow : Window
                 BitmapCreateOptions.None, BitmapCacheOption.OnLoad);
         }
         catch { }
-        VersionLabel.Text = AppInfo.VersionLabel + "\nGPLv3";
+        VersionLabel.Text = AppInfo.VersionLabel + "\nApache 2.0";
         Bus.Event += OnBus;
         AttachmentStore.OpenRequested += OnAttachmentOpen;
         AttachmentStore.ShareRequested += OnAttachmentShare;

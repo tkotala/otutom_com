@@ -18,7 +18,7 @@
         <!-- Levá navigace -->
         <Border x:Name="NavBorder" Grid.Column="0" Background="{DynamicResource NavBrush}"
                 BorderBrush="{DynamicResource DividerBrush}" BorderThickness="0,0,1,0">
-            <!-- Jako drawer Androidu: avatar+jméno+ID, sekce, dole Fronta+Nastavení, semafor LAN/BT, verze+GPLv3. -->
+            <!-- Jako drawer Androidu: avatar+jméno+ID, sekce, dole Fronta+Nastavení, semafor LAN/BT, verze+licence. -->
             <DockPanel>
                 <StackPanel DockPanel.Dock="Top">
                     <Grid Margin="20,24,16,20">

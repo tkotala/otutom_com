@@ -71,6 +71,7 @@ public sealed class MainWindow : Window
                 Btn("Náhodný PIN", "OutlineButton", () => _password.Text = RandomPin()), Gap(8), _open,
             }
         }));
+        _start.Children.Add(Label("Autor: OtuTom, notes.otutom.com · Licence Apache 2.0", "Text2Brush", 14));
 
         _text = Input("Text nebo odkaz");
         _text.AcceptsReturn = true;

@@ -335,7 +335,7 @@ public final class SideMenu {
         railNet.setAlpha(0f);
         panel.addView(netBox);
 
-        TextView footer = Ui.text(a, App.versionLabel(a) + "\nGPLv3",
+        TextView footer = Ui.text(a, App.versionLabel(a) + "\nApache 2.0",
                 11, 0xFF8FA3B5, false);
         footer.setPadding(Ui.dp(a, 11), Ui.dp(a, 4), Ui.dp(a, 20), Ui.dp(a, 24));
         footer.setLineSpacing(Ui.dp(a, 2), 1f);

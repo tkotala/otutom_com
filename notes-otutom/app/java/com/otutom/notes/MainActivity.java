@@ -1717,6 +1717,15 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 App.versionLabel(this) + " · " + getString(R.string.about_license),
                 () -> Dialogs.scrollInfo(this, getString(R.string.about_title),
                         getString(R.string.about_text, App.versionLabel(this)))));
+        about.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        about.addView(valueRow(getString(R.string.about_web), "notes.otutom.com",
+                () -> openWeb("https://notes.otutom.com/")));
+        about.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        about.addView(valueRow(getString(R.string.about_source), "github.com/tkotala/otutom_com",
+                () -> openWeb("https://github.com/tkotala/otutom_com")));
+        about.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        about.addView(valueRow(getString(R.string.about_libs), getString(R.string.about_libs_desc),
+                () -> Dialogs.scrollInfo(this, getString(R.string.about_libs), thirdParty())));
         TextView note = Ui.text(this, getString(R.string.no_internet_note), 12, Ui.TEXT2, false);
         note.setPadding(0, Ui.dp(this, 10), 0, 0);
         note.setLineSpacing(Ui.dp(this, 2), 1f);
@@ -2250,6 +2259,27 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                     Ui.toast(this, getString(R.string.settings_attachment_limit_saved));
                     switchTab(TAB_SETTINGS);
                 });
+    }
+
+    private void openWeb(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+        } catch (RuntimeException e) {
+            Ui.toast(this, getString(R.string.plugin_no_browser));
+        }
+    }
+
+    /** Seznam cizích knihoven a znění jejich licencí. */
+    private String thirdParty() {
+        try (java.io.InputStream in = getAssets().open("licence/third-party.txt")) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int r;
+            while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
+            return out.toString("UTF-8");
+        } catch (java.io.IOException e) {
+            return getString(R.string.about_libs_desc);
+        }
     }
 
     LinearLayout valueRow(String title, String value, Runnable click) {
