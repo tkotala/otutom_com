@@ -29,7 +29,7 @@ internal static class NoteAttachments
         bool force = false)
     {
         if (!File.Exists(sourcePath))
-            throw new IOException("Soubor neexistuje");
+            throw new IOException(Lang.T("Soubor neexistuje"));
 
         string originalName = Path.GetFileName(sourcePath);
         string name = AttachmentStore.SanitizeName(originalName);
@@ -38,7 +38,7 @@ internal static class NoteAttachments
         long declared = new FileInfo(sourcePath).Length;
 
         if (declared <= 0)
-            throw new IOException("Prázdný soubor");
+            throw new IOException(Lang.T("Prázdný soubor"));
         if (imageOnly && !isImage)
             throw new UnsupportedImageException();
 

@@ -134,12 +134,12 @@ internal sealed class PluginView : UserControl
         {
             string who = _engine.Db.GetContact(inv.PeerId)?.Name ?? inv.PeerId[..8];
             Window? win = Window.GetWindow(this);
-            if (!Dialogs.Confirm(win, $"Sdílet „{_plugin.Package.Name}“?",
-                    who + " vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data; vaše dosavadní se k nim přidají.", "Přijmout"))
+            if (!Dialogs.Confirm(win, Lang.T("Sdílet „{0}“?", _plugin.Package.Name),
+                    Lang.T("{0} vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data; vaše dosavadní se k nim přidají.", who), Lang.T("Přijmout")))
                 return false;
             if (!_engine.AnswerGroupInvite(inv.GroupId, true) || _engine.Db.GetGroup(inv.GroupId) == null)
             {
-                Dialogs.Info(win, _plugin.Package.Name, "Pozvánku se nepodařilo přijmout.");
+                Dialogs.Info(win, _plugin.Package.Name, Lang.T("Pozvánku se nepodařilo přijmout."));
                 return false;
             }
             return UseSpace(inv.GroupId);
@@ -148,7 +148,7 @@ internal sealed class PluginView : UserControl
         string asked = "plugin_space:" + _plugin.Package.Id + ":" + g.Id;
         if (_prefs.Flag(asked)) return false;
         _prefs.SetFlag(asked);
-        return Dialogs.Confirm(Window.GetWindow(this), $"Sloučit se sdílenými daty „{g.Name}“", PluginSharing.UseSharedText, "Sloučit")
+        return Dialogs.Confirm(Window.GetWindow(this), Lang.T("Sloučit se sdílenými daty „{0}“", g.Name), PluginSharing.UseSharedText, Lang.T("Sloučit"))
             && UseSpace(g.Id);
     }
 
@@ -190,11 +190,11 @@ internal sealed class PluginView : UserControl
         List<(string Label, Action Run)> more = Items(all.Where(x => PluginScreen.Str(x, "ikona").Length == 0));
         if (!CanGoBack && _plugin.Package.Permissions.Contains("data"))
         {
-            if (icons.Count < MaxIcons) yield return (MainWindow.DeviceAddIcon, "Sdílet se zařízeními", Share);
-            else more.Add(("Sdílet se zařízeními", Share));
+            if (icons.Count < MaxIcons) yield return (MainWindow.DeviceAddIcon, Lang.T("Sdílet se zařízeními"), Share);
+            else more.Add((Lang.T("Sdílet se zařízeními"), Share));
         }
-        if (HasSettings) more.Add(("Nastavení", OpenSettings));
-        if (more.Count > 0) yield return ("\uE712", "Další volby", () => Menu(_plugin.Package.Name, more));
+        if (HasSettings) more.Add((Lang.T("Nastavení"), OpenSettings));
+        if (more.Count > 0) yield return ("\uE712", Lang.T("Další volby"), () => Menu(_plugin.Package.Name, more));
     }
 
     public void GoBack()
@@ -383,11 +383,11 @@ internal sealed class PluginView : UserControl
     private async void Fetch(string kind, string url, int done)
     {
         bool rss = kind == "rss";
-        string what = rss ? "Kanál" : "Soubor";
+        string what = rss ? Lang.T("Kanál") : Lang.T("Soubor");
         if (done < 0) return;
         if (!_plugin.Package.Permissions.Contains(kind) || !url.StartsWith("https://", StringComparison.Ordinal) || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
         {
-            Fire(done, RssFeed.Error("Doplněk nemá oprávnění " + (rss ? "RSS" : "json") + " nebo adresa není https."));
+            Fire(done, RssFeed.Error(Lang.T("Doplněk nemá oprávnění {0} nebo adresa není https.", (rss ? "RSS" : "json"))));
             return;
         }
         string result;
@@ -399,15 +399,15 @@ internal sealed class PluginView : UserControl
                 req.Headers.TryAddWithoutValidation("User-Agent", "NotesOtuTom/" + AppInfo.VersionName + (rss ? " (RSS)" : ""));
                 req.Headers.TryAddWithoutValidation("Accept", rss ? "application/rss+xml, application/atom+xml, application/xml, text/xml" : "application/json");
                 using var res = await Http.SendAsync(req, System.Net.Http.HttpCompletionOption.ResponseHeadersRead);
-                if (res.RequestMessage?.RequestUri?.Scheme != "https") return RssFeed.Error(what + " přesměroval mimo https.");
-                if (!res.IsSuccessStatusCode) return RssFeed.Error("Server odpověděl " + (int)res.StatusCode + ".");
+                if (res.RequestMessage?.RequestUri?.Scheme != "https") return RssFeed.Error(Lang.T("{0} přesměroval mimo https.", what));
+                if (!res.IsSuccessStatusCode) return RssFeed.Error(Lang.T("Server odpověděl {0}.", (int)res.StatusCode));
                 await using Stream s = await res.Content.ReadAsStreamAsync();
                 var b = new MemoryStream();
                 byte[] buf = new byte[16384];
                 for (int n; (n = await s.ReadAsync(buf)) > 0;)
                 {
                     b.Write(buf, 0, n);
-                    if (b.Length > RssFeed.MaxBytes) return RssFeed.Error(what + " je větší než 5 MB.");
+                    if (b.Length > RssFeed.MaxBytes) return RssFeed.Error(Lang.T("{0} je větší než 5 MB.", what));
                 }
                 return rss ? RssFeed.Parse(b.ToArray()) : JsonFeed.Parse(b.ToArray());
             });
@@ -415,7 +415,7 @@ internal sealed class PluginView : UserControl
         catch (Exception e) when (e is System.Net.Http.HttpRequestException or TaskCanceledException or IOException)
         {
             LogStore.Log("Doplněk", _plugin.Package.Id + ": " + kind + " " + e.Message);
-            result = RssFeed.Error(what + " se nepodařilo stáhnout.");
+            result = RssFeed.Error(Lang.T("{0} se nepodařilo stáhnout.", what));
         }
         if (!_closed) Fire(done, result);
     }
@@ -426,10 +426,10 @@ internal sealed class PluginView : UserControl
         if (done < 0) return;
         if (!_plugin.Package.Permissions.Contains("jwpub"))
         {
-            Fire(done, RssFeed.Error("Doplněk nemá oprávnění jwpub."));
+            Fire(done, RssFeed.Error(Lang.T("Doplněk nemá oprávnění jwpub.")));
             return;
         }
-        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Vybrat publikaci", Filter = "Publikace JW Library (*.jwpub)|*.jwpub|Všechny soubory (*.*)|*.*" };
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = Lang.T("Vybrat publikaci"), Filter = Lang.T("Publikace JW Library (*.jwpub)|*.jwpub|Všechny soubory (*.*)|*.*") };
         if (dlg.ShowDialog(win) != true)
         {
             Fire(done, "{\"ok\":false,\"zruseno\":true}");
@@ -447,7 +447,7 @@ internal sealed class PluginView : UserControl
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             LogStore.Log("Doplněk", _plugin.Package.Id + ": jwpub " + e.Message);
-            result = RssFeed.Error("Soubor nelze přečíst.");
+            result = RssFeed.Error(Lang.T("Soubor nelze přečíst."));
         }
         if (!_closed) Fire(done, result);
     }
@@ -484,7 +484,7 @@ internal sealed class PluginView : UserControl
             return;
         }
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
+        catch (System.ComponentModel.Win32Exception) { Bus.Toast(Lang.T("Odkaz nemá co otevřít, chybí prohlížeč.")); }
     }
 
     private PluginManager Manager(Window? win) => new(win, _engine, () =>
@@ -505,8 +505,8 @@ internal sealed class PluginView : UserControl
                 break;
             case "kopie":
                 if (m.ValueKind != JsonValueKind.String) break;
-                try { Clipboard.SetText(m.GetString()!); Bus.Toast("Zkopírováno"); }
-                catch (System.Runtime.InteropServices.ExternalException) { Bus.Toast("Schránku právě používá jiný program, zkuste to znovu."); }
+                try { Clipboard.SetText(m.GetString()!); Bus.Toast(Lang.T("Zkopírováno")); }
+                catch (System.Runtime.InteropServices.ExternalException) { Bus.Toast(Lang.T("Schránku právě používá jiný program, zkuste to znovu.")); }
                 break;
             case "odkaz":
                 OpenLink(m.ValueKind == JsonValueKind.String ? m.GetString()! : "");

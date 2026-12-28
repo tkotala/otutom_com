@@ -55,8 +55,8 @@ public sealed class QueueView : UserControl
         _list.Margin = new Thickness(18, 14, 18, 24);
         scroll.Content = _list;
 
-        _empty = OtherUi.EmptyState("⇄", "Fronta je prázdná",
-            "Všechny zprávy jsou odeslané nebo doručené.");
+        _empty = OtherUi.EmptyState("⇄", Lang.T("Fronta je prázdná"),
+            Lang.T("Všechny zprávy jsou odeslané nebo doručené."));
         _empty.Visibility = Visibility.Collapsed;
 
         var root = new Grid();
@@ -130,7 +130,7 @@ public sealed class QueueView : UserControl
         }
         catch (Exception ex)
         {
-            Bus.Toast("Chyba: " + ex.Message);
+            Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
             return;
         }
 
@@ -164,13 +164,13 @@ public sealed class QueueView : UserControl
             if (m.State == Protocol.StateQueued || m.State == Protocol.StateFailed)
                 waiting++;
         }
-        _summary.Text = waiting > 0 ? $"Ve frontě: {waiting}" : "Fronta je prázdná";
+        _summary.Text = waiting > 0 ? Lang.T("Ve frontě: {0}", waiting) : Lang.T("Fronta je prázdná");
 
         if (pending.Count > 0)
         {
             _list.Children.Add(new TextBlock
             {
-                Text = $"Čekající žádosti o přidání ({pending.Count})",
+                Text = Lang.T("Čekající žádosti o přidání ({0})", pending.Count),
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = UiHelpers.Brush("GreenDarkBrush"),
@@ -186,7 +186,7 @@ public sealed class QueueView : UserControl
             {
                 _list.Children.Add(new TextBlock
                 {
-                    Text = "Zprávy a přílohy",
+                    Text = Lang.T("Zprávy a přílohy"),
                     FontSize = 15,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = UiHelpers.Brush("Text2Brush"),
@@ -211,22 +211,22 @@ public sealed class QueueView : UserControl
         Brush stateBrush;
         if (Transferring(m))
         {
-            state = "Odesílá se soubor";
+            state = Lang.T("Odesílá se soubor");
             stateBrush = UiHelpers.Brush("SentBrush");
         }
         else if (m.State == Protocol.StateFailed)
         {
-            state = "Odeslání se nezdařilo";
+            state = Lang.T("Odeslání se nezdařilo");
             stateBrush = UiHelpers.Brush("DangerBrush");
         }
         else if (m.State == Protocol.StateQueued)
         {
-            state = "Čeká na spojení";
+            state = Lang.T("Čeká na spojení");
             stateBrush = UiHelpers.Brush("WarnBrush");
         }
         else
         {
-            state = "Odesláno";
+            state = Lang.T("Odesláno");
             stateBrush = UiHelpers.Brush("GreenDarkBrush");
         }
         head.Children.Add(new TextBlock
@@ -251,7 +251,7 @@ public sealed class QueueView : UserControl
         {
             col.Children.Add(new TextBlock
             {
-                Text = "Komu: " + convName,
+                Text = Lang.T("Komu: {0}", convName),
                 FontSize = 13,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = UiHelpers.Brush("Text2Brush"),
@@ -276,7 +276,7 @@ public sealed class QueueView : UserControl
 
         string preview = Db.Preview(m);
         if (string.IsNullOrWhiteSpace(preview))
-            preview = "Soubor";
+            preview = Lang.T("Soubor");
         col.Children.Add(new TextBlock
         {
             Text = preview,
@@ -331,22 +331,22 @@ public sealed class QueueView : UserControl
             Content = "↻",
             Style = (Style)Application.Current.FindResource("IconButton"),
             Foreground = UiHelpers.Brush("GreenDarkBrush"),
-            ToolTip = "Znovu odeslat",
+            ToolTip = Lang.T("Znovu odeslat"),
             VerticalAlignment = VerticalAlignment.Center,
             FontSize = 20,
             Margin = new Thickness(4, 0, 0, 0)
         };
-        System.Windows.Automation.AutomationProperties.SetName(retry, "Znovu odeslat");
+        System.Windows.Automation.AutomationProperties.SetName(retry, Lang.T("Znovu odeslat"));
         retry.Click += (_, _) =>
         {
             try
             {
                 _engine.RetryMessage(m.Id);
-                Bus.Toast("Zpráva byla znovu zařazena do fronty.");
+                Bus.Toast(Lang.T("Zpráva byla znovu zařazena do fronty."));
             }
             catch (Exception ex)
             {
-                Bus.Toast("Chyba: " + ex.Message);
+                Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
             }
             Refresh(true);
         };
@@ -356,15 +356,15 @@ public sealed class QueueView : UserControl
             Content = "🗑",
             Style = (Style)Application.Current.FindResource("IconButton"),
             Foreground = UiHelpers.Brush("Text2Brush"),
-            ToolTip = "Smazat zprávu",
+            ToolTip = Lang.T("Smazat zprávu"),
             VerticalAlignment = VerticalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 0)
         };
-        System.Windows.Automation.AutomationProperties.SetName(delete, "Smazat zprávu");
+        System.Windows.Automation.AutomationProperties.SetName(delete, Lang.T("Smazat zprávu"));
         delete.Click += (_, _) =>
         {
-            if (!Dialogs.Confirm(Window.GetWindow(this), "Smazat zprávu",
-                    "Smazat tuto zprávu z fronty i z tohoto zařízení?", "Smazat"))
+            if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat zprávu"),
+                    Lang.T("Smazat tuto zprávu z fronty i z tohoto zařízení?"), Lang.T("Smazat")))
                 return;
             try
             {
@@ -372,7 +372,7 @@ public sealed class QueueView : UserControl
             }
             catch (Exception ex)
             {
-                Bus.Toast("Chyba: " + ex.Message);
+                Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
             }
             Refresh(true);
         };
@@ -415,7 +415,7 @@ public sealed class QueueView : UserControl
         });
         col.Children.Add(new TextBlock
         {
-            Text = "Čeká se na potvrzení protějškem.",
+            Text = Lang.T("Čeká se na potvrzení protějškem."),
             FontSize = 12,
             Foreground = UiHelpers.Brush("Text2Brush"),
             TextWrapping = TextWrapping.Wrap
@@ -423,7 +423,7 @@ public sealed class QueueView : UserControl
 
         var cancel = new Button
         {
-            Content = "Zrušit",
+            Content = Lang.T("Zrušit"),
             Style = (Style)Application.Current.FindResource("DangerTextButton"),
             FontSize = 14,
             Padding = new Thickness(10, 6, 10, 6),
@@ -431,8 +431,8 @@ public sealed class QueueView : UserControl
         };
         cancel.Click += (_, _) =>
         {
-            if (!Dialogs.Confirm(Window.GetWindow(this), "Zrušit",
-                    $"Zrušit čekající zařízení „{c.Name}“?", "Zrušit"))
+            if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Zrušit"),
+                    Lang.T("Zrušit čekající zařízení „{0}“?", c.Name), Lang.T("Zrušit")))
                 return;
             try
             {
@@ -440,7 +440,7 @@ public sealed class QueueView : UserControl
             }
             catch (Exception ex)
             {
-                Bus.Toast("Chyba: " + ex.Message);
+                Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
             }
             Refresh(true);
         };
@@ -478,7 +478,7 @@ public sealed class QueueView : UserControl
             DataGroup? g = m.GroupId is null ? null : _db.GetGroup(m.GroupId);
             if (m.GroupId is null) return "";
             int others = Math.Max(0, _db.GetMembers(m.GroupId).Count(x => x.Status == Protocol.MemberJoined) - 1);
-            return $"{g?.Name ?? "Skupiny"} ({others} členů)";
+            return Lang.T("{0} ({1} členů)", g?.Name ?? Lang.T("Skupiny"), others);
         }
         DataContact? c = m.PeerId is null ? null : _db.GetContact(m.PeerId);
         return c?.Name ?? "";

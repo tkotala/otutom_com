@@ -74,13 +74,13 @@ public sealed class ImageViewerWindow : Window
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         var minus = SmallButton("−", () => ZoomBy(1 / 1.25));
-        UiHelpers.A11y(minus, "Zmenšit");
+        UiHelpers.A11y(minus, Lang.T("Zmenšit"));
         var plus = SmallButton("+", () => ZoomBy(1.25));
-        UiHelpers.A11y(plus, "Zvětšit");
-        var fit = SmallButton("Přizpůsobit", FitToWindow);
-        var save = SmallButton("Uložit jako…", SaveAs);
-        var copy = SmallButton("Kopírovat", CopyImage);
-        var close = SmallButton("Zavřít", Close);
+        UiHelpers.A11y(plus, Lang.T("Zvětšit"));
+        var fit = SmallButton(Lang.T("Přizpůsobit"), FitToWindow);
+        var save = SmallButton(Lang.T("Uložit jako…"), SaveAs);
+        var copy = SmallButton(Lang.T("Kopírovat"), CopyImage);
+        var close = SmallButton(Lang.T("Zavřít"), Close);
         buttons.Children.Add(minus);
         buttons.Children.Add(plus);
         buttons.Children.Add(fit);
@@ -206,19 +206,19 @@ public sealed class ImageViewerWindow : Window
     {
         var dlg = new SaveFileDialog
         {
-            Title = "Uložit jako…",
+            Title = Lang.T("Uložit jako…"),
             FileName = _name,
-            Filter = "Všechny soubory|*.*"
+            Filter = Lang.T("Všechny soubory|*.*")
         };
         if (dlg.ShowDialog(this) != true) return;
         try
         {
             File.Copy(_path, dlg.FileName, overwrite: true);
-            App.Current.ShowToast("Uloženo");
+            App.Current.ShowToast(Lang.T("Uloženo"));
         }
         catch (Exception ex)
         {
-            Dialogs.Info(this, "Chyba", "Uložení se nepovedlo.\n" + ex.Message);
+            Dialogs.Info(this, Lang.T("Chyba"), Lang.T("Uložení se nepovedlo.\n{0}", ex.Message));
         }
     }
 
@@ -227,18 +227,18 @@ public sealed class ImageViewerWindow : Window
         try
         {
             Clipboard.SetImage(_bitmap);
-            App.Current.ShowToast("Zkopírováno do schránky");
+            App.Current.ShowToast(Lang.T("Zkopírováno do schránky"));
         }
         catch (Exception ex)
         {
             try
             {
                 Clipboard.SetText(_path);
-                App.Current.ShowToast("Zkopírováno do schránky");
+                App.Current.ShowToast(Lang.T("Zkopírováno do schránky"));
             }
             catch
             {
-                Dialogs.Info(this, "Chyba", ex.Message);
+                Dialogs.Info(this, Lang.T("Chyba"), ex.Message);
             }
         }
     }

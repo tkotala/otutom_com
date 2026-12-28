@@ -36,7 +36,7 @@ public sealed class TaskStore
         {
             // Nečitelný název: projekt se ukáže pod náhradním.
         }
-        return new TaskProject(space, name.Length > 0 ? name : "Projekt");
+        return new TaskProject(space, name.Length > 0 ? name : Lang.T("Projekt"));
     }
 
     public string Create(string name)

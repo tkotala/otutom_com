@@ -14,7 +14,7 @@ internal static class TaskUi
     public const string Check = "\uE73E", Calendar = "\uE787", Trash = "\uE74D", Add = "\uE710", Edit = "\uE70F", Folder = "\uE8B7", More = "\uE712", Close = "\uE711",
         Up = "\uE74A", Down = "\uE74B", Left = "\uE72B", Right = "\uE72A", Nav = "\uE9D5", Expand = "\uE70D";
 
-    private static readonly string[] DayNames = { "ne", "po", "út", "st", "čt", "pá", "so" };
+    private static string[] DayNames => new[] { Lang.T("ne"), Lang.T("po"), Lang.T("út"), Lang.T("st"), Lang.T("čt"), Lang.T("pá"), Lang.T("so") };
 
     /// <summary>„čt 17. 12. 19:39 .+1w“; rok jen u jiného než letošního.</summary>
     public static string Format(TaskTime t) => Day(t.Date) + t.ToString()[10..];

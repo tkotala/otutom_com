@@ -15,7 +15,8 @@ public sealed class PluginRuntime : IDisposable
     public const string Overview = "otutom.doplnky";
 
     /// <summary>Přehled Doplňky jako nainstalovaný doplněk; vlastní data nemá.</summary>
-    public static InstalledPlugin OverviewPlugin() => new(PluginPackage.BuiltIn(Asset("prehled.json"), "prehled.js", Asset("prehled.js")), true, "");
+    public static InstalledPlugin OverviewPlugin() => new(PluginPackage.BuiltIn(Asset("prehled.json"), "prehled.js",
+        Encoding.UTF8.GetBytes(Lang.Asset("prehled.js", Encoding.UTF8.GetString(Asset("prehled.js"))))), true, "");
 
     private static byte[] Asset(string name)
     {
@@ -68,11 +69,11 @@ public sealed class PluginRuntime : IDisposable
             using JsonDocument d = JsonDocument.Parse(run());
             return d.RootElement.Clone();
         }
-        catch (TimeoutException e) { throw new IOException("Doplněk neodpovídá", e); }
-        catch (JintException e) { throw new IOException("Chyba doplňku: " + e.Message, e); }
+        catch (TimeoutException e) { throw new IOException(Lang.T("Doplněk neodpovídá"), e); }
+        catch (JintException e) { throw new IOException(Lang.T("Chyba doplňku: {0}", e.Message), e); }
         catch (Exception e) when (e is JsonException or DecoderFallbackException or ArgumentException)
         {
-            throw new IOException("Doplněk vrátil neplatnou odpověď", e);
+            throw new IOException(Lang.T("Doplněk vrátil neplatnou odpověď"), e);
         }
     }
 }

@@ -294,7 +294,7 @@ public sealed partial class Engine
         {
             EnsureConnected(peer);
         }
-        Bus.Toast("Stahuji přílohu…");
+        Bus.Toast(Lang.T("Stahuji přílohu…"));
     }
 
     private void RequestAttachment(DataMessage m)
@@ -327,7 +327,7 @@ public sealed partial class Engine
         if (c.Send(Protocol.FileRequest, payload))
         {
             PostTransferProgress(m, 0, Math.Max(0, m.AttachmentSize), true, c.Transport);
-            Bus.Toast("Stahuji přílohu…");
+            Bus.Toast(Lang.T("Stahuji přílohu…"));
         }
     }
 
@@ -517,8 +517,8 @@ public sealed partial class Engine
             expected = expected[..nl].Trim();
         bool ok = string.Equals(expected, actual, StringComparison.OrdinalIgnoreCase);
         string verdict = ok
-            ? "✓ Soubor ověřen (SHA-256 sedí) – klepněte na přílohu a nainstalujte"
-            : "✗ Soubor nesouhlasí s kontrolním součtem – neinstalujte";
+            ? Lang.T("✓ Soubor ověřen (SHA-256 sedí) – klepněte na přílohu a nainstalujte")
+            : Lang.T("✗ Soubor nesouhlasí s kontrolním součtem – neinstalujte");
         _db.UpdateMessageText(m.Id, m.Text + "\n" + verdict);
         LogStore.Log(TAG, "aktualizace " + m.AttachmentName + " ověřena="
             + (ok ? "true" : "false"));
@@ -527,7 +527,7 @@ public sealed partial class Engine
             try
             {
                 _notifier?.Message(m.ConversationKey(), false,
-                    "Aktualizace připravena k instalaci", m.AttachmentName ?? "");
+                    Lang.T("Aktualizace připravena k instalaci"), m.AttachmentName ?? "");
             }
             catch (Exception t)
             {
@@ -569,7 +569,7 @@ public sealed partial class Engine
                 t.Dispose();
                 ClearTransferProgress(d.MessageId);
                 SendFileError(c, d.MessageId, "hash mismatch");
-                Bus.Toast("Přílohu se nepodařilo přenést.");
+                Bus.Toast(Lang.T("Přílohu se nepodařilo přenést."));
                 return;
             }
             string temp = t.TempPath!;
@@ -578,7 +578,7 @@ public sealed partial class Engine
             _db.UpdateAttachmentPath(d.MessageId, "local");
             ClearTransferProgress(d.MessageId);
             VerifyUpdateMessage(m, actual);
-            Bus.Toast("Příloha připravena");
+            Bus.Toast(Lang.T("Příloha připravena"));
             Bus.Post(Bus.REFRESH, null);
             Bus.Post(Bus.MESSAGE, m.ConversationKey());
         }
@@ -587,7 +587,7 @@ public sealed partial class Engine
             LogStore.Warn(TAG, "dokončení přílohy", e);
             t.Dispose();
             ClearTransferProgress(d.MessageId);
-            Bus.Toast("Přílohu se nepodařilo přenést.");
+            Bus.Toast(Lang.T("Přílohu se nepodařilo přenést."));
         }
     }
 
@@ -602,7 +602,7 @@ public sealed partial class Engine
             Discard(_transfers, d.MessageId);
         }
         ClearTransferProgress(d.MessageId);
-        Bus.Toast("Přílohu se nepodařilo přenést.");
+        Bus.Toast(Lang.T("Přílohu se nepodařilo přenést."));
     }
 
     /// <summary>Zruší běžící příjem přílohy zprávy (voláno při zrušení přenosu).</summary>
@@ -822,7 +822,7 @@ public sealed partial class Engine
             AttachmentStore.MoveIntoPlace(d.AttachmentId, temp);
             Bus.Post(Bus.TRANSFER, d.AttachmentId);
             Bus.Post(Bus.REFRESH, null);
-            Bus.Toast("Příloha připravena");
+            Bus.Toast(Lang.T("Příloha připravena"));
         }
         catch (Exception e)
         {
@@ -934,7 +934,7 @@ public sealed partial class Engine
         }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Soubor nelze přečíst", e);
+            throw new InvalidOperationException(Lang.T("Soubor nelze přečíst"), e);
         }
     }
 
@@ -962,7 +962,7 @@ public sealed partial class Engine
             LogStore.Log(TAG, "aktualizace: " + NetInfo.ShortId(peerId) + " má " + peerVersion + ", posílám odkaz na verzi " + baseW);
             _ = Task.Run(() =>
             {
-                try { SendText(peerId, "Je k dispozici nová verze Notes OtuTom " + baseW + " (Windows i Android): " + WebUrl); }
+                try { SendText(peerId, Lang.T("Je k dispozici nová verze Notes OtuTom {0} (Windows i Android): {1}", baseW, WebUrl)); }
                 catch (Exception e) { LogStore.Warn(TAG, "upozornění na novou verzi: " + e.Message); }
             });
             return;
@@ -1007,9 +1007,7 @@ public sealed partial class Engine
             throw new InvalidOperationException("APK nenalezeno");
         string name = "NotesOtuTom-" + AppInfo.VersionName + ".apk";
         // Jedna zpráva: soubor + jeho SHA-256; příjemce po stažení ověří shodu.
-        string text = "Aktualizace Notes OtuTom " + AppInfo.VersionName
-            + ". Klepnutím na přílohu nainstalujte."
-            + "\n" + ApkHashPrefix + FileSha256(src);
+        string text = Lang.T("Aktualizace Notes OtuTom {0}. Klepnutím na přílohu nainstalujte.\n{1}{2}", AppInfo.VersionName, ApkHashPrefix, FileSha256(src));
         int sent = 0;
         foreach (string peerId in peerIds)
         {
@@ -1032,7 +1030,7 @@ public sealed partial class Engine
                     {
                         total += n;
                         if (total > Protocol.MaxAttachment)
-                            throw new InvalidOperationException("Aktualizace je příliš velká");
+                            throw new InvalidOperationException(Lang.T("Aktualizace je příliš velká"));
                         output.Write(buf, 0, n);
                     }
                 }

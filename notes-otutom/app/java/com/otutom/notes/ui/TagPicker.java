@@ -1,5 +1,6 @@
 package com.otutom.notes.ui;
 
+import com.otutom.notes.core.Lang;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.res.ColorStateList;
@@ -284,8 +285,8 @@ public final class TagPicker {
     }
 
     private String count(int n) {
-        if (words != null) return TagList.count(n, words[0], words[1], words[2]);
-        return notes ? TagList.count(n, "poznámka", "poznámky", "poznámek") : TagList.count(n, "zpráva", "zprávy", "zpráv");
+        if (words != null) return Lang.n(n, words[0], words[1], words[2]);
+        return notes ? Lang.n(n, "poznámka", "poznámky", "poznámek") : Lang.n(n, "zpráva", "zprávy", "zpráv");
     }
 
     // ------------------------------------------------------------------ akce

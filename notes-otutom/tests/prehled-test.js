@@ -37,12 +37,12 @@ const mistni = {}, t = spust(mistni), texty = (k) => t.klic(k).polozky.map((o) =
 // Štítky: poznámka bere štítek od štítku, ke kterému patří; vypnutý doplněk se nečte.
 assert.deepEqual(texty('zalozky'), ['Štítky', 'Verše', 'Doplňky']);
 const seznam = () => t.klic('seznam').polozky.map((o) => [o.text, o.popis]);
-assert.deepEqual(seznam(), [['Naděje', '2 záznamy'], ['Rodina', '3 záznamy']]); assert.deepEqual(t.karty(), []);
-t.ev(t.klic('hledat').onChange, 'NADEJ'); assert.deepEqual(seznam(), [['Naděje', '2 záznamy']]);
+assert.deepEqual(seznam(), [['Naděje', 'Záznamy: 2'], ['Rodina', 'Záznamy: 3']]); assert.deepEqual(t.karty(), []);
+t.ev(t.klic('hledat').onChange, 'NADEJ'); assert.deepEqual(seznam(), [['Naděje', 'Záznamy: 2']]);
 t.ev(t.klic('hledat').onChange, 'xyz'); t.klic('nic'); t.klic('hledat'); t.ev(t.klic('hledat').onChange, 'rod');
 t.pol('seznam', 'Rodina'); assert.ok(t.zpet); assert.equal(t.s.nazev, 'Rodina');
 assert.deepEqual(t.karty(), ['otutom.lide/poznamky/p2', 'otutom.bible/poznamky/b1', 'otutom.lide/osoby/o1']);
-assert.equal(t.s.podnazev, '3 záznamy'); assert.equal(t.vse.find((o) => o.klic === 'otutom.lide/poznamky/p2').obsah.find((o) => o.klic === 'text').text, 'Sešli jsme se\n☐ zavolat');
+assert.equal(t.s.podnazev, 'Záznamy: 3'); assert.equal(t.vse.find((o) => o.klic === 'otutom.lide/poznamky/p2').obsah.find((o) => o.klic === 'text').text, 'Sešli jsme se\n☐ zavolat');
 assert.deepEqual(texty('vyber'), ['Rodina', 'Naděje (1)']);
 t.pol('vyber', 'Naděje (1)'); assert.deepEqual(t.karty(), ['otutom.bible/poznamky/b1']);
 t.ev(t.klic('otutom.bible/poznamky/b1').onClick);
@@ -50,12 +50,12 @@ assert.deepEqual(t.ucinky, [{ druh: 'zaznam', data: { doplnek: 'otutom.bible', k
 assert.deepEqual(JSON.parse(mistni.stav).stitky, ['Rodina', 'Naděje']);
 // Nové spuštění pokračuje ve stejném výběru; odebrání posledního štítku i Zpět vrátí seznam i s hledáním.
 const w = spust(Object.assign({}, mistni)); assert.equal(w.s.nazev, 'Rodina, Naděje'); w.pol('vyber', 'Naděje'); w.pol('vyber', 'Rodina'); w.klic('seznam');
-t.ev(null); assert.equal(t.klic('hledat').hodnota, 'rod'); assert.deepEqual(seznam(), [['Rodina', '3 záznamy']]); assert.deepEqual(JSON.parse(mistni.stav).stitky, []);
+t.ev(null); assert.equal(t.klic('hledat').hodnota, 'rod'); assert.deepEqual(seznam(), [['Rodina', 'Záznamy: 3']]); assert.deepEqual(JSON.parse(mistni.stav).stitky, []);
 t.ev(t.klic('hledat').onChange, '');
 const pred = t.cteni(); t.kresli(); assert.equal(t.cteni(), pred); t.zmena(); t.kresli(); assert.ok(t.cteni() > pred);
 // Verše: jen na začátku řádku, pasáž přes dvě kapitoly je v obou.
 t.pol('zalozky', 'Verše');
-assert.deepEqual(t.klic('knihy').polozky.map((o) => [o.text, o.popis]), [['1. Mojžíšova', '1 zmínka'], ['Žalmy', '1 zmínka'], ['Ezekiel', '1 zmínka'], ['Matouš', '4 zmínky']]);
+assert.deepEqual(t.klic('knihy').polozky.map((o) => [o.text, o.popis]), [['1. Mojžíšova', 'Zmínky: 1'], ['Žalmy', 'Zmínky: 1'], ['Ezekiel', 'Zmínky: 1'], ['Matouš', 'Zmínky: 4']]);
 t.pol('knihy', 'Matouš');
 assert.ok(t.zpet); assert.deepEqual(texty('kapitoly'), ['Vše', '5', '6']);
 assert.deepEqual(t.karty(), ['otutom.jw/poznamky/j1/0', 'otutom.bible/poznamky/b1/0', 'otutom.lide/poznamky/p3/0', 'otutom.jw/poznamky/j1/1']);

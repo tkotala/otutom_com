@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -54,6 +55,8 @@ public final class PluginPackage {
     public final String description;
     public final String minApp;
     public final String entry;
+    /** Kód jazyka, null = obyčejný doplněk (LangStore). */
+    public final String language;
     /** Název sekce v menu, null = doplněk sekci nemá. */
     public final String section;
     /** Ikona sekce (kniha, ruce, usmev, kalendar, film), "" = obecná. */
@@ -73,8 +76,8 @@ public final class PluginPackage {
         id = text(m, "id", Protocol.MAX_PLUGIN_ID, true);
         if (!id.matches("[a-z0-9][a-z0-9.-]{0,63}")) throw bad("id");
         if (id.startsWith(AUTHOR_PREFIX) != byAuthor) {
-            throw new IOException(byAuthor ? "Id doplňku autora musí začínat " + AUTHOR_PREFIX
-                    : "Doplněk se vydává za doplněk autora aplikace");
+            throw new IOException(byAuthor ? Lang.t("Id doplňku autora musí začínat {0}", AUTHOR_PREFIX)
+                    : Lang.t("Doplněk se vydává za doplněk autora aplikace"));
         }
         name = text(m, "nazev", 60, true);
         version = version(m, "verze");
@@ -84,10 +87,13 @@ public final class PluginPackage {
         platforms = strings(m, "platformy", true);
         permissions = strings(m, "opravneni", false);
         for (String p : permissions) {
-            if (!PERMISSIONS.contains(p)) throw new IOException("Doplněk chce neznámé oprávnění: " + p);
+            if (!PERMISSIONS.contains(p)) throw new IOException(Lang.t("Doplněk chce neznámé oprávnění: {0}", p));
         }
         entry = text(m, "vstup", 100, true);
-        if (!files.containsKey(entry)) throw new IOException("V balíčku chybí " + entry);
+        if (!files.containsKey(entry)) throw new IOException(Lang.t("V balíčku chybí {0}", entry));
+        String lang = text(m, "jazyk", 12, false);
+        language = lang.isEmpty() ? null : lang;
+        if (language != null && (!LangStore.validCode(language) || !byAuthor || !id.equals(AUTHOR_PREFIX + "jazyk." + language))) throw bad("jazyk");
         Object sec = m.get("sekce");
         if (sec != null && !(sec instanceof Map)) throw bad("sekce");
         section = sec == null ? null : text((Map<?, ?>) sec, "nazev", 60, true);
@@ -126,13 +132,13 @@ public final class PluginPackage {
         try {
             if (Crypto.verify(Crypto.decodePublic(Crypto.unhex(key)), signedData(files), sig)) return true;
         } catch (Exception e) {
-            throw new IOException("Podpis doplňku nelze ověřit", e);
+            throw new IOException(Lang.t("Podpis doplňku nelze ověřit"), e);
         }
-        throw new IOException("Podpis doplňku nesouhlasí, balíček je poškozený nebo upravený");
+        throw new IOException(Lang.t("Podpis doplňku nesouhlasí, balíček je poškozený nebo upravený"));
     }
 
     static PluginPackage read(byte[] zip, String authorKey) throws IOException {
-        if (zip.length > MAX_PACKAGE) throw new IOException("Balíček doplňku je příliš velký");
+        if (zip.length > MAX_PACKAGE) throw new IOException(Lang.t("Balíček doplňku je příliš velký"));
         Map<String, byte[]> files = new LinkedHashMap<>();
         int total = 0;
         byte[] buf = new byte[8192];
@@ -141,26 +147,26 @@ public final class PluginPackage {
             while ((e = in.getNextEntry()) != null) {
                 String n = e.getName();
                 if (!validPath(n.endsWith("/") ? n.substring(0, n.length() - 1) : n)) {
-                    throw new IOException("Nepovolený název souboru v balíčku");
+                    throw new IOException(Lang.t("Nepovolený název souboru v balíčku"));
                 }
                 if (n.endsWith("/")) continue;
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 int r;
                 while ((r = in.read(buf)) > 0) {
                     total += r;
-                    if (total > MAX_UNPACKED) throw new IOException("Balíček doplňku je příliš velký");
+                    if (total > MAX_UNPACKED) throw new IOException(Lang.t("Balíček doplňku je příliš velký"));
                     out.write(buf, 0, r);
                 }
-                if (files.put(n, out.toByteArray()) != null) throw new IOException("Soubor je v balíčku dvakrát");
-                if (files.size() > MAX_FILES) throw new IOException("Balíček má příliš mnoho souborů");
+                if (files.put(n, out.toByteArray()) != null) throw new IOException(Lang.t("Soubor je v balíčku dvakrát"));
+                if (files.size() > MAX_FILES) throw new IOException(Lang.t("Balíček má příliš mnoho souborů"));
             }
         } catch (IllegalArgumentException e) {
-            throw new IOException("Nepovolený název souboru v balíčku", e);
+            throw new IOException(Lang.t("Nepovolený název souboru v balíčku"), e);
         }
         byte[] manifest = files.get(MANIFEST);
-        if (manifest == null) throw new IOException("Soubor není doplněk (chybí " + MANIFEST + ")");
+        if (manifest == null) throw new IOException(Lang.t("Soubor není doplněk (chybí {0})", MANIFEST));
         Object json = Json.parse(utf8(manifest));
-        if (!(json instanceof Map)) throw new IOException("Neplatný " + MANIFEST);
+        if (!(json instanceof Map)) throw new IOException(Lang.t("Neplatný {0}", MANIFEST));
         return new PluginPackage((Map<?, ?>) json, files, signed(files, authorKey));
     }
 
@@ -190,12 +196,12 @@ public final class PluginPackage {
         try {
             return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(b)).toString();
         } catch (CharacterCodingException e) {
-            throw new IOException("Soubor není v UTF-8", e);
+            throw new IOException(Lang.t("Soubor není v UTF-8"), e);
         }
     }
 
     private static IOException bad(String field) {
-        return new IOException("Neplatný údaj „" + field + "“ v " + MANIFEST);
+        return new IOException(Lang.t("Neplatný údaj „{0}“ v {1}", field, MANIFEST));
     }
 
     private static String text(Map<?, ?> m, String key, int max, boolean required) throws IOException {

@@ -51,8 +51,8 @@ internal sealed class MembersDialogWindow : Window
         win.ShowDialog();
     }
 
-    private static string TitleOf(DataGroup? g) => g == null ? "Členové"
-        : g.PluginSpace() ? "Sdíleno se zařízeními" : g.Notebook() ? "Členové sešitu" : "Členové";
+    private static string TitleOf(DataGroup? g) => g == null ? Lang.T("Členové")
+        : g.PluginSpace() ? Lang.T("Sdíleno se zařízeními") : g.Notebook() ? Lang.T("Členové sešitu") : Lang.T("Členové");
 
     private void Rebuild()
     {
@@ -72,14 +72,14 @@ internal sealed class MembersDialogWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 12, 0, 0)
         };
-        var close = UiHelpers.Button("Zavřít", "TextButton", (_, _) => Close());
+        var close = UiHelpers.Button(Lang.T("Zavřít"), "TextButton", (_, _) => Close());
         close.IsCancel = true;
         bottom.Children.Add(close);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bottom);
 
         var content = new StackPanel();
-        content.Children.Add(Chat.ShareItems.Head("Sady", true));
+        content.Children.Add(Chat.ShareItems.Head(Lang.T("Sady"), true));
         foreach (Engine.SetInfo set in _engine.GetDeviceSets())
         {
             bool on = set.Shares.Contains(_groupId);
@@ -91,7 +91,7 @@ internal sealed class MembersDialogWindow : Window
             row.Sub(string.Join(", ", set.Devices.Where(d => d.Key != _selfId).Select(d => d.Value)), "Text2Brush");
             content.Children.Add(row.Line);
         }
-        content.Children.Add(Chat.ShareItems.Head("Zařízení", false));
+        content.Children.Add(Chat.ShareItems.Head(Lang.T("Zařízení"), false));
         List<DataMember> members = _engine.Db.GetActiveMembers(_groupId);
         foreach (DataMember m in members)
             content.Children.Add(BuildMemberRow(m, g));
@@ -99,7 +99,7 @@ internal sealed class MembersDialogWindow : Window
         List<Contact> candidates = Candidates(members);
         if (candidates.Count > 0)
         {
-            string addLabel = g.PluginSpace() ? "Přidat zařízení" : "Přidat člena";
+            string addLabel = g.PluginSpace() ? Lang.T("Přidat zařízení") : Lang.T("Přidat člena");
             var add = UiHelpers.Button(addLabel, "TextButton", (_, _) =>
             {
                 string[] names = new string[candidates.Count];
@@ -165,15 +165,14 @@ internal sealed class MembersDialogWindow : Window
             string targetName = name;
             var trash = UiHelpers.Button("🗑", "IconButton", (_, _) =>
             {
-                if (!NoteDialogs.Confirm(this, "Odebrat člena",
-                        "Odebrat " + targetName + "? Ztratí přístup na všech zařízeních, "
-                        + "znovu ho lze přidat.",
-                        "Odebrat člena"))
+                if (!NoteDialogs.Confirm(this, Lang.T("Odebrat člena"),
+                        Lang.T("Odebrat {0}? Ztratí přístup na všech zařízeních, znovu ho lze přidat.", targetName),
+                        Lang.T("Odebrat člena")))
                     return;
                 _engine.KickFromGroup(_groupId, targetId);
                 Rebuild();
             });
-            UiHelpers.A11y(trash, "Odebrat člena");
+            UiHelpers.A11y(trash, Lang.T("Odebrat člena"));
             trash.Width = 38;
             trash.Height = 38;
             trash.FontSize = 17;
@@ -188,14 +187,14 @@ internal sealed class MembersDialogWindow : Window
             Margin = new Thickness(10, 0, 8, 0),
             VerticalAlignment = VerticalAlignment.Center
         };
-        var nameBlock = NoteUi.Label(self ? name + " (Vy)" : name, 16, true);
+        var nameBlock = NoteUi.Label(self ? Lang.T("{0} (Vy)", name) : name, 16, true);
         nameBlock.TextTrimming = TextTrimming.CharacterEllipsis;
         col.Children.Add(nameBlock);
         if (!self)
         {
             bool invited = m.Status == Protocol.MemberInvited;
             bool online = _engine.IsOnline(m.PeerId);
-            string status = invited ? "pozváno – čeká na připojení"
+            string status = invited ? Lang.T("pozváno – čeká na připojení")
                 : online ? "online" : "offline";
             Brush color = invited ? NoteUi.Warn : online ? NoteUi.GreenDark : NoteUi.Text2;
             col.Children.Add(NoteUi.Label(status, 13, false, color));

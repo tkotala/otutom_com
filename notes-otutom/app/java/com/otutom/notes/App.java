@@ -14,6 +14,19 @@ public final class App extends Application {
     public Engine engine;
     public PluginStore plugins;
 
+    private LangContext texts;
+
+    /** Základ aplikace musí zůstat neobalený: systém ho u přijímačů z manifestu přetypuje na ContextImpl a jinak aplikace spadne. */
+    @Override
+    protected void attachBaseContext(Context base) {
+        LangSettings.load(base);
+        super.attachBaseContext(base);
+        texts = new LangContext(base);
+    }
+
+    @Override
+    public android.content.res.Resources getResources() { return texts == null ? super.getResources() : texts.getResources(); }
+
     @Override
     public void onCreate() {
         super.onCreate();

@@ -120,7 +120,7 @@ public sealed partial class Engine
             _ = Task.Run(() =>
             {
                 if (!ConnectHost(hp, peer.Id))
-                    FailPairing(p, "Zařízení se nepodařilo spojit.");
+                    FailPairing(p, Lang.T("Zařízení se nepodařilo spojit."));
             });
         }
         else if (peer.BtMac != null && _ble != null)
@@ -136,7 +136,7 @@ public sealed partial class Engine
         }
         else
         {
-            FailPairing(p, "Zařízení se nepodařilo spojit.");
+            FailPairing(p, Lang.T("Zařízení se nepodařilo spojit."));
         }
         SchedulePairTimeout(p);
         Bus.Post(Bus.PAIR, p);
@@ -155,7 +155,7 @@ public sealed partial class Engine
         _ = Task.Run(() =>
         {
             if (!ConnectHost(hp, null))
-                FailPairing(p, "Zařízení se nepodařilo spojit.");
+                FailPairing(p, Lang.T("Zařízení se nepodařilo spojit."));
         });
         SchedulePairTimeout(p);
         Bus.Post(Bus.PAIR, p);
@@ -201,7 +201,7 @@ public sealed partial class Engine
         {
             if (p.PeerId != null)
                 SendPair(p.PeerId, Protocol.PairCancel, Payloads.EncodePairCancel());
-            FailPairing(p, "Kód třikrát nesouhlasil – párování zrušeno.");
+            FailPairing(p, Lang.T("Kód třikrát nesouhlasil – párování zrušeno."));
         }
         return false;
     }
@@ -271,7 +271,7 @@ public sealed partial class Engine
         string? pid = p.PeerId;
         if (pid == null)
         {
-            FailPairing(p, "Párování se nepovedlo.");
+            FailPairing(p, Lang.T("Párování se nepovedlo."));
             return;
         }
         Connection? c = AnyConnection(pid);
@@ -469,7 +469,7 @@ public sealed partial class Engine
         {
             LogStore.Log(TAG, "párování: závazek nesouhlasí peer="
                 + NetInfo.ShortId(c.PeerId));
-            FailPairing(p, "Párování se nepovedlo.");
+            FailPairing(p, Lang.T("Párování se nepovedlo."));
             return;
         }
         if (p.MyNonce == null)
@@ -483,7 +483,7 @@ public sealed partial class Engine
         if (c.PeerId == null || !_pairings.TryGetValue(c.PeerId, out Pairing? p)
             || !p.Active())
             return;
-        FailPairing(p, "Druhé zařízení párování zrušilo.");
+        FailPairing(p, Lang.T("Druhé zařízení párování zrušilo."));
     }
 
     private void ComputePairCodes(Pairing p, byte[] pubI, byte[] pubR,
@@ -549,10 +549,10 @@ public sealed partial class Engine
             {
                 await Task.Delay(45_000).ConfigureAwait(false);
                 if (p.State == Pairing.Connecting || p.State == Pairing.Waiting)
-                    FailPairing(p, "Druhé zařízení neodpovídá.");
+                    FailPairing(p, Lang.T("Druhé zařízení neodpovídá."));
                 await Task.Delay(10 * 60_000 - 45_000).ConfigureAwait(false);
                 if (p.Active())
-                    FailPairing(p, "Druhé zařízení neodpovídá.");
+                    FailPairing(p, Lang.T("Druhé zařízení neodpovídá."));
             }
             catch
             {

@@ -11,7 +11,7 @@ public static class SetDialog
 {
     public static void Create(Window? owner, Engine engine)
     {
-        string? name = Dialogs.Prompt(owner, "Nová sada", "Název sady")?.Trim();
+        string? name = Dialogs.Prompt(owner, Lang.T("Nová sada"), Lang.T("Název sady"))?.Trim();
         if (!string.IsNullOrEmpty(name)) Show(owner, engine, Engine.NewDeviceSetId(), name);
     }
 
@@ -30,7 +30,7 @@ public static class SetDialog
         if (!mine)
         {
             name = new TextBox { Text = title, FontSize = 16, Padding = new Thickness(8, 6, 8, 6), MaxLength = DeviceSets.MaxName };
-            System.Windows.Automation.AutomationProperties.SetName(name, "Název sady");
+            System.Windows.Automation.AutomationProperties.SetName(name, Lang.T("Název sady"));
             content.Children.Add(name);
         }
         var devices = new Dictionary<string, ShareItems.Row>();
@@ -39,8 +39,8 @@ public static class SetDialog
             content.Children.Add(r.Line);
             return r;
         }
-        content.Children.Add(ShareItems.Head("Zařízení", mine));
-        if (!mine) devices[selfId] = Add(new ShareItems.Row(engine.Prefs.Name() + " (toto zařízení)", inside.Contains(selfId)));
+        content.Children.Add(ShareItems.Head(Lang.T("Zařízení"), mine));
+        if (!mine) devices[selfId] = Add(new ShareItems.Row(Lang.T("{0} (toto zařízení)", engine.Prefs.Name()), inside.Contains(selfId)));
         foreach (Contact c in engine.Db.GetContacts().Where(c => !c.Removed()))
         {
             ShareItems.Row r = devices[c.Id] = Add(new ShareItems.Row(ShareItems.Name(c), inside.Contains(c.Id)));
@@ -69,11 +69,11 @@ public static class SetDialog
             Content = content,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             MaxHeight = 480
-        }, "Uložit", mine || set == null ? null : "Smazat sadu");
+        }, Lang.T("Uložit"), mine || set == null ? null : Lang.T("Smazat sadu"));
         if (answer < 0) return;
         if (answer == 0)
         {
-            if (!Dialogs.Confirm(owner, "Smazat sadu", $"Smazat sadu „{title}“? Skupiny, sešity ani data se nesmažou.", "Smazat")) return;
+            if (!Dialogs.Confirm(owner, Lang.T("Smazat sadu"), Lang.T("Smazat sadu „{0}“? Skupiny, sešity ani data se nesmažou.", title), Lang.T("Smazat"))) return;
             if (ShareItems.ConfirmLosses(owner, engine, engine.DeviceSetLosses(setId, null, null, true)) is { } drop)
                 engine.SaveDeviceSet(setId, null, null, null, drop, true);
             return;
@@ -85,6 +85,6 @@ public static class SetDialog
         if (ShareItems.ConfirmLosses(owner, engine, engine.DeviceSetLosses(setId, newDevices, newShares)) is not { } kick) return;
         foreach (DataGroup g in added) ShareItems.EnsureShared(engine, g);
         engine.SaveDeviceSet(setId, string.IsNullOrWhiteSpace(name?.Text) ? newName : name.Text, newDevices, newShares, kick);
-        Bus.Toast("Sada uložena");
+        Bus.Toast(Lang.T("Sada uložena"));
     }
 }

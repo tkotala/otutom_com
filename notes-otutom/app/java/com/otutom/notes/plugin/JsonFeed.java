@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.IOException;
 
 import com.otutom.notes.core.Json;
@@ -15,7 +16,7 @@ public final class JsonFeed {
             Json.parse(t);
             return "{\"ok\":true,\"data\":" + t + "}";
         } catch (IOException e) {
-            return RssFeed.error("Odpověď není platný JSON.");
+            return RssFeed.error(Lang.t("Odpověď není platný JSON."));
         }
     }
 }

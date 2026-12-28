@@ -118,11 +118,11 @@ internal static class NoteUi
         DateTime then = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
         DateTime now = DateTime.Now;
         TimeSpan diff = now - then;
-        if (diff.TotalMilliseconds >= 0 && diff.TotalMilliseconds < 60_000) return "nyní";
+        if (diff.TotalMilliseconds >= 0 && diff.TotalMilliseconds < 60_000) return Lang.T("nyní");
         if (now.Date == then.Date && diff.TotalHours < 6)
         {
             long min = (long)(diff.TotalMinutes);
-            if (min < 60) return min + " min";
+            if (min < 60) return Lang.T("{0} min", min);
             return then.ToString("HH:mm");
         }
         return then.ToString("dd.MM.yyyy HH:mm");

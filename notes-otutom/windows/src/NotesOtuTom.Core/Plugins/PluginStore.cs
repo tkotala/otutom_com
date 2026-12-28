@@ -24,12 +24,13 @@ public sealed class PluginStore
     public PluginPackage Inspect(byte[] zip)
     {
         PluginPackage p = PluginPackage.Read(zip);
-        if (!p.Platforms.Contains(_platform)) throw new IOException("Doplněk není pro toto zařízení");
+        if (p.Language != null) throw new IOException(Lang.T("Jazykový balíček otevřete samostatně"));
+        if (!p.Platforms.Contains(_platform)) throw new IOException(Lang.T("Doplněk není pro toto zařízení"));
         if (PluginPackage.CompareVersions(_appVersion, p.MinApp) < 0)
-            throw new IOException($"Doplněk potřebuje Notes OtuTom {p.MinApp} nebo novější");
+            throw new IOException(Lang.T("Doplněk potřebuje Notes OtuTom {0} nebo novější", p.MinApp));
         InstalledPlugin? old = Get(p.Id);
         if (old != null && PluginPackage.CompareVersions(p.Version, old.Package.Version) < 0)
-            throw new IOException("Je nainstalovaná novější verze " + old.Package.Version);
+            throw new IOException(Lang.T("Je nainstalovaná novější verze {0}", old.Package.Version));
         return p;
     }
 
@@ -73,7 +74,7 @@ public sealed class PluginStore
     {
         lock (_lock)
         {
-            if (!PluginPackage.ValidId(id)) throw new IOException("Neplatný doplněk");
+            if (!PluginPackage.ValidId(id)) throw new IOException(Lang.T("Neplatný doplněk"));
             return File.ReadAllBytes(PackageFile(id));
         }
     }
@@ -97,14 +98,14 @@ public sealed class PluginStore
     /// <summary>Přepne doplněk na jiný prostor dat (například sdílený někým jiným).</summary>
     public void SetSpace(string id, string spaceId)
     {
-        if (!ValidSpace(spaceId)) throw new IOException("Neplatný prostor doplňku");
+        if (!ValidSpace(spaceId)) throw new IOException(Lang.T("Neplatný prostor doplňku"));
         lock (_lock) SaveState(id, Require(id).Enabled, spaceId);
     }
 
     /// <summary>Odebere balíček; forgetData zapomene i prostor (záznamy v databázi maže volající).</summary>
     public void Uninstall(string id, bool forgetData)
     {
-        if (!PluginPackage.ValidId(id)) throw new IOException("Neplatné id doplňku");
+        if (!PluginPackage.ValidId(id)) throw new IOException(Lang.T("Neplatné id doplňku"));
         lock (_lock)
         {
             if (!Directory.Exists(_dir)) return;
@@ -124,14 +125,14 @@ public sealed class PluginStore
     /// <summary>json null = smazat.</summary>
     public void SetLocal(string id, string key, string? json)
     {
-        if (!PluginPackage.ValidId(id)) throw new IOException("Neplatné id doplňku");
+        if (!PluginPackage.ValidId(id)) throw new IOException(Lang.T("Neplatné id doplňku"));
         lock (_lock)
         {
             SortedDictionary<string, string> m = LocalValues(id);
             if (json == null) m.Remove(key);
             else m[key] = json;
             byte[] data = JsonSerializer.SerializeToUtf8Bytes(m);
-            if (data.Length > MaxLocal) throw new IOException("Místní úložiště doplňku je plné");
+            if (data.Length > MaxLocal) throw new IOException(Lang.T("Místní úložiště doplňku je plné"));
             Write(LocalFile(id), data);
         }
     }
@@ -152,7 +153,7 @@ public sealed class PluginStore
         }
     }
 
-    private InstalledPlugin Require(string id) => Get(id) ?? throw new IOException("Doplněk není nainstalovaný");
+    private InstalledPlugin Require(string id) => Get(id) ?? throw new IOException(Lang.T("Doplněk není nainstalovaný"));
 
     private static bool ValidSpace(string? s) => s != null && Regex.IsMatch(s, @"\A[0-9a-f]{32}\z");
 
@@ -174,9 +175,9 @@ public sealed class PluginStore
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
         {
-            throw new IOException("Poškozený stav doplňku " + id, e);
+            throw new IOException(Lang.T("Poškozený stav doplňku {0}", id), e);
         }
-        throw new IOException("Poškozený stav doplňku " + id);
+        throw new IOException(Lang.T("Poškozený stav doplňku {0}", id));
     }
 
     private void SaveState(string id, bool enabled, string space)

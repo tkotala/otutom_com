@@ -34,6 +34,7 @@ public final class Prefs {
     private static final String K_LAST_KEY = "posledni_sekce";
     private static final String K_FONT = "font_percent";
     private static final String K_THEME = "theme";
+    private static final String K_LANG = "lang", K_LANG_OFFER = "lang_offer";
     private static final String K_LIMIT_IMAGE = "attachment_limit_image";
     private static final String K_LIMIT_FILE = "attachment_limit_file";
     private static final String K_NOTE_FONT = "note_font_sp";
@@ -421,6 +422,26 @@ public final class Prefs {
         if (THEME_LIGHT.equals(theme)) return false;
         int mode = cfg.uiMode & Configuration.UI_MODE_NIGHT_MASK;
         return mode == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    /** Jazyk: "" = podle systému. Kdo aplikaci používal před volbou jazyka (0.9.49), tomu zůstane čeština. */
+    public static String lang(Context ctx) {
+        SharedPreferences p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        String v = p.getString(K_LANG, null);
+        if (v == null) p.edit().putString(K_LANG, v = p.getBoolean(K_ONBOARDED, false) ? "cs" : "").apply();
+        return v;
+    }
+
+    public static void setLang(Context ctx, String code) {
+        ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString(K_LANG, code).apply();
+    }
+
+    /** true = balíček tohoto jazyka se ještě nenabízel. */
+    public static boolean offerLang(Context ctx, String code) {
+        SharedPreferences p = ctx.getSharedPreferences(FILE, Context.MODE_PRIVATE);
+        if (code.equals(p.getString(K_LANG_OFFER, null))) return false;
+        p.edit().putString(K_LANG_OFFER, code).apply();
+        return true;
     }
 
     /** Statické čtení pro attachBaseContext, než je Activity plně vytvořená. */

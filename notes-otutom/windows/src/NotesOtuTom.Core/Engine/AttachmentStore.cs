@@ -66,7 +66,7 @@ public static class AttachmentStore
 
     public sealed class TooLargeException : Exception
     {
-        public TooLargeException() : base("Příloha je příliš velká") { }
+        public TooLargeException() : base(Lang.T("Příloha je příliš velká")) { }
         public TooLargeException(string message) : base(message) { }
         public TooLargeException(string message, Exception inner) : base(message, inner) { }
     }
@@ -191,7 +191,7 @@ public static class AttachmentStore
             }
 
             if (total == 0)
-                throw new IOException("Prázdná příloha");
+                throw new IOException(Lang.T("Prázdná příloha"));
 
             if (File.Exists(destination))
                 File.Delete(destination);
@@ -254,7 +254,7 @@ public static class AttachmentStore
         string? path = ExistingFile(attachmentId);
         if (path is null)
         {
-            Bus.Toast("Příloha chybí");
+            Bus.Toast(Lang.T("Příloha chybí"));
             return;
         }
         Raise(OpenRequested, CreateAction(attachmentId, path, name, mime));
@@ -266,7 +266,7 @@ public static class AttachmentStore
         string? path = ExistingFile(attachmentId);
         if (path is null)
         {
-            Bus.Toast("Příloha chybí");
+            Bus.Toast(Lang.T("Příloha chybí"));
             return;
         }
         Raise(ShareRequested, CreateAction(attachmentId, path, name, mime));
@@ -278,7 +278,7 @@ public static class AttachmentStore
         string? path = ExistingFile(attachmentId);
         if (path is null)
         {
-            Bus.Toast("Příloha chybí");
+            Bus.Toast(Lang.T("Příloha chybí"));
             return;
         }
         Raise(SaveRequested, CreateAction(attachmentId, path, name, mime));
@@ -390,7 +390,7 @@ public static class AttachmentStore
     private static string ValidateId(string attachmentId)
     {
         if (string.IsNullOrWhiteSpace(attachmentId))
-            throw new ArgumentException("Chybí ID přílohy", nameof(attachmentId));
+            throw new ArgumentException(Lang.T("Chybí ID přílohy"), nameof(attachmentId));
 
         string id = attachmentId.Trim();
         if (id is "." or ".."
@@ -399,7 +399,7 @@ public static class AttachmentStore
             || id.Contains(':')
             || id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            throw new ArgumentException("Neplatné ID přílohy", nameof(attachmentId));
+            throw new ArgumentException(Lang.T("Neplatné ID přílohy"), nameof(attachmentId));
         }
         return id;
     }

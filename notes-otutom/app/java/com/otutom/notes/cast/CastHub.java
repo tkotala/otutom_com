@@ -1,5 +1,6 @@
 package com.otutom.notes.cast;
 
+import com.otutom.notes.core.Lang;
 import java.io.BufferedInputStream;
 import java.io.Closeable;
 import java.io.File;
@@ -201,7 +202,7 @@ public final class CastHub {
     /** Založí kanál; počítá klíč z hesla, proto mimo UI vlákno. null = plno nebo stejné heslo už běží. */
     public Channel addChannel(String password) {
         String pw = Cast.normalizePassword(password);
-        if (!Cast.passwordOk(pw)) throw new IllegalArgumentException("krátké heslo");
+        if (!Cast.passwordOk(pw)) throw new IllegalArgumentException(Lang.t("krátké heslo"));
         Spake2.Secret secret = new Spake2.Secret(Cast.passwordToW(pw));
         Channel c;
         synchronized (lock) {
@@ -283,8 +284,8 @@ public final class CastHub {
                 int n;
                 while ((n = data.read(buf)) > 0) {
                     size += n;
-                    if (size > MAX_FILE) throw new IOException("Soubor je větší než 512 MB");
-                    if ((size & 0xFFFFF) < n && dir.getUsableSpace() < DISK_RESERVE) throw new IOException("Málo místa");
+                    if (size > MAX_FILE) throw new IOException(Lang.t("Soubor je větší než 512 MB"));
+                    if ((size & 0xFFFFF) < n && dir.getUsableSpace() < DISK_RESERVE) throw new IOException(Lang.t("Málo místa"));
                     md.update(buf, 0, n);
                     out.write(buf, 0, n);
                 }
@@ -574,7 +575,7 @@ public final class CastHub {
         Download d = c.download;
         if (d != null) {
             if (now() - d.last < (d.link.ws.ble() ? IDLE_BLE : 20_000) && references(c, d.sha)) return;
-            failDownload(c, "soubor se přestal stahovat");
+            failDownload(c, Lang.t("soubor se přestal stahovat"));
         }
         if (c.links.isEmpty()) return;
         Cast.Item best = null;
@@ -629,7 +630,7 @@ public final class CastHub {
         // Opožděná odpověď na dotaz z předchozího, zrušeného stahování.
         if (p.offset != d.received) return false;
         if (p.data.length != Math.min(Cast.CHUNK, d.size - d.received)) {
-            failDownload(c, "soubor má jinou velikost");
+            failDownload(c, Lang.t("soubor má jinou velikost"));
             return true;
         }
         try {
@@ -643,7 +644,7 @@ public final class CastHub {
             }
             d.out.close();
             if (!Arrays.equals(d.md.digest(), d.sha)) {
-                failDownload(c, "soubor nemá správný otisk");
+                failDownload(c, Lang.t("soubor nemá správný otisk"));
             } else {
                 c.download = null;
                 if (!d.part.renameTo(fileOf(d.sha))) d.part.delete();
@@ -723,7 +724,7 @@ public final class CastHub {
         String host = h.get("host");
         OutputStream out = s.getOutputStream();
         if (line.length != 3 || !line[2].startsWith("HTTP/1.") || !ipHost(host)) {
-            reply(out, "400 Bad Request", "text/plain; charset=utf-8", "Otevřete stránku přes IP adresu.", host);
+            reply(out, "400 Bad Request", "text/plain; charset=utf-8", Lang.t("Otevřete stránku přes IP adresu."), host);
             return;
         }
         if (!"GET".equals(line[0])) {
@@ -850,14 +851,14 @@ public final class CastHub {
     private void drop(Link l) {
         l.channel.links.remove(l);
         Download d = l.channel.download;
-        if (d != null && d.link == l) failDownload(l.channel, "soubor: spojení se přerušilo");
+        if (d != null && d.link == l) failDownload(l.channel, Lang.t("soubor: spojení se přerušilo"));
         l.ws.abort();
         lock.notifyAll();
     }
 
     /** Konec kanálu: protějšky dostanou důvod zavření. Pod lock. */
     private void close(Channel c) {
-        failDownload(c, "kanál skončil");
+        failDownload(c, Lang.t("kanál skončil"));
         for (Link l : c.links) l.end(CLOSE_ENDED);
         c.items.clear();
     }
@@ -929,7 +930,7 @@ public final class CastHub {
                 synchronized (lock) {
                     Download d = c.download;
                     if (d != null && d.link == l && Arrays.equals(d.sha, sha)) {
-                        failDownload(c, "soubor zatím protějšek nemá");
+                        failDownload(c, Lang.t("soubor zatím protějšek nemá"));
                         nextDownload(c);
                     }
                 }

@@ -36,7 +36,7 @@ public final class Json {
         return b.append('"').toString();
     }
 
-    private IOException bad() { return new IOException("Neplatný JSON na pozici " + i); }
+    private IOException bad() { return new IOException(Lang.t("Neplatný JSON na pozici {0}", i)); }
 
     private void space() {
         while (i < s.length() && " \t\r\n".indexOf(s.charAt(i)) >= 0) i++;

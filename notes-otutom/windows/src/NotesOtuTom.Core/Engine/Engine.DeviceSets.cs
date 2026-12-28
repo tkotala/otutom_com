@@ -44,7 +44,7 @@ public sealed partial class Engine
         var names = rows.Where(r => r.Kind == DeviceSets.Device).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First().Name);
         SetInfo Info(string id, string name) => new(id, name, new SortedDictionary<string, string>(DeviceSets.Devices(rows, id, mine).Keys
             .ToDictionary(p => p, p => _db.GetContact(p)?.Name ?? names.GetValueOrDefault(p, "")), StringComparer.Ordinal), DeviceSets.Shares(rows, id));
-        var all = new List<SetInfo> { Info(DeviceSets.Mine, "Moje zařízení") };
+        var all = new List<SetInfo> { Info(DeviceSets.Mine, Lang.T("Moje zařízení")) };
         all.AddRange(rows.Where(r => r.Kind == DeviceSets.Set && !r.Deleted).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
             .Select(r => Info(r.SetId, r.Name)));
         return all;

@@ -79,6 +79,9 @@ public final class ImageViewerActivity extends Activity {
     private View prev, next;
 
     @Override
+    protected void attachBaseContext(Context base) { super.attachBaseContext(new LangContext(base)); }
+
+    @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Intent it = getIntent();

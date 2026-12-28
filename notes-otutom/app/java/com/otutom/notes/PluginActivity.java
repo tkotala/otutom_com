@@ -1,5 +1,6 @@
 package com.otutom.notes;
 
+import com.otutom.notes.core.Lang;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -493,9 +494,9 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private void fetch(String kind, String url, int done) {
         if (done < 0) return;
         boolean rss = kind.equals("rss");
-        String what = rss ? "Kanál" : "Soubor";
+        String what = rss ? Lang.t("Kanál") : Lang.t("Soubor");
         if (!plugin.pkg.permissions.contains(kind) || !url.startsWith("https://")) {
-            fire(done, com.otutom.notes.plugin.RssFeed.error("Doplněk nemá oprávnění " + (rss ? "RSS" : "json") + " nebo adresa není https."));
+            fire(done, com.otutom.notes.plugin.RssFeed.error(Lang.t("Doplněk nemá oprávnění {0} nebo adresa není https.", (rss ? "RSS" : "json"))));
             return;
         }
         new Thread(() -> {
@@ -509,21 +510,21 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
                 c.setRequestProperty("User-Agent", "NotesOtuTom/" + App.versionName(this) + (rss ? " (RSS)" : ""));
                 c.setRequestProperty("Accept", !rss ? "application/json" : "application/rss+xml, application/atom+xml, application/xml, text/xml");
                 int code = c.getResponseCode();
-                if (!c.getURL().getProtocol().equals("https")) out = com.otutom.notes.plugin.RssFeed.error(what + " přesměroval mimo https.");
-                else if (code / 100 != 2) out = com.otutom.notes.plugin.RssFeed.error("Server odpověděl " + code + ".");
+                if (!c.getURL().getProtocol().equals("https")) out = com.otutom.notes.plugin.RssFeed.error(Lang.t("{0} přesměroval mimo https.", what));
+                else if (code / 100 != 2) out = com.otutom.notes.plugin.RssFeed.error(Lang.t("Server odpověděl {0}.", code));
                 else {
                     java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
                     try (java.io.InputStream in = c.getInputStream()) {
                         byte[] buf = new byte[16384];
                         for (int n; (n = in.read(buf)) > 0; ) {
                             b.write(buf, 0, n);
-                            if (b.size() > com.otutom.notes.plugin.RssFeed.MAX_BYTES) throw new java.io.IOException(what + " je větší než 5 MB.");
+                            if (b.size() > com.otutom.notes.plugin.RssFeed.MAX_BYTES) throw new java.io.IOException(Lang.t("{0} je větší než 5 MB.", what));
                         }
                     }
                     out = rss ? com.otutom.notes.plugin.RssFeed.parse(b.toByteArray()) : com.otutom.notes.plugin.JsonFeed.parse(b.toByteArray());
                 }
             } catch (java.io.IOException | RuntimeException e) {
-                out = com.otutom.notes.plugin.RssFeed.error(e.getMessage() != null && e.getMessage().contains("5 MB") ? e.getMessage() : what + " se nepodařilo stáhnout.");
+                out = com.otutom.notes.plugin.RssFeed.error(e.getMessage() != null && e.getMessage().contains("5 MB") ? e.getMessage() : Lang.t("{0} se nepodařilo stáhnout.", what));
                 LogStore.log("Doplněk", plugin.pkg.id + ": " + kind + " " + e);
             } finally {
                 if (c != null) c.disconnect();
@@ -537,7 +538,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private void pickJwpub(int done) {
         if (done < 0) return;
         if (!plugin.pkg.permissions.contains("jwpub")) {
-            fire(done, com.otutom.notes.plugin.RssFeed.error("Doplněk nemá oprávnění jwpub."));
+            fire(done, com.otutom.notes.plugin.RssFeed.error(Lang.t("Doplněk nemá oprávnění jwpub.")));
             return;
         }
         try {
@@ -563,11 +564,11 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         new Thread(() -> {
             String out;
             try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new java.io.IOException("prázdný soubor");
+                if (in == null) throw new java.io.IOException(Lang.t("prázdný soubor"));
                 out = com.otutom.notes.plugin.JwPub.read(in);
             } catch (java.io.IOException | RuntimeException e) {
                 LogStore.log("Doplněk", plugin.pkg.id + ": jwpub " + e);
-                out = com.otutom.notes.plugin.RssFeed.error("Soubor nelze přečíst.");
+                out = com.otutom.notes.plugin.RssFeed.error(Lang.t("Soubor nelze přečíst."));
             }
             String result = out;
             runOnUiThread(() -> { if (!isFinishing()) fire(done, result); });

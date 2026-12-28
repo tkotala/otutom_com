@@ -1,5 +1,6 @@
 package com.otutom.notes.service;
 
+import com.otutom.notes.LangContext;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -24,6 +25,8 @@ import com.otutom.notes.MainActivity;
 import com.otutom.notes.R;
 import com.otutom.notes.cast.CastHub;
 import com.otutom.notes.core.Backoff;
+import com.otutom.notes.core.Crypto;
+import com.otutom.notes.core.Lang;
 import com.otutom.notes.net.BleTransport;
 
 /** Služba na popředí po dobu vysílání: drží Wi-Fi vzhůru a ukazuje adresu s tlačítkem Zastavit. */
@@ -116,9 +119,12 @@ public final class CastService extends Service {
             byte[] buf = new byte[16 * 1024];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-            return out.toByteArray();
+            return name.endsWith(".css") ? out.toByteArray() : Crypto.utf8(Lang.asset(name, out.toString("UTF-8")));
         }
     }
+
+    @Override
+    protected void attachBaseContext(Context base) { super.attachBaseContext(new LangContext(base)); }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {

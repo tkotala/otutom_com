@@ -10,23 +10,30 @@ namespace NotesOtuTom.App.Views.Plugins;
 /// <summary>Sdílení dat doplňku (PluginSettings.share): z Nastavení i přímo ze sekce doplňku.</summary>
 internal static class PluginSharing
 {
-    public const string UseSharedText = "Data doplňku z tohoto zařízení se přidají ke sdíleným a uvidí je všichni, kdo je sdílejí. "
-        + "U stejného záznamu zůstane novější.";
+    public static string UseSharedText => Lang.T("Data doplňku z tohoto zařízení se přidají ke sdíleným a uvidí je všichni, kdo je sdílejí. U stejného záznamu zůstane novější.");
 
     /// <summary>Ověří balíček, zeptá se a nainstaluje. Stejně z Nastavení i z chatu.</summary>
     public static bool ConfirmInstall(Window? win, Engine engine, byte[] zip)
     {
         PluginPackage p = engine.Plugins.Inspect(zip);
         bool yes = p.ByAuthor
-            ? Dialogs.Confirm(win, $"Nainstalovat doplněk „{p.Name}“?",
-                $"Od autora aplikace.\n\nVerze: {p.Version}", "Nainstalovat")
-            : Dialogs.Confirm(win, $"Důvěřujete doplňku „{p.Name}“?",
-                $"Není od autora aplikace.\n\nUvedený autor: {p.Author}\nVerze: {p.Version}", "Důvěřuji, nainstalovat");
+            ? Dialogs.Confirm(win, Lang.T("Nainstalovat doplněk „{0}“?", p.Name),
+                Lang.T("Od autora aplikace.\n\nVerze: {0}", p.Version), Lang.T("Nainstalovat"))
+            : Dialogs.Confirm(win, Lang.T("Důvěřujete doplňku „{0}“?", p.Name),
+                Lang.T("Není od autora aplikace.\n\nUvedený autor: {0}\nVerze: {1}", p.Author, p.Version), Lang.T("Důvěřuji, nainstalovat"));
         if (!yes) return false;
         engine.Plugins.Install(zip);
         engine.AnnouncePlugins();
-        Bus.Toast($"Doplněk {p.Name} nainstalován");
+        Bus.Toast(Lang.T("Doplněk {0} nainstalován", p.Name));
         return true;
+    }
+
+    /// <summary>Jazykový balíček se nainstaluje jako jazyk, ne jako doplněk.</summary>
+    public static bool Language(Window? win, byte[] zip)
+    {
+        PluginPackage p = PluginPackage.Read(zip);
+        if (p.Language != null) Other.LangSettings.Install(win, App.Current.Prefs, p);
+        return p.Language != null;
     }
 
     public static bool IsPluginFile(string? name)
@@ -38,25 +45,25 @@ internal static class PluginSharing
         try
         {
             if (new FileInfo(path).Length > PluginPackage.MaxPackage)
-                throw new IOException("Balíček doplňku je příliš velký");
+                throw new IOException(Lang.T("Balíček doplňku je příliš velký"));
             byte[] zip = File.ReadAllBytes(path);
+            if (Language(win, zip)) return;
             PluginPackage p = engine.Plugins.Inspect(zip);
             if (engine.Plugins.Get(p.Id)?.Package.Version == p.Version)
-                Dialogs.Info(win, p.Name, $"Verze {p.Version} už je nainstalovaná.");
+                Dialogs.Info(win, p.Name, Lang.T("Verze {0} už je nainstalovaná.", p.Version));
             else if (ConfirmInstall(win, engine, zip))
                 (win as MainWindow)?.PluginsChanged();
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            Dialogs.Info(win, "Doplňky", e.Message);
+            Dialogs.Info(win, Lang.T("Doplňky"), e.Message);
         }
     }
 
     /// <summary>Se sdílenými daty se podle potřeby pošle i doplněk.</summary>
     public static bool ConfirmShare(Window? win, string plugin, string device)
-        => Dialogs.Confirm(win, $"Sdílet {plugin} se zařízením {device}?",
-            $"Pokud na zařízení {device} doplněk chybí nebo je starší, pošle se mu po přijetí pozvánky do chatu i doplněk. "
-            + "Nainstaluje se odtud.", "Ano, pokračovat");
+        => Dialogs.Confirm(win, Lang.T("Sdílet {0} se zařízením {1}?", plugin, device),
+            Lang.T("Pokud na zařízení {0} doplněk chybí nebo je starší, pošle se mu po přijetí pozvánky do chatu i doplněk. Nainstaluje se odtud.", device), Lang.T("Ano, pokračovat"));
 
     /// <summary>changed = doplněk přešel na jiná data.</summary>
     public static void Show(Window? win, Engine engine, InstalledPlugin p, Action changed)
@@ -67,7 +74,7 @@ internal static class PluginSharing
         try { items[pick].Run(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            Dialogs.Info(win, "Doplňky", e.Message);
+            Dialogs.Info(win, Lang.T("Doplňky"), e.Message);
         }
     }
 
@@ -76,13 +83,13 @@ internal static class PluginSharing
         string space = engine.Db.PluginSpace(p.SpaceId);
         var items = new List<(string Label, Action Run)>
         {
-            ("Sdílet se zařízeními", () =>
+            (Lang.T("Sdílet se zařízeními"), () =>
             {
                 if (engine.Db.GetGroup(space) == null)
                 {
                     if (engine.Db.GetContacts().Count == 0)
                     {
-                        Dialogs.Info(win, p.Package.Name, "Nejdřív přidejte alespoň jedno zařízení.");
+                        Dialogs.Info(win, p.Package.Name, Lang.T("Nejdřív přidejte alespoň jedno zařízení."));
                         return;
                     }
                     engine.SharePluginSpace(space, p.Package.Name, null);
@@ -93,10 +100,10 @@ internal static class PluginSharing
         // Moje zařízení se slučují sama, tohle zbývá pro data sdílená s někým jiným.
         if (engine.OtherPluginSpace(space, p.Package.Id) is { } g)
         {
-            string label = $"Sloučit se sdílenými daty „{g.Name}“";
+            string label = Lang.T("Sloučit se sdílenými daty „{0}“", g.Name);
             items.Add((label, () =>
             {
-                if (!Dialogs.Confirm(win, label, UseSharedText, "Sloučit")) return;
+                if (!Dialogs.Confirm(win, label, UseSharedText, Lang.T("Sloučit"))) return;
                 engine.JoinPluginSpace(p.Package.Id, g.Id);
                 changed();
             }));

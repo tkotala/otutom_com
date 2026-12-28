@@ -69,7 +69,7 @@ public sealed class TagPicker
         _top = _edit.All.Where(e => _edit.On(e.Name)).Select(e => e.Name).ToList();
         if (filter) _untagged = db.CountUntagged(scope);
 
-        var shell = Dialogs.CreateShell(owner, filter ? "Filtr podle štítků" : "Štítky", 480);
+        var shell = Dialogs.CreateShell(owner, filter ? Lang.T("Filtr podle štítků") : Lang.T("Štítky"), 480);
         _win = shell.Window;
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
         DockPanel.SetDock(_shown, Dock.Right);
@@ -80,7 +80,7 @@ public sealed class TagPicker
         _search = new TextBox
         {
             Style = (Style)Application.Current.FindResource("InputBox"),
-            Tag = "Hledat nebo nový štítek"
+            Tag = Lang.T("Hledat nebo nový štítek")
         };
         AutomationProperties.SetName(_search, (string)_search.Tag);
         _search.TextChanged += (_, _) =>
@@ -96,8 +96,8 @@ public sealed class TagPicker
         };
         Button plus = UiHelpers.Button("\uE710", "IconButton", (_, _) => Pick());
         plus.FontFamily = UiHelpers.IconFont;
-        plus.ToolTip = "Přidat štítek";
-        UiHelpers.A11y(plus, "Přidat štítek");
+        plus.ToolTip = Lang.T("Přidat štítek");
+        UiHelpers.A11y(plus, Lang.T("Přidat štítek"));
         var line = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         DockPanel.SetDock(plus, Dock.Right);
         line.Children.Add(plus);
@@ -156,13 +156,13 @@ public sealed class TagPicker
         };
         if (filter && chosen is { Count: > 0 })
         {
-            buttons.Children.Add(UiHelpers.Button("Zrušit filtr", "OutlineButton", (_, _) =>
+            buttons.Children.Add(UiHelpers.Button(Lang.T("Zrušit filtr"), "OutlineButton", (_, _) =>
             {
                 _edit.Item(0).Clear();
                 Finish();
             }));
         }
-        Button ok = UiHelpers.Button("Hotovo", "PrimaryButton", (_, _) => Finish());
+        Button ok = UiHelpers.Button(Lang.T("Hotovo"), "PrimaryButton", (_, _) => Finish());
         ok.Margin = new Thickness(8, 0, 0, 0);
         buttons.Children.Add(ok);
         shell.Body.Children.Add(buttons);
@@ -178,7 +178,7 @@ public sealed class TagPicker
         {
             if (_confirmed) return;
             // Bez Hotovo: když je co ztratit, zeptá se; výběr filtru platí i tak.
-            int c = _edit.Changed() ? Dialogs.Choice(_win, "Uložit změny štítků?", "Změny se zatím nezapsaly.", "Hotovo", "Zahodit změny", danger: false) : 1;
+            int c = _edit.Changed() ? Dialogs.Choice(_win, Lang.T("Uložit změny štítků?"), Lang.T("Změny se zatím nezapsaly."), Lang.T("Hotovo"), Lang.T("Zahodit změny"), danger: false) : 1;
             if (c < 0) e.Cancel = true;
             else if (c == 1) Save();
         };
@@ -226,24 +226,23 @@ public sealed class TagPicker
         TextTrimming = TextTrimming.CharacterEllipsis
     };
 
-    private string CountText(int n) => _words != null ? TagList.Count(n, _words[0], _words[1], _words[2]) : _notes ? TagList.Count(n, "poznámka", "poznámky", "poznámek")
+    private string CountText(int n) => _words != null ? Lang.N(n, _words[0], _words[1], _words[2]) : _notes ? Lang.N(n, "poznámka", "poznámky", "poznámek")
         : _scope.StartsWith("g:", StringComparison.Ordinal) || _scope.StartsWith("p:", StringComparison.Ordinal)
-            ? TagList.Count(n, "zpráva", "zprávy", "zpráv") : TagList.Count(n, "položka", "položky", "položek");
+            ? Lang.N(n, "zpráva", "zprávy", "zpráv") : Lang.N(n, "položka", "položky", "položek");
 
     private void Refresh()
     {
         string text = _search.Text;
         List<TagList.Entry> all = _edit.All, rows = TagList.Show(all, text, _top, _only);
-        _info.Text = (_ids is { Count: > 1 } ? CountText(_ids.Count) + " · " : "")
-            + $"vybráno {all.Count(e => _edit.On(e.Name))} z {all.Count}";
-        _shown.Text = $"Zobrazeno: {rows.Count} / {all.Count}";
+        _info.Text = Lang.T("{0}vybráno {1} z {2}", (_ids is { Count: > 1 } ? CountText(_ids.Count) + " · " : ""), all.Count(e => _edit.On(e.Name)), all.Count);
+        _shown.Text = Lang.T("Zobrazeno: {0} / {1}", rows.Count, all.Count);
 
         _rowsPanel.Children.Clear();
         string? name = TagList.Clean(text);
         bool create = name != null && TagList.Find(all, name) == null;
         if (create)
         {
-            Button b = UiHelpers.Button($"+ Založit „{name}“", "TextButton", (_, _) => Pick());
+            Button b = UiHelpers.Button(Lang.T("+ Založit „{0}“", name), "TextButton", (_, _) => Pick());
             b.HorizontalAlignment = HorizontalAlignment.Left;
             _rowsPanel.Children.Add(b);
         }
@@ -253,7 +252,7 @@ public sealed class TagPicker
         {
             _rowsPanel.Children.Add(new TextBlock
             {
-                Text = "Zatím žádné štítky\nNapište nahoře název a potvrďte Enterem nebo plusem.",
+                Text = Lang.T("Zatím žádné štítky\nNapište nahoře název a potvrďte Enterem nebo plusem."),
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 FontSize = 16,
                 TextAlignment = TextAlignment.Center,
@@ -275,7 +274,7 @@ public sealed class TagPicker
             Foreground = UiHelpers.Brush("TextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
-        col.Children.Add(Small(e.Count > 0 || none ? CountText(e.Count) : _words != null ? "zatím nepoužitý" : _notes ? "zatím bez poznámky" : "zatím bez zprávy"));
+        col.Children.Add(Small(e.Count > 0 || none ? CountText(e.Count) : _words != null ? Lang.T("zatím nepoužitý") : _notes ? Lang.T("zatím bez poznámky") : Lang.T("zatím bez zprávy")));
         var box = new CheckBox { Content = col, IsChecked = on, VerticalContentAlignment = VerticalAlignment.Center, Cursor = Cursors.Hand };
         AutomationProperties.SetName(box, Label(e.Name));
         box.Click += (_, _) => Tick(e.Name, box.IsChecked == true);
@@ -283,17 +282,17 @@ public sealed class TagPicker
         if (!none)
         {
             var menu = new ContextMenu();
-            var rename = new MenuItem { Header = "Přejmenovat" };
+            var rename = new MenuItem { Header = Lang.T("Přejmenovat") };
             rename.Click += (_, _) => Rename(e);
-            var delete = new MenuItem { Header = "Smazat štítek" };
+            var delete = new MenuItem { Header = Lang.T("Smazat štítek") };
             delete.Click += (_, _) => Delete(e);
             menu.Items.Add(rename);
             menu.Items.Add(delete);
             row.ContextMenu = menu;
             Button more = UiHelpers.Button("\uE712", "IconButton");
             more.FontFamily = UiHelpers.IconFont;
-            more.ToolTip = "Přejmenovat, smazat";
-            UiHelpers.A11y(more, "Možnosti štítku " + e.Name);
+            more.ToolTip = Lang.T("Přejmenovat, smazat");
+            UiHelpers.A11y(more, Lang.T("Možnosti štítku {0}", e.Name));
             more.Click += (_, _) =>
             {
                 menu.PlacementTarget = more;
@@ -310,7 +309,7 @@ public sealed class TagPicker
 
     private void Set(string name, bool on)
     {
-        if (!_edit.Set(name, on)) Bus.Toast($"Jedna zpráva nebo poznámka může mít nejvýš {Db.MaxTags} štítků");
+        if (!_edit.Set(name, on)) Bus.Toast(Lang.T("Jedna zpráva nebo poznámka může mít nejvýš {0} štítků", Db.MaxTags));
         Refresh();
     }
 
@@ -341,18 +340,18 @@ public sealed class TagPicker
     private void Delete(TagList.Entry e)
     {
         (int messages, int notes, int plugins) = _db.TagUse(e.Name);
-        string text = messages + notes + plugins == 0 ? "Zatím ho nic nemá."
-            : $"Odebere se v celé aplikaci: zprávy {messages}, poznámky {notes}, záznamy v doplňcích {plugins}. Samotné zprávy, poznámky ani záznamy se nesmažou.";
-        if (Dialogs.Confirm(_win, $"Smazat štítek „{e.Name}“?", text, "Smazat", danger: true)) Replace(e.Name, null);
+        string text = messages + notes + plugins == 0 ? Lang.T("Zatím ho nic nemá.")
+            : Lang.T("Odebere se v celé aplikaci: zprávy {0}, poznámky {1}, záznamy v doplňcích {2}. Samotné zprávy, poznámky ani záznamy se nesmažou.", messages, notes, plugins);
+        if (Dialogs.Confirm(_win, Lang.T("Smazat štítek „{0}“?", e.Name), text, Lang.T("Smazat"), danger: true)) Replace(e.Name, null);
     }
 
     private void Rename(TagList.Entry e)
     {
-        string? name = TagList.Clean(Dialogs.Prompt(_win, "Přejmenovat", "Název štítku", e.Name));
+        string? name = TagList.Clean(Dialogs.Prompt(_win, Lang.T("Přejmenovat"), Lang.T("Název štítku"), e.Name));
         if (name == null || name == e.Name) return;
         TagList.Entry? other = TagList.Find(_edit.All, name, e.Name);
-        if (other != null && !Dialogs.Confirm(_win, "Sloučit štítky?",
-                $"Štítek „{other.Name}“ už existuje. Vše se štítkem „{e.Name}“ dostane ten.", "Sloučit")) return;
+        if (other != null && !Dialogs.Confirm(_win, Lang.T("Sloučit štítky?"),
+                Lang.T("Štítek „{0}“ už existuje. Vše se štítkem „{1}“ dostane ten.", other.Name, e.Name), Lang.T("Sloučit"))) return;
         Replace(e.Name, other?.Name ?? name);
     }
 
@@ -366,19 +365,19 @@ public sealed class TagPicker
 
     // ------------------------------------------------------------------ řádek filtru
 
-    public static string Label(string name) => name == TagList.None ? "Bez štítku" : name;
+    public static string Label(string name) => name == TagList.None ? Lang.T("Bez štítku") : name;
 
     /// <summary>Tlačítko Štítky (otevře okno) a vybrané štítky, kliknutím se odeberou.</summary>
     public static void FillFilterRow(Panel row, Db db, string scope, List<string> filter, Action changed)
     {
         row.Children.Clear();
-        row.Children.Add(Chip("🏷 Štítky", "Filtr podle štítků", () =>
+        row.Children.Add(Chip(Lang.T("🏷 Štítky"), Lang.T("Filtr podle štítků"), () =>
         {
             Filter(Window.GetWindow(row), db, scope, filter);
             changed();
         }));
         foreach (string t in filter.ToList())
-            row.Children.Add(Chip(Label(t) + "  ✕", "Odebrat z filtru: " + Label(t), () =>
+            row.Children.Add(Chip(Label(t) + "  ✕", Lang.T("Odebrat z filtru: {0}", Label(t)), () =>
             {
                 filter.Remove(t);
                 changed();

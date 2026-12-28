@@ -172,7 +172,7 @@ public static class Dialogs
         body.Children.Add(box);
 
         var row = ButtonRow();
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => SetResult(win, false));
         cancel.IsCancel = true;
         var ok = UiHelpers.Button("OK", "PrimaryButton", (_, _) => SetResult(win, true));
         ok.IsDefault = true;
@@ -189,6 +189,7 @@ public static class Dialogs
     public static bool Confirm(Window? owner, string title, string message, string positive = "OK",
         string? negative = "Zrušit", bool danger = false)
     {
+        if (negative == "Zrušit") negative = Lang.T("Zrušit");
         var shell = CreateShell(owner, title, 440);
         var win = shell.Window;
         var body = shell.Body;
@@ -237,7 +238,7 @@ public static class Dialogs
         });
         int result = -1;
         var row = ButtonRow();
-        var no = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));
+        var no = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => SetResult(win, false));
         no.IsCancel = true;
         row.Children.Add(no);
         var mid = UiHelpers.Button(neutral, "OutlineButton", (_, _) => { result = 0; SetResult(win, true); });
@@ -262,7 +263,7 @@ public static class Dialogs
         var row = ButtonRow();
         row.Margin = new Thickness(0, 12, 0, 0);
         if (neutral != null) row.Children.Add(UiHelpers.Button(neutral, "DangerTextButton", (_, _) => { result = 0; SetResult(win, true); }));
-        var no = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));
+        var no = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => SetResult(win, false));
         no.IsCancel = true;
         row.Children.Add(no);
         var yes = UiHelpers.Button(positive, "PrimaryButton", (_, _) => { result = 1; SetResult(win, true); });
@@ -292,7 +293,7 @@ public static class Dialogs
         shell.Body.Children.Add(build(() => SetResult(win, true)));
         var row = ButtonRow();
         row.Margin = new Thickness(0, 12, 0, 0);
-        var close = UiHelpers.Button("Zavřít", "TextButton", (_, _) => SetResult(win, false));
+        var close = UiHelpers.Button(Lang.T("Zavřít"), "TextButton", (_, _) => SetResult(win, false));
         close.IsCancel = true;
         row.Children.Add(close);
         shell.Body.Children.Add(row);
@@ -347,7 +348,7 @@ public static class Dialogs
         }
         body.Children.Add(list);
         var row2 = ButtonRow();
-        var no = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));
+        var no = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => SetResult(win, false));
         no.IsCancel = true;
         row2.Children.Add(no);
         body.Children.Add(row2);
@@ -385,7 +386,7 @@ public static class Dialogs
         slider.ValueChanged += (_, _) => valueText.Text = (int)slider.Value + " " + unit;
         body.Children.Add(slider);
         var row = ButtonRow();
-        var no = UiHelpers.Button("Zrušit", "TextButton", (_, _) => SetResult(win, false));
+        var no = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => SetResult(win, false));
         no.IsCancel = true;
         row.Children.Add(no);
         var yes = UiHelpers.Button("OK", "PrimaryButton", (_, _) => SetResult(win, true));

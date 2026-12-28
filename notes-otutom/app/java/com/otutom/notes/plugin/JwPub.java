@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,7 +40,7 @@ public final class JwPub {
         }
     }
 
-    static String bad() { return RssFeed.error("Soubor není publikace .jwpub."); }
+    static String bad() { return RssFeed.error(Lang.t("Soubor není publikace .jwpub.")); }
 
     static String manifest(byte[] json) throws IOException {
         String t = PluginPackage.utf8(json);

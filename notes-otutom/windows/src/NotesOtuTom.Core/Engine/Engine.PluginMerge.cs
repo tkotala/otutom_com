@@ -136,7 +136,7 @@ public sealed partial class Engine
         var tags = new List<TagSync.Row>();
         lock (_mergeLock)
         {
-            InstalledPlugin p = Plugins.Get(pluginId) ?? throw new InvalidOperationException("Doplněk není nainstalovaný");
+            InstalledPlugin p = Plugins.Get(pluginId) ?? throw new InvalidOperationException(Lang.T("Doplněk není nainstalovaný"));
             string current = _db.PluginSpace(p.SpaceId);
             if (current != spaceId) MovePluginData(current, spaceId, pluginId, tags);
             Plugins.SetSpace(pluginId, spaceId);

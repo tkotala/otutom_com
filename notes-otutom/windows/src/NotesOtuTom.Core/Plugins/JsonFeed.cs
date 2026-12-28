@@ -17,7 +17,7 @@ public static class JsonFeed
         }
         catch (Exception e) when (e is JsonException or ArgumentException)
         {
-            return RssFeed.Error("Odpověď není platný JSON.");
+            return RssFeed.Error(Lang.T("Odpověď není platný JSON."));
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -70,7 +71,7 @@ public final class PluginHost {
         try {
             return "{\"v\":" + run((List<?>) Json.parse(request)) + "}";
         } catch (IOException | RuntimeException e) {
-            return "{\"chyba\":" + Json.quote(e.getMessage() == null ? "Chybné volání" : e.getMessage()) + "}";
+            return "{\"chyba\":" + Json.quote(e.getMessage() == null ? Lang.t("Chybné volání") : e.getMessage()) + "}";
         }
     }
 
@@ -89,7 +90,7 @@ public final class PluginHost {
         }
         // Denní upozornění (od 0.9.29, PluginReminder): nastavení jen v tomto zařízení.
         if (op.equals("upozorneni_cti")) {
-            if (!pkg.permissions.contains("upozorneni")) throw new IOException("Doplněk nemá oprávnění k upozorněním");
+            if (!pkg.permissions.contains("upozorneni")) throw new IOException(Lang.t("Doplněk nemá oprávnění k upozorněním"));
             String j = store.local(PluginReminder.LOCAL_KEY);
             return j == null || PluginReminder.parse(j) == null ? "null" : j;
         }
@@ -98,10 +99,10 @@ public final class PluginHost {
             return "null";
         }
         if (op.startsWith("prehled_")) return overview(op, r);
-        if (!pkg.permissions.contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
+        if (!pkg.permissions.contains("data")) throw new IOException(Lang.t("Doplněk nemá oprávnění k datům"));
         String c = (String) r.get(1);
-        if (!hasCollection(pkg, c)) throw new IOException("Doplněk nemá kolekci " + c);
-        if (op.startsWith("stitky_") && !pkg.permissions.contains("stitky")) throw new IOException("Doplněk nemá oprávnění ke štítkům");
+        if (!hasCollection(pkg, c)) throw new IOException(Lang.t("Doplněk nemá kolekci {0}", c));
+        if (op.startsWith("stitky_") && !pkg.permissions.contains("stitky")) throw new IOException(Lang.t("Doplněk nemá oprávnění ke štítkům"));
         switch (op) {
             case "stitky_seznam": {
                 StringBuilder b = new StringBuilder("[");
@@ -116,12 +117,12 @@ public final class PluginHost {
                 List<?> l = (List<?>) r.get(2);
                 for (int i = 0; i < l.size(); i++) keys.add(key(l, i));
                 String tag = TagList.clean((String) r.get(3));
-                if (tag == null) throw new IOException("Neplatný štítek");
+                if (tag == null) throw new IOException(Lang.t("Neplatný štítek"));
                 return String.valueOf(store.setTag(c, keys, tag, (Boolean) r.get(4)));
             }
             case "stitky_prejmenuj": {
                 String from = (String) r.get(2), to = TagList.clean((String) r.get(3));
-                if (to == null) throw new IOException("Neplatný štítek");
+                if (to == null) throw new IOException(Lang.t("Neplatný štítek"));
                 store.renameTag(from, to);
                 return "null";
             }
@@ -140,7 +141,7 @@ public final class PluginHost {
             }
             case "uloz": {
                 String json = r.size() > 3 ? (String) r.get(3) : null;
-                if (json == null) throw new IOException("Chybí hodnota záznamu");
+                if (json == null) throw new IOException(Lang.t("Chybí hodnota záznamu"));
                 Json.parse(json);
                 store.put(c, key(r, 2), json);
                 return "null";
@@ -149,7 +150,7 @@ public final class PluginHost {
                 store.put(c, key(r, 2), null);
                 return "null";
             default:
-                throw new IOException("Neznámé volání " + op);
+                throw new IOException(Lang.t("Neznámé volání {0}", op));
         }
     }
 
@@ -175,7 +176,7 @@ public final class PluginHost {
 
     /** Volání přehledu Doplňky; záznamy a štítky jen ze zapnutého doplňku, který je sám uvádí ve svém popisu. */
     private String overview(String op, List<?> r) throws IOException {
-        if (overview == null) throw new IOException("Doplněk nemá oprávnění k přehledu");
+        if (overview == null) throw new IOException(Lang.t("Doplněk nemá oprávnění k přehledu"));
         List<PluginStore.Installed> all = overview.plugins();
         if (op.equals("prehled_doplnky")) {
             StringBuilder b = new StringBuilder("[");
@@ -198,7 +199,7 @@ public final class PluginHost {
             if (op.equals("prehled_zaznamy")) return rows(overview.store(p), c);
             if (op.equals("prehled_stitky")) return canTag(p.pkg, c) ? tags(overview.store(p), c) : "{}";
         }
-        throw new IOException("Neznámé volání " + op);
+        throw new IOException(Lang.t("Neznámé volání {0}", op));
     }
 
     private static List<String> strings(Object o) {
@@ -219,7 +220,7 @@ public final class PluginHost {
 
     private static String key(List<?> r, int i) throws IOException {
         Object k = r.size() > i ? r.get(i) : null;
-        if (!(k instanceof String) || !((String) k).matches("[A-Za-z0-9_.:-]{1,100}")) throw new IOException("Neplatný klíč záznamu");
+        if (!(k instanceof String) || !((String) k).matches("[A-Za-z0-9_.:-]{1,100}")) throw new IOException(Lang.t("Neplatný klíč záznamu"));
         return (String) k;
     }
 }

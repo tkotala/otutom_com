@@ -35,7 +35,7 @@ public sealed class AddDeviceWindow : Window
 
     private readonly TextBlock _titleText = new()
     {
-        Text = "Přidat zařízení",
+        Text = Lang.T("Přidat zařízení"),
         FontSize = 20,
         FontWeight = FontWeights.SemiBold,
         VerticalAlignment = VerticalAlignment.Center,
@@ -77,7 +77,7 @@ public sealed class AddDeviceWindow : Window
         _prefs = prefs;
         _db = db;
 
-        Title = "Přidat zařízení";
+        Title = Lang.T("Přidat zařízení");
         Width = 540;
         Height = 720;
         MinWidth = 440;
@@ -102,7 +102,7 @@ public sealed class AddDeviceWindow : Window
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         _backButton = UiHelpers.Button("←", "IconButton", (_, _) => GoBack());
-        UiHelpers.A11y(_backButton, "Zpět");
+        UiHelpers.A11y(_backButton, Lang.T("Zpět"));
         _backButton.FontSize = 20;
         Grid.SetColumn(_backButton, 0);
         headerGrid.Children.Add(_backButton);
@@ -112,7 +112,7 @@ public sealed class AddDeviceWindow : Window
         headerGrid.Children.Add(_titleText);
 
         var close = UiHelpers.Button("✕", "IconButton", (_, _) => Close());
-        UiHelpers.A11y(close, "Zavřít");
+        UiHelpers.A11y(close, Lang.T("Zavřít"));
         Grid.SetColumn(close, 3);
         headerGrid.Children.Add(close);
         header.Child = headerGrid;
@@ -218,11 +218,11 @@ public sealed class AddDeviceWindow : Window
         switch (next)
         {
             case ModePair:
-                _titleText.Text = "Párování";
+                _titleText.Text = Lang.T("Párování");
                 BuildPair();
                 break;
             case ModeSave:
-                _titleText.Text = "Párování";
+                _titleText.Text = Lang.T("Párování");
                 BuildSave();
                 break;
             case ModeQr:
@@ -230,7 +230,7 @@ public sealed class AddDeviceWindow : Window
                 BuildQr();
                 break;
             default:
-                _titleText.Text = "Přidat zařízení";
+                _titleText.Text = Lang.T("Přidat zařízení");
                 BuildSearch();
                 break;
         }
@@ -242,10 +242,10 @@ public sealed class AddDeviceWindow : Window
     {
         var top = new StackPanel();
 
-        var search = UiHelpers.Button("Hledat zařízení", "PrimaryButton", (_, _) =>
+        var search = UiHelpers.Button(Lang.T("Hledat zařízení"), "PrimaryButton", (_, _) =>
         {
             _engine.SearchNow();
-            _owner.ShowToast("Hledám…");
+            _owner.ShowToast(Lang.T("Hledám…"));
             FillNearby();
         });
         search.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -290,7 +290,7 @@ public sealed class AddDeviceWindow : Window
         var row = new Grid { Margin = new Thickness(0, 12, 0, 0) };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var ip = UiHelpers.Button("Zadat IP", "SecondaryButton", (_, _) => AskIp());
+        var ip = UiHelpers.Button(Lang.T("Zadat IP"), "SecondaryButton", (_, _) => AskIp());
         ip.Margin = new Thickness(0, 0, 4, 0);
         var qr = UiHelpers.Button("QR", "SecondaryButton", (_, _) => ShowMode(ModeQr));
         qr.Margin = new Thickness(4, 0, 0, 0);
@@ -309,12 +309,12 @@ public sealed class AddDeviceWindow : Window
         };
         section.Children.Add(new TextBlock
         {
-            Text = "Zařízení v okolí",
+            Text = Lang.T("Zařízení v okolí"),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = UiHelpers.Brush("Text2Brush")
         });
-        section.Children.Add(UiHelpers.InfoIcon("Otevřete Přidat zařízení i na druhém zařízení."));
+        section.Children.Add(UiHelpers.InfoIcon(Lang.T("Otevřete Přidat zařízení i na druhém zařízení.")));
         _content.Children.Add(section);
 
         _nearbyBox = new StackPanel();
@@ -376,7 +376,7 @@ public sealed class AddDeviceWindow : Window
 
         if (peers.Count == 0)
         {
-            var empty = UiHelpers.Hint("Otevřete Přidat zařízení i na druhém zařízení.");
+            var empty = UiHelpers.Hint(Lang.T("Otevřete Přidat zařízení i na druhém zařízení."));
             empty.Margin = new Thickness(0, 4, 0, 4);
             _nearbyBox.Children.Add(empty);
             return;
@@ -440,14 +440,14 @@ public sealed class AddDeviceWindow : Window
 
     private void AskIp()
     {
-        string? text = Dialogs.Prompt(this, "Zadat IP",
-            "např. 192.168.1.20 nebo 100.101.102.103", "");
+        string? text = Dialogs.Prompt(this, Lang.T("Zadat IP"),
+            Lang.T("např. 192.168.1.20 nebo 100.101.102.103"), "");
         if (text is null) return;
         text = text.Trim();
         if (text.Length == 0) return;
         if (NetInfo.ParseHostPort(text, NetInfo.DefaultPort) == null)
         {
-            _owner.ShowToast("Zadejte platnou adresu, např. 192.168.1.20:47821 nebo telefon.tailnet.ts.net");
+            _owner.ShowToast(Lang.T("Zadejte platnou adresu, např. 192.168.1.20:47821 nebo telefon.tailnet.ts.net"));
             return;
         }
         Engine.Pairing? p = _engine.StartPairingHost(text);
@@ -460,7 +460,7 @@ public sealed class AddDeviceWindow : Window
     {
         if (p == null)
         {
-            _owner.ShowToast("Zařízení se nepodařilo spojit.");
+            _owner.ShowToast(Lang.T("Zařízení se nepodařilo spojit."));
             return;
         }
         _pairing = p;
@@ -484,7 +484,7 @@ public sealed class AddDeviceWindow : Window
         if (p.State == Engine.Pairing.Done)
         {
             _lastPairState = p.State;
-            _owner.ShowToast("Zařízení přidáno");
+            _owner.ShowToast(Lang.T("Zařízení přidáno"));
             string? pid = p.PeerId;
             if (pid == null || _engine.KnownAddresses(pid).Count == 0)
             {
@@ -506,12 +506,12 @@ public sealed class AddDeviceWindow : Window
         if (p.CodeOk || p.LocalConfirmed)
         {
             // Jako Android updatePairStatus: po potvrzení u sebe čekáme na druhé zařízení.
-            _pairStatus.Text = p.LocalConfirmed ? "✓ Potvrzeno – čeká se na druhé zařízení" : "✓ Kód sedí – dokončuji…";
+            _pairStatus.Text = p.LocalConfirmed ? Lang.T("✓ Potvrzeno – čeká se na druhé zařízení") : Lang.T("✓ Kód sedí – dokončuji…");
             _pairStatus.Foreground = UiHelpers.Brush("GreenDarkBrush");
         }
         else if (p.Wrong > 0)
         {
-            _pairStatus.Text = $"Kód nesedí. Zbývá pokusů: {Math.Max(0, 3 - p.Wrong)}";
+            _pairStatus.Text = Lang.T("Kód nesedí. Zbývá pokusů: {0}", Math.Max(0, 3 - p.Wrong));
             _pairStatus.Foreground = UiHelpers.Brush("DangerBrush");
         }
         else
@@ -577,13 +577,13 @@ public sealed class AddDeviceWindow : Window
         {
             card.Children.Add(new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(p.Error) ? "Párování se nepovedlo." : p.Error,
+                Text = string.IsNullOrWhiteSpace(p.Error) ? Lang.T("Párování se nepovedlo.") : p.Error,
                 Foreground = UiHelpers.Brush("DangerBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 TextAlignment = TextAlignment.Center,
                 Margin = new Thickness(0, 14, 0, 0)
             });
-            var again = UiHelpers.Button("Zkusit znovu", "PrimaryButton", (_, _) =>
+            var again = UiHelpers.Button(Lang.T("Zkusit znovu"), "PrimaryButton", (_, _) =>
             {
                 _pairing = null;
                 ShowMode(ModeSearch);
@@ -599,7 +599,7 @@ public sealed class AddDeviceWindow : Window
         {
             card.Children.Add(new TextBlock
             {
-                Text = "Spojuji…",
+                Text = Lang.T("Spojuji…"),
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 14, 0, 0)
@@ -625,14 +625,14 @@ public sealed class AddDeviceWindow : Window
             {
                 card.Children.Add(new TextBlock
                 {
-                    Text = $"{name} chce spárovat toto zařízení.",
+                    Text = Lang.T("{0} chce spárovat toto zařízení.", name),
                     FontSize = 16,
                     HorizontalAlignment = HorizontalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 16, 0, 0)
                 });
-                var accept = UiHelpers.Button("Přijmout", "PrimaryButton", (_, _) =>
+                var accept = UiHelpers.Button(Lang.T("Přijmout"), "PrimaryButton", (_, _) =>
                 {
                     _engine.ConfirmPairing(_pairing);
                     ShowMode(ModePair);
@@ -640,7 +640,7 @@ public sealed class AddDeviceWindow : Window
                 accept.HorizontalAlignment = HorizontalAlignment.Stretch;
                 accept.Margin = new Thickness(0, 16, 0, 0);
                 card.Children.Add(accept);
-                var reject = UiHelpers.Button("Odmítnout", "TextButton", (_, _) =>
+                var reject = UiHelpers.Button(Lang.T("Odmítnout"), "TextButton", (_, _) =>
                 {
                     if (_pairing != null && _pairing.Active())
                         _engine.CancelPairing(_pairing);
@@ -656,7 +656,7 @@ public sealed class AddDeviceWindow : Window
 
             card.Children.Add(new TextBlock
             {
-                Text = $"Opište tento kód na zařízení {name}",
+                Text = Lang.T("Opište tento kód na zařízení {0}", name),
                 FontSize = 16,
                 FontWeight = FontWeights.SemiBold,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -675,7 +675,7 @@ public sealed class AddDeviceWindow : Window
             });
             card.Children.Add(new TextBlock
             {
-                Text = "Po opsání kódu se párování dokončí samo.",
+                Text = Lang.T("Po opsání kódu se párování dokončí samo."),
                 FontSize = 14,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -693,12 +693,12 @@ public sealed class AddDeviceWindow : Window
         var enter = new StackPanel();
         enter.Children.Add(new TextBlock
         {
-            Text = $"Opište kód ze zařízení {name}",
+            Text = Lang.T("Opište kód ze zařízení {0}", name),
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,
             TextWrapping = TextWrapping.Wrap
         });
-        var how = UiHelpers.Hint($"Na zařízení {name} klepněte na Přijmout – zobrazí se tam kód.");
+        var how = UiHelpers.Hint(Lang.T("Na zařízení {0} klepněte na Přijmout – zobrazí se tam kód.", name));
         how.Margin = new Thickness(0, 4, 0, 0);
         enter.Children.Add(how);
 
@@ -710,7 +710,7 @@ public sealed class AddDeviceWindow : Window
             TextAlignment = TextAlignment.Center,
             MaxLength = 6,
             Margin = new Thickness(0, 10, 0, 0),
-            ToolTip = "Šestimístný kód z druhého zařízení"
+            ToolTip = Lang.T("Šestimístný kód z druhého zařízení")
         };
         _codeInput.PreviewTextInput += (_, e) =>
         {
@@ -788,18 +788,18 @@ public sealed class AddDeviceWindow : Window
         var card = new StackPanel();
         card.Children.Add(new TextBlock
         {
-            Text = "Uložit adresy pro rychlejší spojení?",
+            Text = Lang.T("Uložit adresy pro rychlejší spojení?"),
             FontSize = 18,
             FontWeight = FontWeights.SemiBold
         });
         var hint = new TextBlock
         {
-            Text = "Vyberte adresy, které se mají zkoušet přednostně.",
+            Text = Lang.T("Vyberte adresy, které se mají zkoušet přednostně."),
             FontSize = 13,
             Foreground = UiHelpers.Brush("Text2Brush"),
             Margin = new Thickness(0, 4, 0, 8)
         };
-        hint.ToolTip = "Domácí IP a Tailscale adresy se hodí uložit. Veřejné adresy se mohou měnit.";
+        hint.ToolTip = Lang.T("Domácí IP a Tailscale adresy se hodí uložit. Veřejné adresy se mohou měnit.");
         card.Children.Add(hint);
 
         DataContact? cur = _db.GetContact(pid);
@@ -829,9 +829,9 @@ public sealed class AddDeviceWindow : Window
         var row = new Grid();
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var skip = UiHelpers.Button("Přeskočit", "SecondaryButton", (_, _) => OpenDevice(pid));
+        var skip = UiHelpers.Button(Lang.T("Přeskočit"), "SecondaryButton", (_, _) => OpenDevice(pid));
         skip.Margin = new Thickness(0, 0, 4, 0);
-        var save = UiHelpers.Button("Uložit", "PrimaryButton", (_, _) =>
+        var save = UiHelpers.Button(Lang.T("Uložit"), "PrimaryButton", (_, _) =>
         {
             DataContact? ct = _db.GetContact(pid);
             var saved = new List<string>(ct?.Saved ?? new List<string>());
@@ -865,7 +865,7 @@ public sealed class AddDeviceWindow : Window
         var mine = new StackPanel();
         mine.Children.Add(new TextBlock
         {
-            Text = "Můj QR",
+            Text = Lang.T("Můj QR"),
             FontWeight = FontWeights.SemiBold,
             HorizontalAlignment = HorizontalAlignment.Center
         });
@@ -882,30 +882,30 @@ public sealed class AddDeviceWindow : Window
             var buttons = new Grid { Margin = new Thickness(0, 12, 0, 0) };
             buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var share = UiHelpers.Button("Sdílet pozvánku", "SecondaryButton", (_, _) =>
+            var share = UiHelpers.Button(Lang.T("Sdílet pozvánku"), "SecondaryButton", (_, _) =>
             {
                 try
                 {
                     Clipboard.SetText(code);
-                    _owner.ShowToast("Zkopírováno do schránky");
+                    _owner.ShowToast(Lang.T("Zkopírováno do schránky"));
                 }
                 catch (Exception ex)
                 {
-                    _owner.ShowToast("Chyba: " + ex.Message);
+                    _owner.ShowToast(Lang.T("Chyba: {0}", ex.Message));
                 }
             });
-            share.ToolTip = "Zkopíruje pozvánku do schránky.";
+            share.ToolTip = Lang.T("Zkopíruje pozvánku do schránky.");
             share.Margin = new Thickness(0, 0, 4, 0);
-            var copy = UiHelpers.Button("Kopírovat", "SecondaryButton", (_, _) =>
+            var copy = UiHelpers.Button(Lang.T("Kopírovat"), "SecondaryButton", (_, _) =>
             {
                 try
                 {
                     Clipboard.SetText(code);
-                    _owner.ShowToast("Zkopírováno do schránky");
+                    _owner.ShowToast(Lang.T("Zkopírováno do schránky"));
                 }
                 catch (Exception ex)
                 {
-                    _owner.ShowToast("Chyba: " + ex.Message);
+                    _owner.ShowToast(Lang.T("Chyba: {0}", ex.Message));
                 }
             });
             copy.Margin = new Thickness(4, 0, 0, 0);
@@ -919,7 +919,7 @@ public sealed class AddDeviceWindow : Window
         {
             mine.Children.Add(new TextBlock
             {
-                Text = "Chyba: " + ex.Message,
+                Text = Lang.T("Chyba: {0}", ex.Message),
                 FontSize = 14,
                 Foreground = UiHelpers.Brush("DangerBrush"),
                 Margin = new Thickness(0, 8, 0, 0)
@@ -930,33 +930,33 @@ public sealed class AddDeviceWindow : Window
         var other = new StackPanel();
         other.Children.Add(new TextBlock
         {
-            Text = "Přidat druhé zařízení",
+            Text = Lang.T("Přidat druhé zařízení"),
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 8)
         });
 
-        var paste = UiHelpers.Button("Vložit kód", "PrimaryButton", (_, _) =>
+        var paste = UiHelpers.Button(Lang.T("Vložit kód"), "PrimaryButton", (_, _) =>
         {
             string clipboard = "";
             try { clipboard = Clipboard.GetText() ?? ""; } catch { }
-            string? text = Dialogs.Prompt(this, "Vložit kód", "notesotutom://i/…", clipboard);
+            string? text = Dialogs.Prompt(this, Lang.T("Vložit kód"), "notesotutom://i/…", clipboard);
             if (text != null) AddCode(text);
         });
         paste.HorizontalAlignment = HorizontalAlignment.Stretch;
         other.Children.Add(paste);
 
-        var fromImage = UiHelpers.Button("Vybrat QR ze souboru", "SecondaryButton", (_, _) =>
+        var fromImage = UiHelpers.Button(Lang.T("Vybrat QR ze souboru"), "SecondaryButton", (_, _) =>
         {
             // Jako Android „Vybrat QR ze souboru“ (ZXing).
             var dlg = new Microsoft.Win32.OpenFileDialog
             {
-                Title = "Vybrat QR ze souboru",
-                Filter = "Obrázky|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|Všechny soubory (*.*)|*.*"
+                Title = Lang.T("Vybrat QR ze souboru"),
+                Filter = Lang.T("Obrázky|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|Všechny soubory (*.*)|*.*")
             };
             if (dlg.ShowDialog(this) != true) return;
             string? code = DecodeQrFromFile(dlg.FileName);
             if (code == null)
-                Dialogs.Info(this, "Vybrat QR ze souboru", "Na obrázku se nepodařilo najít QR kód.");
+                Dialogs.Info(this, Lang.T("Vybrat QR ze souboru"), Lang.T("Na obrázku se nepodařilo najít QR kód."));
             else
                 AddCode(code);
         });
@@ -965,7 +965,7 @@ public sealed class AddDeviceWindow : Window
         other.Children.Add(fromImage);
         _content.Children.Add(UiHelpers.Card(other));
 
-        var hint = UiHelpers.Hint("Nechte druhé zařízení naskenovat váš QR, nebo vložte jeho kód.");
+        var hint = UiHelpers.Hint(Lang.T("Nechte druhé zařízení naskenovat váš QR, nebo vložte jeho kód."));
         hint.Margin = new Thickness(4, 0, 4, 0);
         _content.Children.Add(hint);
     }
@@ -1049,7 +1049,7 @@ public sealed class AddDeviceWindow : Window
         }
         catch
         {
-            _owner.ShowToast("Neplatná pozvánka.");
+            _owner.ShowToast(Lang.T("Neplatná pozvánka."));
             return;
         }
         if (inv.IsResponse())
@@ -1060,9 +1060,9 @@ public sealed class AddDeviceWindow : Window
         string name = string.IsNullOrWhiteSpace(inv.Name) ? NetInfo.ShortId(inv.PeerId) : inv.Name;
         string? check = Engine.QrCheckCode(inv.Pub, IdentityStore.Get(_prefs).Pub);
         string message = check == null
-            ? "Druhé zařízení přidání jen potvrdí."
-            : $"Kontrolní kód: {GroupCode(check)}\nStejný kód se ukáže na zařízení {name}, kde přidání potvrdíte.";
-        if (Dialogs.Confirm(this, $"Přidat {name}?", message, "Přidat", "Odmítnout"))
+            ? Lang.T("Druhé zařízení přidání jen potvrdí.")
+            : Lang.T("Kontrolní kód: {0}\nStejný kód se ukáže na zařízení {1}, kde přidání potvrdíte.", GroupCode(check), name);
+        if (Dialogs.Confirm(this, Lang.T("Přidat {0}?", name), message, Lang.T("Přidat"), Lang.T("Odmítnout")))
         {
             SubmitInvite(trimmed);
         }
@@ -1074,20 +1074,20 @@ public sealed class AddDeviceWindow : Window
         {
             Invite inv = _engine.AddContactFromInvite(code.Trim());
             if (!inv.IsResponse())
-                _owner.ShowToast("Odesláno – potvrďte na druhém zařízení");
+                _owner.ShowToast(Lang.T("Odesláno – potvrďte na druhém zařízení"));
             Close();
         }
         catch (ArgumentException ex)
         {
             string m = ex.Message;
-            string msg = m == "self" ? "Nemůžete přidat sami sebe."
-                : m == "invite-token" ? "Tento QR už není platný. Nechte si zobrazit novou pozvánku."
-                : "Neplatná pozvánka.";
+            string msg = m == "self" ? Lang.T("Nemůžete přidat sami sebe.")
+                : m == "invite-token" ? Lang.T("Tento QR už není platný. Nechte si zobrazit novou pozvánku.")
+                : Lang.T("Neplatná pozvánka.");
             _owner.ShowToast(msg);
         }
         catch
         {
-            _owner.ShowToast("Neplatná pozvánka.");
+            _owner.ShowToast(Lang.T("Neplatná pozvánka."));
         }
     }
 
@@ -1101,9 +1101,9 @@ public sealed class AddDeviceWindow : Window
             string name = string.IsNullOrWhiteSpace(r.Name) ? NetInfo.ShortId(r.PeerId) : r.Name!;
             string? check = Engine.QrCheckCode(IdentityStore.Get(_prefs).Pub, r.Pub);
             string message = check == null
-                ? "Druhé zařízení přidání jen potvrdí."
-                : $"Kontrolní kód: {GroupCode(check)}\nMusí souhlasit s kódem na zařízení {name}.";
-            if (Dialogs.Confirm(this, $"Přidat {name}?", message, "Přidat", "Odmítnout"))
+                ? Lang.T("Druhé zařízení přidání jen potvrdí.")
+                : Lang.T("Kontrolní kód: {0}\nMusí souhlasit s kódem na zařízení {1}.", GroupCode(check), name);
+            if (Dialogs.Confirm(this, Lang.T("Přidat {0}?", name), message, Lang.T("Přidat"), Lang.T("Odmítnout")))
             {
                 _engine.AcceptRequest(r.PeerId);
                 ResultPeerId = r.PeerId;

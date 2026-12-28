@@ -1,4 +1,4 @@
-:root{--navy:#243447;--zelena:#7CB342;--bg:#f4f6f8;--text:#1d2733;--sede:#5b6877}
+:root{--navy:#243447;--zelena:#7CB342;--bg:#f4f6f8;--text:#1d2733;--sede:#5b6877;--odkaz:#447018}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--text);background:var(--bg)}
 header{background:var(--navy);color:#fff;padding:48px 20px 56px;text-align:center}
@@ -6,6 +6,11 @@ header img{width:96px;height:96px;border-radius:22px;box-shadow:0 6px 20px rgba(
 h1{margin:16px 0 8px;font-size:34px}
 header p{margin:0 auto;max-width:560px;color:#d5dde6;font-size:18px}
 main{max-width:860px;margin:-32px auto 40px;padding:0 16px}
+a{color:var(--odkaz);font-weight:600;text-decoration:underline;text-decoration-color:rgba(68,112,24,.35);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+a:focus-visible,summary:focus-visible,button:focus-visible{outline:3px solid var(--zelena);outline-offset:2px;border-radius:4px}
+footer a{color:var(--sede);font-weight:400}
+footer a:hover{color:var(--odkaz)}
 .karty{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
 .karta{background:#fff;border-radius:16px;padding:24px;box-shadow:0 2px 10px rgba(36,52,71,.08)}
 .karta h2{margin:0 0 6px;font-size:22px}
@@ -27,10 +32,10 @@ section h3{font-size:17px;margin:20px 0 8px}
 .jazyky summary::-webkit-details-marker{display:none}
 .jazyky summary::after{content:" ▾"}
 .jazyky nav{position:absolute;right:0;margin-top:6px;background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.25);padding:8px 0;min-width:170px;max-height:70vh;overflow:auto}
-.jazyky nav a{display:block;padding:8px 18px;color:var(--text);text-decoration:none}
+.jazyky nav a{display:block;font-weight:400;padding:8px 18px;color:var(--text);text-decoration:none}
 .jazyky nav a:hover,.jazyky nav a[aria-current]{background:var(--bg)}
 .hlavni{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:20px 0 8px}
-.hlavni a{color:#fff;text-decoration:none;padding:8px 18px;border-radius:20px;border:1px solid rgba(255,255,255,.35)}
+.hlavni a{color:#fff;font-weight:400;text-decoration:none;padding:8px 18px;border-radius:20px;border:1px solid rgba(255,255,255,.35)}
 .hlavni a[aria-current]{background:rgba(255,255,255,.18);font-weight:600}
 .tahak{border-top:5px solid var(--zelena)}
 button.tlacitko{border:0;font:inherit;font-weight:600;cursor:pointer}

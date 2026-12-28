@@ -84,9 +84,9 @@ public sealed class NotesView : UserControl
 
         // Hledání v poznámkách (lupa v liště), jako Android.
         _searchBox.Style = (Style)Application.Current.FindResource("InputBox");
-        _searchBox.ToolTip = "Hledat v poznámkách…";
-        _searchBox.Tag = "Hledat v poznámkách…";
-        System.Windows.Automation.AutomationProperties.SetName(_searchBox, "Hledat v poznámkách");
+        _searchBox.ToolTip = Lang.T("Hledat v poznámkách…");
+        _searchBox.Tag = Lang.T("Hledat v poznámkách…");
+        System.Windows.Automation.AutomationProperties.SetName(_searchBox, Lang.T("Hledat v poznámkách"));
         _searchBox.TextChanged += (_, _) =>
         {
             _query = _searchBox.Text.Trim();
@@ -130,11 +130,11 @@ public sealed class NotesView : UserControl
         get
         {
             DataGroup? nb = CurrentNotebook();
-            return (nb == null ? "Poznámky" : nb.Name) + " ▾";
+            return (nb == null ? Lang.T("Poznámky") : nb.Name) + " ▾";
         }
     }
 
-    public string HeaderSubtitle => _noteCount + " poznámek";
+    public string HeaderSubtitle => Lang.T("{0} poznámek", _noteCount);
 
     /// <summary>Ikony lišty v pořadí Androidu: řazení, mřížka/seznam, štítek, lupa, ⋮.</summary>
     public List<(string Glyph, string Tip, Action<FrameworkElement> Run)> HeaderActions()
@@ -142,11 +142,11 @@ public sealed class NotesView : UserControl
         bool grid = _engine.Prefs.NotesGrid();
         return new()
         {
-            ("\uE8CB", "Řazení", ShowSortMenu),
-            (grid ? "\uE8FD" : "\uF0E2", grid ? "Rozvržení: seznam" : "Rozvržení: mřížka", _ => ToggleLayout()),
-            ("\uE8EC", "Filtr podle štítků", _ => ShowTagFilter()),
-            ("\uE721", "Hledat", _ => ToggleSearch()),
-            ("\uE712", "Další možnosti", ShowNotebookMenu)
+            ("\uE8CB", Lang.T("Řazení"), ShowSortMenu),
+            (grid ? "\uE8FD" : "\uF0E2", grid ? Lang.T("Rozvržení: seznam") : Lang.T("Rozvržení: mřížka"), _ => ToggleLayout()),
+            ("\uE8EC", Lang.T("Filtr podle štítků"), _ => ShowTagFilter()),
+            ("\uE721", Lang.T("Hledat"), _ => ToggleSearch()),
+            ("\uE712", Lang.T("Další možnosti"), ShowNotebookMenu)
         };
     }
 
@@ -154,7 +154,7 @@ public sealed class NotesView : UserControl
     public void ShowNotebookChooser(FrameworkElement anchor)
     {
         Action? then = null;
-        Dialogs.Sheet(Window.GetWindow(this), "Sešity", close =>
+        Dialogs.Sheet(Window.GetWindow(this), Lang.T("Sešity"), close =>
         {
             void Run(Action a)
             {
@@ -162,13 +162,13 @@ public sealed class NotesView : UserControl
                 close();
             }
             var list = new StackPanel();
-            list.Children.Add(NotebookRow("\uE8F1", "Všechny sešity", _selectedNotebookId == null, () => Run(() => SelectNotebook(null)),
-                "\uE710", "Přidat", () => Run(CreateNotebookFlow)));
+            list.Children.Add(NotebookRow("\uE8F1", Lang.T("Všechny sešity"), _selectedNotebookId == null, () => Run(() => SelectNotebook(null)),
+                "\uE710", Lang.T("Přidat"), () => Run(CreateNotebookFlow)));
             list.Children.Add(new Border { Height = 1, Background = UiHelpers.Brush("DividerBrush"), Margin = new Thickness(0, 4, 0, 4) });
             foreach (DataGroup g in _notebooks)
             {
                 list.Children.Add(NotebookRow("\uE70B", g.Name, _selectedNotebookId == g.Id, () => Run(() => SelectNotebook(g.Id)),
-                    "\uE70F", "Upravit", () => Run(() => EditNotebookFlow(g))));
+                    "\uE70F", Lang.T("Upravit"), () => Run(() => EditNotebookFlow(g))));
             }
             return new ScrollViewer { Content = list, MaxHeight = 460, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         });
@@ -249,8 +249,8 @@ public sealed class NotesView : UserControl
     {
         bool alpha = _engine.Prefs.NotesAlphabetical();
         var menu = new ContextMenu();
-        AddItem(menu, "Poslední upravené", () => { _engine.Prefs.SetNotesAlphabetical(false); RefreshNotes(); }, !alpha);
-        AddItem(menu, "Abecedně", () => { _engine.Prefs.SetNotesAlphabetical(true); RefreshNotes(); }, alpha);
+        AddItem(menu, Lang.T("Poslední upravené"), () => { _engine.Prefs.SetNotesAlphabetical(false); RefreshNotes(); }, !alpha);
+        AddItem(menu, Lang.T("Abecedně"), () => { _engine.Prefs.SetNotesAlphabetical(true); RefreshNotes(); }, alpha);
         Open(menu, anchor);
     }
 
@@ -293,16 +293,16 @@ public sealed class NotesView : UserControl
     private void ShowNotebookMenu(FrameworkElement anchor)
     {
         var menu = new ContextMenu();
-        AddItem(menu, "Členové sešitu", OpenMembersDialog);
-        AddItem(menu, "Pozvat člena", InviteMemberFlow);
-        AddItem(menu, "Opustit sešit", LeaveNotebookFlow);
+        AddItem(menu, Lang.T("Členové sešitu"), OpenMembersDialog);
+        AddItem(menu, Lang.T("Pozvat člena"), InviteMemberFlow);
+        AddItem(menu, Lang.T("Opustit sešit"), LeaveNotebookFlow);
         Open(menu, anchor);
     }
 
     private DataGroup? RequireNotebook()
     {
         DataGroup? nb = CurrentNotebook();
-        if (nb == null) Bus.Toast(_notebooks.Count == 0 ? "Nejprve vytvořte sešit." : "Nejprve vyberte sešit v nabídce názvu.");
+        if (nb == null) Bus.Toast(_notebooks.Count == 0 ? Lang.T("Nejprve vytvořte sešit.") : Lang.T("Nejprve vyberte sešit v nabídce názvu."));
         return nb;
     }
 
@@ -314,10 +314,10 @@ public sealed class NotesView : UserControl
         List<Contact> candidates = _engine.Db.GetContacts().Where(c => !present.Contains(c.Id)).ToList();
         if (candidates.Count == 0)
         {
-            Dialogs.Info(Window.GetWindow(this), "Pozvat člena", "Všechna zařízení už jsou ve skupině.");
+            Dialogs.Info(Window.GetWindow(this), Lang.T("Pozvat člena"), Lang.T("Všechna zařízení už jsou ve skupině."));
             return;
         }
-        int idx = NoteDialogs.Choose(Window.GetWindow(this), "Pozvat člena", candidates.Select(c => c.Name).ToArray());
+        int idx = NoteDialogs.Choose(Window.GetWindow(this), Lang.T("Pozvat člena"), candidates.Select(c => c.Name).ToArray());
         if (idx < 0 || idx >= candidates.Count) return;
         _engine.InviteToGroup(nb.Id, candidates[idx].Id);
     }
@@ -326,8 +326,8 @@ public sealed class NotesView : UserControl
     {
         DataGroup? nb = RequireNotebook();
         if (nb == null) return;
-        if (!Dialogs.Confirm(Window.GetWindow(this), "Opustit sešit",
-                $"Opustit sešit {nb.Name}? Poznámky z něj zmizí z tohoto zařízení.", "Opustit sešit"))
+        if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Opustit sešit"),
+                Lang.T("Opustit sešit {0}? Poznámky z něj zmizí z tohoto zařízení.", nb.Name), Lang.T("Opustit sešit")))
             return;
         _engine.LeaveGroup(nb.Id);
         _selectedNotebookId = null;
@@ -339,10 +339,10 @@ public sealed class NotesView : UserControl
     /// <summary>Přejmenovat nebo smazat sešit (jako Android).</summary>
     private void EditNotebookFlow(DataGroup nb)
     {
-        int idx = NoteDialogs.Choose(Window.GetWindow(this), nb.Name, new[] { "Přejmenovat sešit", "Smazat sešit" });
+        int idx = NoteDialogs.Choose(Window.GetWindow(this), nb.Name, new[] { Lang.T("Přejmenovat sešit"), Lang.T("Smazat sešit") });
         if (idx == 0) RenameNotebookFlow(nb);
-        else if (idx == 1 && Dialogs.Confirm(Window.GetWindow(this), "Smazat sešit",
-                     $"Smazat sešit {nb.Name} i s poznámkami z tohoto zařízení?", "Smazat"))
+        else if (idx == 1 && Dialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat sešit"),
+                     Lang.T("Smazat sešit {0} i s poznámkami z tohoto zařízení?", nb.Name), Lang.T("Smazat")))
         {
             _engine.LeaveGroup(nb.Id);
             ReloadNotebooks(_selectedNotebookId);
@@ -483,16 +483,16 @@ public sealed class NotesView : UserControl
             HorizontalAlignment = HorizontalAlignment.Center,
             Margin = new Thickness(0, 0, 0, 12)
         });
-        var title = NoteUi.Label("Zatím žádné poznámky", 18, true);
+        var title = NoteUi.Label(Lang.T("Zatím žádné poznámky"), 18, true);
         title.HorizontalAlignment = HorizontalAlignment.Center;
         panel.Children.Add(title);
         var hint = NoteUi.Label(
-            "Vytvořte sešit a začněte psát. Poznámky se synchronizují stejně jako skupiny.",
+            Lang.T("Vytvořte sešit a začněte psát. Poznámky se synchronizují stejně jako skupiny."),
             14, false, NoteUi.Text2);
         hint.TextAlignment = TextAlignment.Center;
         hint.Margin = new Thickness(0, 6, 0, 14);
         panel.Children.Add(hint);
-        var action = NoteUi.Button(_notebooks.Count == 0 ? "Vytvořit sešit" : "Nová poznámka",
+        var action = NoteUi.Button(_notebooks.Count == 0 ? Lang.T("Vytvořit sešit") : Lang.T("Nová poznámka"),
             true);
         action.HorizontalAlignment = HorizontalAlignment.Center;
         action.Click += (_, _) =>
@@ -533,12 +533,12 @@ public sealed class NotesView : UserControl
                 Padding = new Thickness(5, 1, 5, 1),
                 Margin = new Thickness(8, 0, 0, 0),
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = NoteUi.Label("konfliktní kopie", 11, false, NoteUi.GreenDark)
+                Child = NoteUi.Label(Lang.T("konfliktní kopie"), 11, false, NoteUi.GreenDark)
             };
             DockPanel.SetDock(badge, Dock.Right);
             titleRow.Children.Add(badge);
         }
-        string titleText = string.IsNullOrWhiteSpace(n.Title) ? "Bez názvu" : n.Title;
+        string titleText = string.IsNullOrWhiteSpace(n.Title) ? Lang.T("Bez názvu") : n.Title;
         var titleBlock = NoteUi.Label(titleText, 16, true,
             conflict ? NoteUi.Warn : NoteUi.Text);
         bool grid = _engine.Prefs.NotesGrid();
@@ -573,7 +573,7 @@ public sealed class NotesView : UserControl
             names.TryGetValue(n.NotebookId, out string? nbName);
             if (!string.IsNullOrEmpty(nbName)) meta.Append(nbName).Append(" · ");
         }
-        string author = string.IsNullOrEmpty(n.AuthorName) ? "Vy" : n.AuthorName;
+        string author = string.IsNullOrEmpty(n.AuthorName) ? Lang.T("Vy") : n.AuthorName;
         meta.Append(author).Append(" · ").Append(NoteUi.ListTime(n.Updated));
         var metaBlock = NoteUi.Label(meta.ToString(), 11, false, NoteUi.Text2);
         metaBlock.Margin = new Thickness(0, 7, 0, 0);
@@ -591,14 +591,14 @@ public sealed class NotesView : UserControl
         };
 
         var menu = new ContextMenu();
-        var editTags = new MenuItem { Header = "Upravit štítky poznámky" };
+        var editTags = new MenuItem { Header = Lang.T("Upravit štítky poznámky") };
         editTags.Click += (_, _) => EditTags(n);
-        var delete = new MenuItem { Header = "Smazat" };
+        var delete = new MenuItem { Header = Lang.T("Smazat") };
         delete.Click += (_, _) => DeleteNote(n);
         menu.Items.Add(editTags);
         menu.Items.Add(delete);
         card.ContextMenu = menu;
-        card.ToolTip = "Pravým tlačítkem další možnosti";
+        card.ToolTip = Lang.T("Pravým tlačítkem další možnosti");
 
         // Pravé tlačítko nesmí otevřít editor.
         card.PreviewMouseRightButtonUp += (_, e) => e.Handled = false;
@@ -613,8 +613,8 @@ public sealed class NotesView : UserControl
 
     private void DeleteNote(DataNote n)
     {
-        if (!NoteDialogs.Confirm(Window.GetWindow(this), "Smazat",
-                "Smazat tuto poznámku na všech zařízeních?", "Smazat"))
+        if (!NoteDialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat"),
+                Lang.T("Smazat tuto poznámku na všech zařízeních?"), Lang.T("Smazat")))
             return;
         _engine.DeleteNote(n);
         RefreshNotes();
@@ -633,11 +633,11 @@ public sealed class NotesView : UserControl
             ReloadNotebooks(g?.Id);
             if (g != null) _engine.Prefs.SetLastNotebook(g.Id);
             RefreshNotes();
-            Bus.Toast("Sešit vytvořen");
+            Bus.Toast(Lang.T("Sešit vytvořen"));
         }
         catch (Exception ex)
         {
-            Bus.Toast("Chyba: " + ex.Message);
+            Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
         }
     }
 
@@ -661,26 +661,26 @@ public sealed class NotesView : UserControl
             return;
         }
         string[] names = notebooks.Select(g => g.Name).ToArray();
-        int idx = NoteDialogs.Choose(Window.GetWindow(this), "Sešity", names);
+        int idx = NoteDialogs.Choose(Window.GetWindow(this), Lang.T("Sešity"), names);
         if (idx >= 0 && idx < notebooks.Count)
             OpenEditor(notebooks[idx].Id, null);
     }
 
     private void RenameNotebookFlow(DataGroup nb)
     {
-        string? text = Dialogs.Prompt(Window.GetWindow(this), "Přejmenovat sešit",
-            "Název sešitu", nb.Name);
+        string? text = Dialogs.Prompt(Window.GetWindow(this), Lang.T("Přejmenovat sešit"),
+            Lang.T("Název sešitu"), nb.Name);
         if (text == null) return;
         try
         {
             _engine.RenameNotebook(nb.Id, text);
-            Bus.Toast("Sešit přejmenován");
+            Bus.Toast(Lang.T("Sešit přejmenován"));
             ReloadNotebooks(nb.Id);
             RefreshNotes();
         }
         catch (Exception ex)
         {
-            Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? "Chyba" : ex.Message);
+            Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? Lang.T("Chyba") : ex.Message);
         }
     }
 
@@ -689,7 +689,7 @@ public sealed class NotesView : UserControl
         DataGroup? nb = CurrentNotebook();
         if (nb == null)
         {
-            Bus.Toast(_notebooks.Count == 0 ? "Nejprve vytvořte sešit." : "Vyberte sešit.");
+            Bus.Toast(_notebooks.Count == 0 ? Lang.T("Nejprve vytvořte sešit.") : Lang.T("Vyberte sešit."));
             return;
         }
         MembersDialogWindow.Show(Window.GetWindow(this), _engine, nb.Id);

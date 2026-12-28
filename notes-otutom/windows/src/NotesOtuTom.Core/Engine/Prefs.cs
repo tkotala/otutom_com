@@ -39,6 +39,7 @@ public sealed class Prefs
     private const string KLastKey = "posledni_sekce";
     private const string KFont = "font_percent";
     private const string KTheme = "theme";
+    private const string KLang = "lang", KLangOffer = "lang_offer";
     private const string KLimitImage = "attachment_limit_image";
     private const string KLimitFile = "attachment_limit_file";
     private const string KNoteFont = "note_font_sp";
@@ -355,6 +356,24 @@ public sealed class Prefs
     {
         int value = Math.Max(80, Math.Min(200, (percent / 10) * 10));
         SetInt(KFont, value);
+    }
+
+    /// <summary>Jazyk: "" = podle systému. Kdo aplikaci používal před volbou jazyka (0.9.49), tomu zůstane čeština.</summary>
+    public string Language()
+    {
+        if (GetString(KLang, null) is { } v) return v;
+        SetLanguage(Onboarded() ? "cs" : "");
+        return GetString(KLang, "") ?? "";
+    }
+
+    public void SetLanguage(string code) => SetString(KLang, code);
+
+    /// <summary>true = balíček tohoto jazyka se ještě nenabízel.</summary>
+    public bool OfferLanguage(string code)
+    {
+        if (GetString(KLangOffer, null) == code) return false;
+        SetString(KLangOffer, code);
+        return true;
     }
 
     /// <summary>Volba vzhledu: light / dark / system (podle systému).</summary>

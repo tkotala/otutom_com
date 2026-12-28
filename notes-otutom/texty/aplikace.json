@@ -1,0 +1,8126 @@
+{
+ "app_tagline": {
+  "cs": "Lokální messenger bez serveru",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs"
+  ]
+ },
+ "onboarding_lead": {
+  "cs": "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs"
+  ]
+ },
+ "onboarding_sub": {
+  "cs": "Bez internetových serverů, bez Toru, bez cloudu. Zprávy jdou přímo mezi zařízeními.",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs"
+  ]
+ },
+ "onboarding_name": {
+  "cs": "Vaše jméno",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs",
+   "SettingsView.cs",
+   "index.html"
+  ]
+ },
+ "onboarding_name_hint": {
+  "cs": "Jak vás uvidí ostatní",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs"
+  ]
+ },
+ "onboarding_create": {
+  "cs": "Vytvořit identitu",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs"
+  ]
+ },
+ "onboarding_note": {
+  "cs": "Identita a zprávy zůstávají pouze v tomto zařízení. Při odinstalaci je nelze obnovit.",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs"
+  ]
+ },
+ "onboarding_empty_name": {
+  "cs": "Zadejte prosím jméno.",
+  "kde": [
+   "android",
+   "OnboardingWindow.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "nav_contacts": {
+  "cs": "Zařízení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "SetDialog.cs",
+   "MembersDialog.cs",
+   "MenuItems.cs"
+  ]
+ },
+ "nav_notes": {
+  "cs": "Poznámky",
+  "kde": [
+   "android",
+   "NotesView.cs",
+   "MenuItems.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "nav_queue": {
+  "cs": "Fronta",
+  "kde": [
+   "android"
+  ]
+ },
+ "nav_groups": {
+  "cs": "Skupiny",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ShareItems.cs",
+   "MenuItems.cs",
+   "QueueView.cs",
+   "Engine.cs"
+  ]
+ },
+ "nav_settings": {
+  "cs": "Nastavení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "MenuItems.cs",
+   "PluginView.cs"
+  ]
+ },
+ "menu_pin": {
+  "cs": "Připíchnout ikony menu vlevo",
+  "kde": [
+   "android"
+  ]
+ },
+ "menu_unpin": {
+  "cs": "Odepnout ikony menu",
+  "kde": [
+   "android"
+  ]
+ },
+ "menu_open": {
+  "cs": "Otevřít menu",
+  "kde": [
+   "android"
+  ]
+ },
+ "back": {
+  "cs": "Zpět",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "AddDeviceWindow.cs",
+   "ChatView.cs",
+   "NoteEditor.cs"
+  ]
+ },
+ "more": {
+  "cs": "Další",
+  "kde": [
+   "android"
+  ]
+ },
+ "close": {
+  "cs": "Zavřít",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "Dialogs.cs",
+   "ImageViewerWindow.cs",
+   "AccessDialog.cs",
+   "DeviceDialog.cs",
+   "ImageZoomWindow.cs",
+   "MembersDialog.cs",
+   "ReminderWindow.cs"
+  ]
+ },
+ "cancel": {
+  "cs": "Zrušit",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "Dialogs.cs",
+   "AccessDialog.cs",
+   "DeviceDialog.cs",
+   "NoteDialogs.cs",
+   "NoteEditor.cs",
+   "QueueView.cs",
+   "PluginScreen.cs"
+  ]
+ },
+ "ok": {
+  "cs": "OK",
+  "kde": [
+   "android"
+  ]
+ },
+ "send": {
+  "cs": "Odeslat",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "save": {
+  "cs": "Uložit",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "AccessDialog.cs",
+   "DeviceDialog.cs",
+   "SetDialog.cs",
+   "NoteEditor.cs",
+   "SettingsView.Quiet.cs",
+   "TasksView.cs"
+  ]
+ },
+ "delete": {
+  "cs": "Smazat",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "TagPicker.cs",
+   "DeviceDialog.cs",
+   "SetDialog.cs",
+   "NoteEditor.cs",
+   "NotesView.cs",
+   "QueueView.cs",
+   "SettingsView.Quiet.cs",
+   "SettingsView.cs",
+   "TaskSwipe.cs",
+   "TaskTimeDialog.cs",
+   "TasksView.cs",
+   "MainWindow.cs"
+  ]
+ },
+ "share": {
+  "cs": "Sdílet",
+  "kde": [
+   "android"
+  ]
+ },
+ "copy": {
+  "cs": "Kopírovat",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "ChatView.cs",
+   "ImageViewerWindow.cs",
+   "MainWindow.cs",
+   "app.js"
+  ]
+ },
+ "copied": {
+  "cs": "Zkopírováno do schránky",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "AddDeviceWindow.cs",
+   "ChatView.cs",
+   "ImageViewerWindow.cs"
+  ]
+ },
+ "retry": {
+  "cs": "Zkusit znovu",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "continue_label": {
+  "cs": "Pokračovat",
+  "kde": [
+   "android"
+  ]
+ },
+ "net_lan": {
+  "cs": "LAN",
+  "kde": [
+   "android"
+  ]
+ },
+ "net_ble": {
+  "cs": "BT",
+  "kde": [
+   "android"
+  ]
+ },
+ "net_tailscale": {
+  "cs": "Tailscale",
+  "kde": [
+   "android"
+  ]
+ },
+ "net_bluetooth": {
+  "cs": "Bluetooth",
+  "kde": [
+   "android"
+  ]
+ },
+ "net_online": {
+  "cs": "zapnuto",
+  "kde": [
+   "android"
+  ]
+ },
+ "net_offline": {
+  "cs": "vypnuto",
+  "kde": [
+   "android",
+   "prehled.js"
+  ]
+ },
+ "net_connections": {
+  "cs": "Spojení: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "service_running": {
+  "cs": "Notes OtuTom běží",
+  "kde": [
+   "android"
+  ]
+ },
+ "service_text_idle": {
+  "cs": "Naslouchám na LAN, Tailscale a Bluetooth",
+  "kde": [
+   "android"
+  ]
+ },
+ "service_text_connections": {
+  "cs": "Aktivní spojení: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "service_channel": {
+  "cs": "Běžící služba",
+  "kde": [
+   "android"
+  ]
+ },
+ "messages_channel": {
+  "cs": "Zprávy",
+  "kde": [
+   "android"
+  ]
+ },
+ "requests_channel": {
+  "cs": "Žádosti o přidání zařízení",
+  "kde": [
+   "android",
+   "Notifier.cs"
+  ]
+ },
+ "no_contacts": {
+  "cs": "Zatím žádná zařízení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "no_contacts_hint": {
+  "cs": "Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "add_contact": {
+  "cs": "Přidat zařízení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "AddDeviceWindow.cs",
+   "MembersDialog.cs"
+  ]
+ },
+ "contact_request_count": {
+  "cs": "Žádosti o přidání ({0})",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "accept": {
+  "cs": "Přijmout",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "AddDeviceWindow.cs",
+   "ChatView.cs",
+   "PluginView.cs"
+  ]
+ },
+ "decline": {
+  "cs": "Odmítnout",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "AddDeviceWindow.cs",
+   "ChatView.cs"
+  ]
+ },
+ "delete_contact": {
+  "cs": "Odebrat zařízení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "delete_contact_q": {
+  "cs": "Odebrat zařízení {0}? Historie zpráv bude smazána a zařízení ztratí přístup do společných skupin a sešitů.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "rename_contact": {
+  "cs": "Přejmenovat zařízení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "contact_name": {
+  "cs": "Název zařízení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "fingerprint": {
+  "cs": "Otisk klíče",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "fingerprint_hint": {
+  "cs": "Porovnejte otisk při osobním setkání. Stejný otisk = stejné zařízení.",
+  "kde": [
+   "android",
+   "DeviceDialog.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "last_seen": {
+  "cs": "Naposledy viděn {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "online": {
+  "cs": "online",
+  "kde": [
+   "android"
+  ]
+ },
+ "offline": {
+  "cs": "offline",
+  "kde": [
+   "android"
+  ]
+ },
+ "no_messages": {
+  "cs": "Zatím žádné zprávy",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "pending_connecting": {
+  "cs": "Čeká na spojení…",
+  "kde": [
+   "android"
+  ]
+ },
+ "pending_failed": {
+  "cs": "Nepodařilo se připojit. Zkuste to znovu nebo použijte novou pozvánku.",
+  "kde": [
+   "android"
+  ]
+ },
+ "contact_added": {
+  "cs": "Zařízení přidáno",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "Engine.cs"
+  ]
+ },
+ "contact_request_sent": {
+  "cs": "Odesláno – potvrďte na druhém zařízení",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pending_outgoing_title": {
+  "cs": "Čeká na druhou stranu ({0})",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "pending_outgoing_hint": {
+  "cs": "Nechte protějšek naskenovat váš QR.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "pending_outgoing_wait": {
+  "cs": "Čeká se na potvrzení protějškem.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "QueueView.cs"
+  ]
+ },
+ "pending_cancel_q": {
+  "cs": "Zrušit čekající zařízení „{0}“?",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "QueueView.cs"
+  ]
+ },
+ "invite_token_invalid": {
+  "cs": "Tento QR už není platný. Nechte si zobrazit novou pozvánku.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_response_title": {
+  "cs": "Dokončení párování",
+  "kde": [
+   "android"
+  ]
+ },
+ "qr_response_hint": {
+  "cs": "Nechte druhé zařízení naskenovat tento QR kód.",
+  "kde": [
+   "android"
+  ]
+ },
+ "qr_generate_failed": {
+  "cs": "QR kód se nepodařilo vytvořit: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "contact_declined": {
+  "cs": "Druhé zařízení přidání odmítlo.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "contact_request_incoming": {
+  "cs": "{0} chce přidat toto zařízení.",
+  "kde": [
+   "android"
+  ]
+ },
+ "contact_deleted": {
+  "cs": "Zařízení odebráno",
+  "kde": [
+   "android"
+  ]
+ },
+ "add_contact_choose": {
+  "cs": "Jak chcete zařízení přidat?",
+  "kde": [
+   "android"
+  ]
+ },
+ "add_contact_choose_hint": {
+  "cs": "Klíče se vyměňují vždy oboustranně. Bez serveru a bez internetu.",
+  "kde": [
+   "android"
+  ]
+ },
+ "remote_exchange": {
+  "cs": "Výměna QR kódem",
+  "kde": [
+   "android"
+  ]
+ },
+ "remote_exchange_desc": {
+  "cs": "Vložte nebo naskenujte kód protějšku. Funguje přes LAN i Tailscale.",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_add_title": {
+  "cs": "Přidat zařízení v okolí",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_add_desc": {
+  "cs": "Obojstranné QR a potvrzení přes Bluetooth.",
+  "kde": [
+   "android"
+  ]
+ },
+ "remote_title": {
+  "cs": "Vzdálená výměna",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_title": {
+  "cs": "Zařízení v okolí",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "remote_code_section": {
+  "cs": "Kód protějšku",
+  "kde": [
+   "android"
+  ]
+ },
+ "remote_code_hint": {
+  "cs": "Vložte pozvánku notesotutom://… nebo naskenujte QR protějšku.",
+  "kde": [
+   "android"
+  ]
+ },
+ "remote_both_hint": {
+  "cs": "Zařízení se objeví v seznamu po potvrzení na obou stranách.",
+  "kde": [
+   "android"
+  ]
+ },
+ "response_done": {
+  "cs": "Hotovo",
+  "kde": [
+   "android",
+   "TagPicker.cs",
+   "MainWindow.cs"
+  ]
+ },
+ "response_sent": {
+  "cs": "Nechte protějšek naskenovat tuto odpověď. Tím se výměna dokončí.",
+  "kde": [
+   "android"
+  ]
+ },
+ "qr_show_large": {
+  "cs": "Zobrazit velký QR",
+  "kde": [
+   "android"
+  ]
+ },
+ "bluetooth_hint": {
+  "cs": "Bluetooth pomáhá ověřit zařízení v bezprostřední blízkosti.",
+  "kde": [
+   "android"
+  ]
+ },
+ "bluetooth_enable": {
+  "cs": "Zapnout Bluetooth",
+  "kde": [
+   "android"
+  ]
+ },
+ "bluetooth_unavailable": {
+  "cs": "Bluetooth není v tomto zařízení dostupný.",
+  "kde": [
+   "android"
+  ]
+ },
+ "bluetooth_permission": {
+  "cs": "povolení není uděleno",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_qr_hint": {
+  "cs": "Naskenujte QR druhého zařízení, to pak přidání jen potvrdí.",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_qr_section": {
+  "cs": "Obojstranné QR",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_scan": {
+  "cs": "Naskenovat QR protějšku",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_confirm_title": {
+  "cs": "Potvrzení přes Bluetooth",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_confirm_q": {
+  "cs": "Přidat zařízení „{0}“?",
+  "kde": [
+   "android"
+  ]
+ },
+ "manual_address_advanced": {
+  "cs": "Ruční adresa (Tailscale / IP)",
+  "kde": [
+   "android"
+  ]
+ },
+ "my_invite": {
+  "cs": "Moje pozvánka",
+  "kde": [
+   "android"
+  ]
+ },
+ "my_invite_hint": {
+  "cs": "Nechte druhé zařízení naskenovat tento QR kód. Pak přidání jen potvrdíte.",
+  "kde": [
+   "android"
+  ]
+ },
+ "share_invite": {
+  "cs": "Sdílet pozvánku",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "scan_qr": {
+  "cs": "Naskenovat QR",
+  "kde": [
+   "android"
+  ]
+ },
+ "pick_qr_image": {
+  "cs": "Vybrat QR ze souboru",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "paste_invite": {
+  "cs": "Vložit pozvánku",
+  "kde": [
+   "android"
+  ]
+ },
+ "invite_code": {
+  "cs": "Pozvánka",
+  "kde": [
+   "android"
+  ]
+ },
+ "invite_hint": {
+  "cs": "notesotutom://…",
+  "kde": [
+   "android"
+  ]
+ },
+ "add_from_clipboard": {
+  "cs": "Vložit ze schránky",
+  "kde": [
+   "android"
+  ]
+ },
+ "invalid_invite": {
+  "cs": "Neplatná pozvánka.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "invite_self": {
+  "cs": "Nemůžete přidat sami sebe.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "camera_unavailable": {
+  "cs": "V tomto zařízení není dostupná kamera.",
+  "kde": [
+   "android"
+  ]
+ },
+ "camera_permission_needed": {
+  "cs": "Bez přístupu ke kameře nejde QR kód skenovat.",
+  "kde": [
+   "android"
+  ]
+ },
+ "qr_scan_live_hint": {
+  "cs": "Namiřte kameru na QR kód – načte se sám.",
+  "kde": [
+   "android"
+  ]
+ },
+ "qr_not_found": {
+  "cs": "Na obrázku se nepodařilo najít QR kód.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "nearby_hint": {
+  "cs": "Zařízení na stejné LAN, Tailscale nebo v dosahu Bluetooth.",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_empty": {
+  "cs": "Zatím nikdo v okolí. Zapněte Wi-Fi nebo Bluetooth.",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_add": {
+  "cs": "Přidat",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "NotesView.cs",
+   "MainWindow.cs",
+   "index.html"
+  ]
+ },
+ "nearby_tailscale_hint": {
+  "cs": "Tailscale zařízení se nehlásí přes broadcast. Použijte pozvánku nebo ruční adresu.",
+  "kde": [
+   "android"
+  ]
+ },
+ "manual_address": {
+  "cs": "Ruční adresa",
+  "kde": [
+   "android"
+  ]
+ },
+ "manual_address_hint": {
+  "cs": "IP nebo hostname, volitelně port",
+  "kde": [
+   "android"
+  ]
+ },
+ "manual_address_title": {
+  "cs": "Připojit se na adresu",
+  "kde": [
+   "android"
+  ]
+ },
+ "manual_address_invalid": {
+  "cs": "Zadejte platnou adresu, např. 192.168.1.20:47821 nebo telefon.tailnet.ts.net",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "no_groups": {
+  "cs": "Zatím žádné skupiny",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "no_groups_hint": {
+  "cs": "Vytvořte skupinu a pozvěte do ní zařízení.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "new_group": {
+  "cs": "Nová skupina",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "group_name": {
+  "cs": "Název skupiny",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "group_name_hint": {
+  "cs": "Např. Sousedé, Práce, Tým",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "create_group": {
+  "cs": "Vytvořit skupinu",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "group_members": {
+  "cs": "Členové",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "MembersDialog.cs"
+  ]
+ },
+ "group_members_count": {
+  "cs": "{0} členů",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "group_online_count": {
+  "cs": "{0} z {1} online",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "invite_to_group": {
+  "cs": "Pozvat do skupiny",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_invite_text": {
+  "cs": "Pozvánka do skupiny {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_invite_message": {
+  "cs": "Přidejte se do skupiny „{0}“. Je to šifrované a jde přímo mezi zařízeními.",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "leave_group": {
+  "cs": "Opustit skupinu",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "leave_group_q": {
+  "cs": "Opustit skupinu {0}? Místní historie bude smazána.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "delete_group": {
+  "cs": "Smazat skupinu",
+  "kde": [
+   "android"
+  ]
+ },
+ "delete_group_q": {
+  "cs": "Smazat skupinu {0} z tohoto zařízení?",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_left": {
+  "cs": "Skupina opuštěna",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "no_contacts_for_group": {
+  "cs": "Nejdřív přidejte alespoň jedno zařízení.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "PluginSharing.cs",
+   "TasksView.cs"
+  ]
+ },
+ "select_contacts": {
+  "cs": "Vyberte zařízení",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_created": {
+  "cs": "Skupina vytvořena",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "group_joined": {
+  "cs": "Byli jste přidáni do skupiny {0}",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "group_member_left": {
+  "cs": "{0} opustil(a) skupinu",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "group_member_kicked": {
+  "cs": "{0} byl(a) odebrán(a) ze skupiny",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "group_kicked_self": {
+  "cs": "Byli jste odebráni ze skupiny {0}",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "kick_member": {
+  "cs": "Odebrat člena",
+  "kde": [
+   "android",
+   "MembersDialog.cs"
+  ]
+ },
+ "kick_member_q": {
+  "cs": "Odebrat {0}? Ztratí přístup na všech zařízeních, znovu ho lze přidat.",
+  "kde": [
+   "android",
+   "MembersDialog.cs"
+  ]
+ },
+ "kick_hint": {
+  "cs": "Klepnutím na člena ho můžete odebrat ze skupiny.",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_member_joined": {
+  "cs": "{0} se přidal(a) do skupiny",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "group_you": {
+  "cs": "Vy",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NotesView.cs",
+   "SearchView.cs"
+  ]
+ },
+ "reply": {
+  "cs": "Odpovědět",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "replying_to": {
+  "cs": "Odpovídáte {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "cancel_reply": {
+  "cs": "Zrušit odpověď",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "message_not_found": {
+  "cs": "Původní zpráva už není v chatu.",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "jump_to_newest": {
+  "cs": "Na nejnovější zprávy",
+  "kde": [
+   "android"
+  ]
+ },
+ "new_post": {
+  "cs": "Napsat příspěvek…",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "new_message": {
+  "cs": "Napište zprávu…",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "group_invite_sent": {
+  "cs": "Pozvánka odeslána",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "group_invite_waiting": {
+  "cs": "{0} teď není připojeno. Pozvánka se odešle, až se spojí.",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "invite_accept_waiting": {
+  "cs": "Přijato. Data dorazí, až se {0} připojí.",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "bt_pairing_unneeded": {
+  "cs": "Bluetooth chce spárovat zařízení {0}. Notes OtuTom párování v systému nepotřebuje, můžete ho odmítnout.",
+  "kde": [
+   "android"
+  ]
+ },
+ "member_pending": {
+  "cs": "čeká",
+  "kde": [
+   "android"
+  ]
+ },
+ "attach": {
+  "cs": "Přiložit soubor",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "attach_image": {
+  "cs": "Fotografie",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "attach_file": {
+  "cs": "Soubor",
+  "kde": [
+   "android",
+   "PluginActivity.java",
+   "ChatView.cs",
+   "QueueView.cs",
+   "PluginView.cs",
+   "MainWindow.cs",
+   "index.html"
+  ]
+ },
+ "attachment_too_large": {
+  "cs": "Příloha je příliš velká.",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NoteEditor.cs"
+  ]
+ },
+ "attachment_over_limit_title": {
+  "cs": "Příloha je větší než limit",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NoteEditor.cs"
+  ]
+ },
+ "attachment_over_limit_q": {
+  "cs": "Soubor má {0}, limit v Nastavení je {1}.\n\nVelký soubor se může přenášet dlouho (přes Bluetooth i desítky minut) a příjemci zabere místo. Odeslat i tak?",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "send_anyway": {
+  "cs": "Odeslat i tak",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "insert_anyway": {
+  "cs": "Vložit i tak",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "queue_to": {
+  "cs": "Komu: {0}",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_to_group": {
+  "cs": "Komu: {0} ({1} členů)",
+  "kde": [
+   "android"
+  ]
+ },
+ "queue_progress": {
+  "cs": "{0} % · {1} z {2}",
+  "kde": [
+   "android"
+  ]
+ },
+ "queue_transfer": {
+  "cs": "Odesílá se soubor",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "attachment_compress_failed": {
+  "cs": "Obrázek se nepodařilo zmenšit pod nastavený limit.",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "attachment_unsupported": {
+  "cs": "Tento typ obrázku nelze zpracovat.",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "attachment_saved": {
+  "cs": "Příloha připravena",
+  "kde": [
+   "android",
+   "Engine.Files.cs"
+  ]
+ },
+ "attachment_missing": {
+  "cs": "Příloha zatím není stažena.",
+  "kde": [
+   "android",
+   "ImageZoomWindow.cs"
+  ]
+ },
+ "attachment_downloading": {
+  "cs": "Stahuji přílohu…",
+  "kde": [
+   "android",
+   "NoteEditor.cs",
+   "Engine.Files.cs"
+  ]
+ },
+ "attachment_failed": {
+  "cs": "Přílohu se nepodařilo přenést.",
+  "kde": [
+   "android",
+   "Engine.Files.cs"
+  ]
+ },
+ "open_with": {
+  "cs": "Otevřít v…",
+  "kde": [
+   "android"
+  ]
+ },
+ "no_app_for_file": {
+  "cs": "Pro tento soubor není nainstalovaná aplikace.",
+  "kde": [
+   "android"
+  ]
+ },
+ "message_deleted": {
+  "cs": "Zpráva smazána",
+  "kde": [
+   "android"
+  ]
+ },
+ "message_too_long": {
+  "cs": "Zpráva je příliš dlouhá (max. 8 000 znaků).",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "Engine.Groups.cs",
+   "Engine.cs"
+  ]
+ },
+ "send_failed": {
+  "cs": "Odeslání se nezdařilo. Zpráva zůstane ve frontě.",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "today": {
+  "cs": "Dnes",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "yesterday": {
+  "cs": "Včera",
+  "kde": [
+   "android",
+   "Ui.java",
+   "UiHelpers.cs"
+  ]
+ },
+ "now": {
+  "cs": "nyní",
+  "kde": [
+   "android",
+   "Ui.java",
+   "UiHelpers.cs",
+   "NoteUi.cs"
+  ]
+ },
+ "minutes_ago": {
+  "cs": "před {0} min",
+  "kde": [
+   "android"
+  ]
+ },
+ "hours_ago": {
+  "cs": "před {0} h",
+  "kde": [
+   "android"
+  ]
+ },
+ "delivered": {
+  "cs": "Doručeno",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delivered_all": {
+  "cs": "Doručeno všem",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delivered_bt": {
+  "cs": "Doručeno přes Bluetooth",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "sent_state": {
+  "cs": "Odesláno",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "QueueView.cs"
+  ]
+ },
+ "queued": {
+  "cs": "Ve frontě",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "received": {
+  "cs": "Přijato",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "plugin_settings": {
+  "cs": "Nastavení doplňku",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "quiet_title": {
+  "cs": "Noční klid",
+  "kde": [
+   "android",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "quiet_add": {
+  "cs": "Přidat období",
+  "kde": [
+   "android",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "quiet_none": {
+  "cs": "V klidu se upozornění pozastaví a ukážou se po jeho konci",
+  "kde": [
+   "android",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "quiet_hint": {
+  "cs": "Zprávy, žádosti i upozornění úkolů se v tomto období neukážou; doručí se po jeho konci. Když je „do“ dřív než „od“, období trvá přes půlnoc.",
+  "kde": [
+   "android",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "quiet_no_days": {
+  "cs": "Vyberte aspoň jeden den.",
+  "kde": [
+   "android",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "settings_profile": {
+  "cs": "Profil",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_name": {
+  "cs": "Jméno",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_name_changed": {
+  "cs": "Jméno změněno",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_network": {
+  "cs": "Síť",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_lan": {
+  "cs": "LAN a Tailscale",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_lan_desc": {
+  "cs": "TCP server a objevování na místní síti",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_bluetooth": {
+  "cs": "Bluetooth (BLE)",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_bluetooth_desc": {
+  "cs": "BLE spojení; zprávy se zkoušejí doručit i přes Bluetooth",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_eco": {
+  "cs": "Úsporný režim",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_eco_desc": {
+  "cs": "Méně časté objevování, nižší spotřeba baterie",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_tailscale": {
+  "cs": "Vlastní adresy",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_tailscale_desc": {
+  "cs": "Adresy tohoto zařízení pro pozvánky a spojení. Ostatní je zkoušejí přednostně.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_tailscale_hint": {
+  "cs": "např. telefon.tailnet.ts.net nebo 100.64.0.10",
+  "kde": [
+   "android"
+  ]
+ },
+ "custom_addresses_title": {
+  "cs": "Moje obvyklé IP",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_hint": {
+  "cs": "Zadejte hostname, IP adresu nebo host:port.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_add": {
+  "cs": "Přidat adresu",
+  "kde": [
+   "android",
+   "DeviceDialog.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_none": {
+  "cs": "Zatím žádné",
+  "kde": [
+   "android"
+  ]
+ },
+ "custom_addresses_count": {
+  "cs": "{0} adres",
+  "kde": [
+   "android"
+  ]
+ },
+ "custom_addresses_one": {
+  "cs": "1 adresa",
+  "kde": [
+   "android"
+  ]
+ },
+ "custom_addresses_invalid": {
+  "cs": "Neplatná adresa.",
+  "kde": [
+   "android",
+   "DeviceDialog.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_exists": {
+  "cs": "Adresa už je v seznamu.",
+  "kde": [
+   "android",
+   "DeviceDialog.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_added": {
+  "cs": "Adresa přidána",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_removed": {
+  "cs": "Adresa odebrána",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "custom_addresses_priority": {
+  "cs": "Adresy, na kterých toto zařízení bývá (např. Tailscale 100.x nebo pevná IP doma). Při připojování se zkoušejí první, v tomto pořadí, a předávají se druhým zařízením při párování a v místní síti.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_attachments": {
+  "cs": "Přílohy",
+  "kde": [
+   "android",
+   "NoteEditor.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachments_hint": {
+  "cs": "Strop pro odesílané přílohy. Obrázky se nad limit automaticky zmenší do JPEG; ostatní soubory nad limit se odmítnou. Bez jednotky se zadává MB.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_images": {
+  "cs": "Limit obrázků",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_files": {
+  "cs": "Limit ostatních příloh",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_limit_hint": {
+  "cs": "Např. 1,5 MB nebo 800 kB",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_limit_invalid": {
+  "cs": "Neplatná hodnota. Zadejte číslo a jednotku (kB, MB), např. 1,5 MB.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_limit_saved": {
+  "cs": "Limit příloh změněn",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_limit_default": {
+  "cs": "výchozí 1 MB",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_attachment_limit_reset": {
+  "cs": "Obnovit výchozí 1 MB",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_limit_reset_desc": {
+  "cs": "Obrázky i ostatní přílohy zpět na 1 MB",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_attachment_limit_reset_done": {
+  "cs": "Limity příloh obnoveny na 1 MB",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_service": {
+  "cs": "Běh na pozadí",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_service_desc": {
+  "cs": "Přijímat zprávy i při zavřené aplikaci",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_security": {
+  "cs": "Úložiště",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_my_id": {
+  "cs": "Moje identita",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_my_id_desc": {
+  "cs": "Zobrazit QR pozvánku a otisk",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_storage_desc": {
+  "cs": "{0} dat, {1} zpráv",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_about": {
+  "cs": "O aplikaci",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_about_desc": {
+  "cs": "Notes OtuTom – lokální messenger",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_logs": {
+  "cs": "Logy",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_diagnostics": {
+  "cs": "Ukládat logy",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_diagnostics_desc": {
+  "cs": "Do složky se zapisují nejvýš jednou za 30 minut. Vypnutí nic nesmaže.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_log_dir": {
+  "cs": "Kam",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_log_dir_hint": {
+  "cs": "Hlavní složka v Download, např. Quick Share/Logy. Složku Notes OtuTom si aplikace přidá sama.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_log_days": {
+  "cs": "Kolik dnů provozu nechat",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_log_days_hint": {
+  "cs": "1 až 365. Dny, kdy aplikace neběžela, se nepočítají.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_logs_share_desc": {
+  "cs": "Zapsat hned a otevřít nabídku sdílení",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_logs_clear": {
+  "cs": "Smazat logy tohoto zařízení",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_logs_clear_text": {
+  "cs": "Smažou se logy, které uložilo toto zařízení ve složce {0}. Logy jiných zařízení a starší logy z dřívějších složek zůstanou.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_logs_cleared": {
+  "cs": "Smazáno logů: {0}",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "logs_failed": {
+  "cs": "S logy se něco nepovedlo: {0}",
+  "kde": [
+   "android",
+   "LogActions.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "share_logs": {
+  "cs": "Poslat log",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "share_logs_empty": {
+  "cs": "Zatím není co sdílet.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_delete_all": {
+  "cs": "Smazat všechna data",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_delete_all_desc": {
+  "cs": "Odstranit zařízení, skupiny, zprávy a identitu",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_delete_all_q": {
+  "cs": "Opravdu smazat všechna data? Tuto akci nelze vrátit.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_delete_confirm": {
+  "cs": "Smazat vše",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "about_title": {
+  "cs": "O aplikaci Notes OtuTom",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "about_text": {
+  "cs": "{0}\n\nMalý, šifrovaný peer-to-peer messenger pro Android. Bez Toru a bez internetových serverů. Komunikuje pouze přes místní LAN, Tailscale a Bluetooth (BLE GATT).\n\nZprávy jsou end-to-end šifrované (ECDH P-256 + AES-GCM). Podpisy skupinových příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh. Velké obrázky se automaticky převedou do JPEG a zmenší tak, aby se do limitu vešly.\n\nAutor: OtuTom, https://otutom.com\nWeb: https://notes.otutom.com\nZdrojový kód: https://github.com/tkotala/otutom_com\n\nLicence: Apache License 2.0. Aplikaci smíte používat, měnit i šířit; při šíření musí zůstat uvedený autor a web.",
+  "kde": [
+   "android"
+  ]
+ },
+ "about_license": {
+  "cs": "Licence Apache 2.0",
+  "kde": [
+   "android"
+  ]
+ },
+ "about_web": {
+  "cs": "Web aplikace",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "about_source": {
+  "cs": "Zdrojový kód na GitHubu",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "about_libs": {
+  "cs": "Cizí knihovny a licence",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "storage_used": {
+  "cs": "Využito {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "unavailable": {
+  "cs": "Nedostupné",
+  "kde": [
+   "android"
+  ]
+ },
+ "permission_bt_text": {
+  "cs": "Pro spojení se zařízeními v okolí potřebuje Notes OtuTom přístup k Bluetooth. LAN a Tailscale fungují i bez něj.",
+  "kde": [
+   "android"
+  ]
+ },
+ "permission_notif_title": {
+  "cs": "Oznámení",
+  "kde": [
+   "android"
+  ]
+ },
+ "permission_notif_text": {
+  "cs": "Povolte oznámení, abyste nepřišli o zprávy a žádosti o přidání zařízení.",
+  "kde": [
+   "android"
+  ]
+ },
+ "permission_denied": {
+  "cs": "Povolení nebylo uděleno. Některé funkce budou omezené.",
+  "kde": [
+   "android"
+  ]
+ },
+ "battery_optimization": {
+  "cs": "Baterie",
+  "kde": [
+   "android"
+  ]
+ },
+ "battery_optimization_desc": {
+  "cs": "Systém může omezovat běh na pozadí.",
+  "kde": [
+   "android"
+  ]
+ },
+ "battery_settings": {
+  "cs": "Nastavení baterie",
+  "kde": [
+   "android"
+  ]
+ },
+ "error": {
+  "cs": "Chyba",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "ImageViewerWindow.cs",
+   "ImageZoomWindow.cs",
+   "NoteEditor.cs",
+   "NotesView.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "warning": {
+  "cs": "Upozornění",
+  "kde": [
+   "android",
+   "ReminderWindow.cs",
+   "TaskSwipe.cs",
+   "TaskTimeDialog.cs",
+   "TasksView.cs"
+  ]
+ },
+ "are_you_sure": {
+  "cs": "Opravdu?",
+  "kde": [
+   "android"
+  ]
+ },
+ "yes": {
+  "cs": "Ano",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "no": {
+  "cs": "Ne",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "loading": {
+  "cs": "Načítání…",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "identity_change": {
+  "cs": "Zařízení změnilo identitu! Z bezpečnostních důvodů bylo spojení odmítnuto.",
+  "kde": [
+   "android"
+  ]
+ },
+ "invalid_message": {
+  "cs": "Přijata neplatná zpráva.",
+  "kde": [
+   "android"
+  ]
+ },
+ "connection_error": {
+  "cs": "Chyba spojení",
+  "kde": [
+   "android"
+  ]
+ },
+ "service_start_failed": {
+  "cs": "Nepodařilo se spustit síťovou službu.",
+  "kde": [
+   "android"
+  ]
+ },
+ "search": {
+  "cs": "Hledat",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "NotesView.cs"
+  ]
+ },
+ "search_hint": {
+  "cs": "Hledat ve zprávách…",
+  "kde": [
+   "android"
+  ]
+ },
+ "search_group_hint": {
+  "cs": "Hledat v této skupině…",
+  "kde": [
+   "android",
+   "SearchView.cs"
+  ]
+ },
+ "search_chat_hint": {
+  "cs": "Hledat v tomto chatu…",
+  "kde": [
+   "android",
+   "SearchView.cs"
+  ]
+ },
+ "search_all_hint": {
+  "cs": "Hledat ve všech skupinách…",
+  "kde": [
+   "android",
+   "SearchView.cs"
+  ]
+ },
+ "search_results": {
+  "cs": "Výsledky hledání",
+  "kde": [
+   "android"
+  ]
+ },
+ "search_empty": {
+  "cs": "Nic nenalezeno",
+  "kde": [
+   "android",
+   "SearchView.cs"
+  ]
+ },
+ "search_empty_hint": {
+  "cs": "Zkuste jiná slova nebo jiný štítek.",
+  "kde": [
+   "android",
+   "SearchView.cs"
+  ]
+ },
+ "search_open_in_chat": {
+  "cs": "Zobrazit v chatu",
+  "kde": [
+   "android"
+  ]
+ },
+ "tags": {
+  "cs": "Štítky",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "TagPicker.cs",
+   "prehled.js"
+  ]
+ },
+ "edit_tags": {
+  "cs": "Upravit štítky",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "no_tags": {
+  "cs": "Bez štítků",
+  "kde": [
+   "android"
+  ]
+ },
+ "copy_message": {
+  "cs": "Kopírovat zprávu",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "message_copied": {
+  "cs": "Zpráva zkopírována",
+  "kde": [
+   "android"
+  ]
+ },
+ "message_options": {
+  "cs": "Možnosti zprávy",
+  "kde": [
+   "android"
+  ]
+ },
+ "message_info": {
+  "cs": "Informace o zprávě",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "message_author": {
+  "cs": "Autor",
+  "kde": [
+   "android"
+  ]
+ },
+ "message_time": {
+  "cs": "Čas",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "message_id": {
+  "cs": "ID zprávy",
+  "kde": [
+   "android"
+  ]
+ },
+ "delete_message": {
+  "cs": "Smazat zprávu",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "QueueView.cs"
+  ]
+ },
+ "delete_message_q": {
+  "cs": "Smazat zprávu jen na tomto zařízení, nebo i u ostatních v konverzaci?",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "download_attachment": {
+  "cs": "Stáhnout přílohu",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "open_attachment": {
+  "cs": "Otevřít přílohu",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "attachment_size_label": {
+  "cs": "Příloha {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "attachment_ready": {
+  "cs": "Příloha připravena k odeslání",
+  "kde": [
+   "android"
+  ]
+ },
+ "invite_members": {
+  "cs": "Pozvat člena",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NoteDialogs.cs",
+   "NotesView.cs"
+  ]
+ },
+ "no_more_contacts": {
+  "cs": "Všechna zařízení už jsou ve skupině.",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NotesView.cs"
+  ]
+ },
+ "group_history_note": {
+  "cs": "Novému členovi se automaticky nahraje celá historie skupiny.",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "group_history_done": {
+  "cs": "Historie skupiny nahrána",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_menu": {
+  "cs": "Možnosti skupiny",
+  "kde": [
+   "android"
+  ]
+ },
+ "history": {
+  "cs": "Historie",
+  "kde": [
+   "android"
+  ]
+ },
+ "identity_id": {
+  "cs": "ID identity",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "show_qr": {
+  "cs": "Zobrazit QR",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "invite_share_text": {
+  "cs": "Přidej si mě do NotesOtuTom. Pozvánka: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "save_name": {
+  "cs": "Uložit jméno",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "service_stopped": {
+  "cs": "Běh na pozadí zastaven",
+  "kde": [
+   "android"
+  ]
+ },
+ "manual_connect_sent": {
+  "cs": "Žádost odeslána na zadanou adresu",
+  "kde": [
+   "android"
+  ]
+ },
+ "nearby_request_sent": {
+  "cs": "Žádost o přidání odeslána",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_storage_files": {
+  "cs": "Přílohy: {0}",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "credentials_note": {
+  "cs": "Identita je uložena pouze v tomto zařízení.",
+  "kde": [
+   "android"
+  ]
+ },
+ "open_settings": {
+  "cs": "Otevřít nastavení",
+  "kde": [
+   "android"
+  ]
+ },
+ "search_in_group": {
+  "cs": "Hledat ve skupině",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "search_in_chat": {
+  "cs": "Hledat v chatu",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "settings_start_screen": {
+  "cs": "Výchozí obrazovka",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_start_hint": {
+  "cs": "Obrazovka, která se otevře po spuštění NotesOtuTom.",
+  "kde": [
+   "android"
+  ]
+ },
+ "start_last": {
+  "cs": "Poslední otevřená",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_menu": {
+  "cs": "Menu a úvodní obrazovka",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_menu_hint": {
+  "cs": "Klepnutím na položku ji nastavíte jako úvodní obrazovku (domeček). Okem položku v menu skryjete, šipkami změníte pořadí, i přes zelenou čáru.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "menu_line": {
+  "cs": "Zelená čára",
+  "kde": [
+   "android",
+   "MenuItems.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "menu_show": {
+  "cs": "Ukázat v menu",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "menu_hide": {
+  "cs": "Skrýt v menu",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "menu_up": {
+  "cs": "Posunout nahoru",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "menu_down": {
+  "cs": "Posunout dolů",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "menu_start": {
+  "cs": "Úvodní obrazovka",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_appearance": {
+  "cs": "Vzhled",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_appearance_hint": {
+  "cs": "Barevné téma a velikost textů pro celou aplikaci.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_theme": {
+  "cs": "Barevné téma",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "theme_light": {
+  "cs": "Světlý",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "theme_dark": {
+  "cs": "Tmavý",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "theme_system": {
+  "cs": "Podle systému",
+  "kde": [
+   "android",
+   "LangSettings.java",
+   "LangSettings.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_font_size": {
+  "cs": "Velikost písma",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "MenuItems.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_font_hint": {
+  "cs": "Velikost textů v celé aplikaci. Změna se projeví okamžitě.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_font_changed": {
+  "cs": "Velikost písma změněna",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "downloading_percent": {
+  "cs": "Stahování {0} %",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "uploading_percent": {
+  "cs": "Přenos {0} %",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "tags_empty": {
+  "cs": "Zatím žádné štítky",
+  "kde": [
+   "android"
+  ]
+ },
+ "tags_empty_new": {
+  "cs": "Napište nahoře název a potvrďte Enterem nebo plusem.",
+  "kde": [
+   "android"
+  ]
+ },
+ "tags_not_found": {
+  "cs": "Takový štítek tu není",
+  "kde": [
+   "android"
+  ]
+ },
+ "tags_filter": {
+  "cs": "Filtr podle štítků",
+  "kde": [
+   "android",
+   "TagPicker.cs",
+   "NotesView.cs"
+  ]
+ },
+ "tags_filter_clear": {
+  "cs": "Zrušit filtr",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_filter_remove": {
+  "cs": "Odebrat z filtru: {0}",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_without": {
+  "cs": "Bez štítku",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_search_or_new": {
+  "cs": "Hledat nebo nový štítek",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_add": {
+  "cs": "Přidat štítek",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_create": {
+  "cs": "+ Založit „{0}“",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_selected": {
+  "cs": "vybráno {0} z {1}",
+  "kde": [
+   "android"
+  ]
+ },
+ "tags_shown": {
+  "cs": "Zobrazeno: {0} / {1}",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_none_message": {
+  "cs": "zatím bez zprávy",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_none_record": {
+  "cs": "zatím nepoužitý",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_none_note": {
+  "cs": "zatím bez poznámky",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_full": {
+  "cs": "Jedna zpráva nebo poznámka může mít nejvýš {0} štítků",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_name": {
+  "cs": "Název štítku",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_rename": {
+  "cs": "Přejmenovat",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_delete": {
+  "cs": "Smazat štítek",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_delete_q": {
+  "cs": "Smazat štítek „{0}“?",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_delete_text": {
+  "cs": "Odebere se v celé aplikaci: zprávy {0}, poznámky {1}, záznamy v doplňcích {2}. Samotné zprávy, poznámky ani záznamy se nesmažou.",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_merge_text": {
+  "cs": "Štítek „{0}“ už existuje. Vše se štítkem „{1}“ dostane ten.",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_leave_q": {
+  "cs": "Uložit změny štítků?",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_discard": {
+  "cs": "Zahodit změny",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "my_devices_title": {
+  "cs": "Která zařízení jsou vaše?",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "my_devices_text": {
+  "cs": "Mezi vašimi zařízeními se synchronizují štítky a sady a samo se s nimi sdílí, co vyberete v sadě Moje zařízení. Zařízení jiných lidí to nedostanou. Na druhém zařízení je potřeba odpovědět také.",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "my_devices_all": {
+  "cs": "Všechna jsou moje",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "my_devices_each": {
+  "cs": "Projít po jednom",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "my_device_q": {
+  "cs": "Je „{0}“ vaše zařízení?",
+  "kde": [
+   "android",
+   "MyDevices.cs"
+  ]
+ },
+ "my_device": {
+  "cs": "Moje zařízení",
+  "kde": [
+   "android",
+   "DeviceDialog.cs",
+   "Engine.DeviceSets.cs"
+  ]
+ },
+ "my_device_on": {
+  "cs": "Štítky se synchronizují.",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "my_device_wait": {
+  "cs": "Čeká se, až druhé zařízení označí za své i toto.",
+  "kde": [
+   "android",
+   "DeviceDialog.cs",
+   "ShareItems.cs"
+  ]
+ },
+ "my_device_off": {
+  "cs": "Štítky se s ním nesynchronizují.",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "tags_unused": {
+  "cs": "Zatím ho nic nemá.",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_merge": {
+  "cs": "Sloučit štítky?",
+  "kde": [
+   "android",
+   "TagPicker.cs"
+  ]
+ },
+ "tags_merge_ok": {
+  "cs": "Sloučit",
+  "kde": [
+   "android",
+   "TagPicker.cs",
+   "PluginSharing.cs",
+   "PluginView.cs"
+  ]
+ },
+ "queue_title": {
+  "cs": "Fronta zpráv",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "queue_link": {
+  "cs": "Fronta ({0})",
+  "kde": [
+   "android"
+  ]
+ },
+ "queue_empty": {
+  "cs": "Fronta je prázdná",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_empty_hint": {
+  "cs": "Všechny zprávy jsou odeslané nebo doručené.",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_waiting": {
+  "cs": "Čeká na spojení",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_sending": {
+  "cs": "Odesílá se",
+  "kde": [
+   "android"
+  ]
+ },
+ "queue_failed": {
+  "cs": "Odeslání se nezdařilo",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_retry": {
+  "cs": "Znovu odeslat",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "settings_search_hint": {
+  "cs": "Hledat v nastavení",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_search_none": {
+  "cs": "Nic neodpovídá hledanému textu.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "queue_hint_invite": {
+  "cs": "Čeká, až {0} přijme pozvánku do skupiny (na druhém zařízení v chatu nebo v doplňku). Pak odejde sama.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "queue_hint_nobody": {
+  "cs": "Ve skupině zatím není nikdo další – pozvi člena nebo počkej, až pozvánku přijme.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "queue_hint_offline": {
+  "cs": "{0} teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "queue_hint_no_net": {
+  "cs": "Na tomto zařízení je vypnutá Wi-Fi/LAN i Bluetooth. Zapni aspoň jedno, zpráva pak odejde sama.",
+  "kde": [
+   "android"
+  ]
+ },
+ "queue_hint_pending": {
+  "cs": "{0} ještě nepřijal(a) žádost o kontakt. Po přijetí zpráva odejde sama.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "queue_hint_removed": {
+  "cs": "Kontakt byl odebrán – zprávu už nelze doručit, můžeš ji smazat.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "queue_hint_auto": {
+  "cs": "Spojení je, odesílá se automaticky (každých 15 s). Pokud zůstává, druhé zařízení zprávu nepotvrdilo – zkontroluj na něm aplikaci.",
+  "kde": [
+   "android",
+   "Engine.cs"
+  ]
+ },
+ "queue_retry_done": {
+  "cs": "Zpráva byla znovu zařazena do fronty.",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_delete_q": {
+  "cs": "Smazat tuto zprávu z fronty i z tohoto zařízení?",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "queue_message_count": {
+  "cs": "Ve frontě: {0}",
+  "kde": [
+   "android",
+   "QueueView.cs"
+  ]
+ },
+ "transport_bt": {
+  "cs": "BLE",
+  "kde": [
+   "android"
+  ]
+ },
+ "transport_none": {
+  "cs": "bez spojení",
+  "kde": [
+   "android"
+  ]
+ },
+ "attachment_transfer": {
+  "cs": "Přenos přílohy",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_invited_count": {
+  "cs": "{0} pozvánek čeká",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "group_members_and_invites": {
+  "cs": "Členové a pozvánky",
+  "kde": [
+   "android"
+  ]
+ },
+ "group_invites_waiting": {
+  "cs": "Pozvánka odeslána: {0} – čeká na připojení",
+  "kde": [
+   "android"
+  ]
+ },
+ "member_invited_waiting": {
+  "cs": "pozváno – čeká na připojení",
+  "kde": [
+   "android",
+   "AccessDialog.cs",
+   "MembersDialog.cs"
+  ]
+ },
+ "group_invite_note": {
+  "cs": "Odeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "settings_encryption_note": {
+  "cs": "Zprávy, přílohy, pozvánky i skupinové příspěvky jsou end-to-end šifrované (AES-256-GCM). Šifrovaná je i komunikace přes Bluetooth.",
+  "kde": [
+   "android"
+  ]
+ },
+ "chat_connecting": {
+  "cs": "připojuji…",
+  "kde": [
+   "android"
+  ]
+ },
+ "no_internet_note": {
+  "cs": "Notes OtuTom nikdy neposílá data na internet. LAN, Tailscale a Bluetooth jen mezi vašimi zařízeními.",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_notebooks": {
+  "cs": "Sešity",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "all_notebooks": {
+  "cs": "Všechny sešity",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "edit_notebook": {
+  "cs": "Upravit",
+  "kde": [
+   "android",
+   "NotesView.cs",
+   "TaskSwipe.cs",
+   "MainWindow.cs",
+   "app.js"
+  ]
+ },
+ "notebook_name": {
+  "cs": "Název sešitu",
+  "kde": [
+   "android",
+   "NoteDialogs.cs",
+   "NotesView.cs"
+  ]
+ },
+ "notebook_name_hint": {
+  "cs": "Např. Nápady, Práce, Deník",
+  "kde": [
+   "android",
+   "NoteDialogs.cs"
+  ]
+ },
+ "notebook_name_empty": {
+  "cs": "Zadejte název sešitu.",
+  "kde": [
+   "android",
+   "NoteDialogs.cs",
+   "Engine.Groups.cs"
+  ]
+ },
+ "notebook_created": {
+  "cs": "Sešit vytvořen",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notebook_menu": {
+  "cs": "Možnosti sešitu",
+  "kde": [
+   "android"
+  ]
+ },
+ "notebook_members": {
+  "cs": "Členové sešitu",
+  "kde": [
+   "android",
+   "MembersDialog.cs",
+   "NotesView.cs"
+  ]
+ },
+ "notebook_invite_message": {
+  "cs": "Přidejte se k sešitu „{0}“. Poznámky se synchronizují přímo mezi zařízeními.",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "create_notebook": {
+  "cs": "Vytvořit sešit",
+  "kde": [
+   "android",
+   "NoteDialogs.cs",
+   "NotesView.cs"
+  ]
+ },
+ "edit_notebook_title": {
+  "cs": "Upravit sešit",
+  "kde": [
+   "android"
+  ]
+ },
+ "rename_notebook": {
+  "cs": "Přejmenovat sešit",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "access": {
+  "cs": "Přístupy",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "access_title": {
+  "cs": "Přístupy – {0}",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_notebooks": {
+  "cs": "Sešity poznámek",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "access_no_groups": {
+  "cs": "Žádné skupiny",
+  "kde": [
+   "android"
+  ]
+ },
+ "access_no_notebooks": {
+  "cs": "Žádné sešity",
+  "kde": [
+   "android"
+  ]
+ },
+ "access_saved": {
+  "cs": "Změněno přístupů: {0}",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "rename_group": {
+  "cs": "Přejmenovat skupinu",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "group_renamed": {
+  "cs": "Skupina přejmenována",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "delete_notebook": {
+  "cs": "Smazat sešit",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "delete_notebook_q": {
+  "cs": "Smazat sešit {0} i s poznámkami z tohoto zařízení?",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notebook_renamed": {
+  "cs": "Sešit přejmenován",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "note_new": {
+  "cs": "Nová poznámka",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "NoteEditor.cs",
+   "NotesView.cs"
+  ]
+ },
+ "note_title_hint": {
+  "cs": "Název poznámky",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_body_hint": {
+  "cs": "Pište poznámku…",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_save": {
+  "cs": "Uložit poznámku",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_saved": {
+  "cs": "Poznámka uložena",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_deleted": {
+  "cs": "Poznámka smazána",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_delete_q": {
+  "cs": "Smazat tuto poznámku na všech zařízeních?",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "note_select_text": {
+  "cs": "Nejprve vyberte text.",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_untitled": {
+  "cs": "Bez názvu",
+  "kde": [
+   "android",
+   "NoteEditor.cs",
+   "NotesView.cs",
+   "SearchView.cs"
+  ]
+ },
+ "note_unsaved_title": {
+  "cs": "Neuložené změny",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_unsaved_q": {
+  "cs": "Chcete uložit změny poznámky?",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_discard": {
+  "cs": "Zahodit",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_all_attachments": {
+  "cs": "Všechny přílohy",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_all_images": {
+  "cs": "Všechny obrázky",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_attachments_empty": {
+  "cs": "Poznámka neobsahuje žádné přílohy.",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_images_empty": {
+  "cs": "Poznámka neobsahuje žádné obrázky.",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_object_options": {
+  "cs": "Možnosti objektu",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_object_open": {
+  "cs": "Otevřít",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NoteEditor.cs",
+   "ReminderWindow.cs",
+   "MainWindow.cs"
+  ]
+ },
+ "note_object_delete": {
+  "cs": "Smazat objekt",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_object_delete_q": {
+  "cs": "Smazat tento objekt z poznámky?",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_link_title": {
+  "cs": "Vložit odkaz",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_link_hint": {
+  "cs": "https://…",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_link_text": {
+  "cs": "Text odkazu (prázdné = adresa)",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_heading": {
+  "cs": "Nadpis",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_heading_1": {
+  "cs": "Nadpis 1",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_heading_2": {
+  "cs": "Nadpis 2",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_heading_3": {
+  "cs": "Nadpis 3",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_heading_4": {
+  "cs": "Nadpis 4",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_text": {
+  "cs": "Text",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_bold": {
+  "cs": "Tučné",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_italic": {
+  "cs": "Kurzíva",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_strike": {
+  "cs": "Přeškrtnuté",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_list_bullet": {
+  "cs": "Odrážky",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_list_number": {
+  "cs": "Číslovaný seznam",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_insert_image": {
+  "cs": "Vložit obrázek",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_insert_attachment": {
+  "cs": "Vložit přílohu",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "notes_empty": {
+  "cs": "Zatím žádné poznámky",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notes_empty_hint": {
+  "cs": "Vytvořte sešit a začněte psát. Poznámky se synchronizují stejně jako skupiny.",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notes_search_hint": {
+  "cs": "Hledat v poznámkách…",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notes_sort": {
+  "cs": "Řazení",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notes_sort_edited": {
+  "cs": "Poslední upravené",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notes_sort_alpha": {
+  "cs": "Abecedně",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "notes_layout": {
+  "cs": "Rozvržení",
+  "kde": [
+   "android"
+  ]
+ },
+ "notes_layout_list": {
+  "cs": "Seznam",
+  "kde": [
+   "android"
+  ]
+ },
+ "notes_layout_grid": {
+  "cs": "Mřížka",
+  "kde": [
+   "android"
+  ]
+ },
+ "notes_filter_tag": {
+  "cs": "Filtr štítku",
+  "kde": [
+   "android"
+  ]
+ },
+ "notes_no_notebook": {
+  "cs": "Nejprve vytvořte sešit.",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "note_tags": {
+  "cs": "Štítky poznámky",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_members_hint": {
+  "cs": "Členy sešitu spravujete stejně jako u skupin.",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_files_missing": {
+  "cs": "Některé přílohy se ještě stahují.",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_sync_note": {
+  "cs": "Poznámky se ukládají lokálně a synchronizují se jen mezi členy sešitu.",
+  "kde": [
+   "android"
+  ]
+ },
+ "note_count": {
+  "cs": "{0} poznámek",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "note_tags_edit": {
+  "cs": "Upravit štítky poznámky",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "note_grid_empty": {
+  "cs": "Zatím žádné poznámky v tomto sešitě.",
+  "kde": [
+   "android"
+  ]
+ },
+ "leave_notebook": {
+  "cs": "Opustit sešit",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "leave_notebook_q": {
+  "cs": "Opustit sešit {0}? Poznámky z něj zmizí z tohoto zařízení.",
+  "kde": [
+   "android",
+   "NotesView.cs"
+  ]
+ },
+ "settings_update_confirm": {
+  "cs": "Odeslat aktualizaci {0} jiným zařízením se starší verzí?",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_send_selected": {
+  "cs": "Vybrat zařízení k odeslání…",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_no_selection": {
+  "cs": "Vyberte alespoň jedno zařízení.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_contacts": {
+  "cs": "Verze u zařízení",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_pick_hint": {
+  "cs": "Zařízení bez známé verze jsou označená „neznámá verze“.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_notes_hint": {
+  "cs": "Vzhled editoru poznámek. Poslední nadpis (H4) má stejnou velikost jako běžný text, H3, H2 a H1 jsou postupně větší.",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_note_font": {
+  "cs": "Velikost písma poznámky",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_note_heading_step": {
+  "cs": "Krok nadpisů",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_note_heading_step_desc": {
+  "cs": "O kolik sp je každý vyšší nadpis větší",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_note_heading_space": {
+  "cs": "Mezera nad nadpisy",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_note_block_space": {
+  "cs": "Mezera pod bloky",
+  "kde": [
+   "android",
+   "SettingsView.cs"
+  ]
+ },
+ "settings_note_sp": {
+  "cs": "{0} sp",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_note_px": {
+  "cs": "{0} px",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_note_values": {
+  "cs": "Písmo {0} sp · krok {1} sp · mezery {2}/{3} px",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_updates": {
+  "cs": "Aktualizace",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_current": {
+  "cs": "Nainstalovaná verze: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_install_here": {
+  "cs": "Nainstalovat / přeinstalovat na tomto zařízení",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_install_here_desc": {
+  "cs": "Otevře systémový instalátor s APK této verze",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_send_all": {
+  "cs": "Odeslat aktualizaci do jiných zařízení",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_send_all_desc": {
+  "cs": "Všem zařízením se starší nebo neznámou verzí",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_pick": {
+  "cs": "Odeslat aktualizaci vybranému…",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_share": {
+  "cs": "Sdílet APK mimo Notes OtuTom…",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_share_desc": {
+  "cs": "Otevře systémové Sdílet; samo nic neodešle",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_none": {
+  "cs": "Na všech zařízeních už běží stejná nebo novější verze.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_sent": {
+  "cs": "Aktualizace odešla do zařízení: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_unknown": {
+  "cs": "neznámá verze",
+  "kde": [
+   "android"
+  ]
+ },
+ "update_message": {
+  "cs": "Aktualizace Notes OtuTom {0}. Klepnutím na přílohu nainstalujte.",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_update_hint": {
+  "cs": "„Nainstalovat / přeinstalovat“ otevře instalátor na tomto zařízení. Do jiného zařízení se APK posílá jako příloha do přímého chatu; tam se nainstaluje klepnutím na přílohu (povolte neznámé zdroje).",
+  "kde": [
+   "android"
+  ]
+ },
+ "select_messages": {
+  "cs": "Označit více zpráv",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "selected_count": {
+  "cs": "Vybráno: {0}",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delete_selected": {
+  "cs": "Smazat vybrané",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delete_messages_title": {
+  "cs": "Smazat zprávy ({0})",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delete_messages_q": {
+  "cs": "Smazat vybrané zprávy jen na tomto zařízení, nebo i u ostatních v konverzaci?",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delete_everywhere": {
+  "cs": "U všech",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "delete_here": {
+  "cs": "Jen tady",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "select_nothing": {
+  "cs": "Klepnutím na zprávy je označte.",
+  "kde": [
+   "android"
+  ]
+ },
+ "clear_chat": {
+  "cs": "Vyčistit chat",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "clear_chat_both_q": {
+  "cs": "Smazat všechny zprávy této konverzace? Na obou zařízeních se smažou i u druhého zařízení (až se příště spojí). Nejde to vrátit.",
+  "kde": [
+   "android"
+  ]
+ },
+ "clear_chat_both": {
+  "cs": "Na obou zařízeních",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "clear_chat_q": {
+  "cs": "Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit.",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "chat_menu": {
+  "cs": "Další možnosti",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "NotesView.cs"
+  ]
+ },
+ "note_bullets": {
+  "cs": "Odrážkový seznam",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "note_tasks": {
+  "cs": "Úkoly (zaškrtávací seznam)",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "pair_title": {
+  "cs": "Párování",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_short": {
+  "cs": "QR",
+  "kde": [
+   "android"
+  ]
+ },
+ "search_devices": {
+  "cs": "Hledat zařízení",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "searching": {
+  "cs": "Hledám…",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "filter_lan_bt": {
+  "cs": "LAN + BT",
+  "kde": [
+   "android"
+  ]
+ },
+ "enter_ip": {
+  "cs": "Zadat IP",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "enter_ip_hint": {
+  "cs": "např. 192.168.1.20 nebo 100.101.102.103",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "nearby_empty_short": {
+  "cs": "Otevřete Přidat zařízení i na druhém zařízení.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_connecting": {
+  "cs": "Spojuji…",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_my_code": {
+  "cs": "Váš kód",
+  "kde": [
+   "android"
+  ]
+ },
+ "pair_enter_code": {
+  "cs": "Opište kód ze zařízení {0}",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_enter_hint": {
+  "cs": "Na zařízení {0} klepněte na Přijmout – zobrazí se tam kód.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_incoming_ask": {
+  "cs": "{0} chce spárovat toto zařízení.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_show_code": {
+  "cs": "Opište tento kód na zařízení {0}",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_show_code_wait": {
+  "cs": "Po opsání kódu se párování dokončí samo.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_wrong_code": {
+  "cs": "Kód nesedí. Zbývá pokusů: {0}",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_save_addresses": {
+  "cs": "Uložit adresy pro rychlejší spojení?",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "skip": {
+  "cs": "Přeskočit",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_mine": {
+  "cs": "Můj QR",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_from_image": {
+  "cs": "Z obrázku",
+  "kde": [
+   "android"
+  ]
+ },
+ "paste_code": {
+  "cs": "Vložit kód",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "add_device_q": {
+  "cs": "Přidat {0}?",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_add_hint": {
+  "cs": "Druhé zařízení přidání jen potvrdí.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_add_code": {
+  "cs": "Kontrolní kód: {0}\nStejný kód se ukáže na zařízení {1}, kde přidání potvrdíte.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "qr_request_code": {
+  "cs": "Kontrolní kód: {0}\nMusí souhlasit s kódem na zařízení {1}.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "check_code_short": {
+  "cs": "kód {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "pair_unreachable": {
+  "cs": "Zařízení se nepodařilo spojit.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "Engine.Pairing.cs"
+  ]
+ },
+ "pair_wrong_code_end": {
+  "cs": "Kód třikrát nesouhlasil – párování zrušeno.",
+  "kde": [
+   "android",
+   "Engine.Pairing.cs"
+  ]
+ },
+ "pair_failed": {
+  "cs": "Párování se nepovedlo.",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs",
+   "Engine.Pairing.cs"
+  ]
+ },
+ "pair_cancelled_peer": {
+  "cs": "Druhé zařízení párování zrušilo.",
+  "kde": [
+   "android",
+   "Engine.Pairing.cs"
+  ]
+ },
+ "pair_timeout": {
+  "cs": "Druhé zařízení neodpovídá.",
+  "kde": [
+   "android",
+   "Engine.Pairing.cs"
+  ]
+ },
+ "pair_incoming_title": {
+  "cs": "Párování zařízení",
+  "kde": [
+   "android",
+   "Notifier.cs"
+  ]
+ },
+ "bt_off_row": {
+  "cs": "Bluetooth je vypnutý",
+  "kde": [
+   "android"
+  ]
+ },
+ "bt_perm_row": {
+  "cs": "Bluetooth nemá povolení",
+  "kde": [
+   "android"
+  ]
+ },
+ "device_addresses": {
+  "cs": "Adresy",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "address_add_hint": {
+  "cs": "Domácí nebo Tailscale IP, např. 192.168.1.20",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "addr_connected": {
+  "cs": "spojeno",
+  "kde": [
+   "android"
+  ]
+ },
+ "addr_trying": {
+  "cs": "zkouší se",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "addr_failed": {
+  "cs": "nedostupná",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "add_member": {
+  "cs": "Přidat člena",
+  "kde": [
+   "android",
+   "MembersDialog.cs"
+  ]
+ },
+ "pair_code_ok": {
+  "cs": "✓ Kód sedí – dokončuji…",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_waiting_other": {
+  "cs": "✓ Potvrzeno – čeká se na druhé zařízení",
+  "kde": [
+   "android",
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "pair_button": {
+  "cs": "Párovat",
+  "kde": [
+   "android"
+  ]
+ },
+ "pair_other_confirmed": {
+  "cs": "Druhé zařízení potvrdilo",
+  "kde": [
+   "android"
+  ]
+ },
+ "device_removed_pill": {
+  "cs": "Odebráno",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "device_removed_toast": {
+  "cs": "{0} vás odebral(o) – spojení je potřeba znovu spárovat",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "device_removed_chat": {
+  "cs": "Druhé zařízení vás odebralo. Spojení nefunguje – je potřeba znovu spárovat.",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "pair_again_device": {
+  "cs": "Spárovat znovu",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "address_other": {
+  "cs": "Jiná…",
+  "kde": [
+   "android",
+   "DeviceDialog.cs"
+  ]
+ },
+ "invite_msg_group": {
+  "cs": "Pozvánka do skupiny „{0}“",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "invite_msg_plugin": {
+  "cs": "Pozvánka ke sdílení dat „{0}“",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "invite_card_plugin": {
+  "cs": "Byli jste pozváni ke sdílení dat",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "plugin_invite_message": {
+  "cs": "Přidejte se ke sdílení dat „{0}“. Data se synchronizují přímo mezi zařízeními.",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "plugin_joined": {
+  "cs": "Sdílíte doplněk {0}",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "invite_msg_notebook": {
+  "cs": "Pozvánka do sešitu „{0}“",
+  "kde": [
+   "android",
+   "Engine.Groups.cs"
+  ]
+ },
+ "invite_card_group": {
+  "cs": "Byli jste pozváni do skupiny",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "invite_card_notebook": {
+  "cs": "Byli jste pozváni do sešitu",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "invite_accepted": {
+  "cs": "✓ Přijato",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "invite_declined": {
+  "cs": "Odmítnuto",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "invite_answer_failed": {
+  "cs": "Pozvánku se nepodařilo přijmout.",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "PluginView.cs"
+  ]
+ },
+ "update_verified": {
+  "cs": "Soubor ověřen (SHA-256 sedí) – klepněte na přílohu a nainstalujte",
+  "kde": [
+   "android"
+  ]
+ },
+ "update_corrupt": {
+  "cs": "Soubor nesouhlasí s kontrolním součtem – neinstalujte",
+  "kde": [
+   "android"
+  ]
+ },
+ "update_ready_title": {
+  "cs": "Aktualizace připravena k instalaci",
+  "kde": [
+   "android",
+   "Engine.Files.cs"
+  ]
+ },
+ "download": {
+  "cs": "Stáhnout",
+  "kde": [
+   "android",
+   "LangSettings.java",
+   "LangSettings.cs",
+   "app.js"
+  ]
+ },
+ "saved_to_pictures": {
+  "cs": "Uloženo do Obrázky/Notes OtuTom",
+  "kde": [
+   "android"
+  ]
+ },
+ "saved_to_downloads": {
+  "cs": "Uloženo do Stažené/Notes OtuTom",
+  "kde": [
+   "android"
+  ]
+ },
+ "save_failed": {
+  "cs": "Uložení se nepovedlo.",
+  "kde": [
+   "android",
+   "NoteEditor.cs"
+  ]
+ },
+ "nav_cast": {
+  "cs": "Vysílání",
+  "kde": [
+   "android",
+   "MainWindow.cs",
+   "index.html"
+  ]
+ },
+ "cast_intro": {
+  "cs": "Sdílejte text, odkazy a soubory s kýmkoli ve stejné síti. Stačí mu prohlížeč a heslo, nic neinstaluje.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_password_hint": {
+  "cs": "Heslo nebo PIN (nejméně 6 znaků)",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_password_short": {
+  "cs": "Heslo musí mít nejméně 6 znaků.",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_random": {
+  "cs": "Náhodný PIN",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_start": {
+  "cs": "Spustit vysílání",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_starting": {
+  "cs": "Spouštím…",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_same_password": {
+  "cs": "Vysílání s tímto heslem už běží.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_failed": {
+  "cs": "Vysílání nejde spustit: {0}",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_running": {
+  "cs": "Vysílání běží",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_no_network": {
+  "cs": "Telefon není v místní síti. Připojte Wi‑Fi nebo zapněte hotspot. Blízká zařízení s Notes OtuTom se spojí i přes Bluetooth.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_open_in_browser": {
+  "cs": "V prohlížeči otevřete (klepnutím QR kód):",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_password": {
+  "cs": "Heslo: {0}",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_nobody": {
+  "cs": "Zatím nikdo není připojený.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_connected": {
+  "cs": "Připojeno: {0}",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_stop": {
+  "cs": "Zastavit",
+  "kde": [
+   "android",
+   "Notifier.java"
+  ]
+ },
+ "cast_stop_channel": {
+  "cs": "Zastavit tento kanál",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_stop_q": {
+  "cs": "Zastavit vysílání?",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_stop_text": {
+  "cs": "Obsah v telefonu se smaže. Soubory, které chcete zachovat, si nejdřív stáhněte.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_channel": {
+  "cs": "Kanál {0}",
+  "kde": [
+   "android",
+   "MainWindow.cs"
+  ]
+ },
+ "cast_empty": {
+  "cs": "Zatím tu nic není. Přidejte text, odkaz nebo soubor tlačítkem +.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_add": {
+  "cs": "Přidat do vysílání",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_add_text": {
+  "cs": "Text nebo odkaz",
+  "kde": [
+   "android",
+   "MainWindow.cs",
+   "index.html"
+  ]
+ },
+ "cast_add_channel": {
+  "cs": "Další kanál (jiné heslo)",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_delete_all": {
+  "cs": "Položka zmizí všem připojeným.",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_file_waiting": {
+  "cs": "čeká na stažení",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_file_network": {
+  "cs": "čeká na stejnou síť (přes Bluetooth jen do 2 MB)",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_file_waiting_long": {
+  "cs": "Soubor ještě není celý v telefonu. Chcete ho smazat všem?",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_file_progress": {
+  "cs": "stahuje se {0} %",
+  "kde": [
+   "android"
+  ]
+ },
+ "cast_file_failed": {
+  "cs": "Soubor nejde přidat. {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "settings_plugins": {
+  "cs": "Doplňky",
+  "kde": [
+   "android",
+   "ShareItems.cs",
+   "MenuItems.cs",
+   "SettingsView.Plugins.cs",
+   "PluginManager.cs",
+   "PluginSharing.cs",
+   "prehled.js"
+  ]
+ },
+ "plugin_install": {
+  "cs": "Nainstalovat ze souboru",
+  "kde": [
+   "android",
+   "SettingsView.Plugins.cs",
+   "prehled.js"
+  ]
+ },
+ "plugin_foreign_note": {
+  "cs": "⚠ Není od autora aplikace",
+  "kde": [
+   "android",
+   "SettingsView.Plugins.cs"
+  ]
+ },
+ "plugin_trust_title": {
+  "cs": "Důvěřujete doplňku „{0}“?",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_trust_msg": {
+  "cs": "Není od autora aplikace.\n\nUvedený autor: {0}\nVerze: {1}",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_trust_yes": {
+  "cs": "Důvěřuji, nainstalovat",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_install_title": {
+  "cs": "Nainstalovat doplněk „{0}“?",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_install_msg": {
+  "cs": "Od autora aplikace.\n\nVerze: {0}",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_install_yes": {
+  "cs": "Nainstalovat",
+  "kde": [
+   "android",
+   "LangSettings.java",
+   "LangSettings.cs",
+   "PluginSharing.cs"
+  ]
+ },
+ "nav_tasks": {
+  "cs": "Úkoly",
+  "kde": [
+   "android",
+   "ShareItems.cs",
+   "MenuItems.cs",
+   "SettingsView.Plugins.cs",
+   "TasksView.cs"
+  ]
+ },
+ "task_agenda": {
+  "cs": "Agenda",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_late": {
+  "cs": "Po termínu",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_due": {
+  "cs": "Termín",
+  "kde": [
+   "android",
+   "TaskSwipe.cs",
+   "TaskTimeDialog.cs",
+   "TasksView.cs"
+  ]
+ },
+ "task_done": {
+  "cs": "Splněno",
+  "kde": [
+   "android",
+   "ReminderWindow.cs",
+   "TaskSwipe.cs",
+   "TasksView.cs"
+  ]
+ },
+ "task_snooze": {
+  "cs": "Odložit 5 min",
+  "kde": [
+   "android",
+   "ReminderWindow.cs"
+  ]
+ },
+ "task_set": {
+  "cs": "Nastavit",
+  "kde": [
+   "android",
+   "PluginScreen.cs",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_day": {
+  "cs": "Den",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_tomorrow": {
+  "cs": "Zítra",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_next_week": {
+  "cs": "Za týden",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_repeat": {
+  "cs": "Opakovač",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_early": {
+  "cs": "Předstih",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_early_hint": {
+  "cs": "O kolik dřív upozornit a ukázat v Agendě",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_repeat_hint": {
+  "cs": "Po splnění se doba přičítá, dokud termín není v budoucnu. Zmeškané dny jsou v Agendě Po termínu a jedno splnění je splní všechny.",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_nag": {
+  "cs": "Opakovat upozornění",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_nag_hint": {
+  "cs": "Od prvního upozornění zazní znovu po této době, dokud úkol nesplníte.",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_new": {
+  "cs": "Nový úkol",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "TasksView.cs"
+  ]
+ },
+ "task_edit": {
+  "cs": "Upravit úkol",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_hint": {
+  "cs": "Název úkolu, na dalších řádcích text",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_syntax": {
+  "cs": "Priorita [#A] před názvem, štítky :doma:nákup: za ním. [/] nebo [%] v názvu počítá hotové podúkoly.",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_no_state": {
+  "cs": "bez stavu",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_no_title": {
+  "cs": "Zadejte název.",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_new_above": {
+  "cs": "Nový nad",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_new_under": {
+  "cs": "Nový vnořený",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_new_below": {
+  "cs": "Nový pod",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_show": {
+  "cs": "Ukázat v projektu",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_postpone": {
+  "cs": "Odložit",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_postpone_15m": {
+  "cs": "O 15 minut",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_postpone_1h": {
+  "cs": "O hodinu",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_postpone_3h": {
+  "cs": "O 3 hodiny",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_postpone_1d": {
+  "cs": "Na zítra",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_postpone_7d": {
+  "cs": "O týden",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_postpone_custom": {
+  "cs": "Vybrat čas…",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_settings": {
+  "cs": "Nastavení úkolů",
+  "kde": [
+   "android",
+   "TaskSwipe.cs",
+   "TasksView.cs"
+  ]
+ },
+ "task_swipe_title": {
+  "cs": "Tlačítka po přejetí",
+  "kde": [
+   "android",
+   "SettingsView.Plugins.cs",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_settings_desc": {
+  "cs": "Co se ukáže po přejetí úkolu v projektu a v Agendě",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_swipe_hint": {
+  "cs": "Vyberte, co se ukáže po přejetí úkolu. Když vyberete jen jedno tlačítko, akce proběhne hned.",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_swipe_project_left": {
+  "cs": "Projekt – přejetí doleva",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_swipe_project_right": {
+  "cs": "Projekt – přejetí doprava",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_swipe_agenda_left": {
+  "cs": "Agenda – přejetí doleva",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_swipe_agenda_right": {
+  "cs": "Agenda – přejetí doprava",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_swipe_none": {
+  "cs": "Nic – přejetí nic nedělá",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_fold": {
+  "cs": "Sbalit",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_unfold": {
+  "cs": "Rozbalit",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_fold_all": {
+  "cs": "Sbalit nebo rozbalit vše",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_left": {
+  "cs": "O úroveň výš",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_up": {
+  "cs": "Nahoru",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_down": {
+  "cs": "Dolů",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_right": {
+  "cs": "O úroveň níž",
+  "kde": [
+   "android",
+   "TaskSwipe.cs"
+  ]
+ },
+ "task_delete": {
+  "cs": "Smazat úkol",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_delete_one": {
+  "cs": "Smazat „{0}“?",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_delete_many": {
+  "cs": "Smazat úkoly i s podúkoly (celkem {0})?",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_empty": {
+  "cs": "Vytvořte projekt tlačítkem + a přidejte do něj úkoly.",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_empty": {
+  "cs": "Projekt je prázdný. Úkol přidáte tlačítkem +.",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_choose_project": {
+  "cs": "Do kterého projektu?",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_projects": {
+  "cs": "Projekty",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_choose": {
+  "cs": "Vybrat jiný projekt",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_new": {
+  "cs": "Nový projekt",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_hint": {
+  "cs": "Název projektu",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_menu": {
+  "cs": "Možnosti projektu",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_rename": {
+  "cs": "Přejmenovat projekt",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_delete": {
+  "cs": "Smazat projekt",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_delete_q": {
+  "cs": "Smazat projekt {0} i se všemi úkoly?",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_leave": {
+  "cs": "Opustit projekt",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "task_project_leave_q": {
+  "cs": "Smazat projekt {0} z tohoto zařízení? Ostatním zůstane.",
+  "kde": [
+   "android",
+   "TasksView.cs"
+  ]
+ },
+ "plugin_already": {
+  "cs": "Verze {0} už je nainstalovaná.",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_install_attachment": {
+  "cs": "Nainstalovat doplněk",
+  "kde": [
+   "android",
+   "ChatView.cs",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_sent_message": {
+  "cs": "Doplněk {0} {1} ke sdíleným datům. Nainstalujete ho klepnutím na přílohu.",
+  "kde": [
+   "android",
+   "Engine.Plugins.cs"
+  ]
+ },
+ "plugin_devices": {
+  "cs": "Sdíleno se zařízeními",
+  "kde": [
+   "android",
+   "MembersDialog.cs"
+  ]
+ },
+ "plugin_share_title": {
+  "cs": "Sdílet {0} se zařízením {1}?",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_share_msg": {
+  "cs": "Pokud na zařízení {0} doplněk chybí nebo je starší, pošle se mu po přijetí pozvánky do chatu i doplněk. Nainstaluje se odtud.",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_share_yes": {
+  "cs": "Ano, pokračovat",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "sets": {
+  "cs": "Sady",
+  "kde": [
+   "android",
+   "AccessDialog.cs",
+   "MembersDialog.cs"
+  ]
+ },
+ "set_new": {
+  "cs": "Nová sada",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_name": {
+  "cs": "Název sady",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_this_device": {
+  "cs": "toto zařízení",
+  "kde": [
+   "android"
+  ]
+ },
+ "set_saved": {
+  "cs": "Sada uložena",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_from": {
+  "cs": "ze sady {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "access_uninstalled": {
+  "cs": "Odinstalované doplňky",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "access_uninstalled_sub": {
+  "cs": "doplněk tu není nainstalovaný",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "access_stop_title": {
+  "cs": "Ukončit sdílení?",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_stop_text": {
+  "cs": "{0} už nebude mít přístup k datům: {1}.\n\nV tomto zařízení data zůstanou, v druhém mohou zmizet.",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_stop": {
+  "cs": "Ukončit sdílení",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "set_with": {
+  "cs": "sdíleno s: {0}",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "set_delete": {
+  "cs": "Smazat sadu",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_delete_q": {
+  "cs": "Smazat sadu „{0}“? Skupiny, sešity ani data se nesmažou.",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_loss_title": {
+  "cs": "Odebrat přístup?",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "set_loss_text": {
+  "cs": "Ze sady už se nebude sdílet:",
+  "kde": [
+   "android"
+  ]
+ },
+ "set_loss_remove": {
+  "cs": "Odebrat přístup",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "set_loss_keep": {
+  "cs": "Nechat přístup",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "access_accepted": {
+  "cs": "přijato",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_resend": {
+  "cs": "Odeslat pozvánku znovu",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "plugin_installed": {
+  "cs": "Doplněk {0} nainstalován",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "plugin_invite_title": {
+  "cs": "Sdílet „{0}“?",
+  "kde": [
+   "android",
+   "PluginView.cs"
+  ]
+ },
+ "plugin_invite_msg": {
+  "cs": "{0} vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data; vaše dosavadní se k nim přidají.",
+  "kde": [
+   "android",
+   "PluginView.cs"
+  ]
+ },
+ "plugin_invite_later": {
+  "cs": "Později",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_many_title": {
+  "cs": "Nainstalovat doplňky ({0})?",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_many_same": {
+  "cs": "už je nainstalovaný",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_many_foreign": {
+  "cs": "není od autora aplikace (uvedený autor: {0})",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_many_bad": {
+  "cs": "Nejdou nainstalovat:",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_many_done": {
+  "cs": "Nainstalováno doplňků: {0}",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_turn_on": {
+  "cs": "Zapnout",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_turn_off": {
+  "cs": "Vypnout",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_share": {
+  "cs": "Sdílet se zařízeními",
+  "kde": [
+   "android",
+   "PluginSharing.cs",
+   "PluginView.cs",
+   "TasksView.cs"
+  ]
+ },
+ "plugin_use_shared": {
+  "cs": "Sloučit se sdílenými daty „{0}“",
+  "kde": [
+   "android",
+   "PluginSharing.cs",
+   "PluginView.cs"
+  ]
+ },
+ "plugin_use_shared_msg": {
+  "cs": "Data doplňku z tohoto zařízení se přidají ke sdíleným a uvidí je všichni, kdo je sdílejí. U stejného záznamu zůstane novější.",
+  "kde": [
+   "android",
+   "PluginSharing.cs"
+  ]
+ },
+ "import_messages": {
+  "cs": "Import zpráv",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "import_messages_title": {
+  "cs": "Importovat do skupiny „{0}“?",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "import_messages_msg": {
+  "cs": "Zpráv v souboru: {0}\n\nUloží se pod vaším jménem s původním datem a dostanou je i ostatní členové skupiny. Zprávy, které už tu jsou, se nezdvojí.",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "import_messages_yes": {
+  "cs": "Importovat",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "import_messages_done": {
+  "cs": "Importováno: {0}, už tu bylo: {1}",
+  "kde": [
+   "android"
+  ]
+ },
+ "import_messages_deleted": {
+  "cs": ", dřív smazané: {0}",
+  "kde": [
+   "android",
+   "ChatView.cs"
+  ]
+ },
+ "plugin_import": {
+  "cs": "Načíst data ze souboru",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_import_title": {
+  "cs": "Načíst data do doplňku „{0}“?",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_import_msg": {
+  "cs": "Záznamů v souboru: {0}\n\nZáznamy, které už v doplňku jsou, se přepíšou podle souboru.",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_import_shared": {
+  "cs": "Data dostanou i zařízení, se kterými doplněk sdílíte.",
+  "kde": [
+   "android"
+  ]
+ },
+ "plugin_import_yes": {
+  "cs": "Načíst",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_imported": {
+  "cs": "Načteno: {0}, beze změny: {1}",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_uninstall": {
+  "cs": "Odinstalovat",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_uninstall_msg": {
+  "cs": "Data můžete ponechat, po nové instalaci se znovu zobrazí. Smazání dat platí jen pro toto zařízení.",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_delete_data": {
+  "cs": "Smazat i data",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_keep_data": {
+  "cs": "Ponechat data",
+  "kde": [
+   "android",
+   "PluginManager.cs"
+  ]
+ },
+ "plugin_more": {
+  "cs": "Další volby",
+  "kde": [
+   "android",
+   "PluginView.cs"
+  ]
+ },
+ "plugin_no_browser": {
+  "cs": "Odkaz nemá co otevřít, chybí prohlížeč.",
+  "kde": [
+   "android",
+   "UiHelpers.cs",
+   "LangSettings.cs",
+   "SettingsView.cs",
+   "PluginView.cs"
+  ]
+ },
+ "plugin_no_date": {
+  "cs": "Bez data",
+  "kde": [
+   "android",
+   "PluginScreen.cs"
+  ]
+ },
+ "plugin_clear_search": {
+  "cs": "Vymazat hledání",
+  "kde": [
+   "android",
+   "PluginScreen.cs"
+  ]
+ },
+ "plugin_clear_date": {
+  "cs": "Zrušit datum",
+  "kde": [
+   "android",
+   "PluginScreen.cs"
+  ]
+ },
+ "plugin_unknown_element": {
+  "cs": "Prvek „{0}“ potřebuje novější verzi aplikace",
+  "kde": [
+   "android",
+   "PluginScreen.cs"
+  ]
+ },
+ "run_notice": {
+  "cs": "Stálé oznámení o běhu",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_notice_shown": {
+  "cs": "Je vidět. Klepnutím ho skryješ.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_notice_hidden": {
+  "cs": "Skryté, aplikace na pozadí běží dál",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_notice_first": {
+  "cs": "Nejdřív zapni Běh na pozadí. Oznámení jde skrýt, až když aplikace běží.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_notice_how": {
+  "cs": "Otevře se nastavení systému pro oznámení „{0}“. Vypni ho tam a vrať se zpět.\n\nAplikace na pozadí poběží dál. Zprávy, žádosti a úkoly se budou oznamovat jako dosud.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku": {
+  "cs": "Držet na pozadí přes Shizuku",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_off": {
+  "cs": "Vypnuto",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_on": {
+  "cs": "Zapnuto, nastavení se pravidelně obnovuje",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_waiting": {
+  "cs": "Zapnuto. Shizuku teď neběží, nastavené výjimky zůstávají.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_missing": {
+  "cs": "Shizuku v zařízení není. Je to samostatná aplikace zdarma, která se spouští přes bezdrátové ladění. Bez ní funguje všechno jako dosud.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_stopped": {
+  "cs": "Shizuku je nainstalované, ale neběží. Spusť ho v jeho aplikaci a vrať se sem.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_what": {
+  "cs": "Aplikace si v systému nastaví:\n• výjimku z úspory baterie\n• neomezený běh na pozadí\n• zařazení mezi aktivní aplikace\n• že jí systém nemá odebírat oprávnění\n• na Xiaomi i automatické spouštění\n\nNastavení jednou za 12 hodin obnoví, když Shizuku běží. Ostatních aplikací se to netýká.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_stop": {
+  "cs": "Neobnovovat",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_open": {
+  "cs": "Otevřít Shizuku",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_shizuku_denied": {
+  "cs": "Shizuku přístup nepovolilo.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_warn_title": {
+  "cs": "Aplikace na pozadí opakovaně končí",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_warn_text": {
+  "cs": "Za posledních 7 dní: {0}×, nejdelší výpadek {1} min. Nejčastější příčina: {2}.\n\n{3}",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_cause_crash": {
+  "cs": "chyba v aplikaci",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_cause_anr": {
+  "cs": "aplikace přestala odpovídat",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_cause_memory": {
+  "cs": "v zařízení došla paměť",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_cause_system": {
+  "cs": "ukončil ji systém",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_step_battery": {
+  "cs": "Pomůže vyjmout Notes OtuTom z úspory baterie.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_step_shizuku": {
+  "cs": "Výjimka z úspory baterie nestačí. Zkus držení přes Shizuku.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_step_show": {
+  "cs": "Končila jen se skrytým oznámením. Zkus ho zase zapnout.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_step_log": {
+  "cs": "Pošli prosím protokol, ať jde příčinu dohledat.",
+  "kde": [
+   "android"
+  ]
+ },
+ "run_hide": {
+  "cs": "Skrýt",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_nag_units_0": {
+  "cs": "s",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_nag_units_1": {
+  "cs": "min",
+  "kde": [
+   "android"
+  ]
+ },
+ "task_nag_units_2": {
+  "cs": "h",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_units_1": {
+  "cs": "den",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_units_2": {
+  "cs": "týden",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_units_3": {
+  "cs": "měsíc",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "task_units_4": {
+  "cs": "rok",
+  "kde": [
+   "android",
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "t_a3a96bbb7a": {
+  "cs": "Podle systému ({0})",
+  "kde": [
+   "LangSettings.java",
+   "LangSettings.cs"
+  ]
+ },
+ "t_b5289e4737": {
+  "cs": "{0} – stáhnout novější",
+  "kde": [
+   "LangSettings.java",
+   "LangSettings.cs"
+  ]
+ },
+ "t_4ca9716198": {
+  "cs": "{0} – stáhnout",
+  "kde": [
+   "LangSettings.java",
+   "LangSettings.cs"
+  ]
+ },
+ "t_4b686c76d7": {
+  "cs": "Jazyk",
+  "kde": [
+   "LangSettings.java",
+   "MainActivity.java",
+   "LangSettings.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "t_2ce8d30236": {
+  "cs": "Balíček se stáhne v prohlížeči z notes.otutom.com. Stažený soubor pak otevřete v Notes OtuTom a jazyk se přepne.",
+  "kde": [
+   "LangSettings.java",
+   "LangSettings.cs"
+  ]
+ },
+ "t_69f507e754": {
+  "cs": "Nainstalovat jazyk {0}?",
+  "kde": [
+   "LangSettings.java",
+   "LangSettings.cs"
+  ]
+ },
+ "t_cbe89859c2": {
+  "cs": "Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Jazyk.",
+  "kde": [
+   "LangSettings.java",
+   "LangSettings.cs"
+  ]
+ },
+ "t_e93e228a74": {
+  "cs": "Kanál",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_89d2cc4f5e": {
+  "cs": "Doplněk nemá oprávnění {0} nebo adresa není https.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_ecd21c03e2": {
+  "cs": "{0} přesměroval mimo https.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_ffbe4989c8": {
+  "cs": "Server odpověděl {0}.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_7f8c7a8577": {
+  "cs": "{0} je větší než 5 MB.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_d1f5226c61": {
+  "cs": "{0} se nepodařilo stáhnout.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_c57aec4c56": {
+  "cs": "Doplněk nemá oprávnění jwpub.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_d74355e1f1": {
+  "cs": "prázdný soubor",
+  "kde": [
+   "PluginActivity.java"
+  ]
+ },
+ "t_e2bd950e98": {
+  "cs": "Soubor nelze přečíst.",
+  "kde": [
+   "PluginActivity.java",
+   "PluginView.cs"
+  ]
+ },
+ "t_2e73b19f8a": {
+  "cs": "Balíček doplňku je příliš velký",
+  "kde": [
+   "PluginSettings.java",
+   "PluginPackage.java",
+   "PluginSharing.cs",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_13a5d51391": {
+  "cs": "po",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_a6df07fc15": {
+  "cs": "út",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_9b02d9974c": {
+  "cs": "st",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_5c6aa405a7": {
+  "cs": "čt",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_1870be099e": {
+  "cs": "pá",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_cd1b646ebd": {
+  "cs": "so",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_f60d2a2f79": {
+  "cs": "ne",
+  "kde": [
+   "QuietSettings.java",
+   "TaskTimeDialog.java",
+   "SettingsView.Quiet.cs",
+   "TaskUi.cs"
+  ]
+ },
+ "t_5aefbfe193": {
+  "cs": "Každý den",
+  "kde": [
+   "QuietSettings.java",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_f402d8fc87": {
+  "cs": "Po–Pá",
+  "kde": [
+   "QuietSettings.java",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_22201220fd": {
+  "cs": "So, Ne",
+  "kde": [
+   "QuietSettings.java",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_bcc17fea6f": {
+  "cs": "Od ",
+  "kde": [
+   "QuietSettings.java",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_4bfdd068ce": {
+  "cs": "Do ",
+  "kde": [
+   "QuietSettings.java",
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_507e8e53f2": {
+  "cs": "krátké heslo",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_789c0bb2a7": {
+  "cs": "Soubor je větší než 512 MB",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_c88eb1e284": {
+  "cs": "Málo místa",
+  "kde": [
+   "CastHub.java"
+  ]
+ },
+ "t_8363839e3c": {
+  "cs": "soubor se přestal stahovat",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_908ca8bdbf": {
+  "cs": "soubor má jinou velikost",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_97d65fd564": {
+  "cs": "soubor nemá správný otisk",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_547632ad23": {
+  "cs": "Otevřete stránku přes IP adresu.",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_4ce99d0c10": {
+  "cs": "soubor: spojení se přerušilo",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_58ea32e4c1": {
+  "cs": "kanál skončil",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_373f07c586": {
+  "cs": "soubor zatím protějšek nemá",
+  "kde": [
+   "CastHub.java",
+   "CastHub.cs"
+  ]
+ },
+ "t_0978090f7d": {
+  "cs": "Neplatný JSON na pozici {0}",
+  "kde": [
+   "Json.java"
+  ]
+ },
+ "t_2387af07fb": {
+  "cs": "Soubor se zprávami je příliš velký",
+  "kde": [
+   "MessageImport.java",
+   "ChatView.cs",
+   "MessageImport.cs"
+  ]
+ },
+ "t_8bc9006e1f": {
+  "cs": "Soubor neobsahuje zprávy",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_a45580b85f": {
+  "cs": "V souboru nejsou žádné zprávy",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_222699c6dd": {
+  "cs": "Soubor má příliš mnoho zpráv",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_4fb1b1cbda": {
+  "cs": "není objekt",
+  "kde": [
+   "MessageImport.java",
+   "PluginImport.java",
+   "MessageImport.cs",
+   "PluginImport.cs"
+  ]
+ },
+ "t_9439a41c74": {
+  "cs": "neplatný klíč",
+  "kde": [
+   "MessageImport.java",
+   "PluginImport.java",
+   "MessageImport.cs",
+   "PluginImport.cs"
+  ]
+ },
+ "t_d918f4763a": {
+  "cs": "opakovaný klíč",
+  "kde": [
+   "MessageImport.java",
+   "PluginImport.java",
+   "MessageImport.cs",
+   "PluginImport.cs"
+  ]
+ },
+ "t_836d11ddc2": {
+  "cs": "neplatný čas",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_c64114f301": {
+  "cs": "chybí text",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_381950a50f": {
+  "cs": "příliš dlouhý text",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_bfd59c71bc": {
+  "cs": "neplatné štítky",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_a0457ea0d9": {
+  "cs": "neplatná příloha",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_f153a04e20": {
+  "cs": "prázdná zpráva",
+  "kde": [
+   "MessageImport.java",
+   "CastPipe.cs",
+   "MessageImport.cs"
+  ]
+ },
+ "t_cf85c6b14c": {
+  "cs": "Zpráva {0}: {1}",
+  "kde": [
+   "MessageImport.java",
+   "MessageImport.cs"
+  ]
+ },
+ "t_30f76d5ce5": {
+  "cs": "📷 Fotografie",
+  "kde": [
+   "Db.java",
+   "Db.cs"
+  ]
+ },
+ "t_2636a6f055": {
+  "cs": "Pozvánku nelze vytvořit",
+  "kde": [
+   "Engine.java",
+   "Engine.cs"
+  ]
+ },
+ "t_f1e6799d8b": {
+  "cs": "Neplatný token pozvánky",
+  "kde": [
+   "Engine.java",
+   "Engine.cs"
+  ]
+ },
+ "t_4c3b4f6f99": {
+  "cs": "Odpověď na pozvánku nelze vytvořit",
+  "kde": [
+   "Engine.java",
+   "Engine.cs"
+  ]
+ },
+ "t_d8cd8b7489": {
+  "cs": "Zařízení není přidané",
+  "kde": [
+   "Engine.java",
+   "Engine.cs"
+  ]
+ },
+ "t_644ac52170": {
+  "cs": "Přílohu nelze uložit",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs",
+   "Engine.cs"
+  ]
+ },
+ "t_a052bb56cf": {
+  "cs": "Název je prázdný",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_63563f3caa": {
+  "cs": "Příloha chybí",
+  "kde": [
+   "Engine.java",
+   "AttachmentStore.cs",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_cbc6b28624": {
+  "cs": "Skupina neexistuje",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_7911b1deb0": {
+  "cs": "Nejste členem skupiny",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_1ca244ea82": {
+  "cs": "Příspěvek nelze podepsat",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_e985d6534b": {
+  "cs": "Sešit neexistuje",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_09b29bc4a8": {
+  "cs": "Nejste členem sešitu",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_87d8c772b7": {
+  "cs": "Poznámku nelze uložit",
+  "kde": [
+   "Engine.java",
+   "Engine.Groups.cs"
+  ]
+ },
+ "t_793cd1d596": {
+  "cs": "Neplatný prostor doplňku",
+  "kde": [
+   "Engine.java",
+   "PluginStore.java",
+   "Engine.Plugins.cs",
+   "PluginStore.cs"
+  ]
+ },
+ "t_0f3e38f6b9": {
+  "cs": "Prostor už se sdílí",
+  "kde": [
+   "Engine.java",
+   "Engine.Plugins.cs"
+  ]
+ },
+ "t_8b5e83a324": {
+  "cs": "Nejste členem prostoru doplňku",
+  "kde": [
+   "Engine.java",
+   "Engine.Plugins.cs"
+  ]
+ },
+ "t_cec00a5745": {
+  "cs": "Záznam doplňku nelze uložit",
+  "kde": [
+   "Engine.java",
+   "Engine.Plugins.cs"
+  ]
+ },
+ "t_122a68a7dd": {
+  "cs": "Doplněk není nainstalovaný",
+  "kde": [
+   "Engine.java",
+   "PluginStore.java",
+   "Engine.PluginMerge.cs",
+   "PluginStore.cs"
+  ]
+ },
+ "t_a7edab4623": {
+  "cs": "Data doplňku se nepodařilo sloučit",
+  "kde": [
+   "Engine.java"
+  ]
+ },
+ "t_13e6243f81": {
+  "cs": "Je k dispozici nová verze Notes OtuTom {0} (Windows i Android): {1}",
+  "kde": [
+   "Engine.java",
+   "Engine.Files.cs"
+  ]
+ },
+ "t_6cbfb6ca34": {
+  "cs": "APK je příliš velké",
+  "kde": [
+   "Engine.java"
+  ]
+ },
+ "t_b699e4a94e": {
+  "cs": "Odpověď není platný JSON.",
+  "kde": [
+   "JsonFeed.java",
+   "JsonFeed.cs"
+  ]
+ },
+ "t_264c03bfa6": {
+  "cs": "Soubor není publikace .jwpub.",
+  "kde": [
+   "JwPub.java",
+   "JwPub.cs"
+  ]
+ },
+ "t_8f424607fd": {
+  "cs": "Soubor není jazykový balíček",
+  "kde": [
+   "LangStore.java",
+   "LangStore.cs"
+  ]
+ },
+ "t_cd007f7967": {
+  "cs": "Jazyk potřebuje Notes OtuTom {0} nebo novější",
+  "kde": [
+   "LangStore.java",
+   "LangStore.cs"
+  ]
+ },
+ "t_75bb977044": {
+  "cs": "V balíčku chybí {0}",
+  "kde": [
+   "LangStore.java",
+   "PluginPackage.java",
+   "LangStore.cs",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_3ea5a132f4": {
+  "cs": "Chybné volání",
+  "kde": [
+   "PluginHost.java"
+  ]
+ },
+ "t_d445f38939": {
+  "cs": "Doplněk nemá oprávnění k upozorněním",
+  "kde": [
+   "PluginHost.java",
+   "PluginReminder.java",
+   "PluginHost.cs",
+   "PluginReminder.cs"
+  ]
+ },
+ "t_792b03cb9c": {
+  "cs": "Doplněk nemá oprávnění k datům",
+  "kde": [
+   "PluginHost.java",
+   "PluginImport.java",
+   "PluginHost.cs",
+   "PluginImport.cs"
+  ]
+ },
+ "t_d7e3eacc01": {
+  "cs": "Doplněk nemá kolekci {0}",
+  "kde": [
+   "PluginHost.java",
+   "PluginReminder.java",
+   "PluginHost.cs",
+   "PluginReminder.cs"
+  ]
+ },
+ "t_05b678d16d": {
+  "cs": "Doplněk nemá oprávnění ke štítkům",
+  "kde": [
+   "PluginHost.java",
+   "PluginHost.cs"
+  ]
+ },
+ "t_457598871c": {
+  "cs": "Neplatný štítek",
+  "kde": [
+   "PluginHost.java",
+   "PluginHost.cs"
+  ]
+ },
+ "t_5c8862533d": {
+  "cs": "Chybí hodnota záznamu",
+  "kde": [
+   "PluginHost.java",
+   "PluginHost.cs"
+  ]
+ },
+ "t_bc58094573": {
+  "cs": "Neznámé volání {0}",
+  "kde": [
+   "PluginHost.java",
+   "PluginHost.cs"
+  ]
+ },
+ "t_85caaa6345": {
+  "cs": "Doplněk nemá oprávnění k přehledu",
+  "kde": [
+   "PluginHost.java",
+   "PluginHost.cs"
+  ]
+ },
+ "t_4677e52948": {
+  "cs": "Neplatný klíč záznamu",
+  "kde": [
+   "PluginHost.java",
+   "PluginHost.cs"
+  ]
+ },
+ "t_6753dab926": {
+  "cs": "Soubor s daty je příliš velký",
+  "kde": [
+   "PluginImport.java",
+   "PluginManager.cs",
+   "PluginImport.cs"
+  ]
+ },
+ "t_6255ce58de": {
+  "cs": "Soubor neobsahuje data doplňku",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_85c3d6533f": {
+  "cs": "Data patří jinému doplňku",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_58606da00f": {
+  "cs": "V souboru nejsou žádné záznamy",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_48d6b620bd": {
+  "cs": "Soubor má příliš mnoho záznamů",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_08a2ed83b8": {
+  "cs": "neznámá kolekce",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_988a1b1285": {
+  "cs": "chybí hodnota",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_f1d2d823ea": {
+  "cs": "příliš velká hodnota",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_aaabc5e5a3": {
+  "cs": "neplatná hodnota",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_6af8129f57": {
+  "cs": "Záznam {0}: {1}",
+  "kde": [
+   "PluginImport.java",
+   "PluginImport.cs"
+  ]
+ },
+ "t_7c61d7a8b8": {
+  "cs": "Id doplňku autora musí začínat {0}",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_eed0a38317": {
+  "cs": "Doplněk se vydává za doplněk autora aplikace",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_e32cdf6ef3": {
+  "cs": "Doplněk chce neznámé oprávnění: {0}",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_ddc960e1c5": {
+  "cs": "Podpis doplňku nelze ověřit",
+  "kde": [
+   "PluginPackage.java"
+  ]
+ },
+ "t_5bae08544d": {
+  "cs": "Podpis doplňku nesouhlasí, balíček je poškozený nebo upravený",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_afc57c5e32": {
+  "cs": "Nepovolený název souboru v balíčku",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_007139589f": {
+  "cs": "Soubor je v balíčku dvakrát",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_eedfae742e": {
+  "cs": "Balíček má příliš mnoho souborů",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_fbaa7fe0c7": {
+  "cs": "Soubor není doplněk (chybí {0})",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_3ff58823e5": {
+  "cs": "Neplatný {0}",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_16fb3d8031": {
+  "cs": "Soubor není v UTF-8",
+  "kde": [
+   "PluginPackage.java"
+  ]
+ },
+ "t_ffbdfaf8cc": {
+  "cs": "Neplatný údaj „{0}“ v {1}",
+  "kde": [
+   "PluginPackage.java",
+   "PluginPackage.cs"
+  ]
+ },
+ "t_3215ea96e4": {
+  "cs": "Upozornění musí být objekt",
+  "kde": [
+   "PluginReminder.java",
+   "PluginReminder.cs"
+  ]
+ },
+ "t_581c082211": {
+  "cs": "Čas upozornění musí být HH:MM",
+  "kde": [
+   "PluginReminder.java",
+   "PluginReminder.cs"
+  ]
+ },
+ "t_b622d5089d": {
+  "cs": "Upozornění nemá kolekci",
+  "kde": [
+   "PluginReminder.java",
+   "PluginReminder.cs"
+  ]
+ },
+ "t_d66f1d4e84": {
+  "cs": "Doplněk spadl",
+  "kde": [
+   "PluginRuntime.java"
+  ]
+ },
+ "t_af7c4484a0": {
+  "cs": "Doplněk neodpovídá",
+  "kde": [
+   "PluginRuntime.java",
+   "PluginRuntime.cs"
+  ]
+ },
+ "t_1feb9792a6": {
+  "cs": "Doplněk vrátil neplatnou odpověď",
+  "kde": [
+   "PluginRuntime.java",
+   "PluginRuntime.cs"
+  ]
+ },
+ "t_92c8202027": {
+  "cs": "Jazykový balíček otevřete samostatně",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_93be8cfee1": {
+  "cs": "Doplněk není pro toto zařízení",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_eb7f84e519": {
+  "cs": "Doplněk potřebuje Notes OtuTom {0} nebo novější",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_dfc325f967": {
+  "cs": "Je nainstalovaná novější verze {0}",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_16b5f16fcf": {
+  "cs": "Neplatné id doplňku",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_574ff72dee": {
+  "cs": "Místní úložiště doplňku je plné",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_3bf46a7d5b": {
+  "cs": "Poškozený stav doplňku {0}",
+  "kde": [
+   "PluginStore.java",
+   "PluginStore.cs"
+  ]
+ },
+ "t_082c3c5b8c": {
+  "cs": "Kanál není platné RSS ani Atom.",
+  "kde": [
+   "RssFeed.java",
+   "RssFeed.cs"
+  ]
+ },
+ "t_dfebc0ced3": {
+  "cs": "Kanál nemá channel.",
+  "kde": [
+   "RssFeed.java",
+   "RssFeed.cs"
+  ]
+ },
+ "t_956d0d57e7": {
+  "cs": "V balíčku chybí ikona sekce",
+  "kde": [
+   "SvgIcon.java",
+   "SvgIcon.cs"
+  ]
+ },
+ "t_536b150056": {
+  "cs": "Ikona sekce je větší než 32 kB",
+  "kde": [
+   "SvgIcon.java",
+   "SvgIcon.cs"
+  ]
+ },
+ "t_cc96add307": {
+  "cs": "Ikona sekce nemá viewBox",
+  "kde": [
+   "SvgIcon.java",
+   "SvgIcon.cs"
+  ]
+ },
+ "t_80f7d86e8a": {
+  "cs": "Ikona sekce má neplatný viewBox",
+  "kde": [
+   "SvgIcon.java",
+   "SvgIcon.cs"
+  ]
+ },
+ "t_dbe9e2e3b2": {
+  "cs": "Ikona sekce má neplatnou cestu",
+  "kde": [
+   "SvgIcon.java",
+   "SvgIcon.cs"
+  ]
+ },
+ "t_d638cd733c": {
+  "cs": "Ikona sekce musí mít 1–20 cest",
+  "kde": [
+   "SvgIcon.java",
+   "SvgIcon.cs"
+  ]
+ },
+ "t_3e2877e0a6": {
+  "cs": "chybí příkaz",
+  "kde": [
+   "SvgIcon.java"
+  ]
+ },
+ "t_261b654866": {
+  "cs": "neznámý příkaz {0}",
+  "kde": [
+   "SvgIcon.java"
+  ]
+ },
+ "t_bd43d6b1f2": {
+  "cs": "chybí příznak oblouku",
+  "kde": [
+   "SvgIcon.java"
+  ]
+ },
+ "t_a7ccf70ded": {
+  "cs": "chybí číslo na pozici {0}",
+  "kde": [
+   "SvgIcon.java"
+  ]
+ },
+ "t_20bda6d2e7": {
+  "cs": "Projekt",
+  "kde": [
+   "TaskStore.java",
+   "TaskStore.cs"
+  ]
+ },
+ "t_e85d4c91a4": {
+  "cs": "Vděčnost",
+  "kde": [
+   "ShareItems.java",
+   "ShareItems.cs"
+  ]
+ },
+ "n_03a3acac11": {
+  "cs": "poznámka|poznámky|poznámek",
+  "kde": [
+   "TagPicker.java",
+   "TagPicker.cs"
+  ]
+ },
+ "n_f45c4f234c": {
+  "cs": "zpráva|zprávy|zpráv",
+  "kde": [
+   "TagPicker.java",
+   "TagPicker.cs"
+  ]
+ },
+ "t_e802d4342b": {
+  "cs": "{0} min",
+  "kde": [
+   "Ui.java",
+   "UiHelpers.cs",
+   "NoteUi.cs"
+  ]
+ },
+ "t_a91105bf0b": {
+  "cs": "Chyba: {0}",
+  "kde": [
+   "App.xaml.cs",
+   "MainWindow.xaml.cs",
+   "AddDeviceWindow.cs",
+   "ChatView.cs",
+   "NotesView.cs",
+   "QueueView.cs",
+   "SettingsView.cs"
+  ]
+ },
+ "t_577c001e31": {
+  "cs": "Otevřít Notes OtuTom",
+  "kde": [
+   "App.xaml.cs"
+  ]
+ },
+ "t_14e4f56234": {
+  "cs": "Konec",
+  "kde": [
+   "App.xaml.cs"
+  ]
+ },
+ "t_52e601d2bf": {
+  "cs": "Složka pro logy…",
+  "kde": [
+   "App.xaml.cs"
+  ]
+ },
+ "t_2cb8186647": {
+  "cs": "Otevřít složku logů",
+  "kde": [
+   "App.xaml.cs"
+  ]
+ },
+ "t_dc9fed8052": {
+  "cs": " · spojení: {0}",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_b9c648b269": {
+  "cs": "Poznámky a sešity se synchronizují přímo mezi zařízeními.",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_f7dcd043a5": {
+  "cs": "Zprávy čekající na doručení.",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_1b1d859b30": {
+  "cs": "Profil, síť, přílohy a diagnostika.",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_6d001d211b": {
+  "cs": "Vybrat sešit",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_c4f4f96dac": {
+  "cs": "Připravuje se",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_4e83ef4b03": {
+  "cs": "+ Nová sada",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_58539f3f54": {
+  "cs": "Druhé zařízení chce přidat toto zařízení. Přijměte nebo odmítněte.",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_af5440a36e": {
+  "cs": "{0} chce přidat toto zařízení.{1}",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_fadc7f447b": {
+  "cs": " · kód {0} {1}",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_ba4ecf44a1": {
+  "cs": "Pravým tlačítkem další možnosti",
+  "kde": [
+   "MainWindow.xaml.cs",
+   "NotesView.cs"
+  ]
+ },
+ "t_802bd1f2c7": {
+  "cs": "Zadejte název skupiny.",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_e70102a8b0": {
+  "cs": "Otevření se nepovedlo: {0}",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_0a0e5625ea": {
+  "cs": "Kopírování do schránky se nepovedlo: {0}",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_2b26561166": {
+  "cs": "Uložit jako…",
+  "kde": [
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "ImageViewerWindow.cs",
+   "MainWindow.cs"
+  ]
+ },
+ "t_b97f157384": {
+  "cs": "Všechny soubory (*.*)|*.*",
+  "kde": [
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "t_7637cbf16a": {
+  "cs": "Uloženo",
+  "kde": [
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "ImageViewerWindow.cs",
+   "NoteEditor.cs"
+  ]
+ },
+ "t_9096e123ac": {
+  "cs": "Uložení se nepovedlo.\n{0}",
+  "kde": [
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
+   "ImageViewerWindow.cs"
+  ]
+ },
+ "t_105612d94d": {
+  "cs": "Během Nočního klidu",
+  "kde": [
+   "Notifier.cs"
+  ]
+ },
+ "t_3e27e64e80": {
+  "cs": "Oznámení: {0} · poslední: {1}",
+  "kde": [
+   "Notifier.cs"
+  ]
+ },
+ "t_e0c07ab280": {
+  "cs": "{0} · spojení: {1}",
+  "kde": [
+   "Notifier.cs"
+  ]
+ },
+ "t_d64b7a0769": {
+  "cs": "{0} · běží",
+  "kde": [
+   "Notifier.cs"
+  ]
+ },
+ "t_1c375bfca0": {
+  "cs": "Zařízení {0} chce přidat toto zařízení.",
+  "kde": [
+   "Notifier.cs"
+  ]
+ },
+ "t_1b9ec2ae73": {
+  "cs": "Zařízení {0} chce spárovat. Otevřete NotesOtuTom.",
+  "kde": [
+   "Notifier.cs"
+  ]
+ },
+ "t_cc728f7e48": {
+  "cs": "Šestimístný kód z druhého zařízení",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_8d857628ff": {
+  "cs": "Vyberte adresy, které se mají zkoušet přednostně.",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_52aa884b6e": {
+  "cs": "Domácí IP a Tailscale adresy se hodí uložit. Veřejné adresy se mohou měnit.",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_a1297b3ecd": {
+  "cs": "Zkopíruje pozvánku do schránky.",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_2284f1d770": {
+  "cs": "Přidat druhé zařízení",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_93cad87436": {
+  "cs": "Obrázky|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.webp|Všechny soubory (*.*)|*.*",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_f1b7b66eda": {
+  "cs": "Nechte druhé zařízení naskenovat váš QR, nebo vložte jeho kód.",
+  "kde": [
+   "AddDeviceWindow.cs"
+  ]
+ },
+ "t_9232119b42": {
+  "cs": "Přejít na zprávu",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_ae804a31c1": {
+  "cs": "Na nejnovější",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_47f8b15a71": {
+  "cs": "Zrušit výběr",
+  "kde": [
+   "ChatView.cs",
+   "TasksView.cs"
+  ]
+ },
+ "t_6506bc18ae": {
+  "cs": "Štítky vybraných",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_d73bacb9de": {
+  "cs": "Skupina",
+  "kde": [
+   "ChatView.cs",
+   "SearchView.cs"
+  ]
+ },
+ "t_fdff4fe62b": {
+  "cs": "{0} pozvánek čeká · {1}\nOdeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_74a976aa02": {
+  "cs": "↪ Odpovědět",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_9ea304f47f": {
+  "cs": "{0} · Stáhnout přílohu",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_cd596e7884": {
+  "cs": "Kopírovat obrázek",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_9e0daee251": {
+  "cs": "Kopírovat název",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_0f7a512117": {
+  "cs": "Zprávy (*.json)|*.json|Všechny soubory (*.*)|*.*",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_6e5fe589bc": {
+  "cs": "Importováno: {0}, už tu bylo: {1}{2}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_44f328aa69": {
+  "cs": "Kliknutím na zprávy je označte.",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_b62478a614": {
+  "cs": "Smazat všechny zprávy této konverzace? Smažou se i u druhého zařízení (až se příště spojí). Nejde to vrátit.",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_6fe132c65a": {
+  "cs": "Smazat všechny zprávy této konverzace jen na tomto zařízení? Druhému zařízení zůstanou. Nejde to vrátit.",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_e75d20258e": {
+  "cs": "Autor: {0}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_93f4d295cc": {
+  "cs": "Čas: {0}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_b46da0a96a": {
+  "cs": "ID zprávy: {0}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_ccd3d275ad": {
+  "cs": "Příloha: {0} ({1})",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_c65ae3941c": {
+  "cs": "Přiložit fotografii",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_687c3d9195": {
+  "cs": "Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic|Všechny soubory (*.*)|*.*",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_9c849b323e": {
+  "cs": "Všechny soubory (*.*)|*.*|Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_80847d679f": {
+  "cs": "{0} · {1} · Načítání…",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_e893c6b384": {
+  "cs": "{0} · {1} · Příloha připravena k odeslání",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_965f34854b": {
+  "cs": "Přílohu se nepodařilo připravit: {0}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_68d646376a": {
+  "cs": "Odpovídáte {0}: {1}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_04fdfcfd97": {
+  "cs": "Všechny soubory|*.*",
+  "kde": [
+   "ChatView.cs",
+   "ImageViewerWindow.cs",
+   "NoteEditor.cs",
+   "MainWindow.cs"
+  ]
+ },
+ "t_24a54faeb4": {
+  "cs": "Pro tento soubor není nainstalovaná aplikace. {0}",
+  "kde": [
+   "ChatView.cs"
+  ]
+ },
+ "t_487b717c69": {
+  "cs": "Zmenšit",
+  "kde": [
+   "ImageViewerWindow.cs",
+   "ImageZoomWindow.cs"
+  ]
+ },
+ "t_6bf4512925": {
+  "cs": "Zvětšit",
+  "kde": [
+   "ImageViewerWindow.cs",
+   "ImageZoomWindow.cs"
+  ]
+ },
+ "t_6ab1c32f6c": {
+  "cs": "Přizpůsobit",
+  "kde": [
+   "ImageViewerWindow.cs",
+   "ImageZoomWindow.cs"
+  ]
+ },
+ "t_768ce6ae2e": {
+  "cs": "Změny se zatím nezapsaly.",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "t_62a25aa0f3": {
+  "cs": "{0}vybráno {1} z {2}",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "t_0d8820f668": {
+  "cs": "Zatím žádné štítky\nNapište nahoře název a potvrďte Enterem nebo plusem.",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "t_8f5015a0e1": {
+  "cs": "Přejmenovat, smazat",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "t_1e72677a99": {
+  "cs": "Možnosti štítku {0}",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "t_09fea55625": {
+  "cs": "🏷 Štítky",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "n_feb16a72fe": {
+  "cs": "položka|položky|položek",
+  "kde": [
+   "TagPicker.cs"
+  ]
+ },
+ "t_7f3d7146cd": {
+  "cs": "Zařízení neexistuje",
+  "kde": [
+   "DeviceDialog.cs"
+  ]
+ },
+ "t_de67813667": {
+  "cs": "ⓘ  Otisk klíče",
+  "kde": [
+   "DeviceDialog.cs"
+  ]
+ },
+ "t_2359e4889d": {
+  "cs": "{0} (toto zařízení)",
+  "kde": [
+   "SetDialog.cs"
+  ]
+ },
+ "t_03bac9f587": {
+  "cs": "Ze sady už se nebude sdílet:\n{0}",
+  "kde": [
+   "ShareItems.cs"
+  ]
+ },
+ "t_19b5c92b60": {
+  "cs": "Obrázek",
+  "kde": [
+   "ImageZoomWindow.cs",
+   "NoteEditor.cs"
+  ]
+ },
+ "t_9714e0ea86": {
+  "cs": "Obrázek nelze otevřít.",
+  "kde": [
+   "ImageZoomWindow.cs"
+  ]
+ },
+ "t_6ce1c51bd8": {
+  "cs": "{0} (Vy)",
+  "kde": [
+   "MembersDialog.cs"
+  ]
+ },
+ "t_7666dc0c3c": {
+  "cs": "Soubor neexistuje",
+  "kde": [
+   "NoteAttachments.cs"
+  ]
+ },
+ "t_198df58057": {
+  "cs": "Prázdný soubor",
+  "kde": [
+   "NoteAttachments.cs"
+  ]
+ },
+ "t_295e200684": {
+  "cs": "Obrázky",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_bff737d163": {
+  "cs": "Příloha",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_4b62d9a5ae": {
+  "cs": "Toto je konfliktní kopie poznámky – zachovává souběžnou úpravu.",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_8167138d11": {
+  "cs": "Sešit",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_e465b5c8ce": {
+  "cs": "Poznámka byla upravena jinde – uložte prosím změny.",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_1fe0af1115": {
+  "cs": "Odkaz nelze otevřít.",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_18ff3cec3f": {
+  "cs": "Soubor nelze otevřít.",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_01fbf26323": {
+  "cs": "Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic;*.heif;*.avif;*.tif;*.tiff|Všechny soubory|*.*",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_b19ee24a45": {
+  "cs": "Soubor má {0}, limit v Nastavení je {1}.\n\nVelký soubor se může přenášet dlouho (přes Bluetooth i desítky minut) a příjemci zabere místo. Vložit i tak?",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_961d7b97dd": {
+  "cs": "Soubor se nepodařilo přečíst.",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_254f18413f": {
+  "cs": "Přílohu se nepodařilo vložit.",
+  "kde": [
+   "NoteEditor.cs"
+  ]
+ },
+ "t_e7c825c98e": {
+  "cs": "Hledat v poznámkách",
+  "kde": [
+   "NotesView.cs"
+  ]
+ },
+ "t_1ef2166452": {
+  "cs": "Rozvržení: seznam",
+  "kde": [
+   "NotesView.cs"
+  ]
+ },
+ "t_31278d8771": {
+  "cs": "Rozvržení: mřížka",
+  "kde": [
+   "NotesView.cs"
+  ]
+ },
+ "t_1708c680a0": {
+  "cs": "Nejprve vyberte sešit v nabídce názvu.",
+  "kde": [
+   "NotesView.cs"
+  ]
+ },
+ "t_d2be192047": {
+  "cs": "konfliktní kopie",
+  "kde": [
+   "NotesView.cs"
+  ]
+ },
+ "t_3037f2c9ed": {
+  "cs": "Vyberte sešit.",
+  "kde": [
+   "NotesView.cs"
+  ]
+ },
+ "t_51c086df27": {
+  "cs": "Aplikace se teď spustí znovu, aby se jazyk projevil všude.",
+  "kde": [
+   "LangSettings.cs"
+  ]
+ },
+ "t_a7f9f381eb": {
+  "cs": "Spustit znovu",
+  "kde": [
+   "LangSettings.cs"
+  ]
+ },
+ "t_d63a39b03b": {
+  "cs": "Hlavní složka logů (složku Notes OtuTom si aplikace přidá sama)",
+  "kde": [
+   "LogActions.cs"
+  ]
+ },
+ "t_a7c7ee067d": {
+  "cs": "Složku nejde použít: {0}",
+  "kde": [
+   "LogActions.cs"
+  ]
+ },
+ "t_e24d78fa6e": {
+  "cs": "Zatím není co poslat.",
+  "kde": [
+   "LogActions.cs"
+  ]
+ },
+ "t_6321f7cae5": {
+  "cs": "Čekající žádosti o přidání ({0})",
+  "kde": [
+   "QueueView.cs"
+  ]
+ },
+ "t_83cfb1d0d2": {
+  "cs": "Zprávy a přílohy",
+  "kde": [
+   "QueueView.cs"
+  ]
+ },
+ "t_6f1b4c8ba5": {
+  "cs": "{0} ({1} členů)",
+  "kde": [
+   "QueueView.cs"
+  ]
+ },
+ "t_79c8b8576c": {
+  "cs": "Hledat v tomto sešitě…",
+  "kde": [
+   "SearchView.cs"
+  ]
+ },
+ "t_c4ac8e73d1": {
+  "cs": "Hledat ve zprávách a poznámkách…",
+  "kde": [
+   "SearchView.cs"
+  ]
+ },
+ "t_ca37c8c491": {
+  "cs": "Poznámka",
+  "kde": [
+   "SearchView.cs"
+  ]
+ },
+ "t_77051e1603": {
+  "cs": "› Otevřít poznámku",
+  "kde": [
+   "SearchView.cs"
+  ]
+ },
+ "t_0aedfb7f78": {
+  "cs": "› Zobrazit v chatu",
+  "kde": [
+   "SearchView.cs"
+  ]
+ },
+ "t_1c79877d7e": {
+  "cs": "Co se ukáže u úkolu v projektu a v Agendě",
+  "kde": [
+   "SettingsView.Plugins.cs"
+  ]
+ },
+ "t_8a6e6f21ec": {
+  "cs": "Od",
+  "kde": [
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_22bdf47be3": {
+  "cs": "Do",
+  "kde": [
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_9d322a0022": {
+  "cs": "Hodiny a minuty, např. 22:00",
+  "kde": [
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_cf4c509ad1": {
+  "cs": "Zadejte čas jako 22:00.",
+  "kde": [
+   "SettingsView.Quiet.cs"
+  ]
+ },
+ "t_91a7408608": {
+  "cs": "🔍  Hledat v nastavení",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_a06ca4b4df": {
+  "cs": "Jméno je příliš dlouhé.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_938caf6b9b": {
+  "cs": "Vzhled změněn",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_70104ee56e": {
+  "cs": "Poslední otevřená{0}",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_857eee3757": {
+  "cs": "Identitu nelze načíst: {0}",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_feb37023e3": {
+  "cs": "Pozvánka zkopírována do schránky",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_a1b5ff440a": {
+  "cs": "Zkopíruje pozvánku notesotutom://… do schránky.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_1e66492c5b": {
+  "cs": "Běh na pozadí zapnut",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_f76d13de70": {
+  "cs": "Běh na pozadí vypnut",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_5885773528": {
+  "cs": "Porty",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_ac5cbf62b7": {
+  "cs": "TCP {0} · objevování UDP {1}",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_0aeee0ee8e": {
+  "cs": "Aktivní spojení",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_af5284c841": {
+  "cs": "Adresy, na kterých toto zařízení bývá (např. Tailscale 100.x nebo pevná IP doma). Při připojování se zkoušejí první a předávají se druhým zařízením při párování a v místní síti.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_b30f7bbfca": {
+  "cs": "Adresy seřaďte podle priority. První se zkouší jako první.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_4edd054101": {
+  "cs": "Zatím žádné. Přidejte IP adresu, hostname nebo host:port.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_af9a55301f": {
+  "cs": "Smazat adresu",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_5a488a3a58": {
+  "cs": " · výchozí 1 MB",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_028f107eb0": {
+  "cs": "Zapsat hned a ukázat soubor ve složce",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_2a4278c3f8": {
+  "cs": "{0}\n\nMalý, šifrovaný peer-to-peer messenger pro Windows, bez Toru a bez internetových serverů. Komunikuje pouze přes místní LAN, Tailscale a Bluetooth (BLE GATT).\n\nZprávy jsou end-to-end šifrované (ECDH P-256 + AES-GCM). Podpisy skupinových příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh.\n\nVerze: {1} (kód {2})\n\nAutor: OtuTom, https://otutom.com\nWeb: https://notes.otutom.com\nZdrojový kód: https://github.com/tkotala/otutom_com\n\nLicence: Apache License 2.0. Aplikaci smíte používat, měnit i šířit; při šíření musí zůstat uvedený autor a web.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_f0c04adec0": {
+  "cs": "{0} · Licence Apache 2.0",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_33efddd4c7": {
+  "cs": "NotesOtuTom nikdy neposílá data na internet. LAN, Tailscale a Bluetooth jen mezi vašimi zařízeními.",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_e0e212f250": {
+  "cs": "Doplněk (*.notesplugin)|*.notesplugin|Všechny soubory (*.*)|*.*",
+  "kde": [
+   "PluginManager.cs"
+  ]
+ },
+ "t_d5ff92518c": {
+  "cs": "Balíček doplňku je příliš velký: {0}",
+  "kde": [
+   "PluginManager.cs"
+  ]
+ },
+ "t_3a987ee421": {
+  "cs": "Data doplňku (*.json)|*.json|Všechny soubory (*.*)|*.*",
+  "kde": [
+   "PluginManager.cs"
+  ]
+ },
+ "t_fac4436513": {
+  "cs": "\n\nData dostanou i zařízení, se kterými doplněk sdílíte.",
+  "kde": [
+   "PluginManager.cs"
+  ]
+ },
+ "t_a18fd4bddc": {
+  "cs": "Odinstalovat „{0}“",
+  "kde": [
+   "PluginManager.cs"
+  ]
+ },
+ "t_df5c3008c7": {
+  "cs": "Datum",
+  "kde": [
+   "PluginScreen.cs"
+  ]
+ },
+ "t_6ef9548f9d": {
+  "cs": "Vybrat publikaci",
+  "kde": [
+   "PluginView.cs"
+  ]
+ },
+ "t_05386593f6": {
+  "cs": "Publikace JW Library (*.jwpub)|*.jwpub|Všechny soubory (*.*)|*.*",
+  "kde": [
+   "PluginView.cs"
+  ]
+ },
+ "t_65eda8e7b5": {
+  "cs": "Zkopírováno",
+  "kde": [
+   "PluginView.cs",
+   "app.js"
+  ]
+ },
+ "t_37fa32e823": {
+  "cs": "Schránku právě používá jiný program, zkuste to znovu.",
+  "kde": [
+   "PluginView.cs"
+  ]
+ },
+ "t_68e96ebf7f": {
+  "cs": "Vyberte, co se ukáže u úkolu. Ve Windows jsou tlačítka „doprava“ na řádku pod myší, obě sady v nabídce pravého tlačítka. Na telefonu, když vyberete jen jedno tlačítko, akce proběhne hned po přejetí.",
+  "kde": [
+   "TaskSwipe.cs"
+  ]
+ },
+ "t_861bd551bb": {
+  "cs": "Hodiny a minuty, např. 19:30",
+  "kde": [
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "t_7543e10ed7": {
+  "cs": "Zadejte čas jako 19:30.",
+  "kde": [
+   "TaskTimeDialog.cs"
+  ]
+ },
+ "t_22d4ae458d": {
+  "cs": "+ Nový projekt",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_a11eb763cf": {
+  "cs": "Rozbalit (pravým tlačítkem vše uvnitř)",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_ea20824607": {
+  "cs": "Vybrat a přesouvat",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_9aef439e27": {
+  "cs": "O úroveň výš (Alt + ←)",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_2970395e10": {
+  "cs": "Nahoru (Alt + ↑)",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_06e0f79594": {
+  "cs": "Dolů (Alt + ↓)",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_b66f306459": {
+  "cs": "O úroveň níž (Alt + →)",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_53a55698b1": {
+  "cs": "Zrušit výběr (Esc)",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_bbefb3e5a8": {
+  "cs": "Na prvním řádku název, pod ním text. Priorita [#A] před názvem, štítky :doma:nákup: za ním. [/] nebo [%] v názvu počítá hotové podúkoly. Uložit: Ctrl + Enter.",
+  "kde": [
+   "TasksView.cs"
+  ]
+ },
+ "t_651f36e835": {
+  "cs": "Málo místa na disku",
+  "kde": [
+   "CastHub.cs"
+  ]
+ },
+ "t_3427512946": {
+  "cs": "chybí cast/{0}",
+  "kde": [
+   "CastHub.cs"
+  ]
+ },
+ "t_70546066fe": {
+  "cs": "délka zprávy",
+  "kde": [
+   "CastPipe.cs"
+  ]
+ },
+ "t_5ee6f4f45f": {
+  "cs": "zavřeno",
+  "kde": [
+   "CastPipe.cs"
+  ]
+ },
+ "t_d01947561e": {
+  "cs": "Příloha je příliš velká",
+  "kde": [
+   "AttachmentStore.cs"
+  ]
+ },
+ "t_8787e7ab01": {
+  "cs": "Prázdná příloha",
+  "kde": [
+   "AttachmentStore.cs"
+  ]
+ },
+ "t_6e19a4d1f8": {
+  "cs": "Chybí ID přílohy",
+  "kde": [
+   "AttachmentStore.cs"
+  ]
+ },
+ "t_e942f4d13b": {
+  "cs": "Neplatné ID přílohy",
+  "kde": [
+   "AttachmentStore.cs"
+  ]
+ },
+ "t_ff17277343": {
+  "cs": "✓ Soubor ověřen (SHA-256 sedí) – klepněte na přílohu a nainstalujte",
+  "kde": [
+   "Engine.Files.cs"
+  ]
+ },
+ "t_6b0a65cc1c": {
+  "cs": "✗ Soubor nesouhlasí s kontrolním součtem – neinstalujte",
+  "kde": [
+   "Engine.Files.cs"
+  ]
+ },
+ "t_e29de8bb87": {
+  "cs": "Soubor nelze přečíst",
+  "kde": [
+   "Engine.Files.cs"
+  ]
+ },
+ "t_b1521e70c4": {
+  "cs": "Aktualizace Notes OtuTom {0}. Klepnutím na přílohu nainstalujte.\n{1}{2}",
+  "kde": [
+   "Engine.Files.cs"
+  ]
+ },
+ "t_ee25a4fea6": {
+  "cs": "Aktualizace je příliš velká",
+  "kde": [
+   "Engine.Files.cs"
+  ]
+ },
+ "t_927a6ef05e": {
+  "cs": "Na tomto počítači je vypnutá Wi-Fi/LAN i Bluetooth. Zapni aspoň jedno, zpráva pak odejde sama.",
+  "kde": [
+   "Engine.cs"
+  ]
+ },
+ "t_4906b8ec31": {
+  "cs": "Identita je dočasně nedostupná",
+  "kde": [
+   "IdentityStore.cs"
+  ]
+ },
+ "t_2044dc4feb": {
+  "cs": "Veřejný klíč neodpovídá soukromému klíči identity",
+  "kde": [
+   "IdentityStore.cs"
+  ]
+ },
+ "t_10ff706c7c": {
+  "cs": "Nelze vytvořit identitu",
+  "kde": [
+   "IdentityStore.cs"
+  ]
+ },
+ "t_aff32f1edf": {
+  "cs": "Zadejte úplnou cestu ke složce.",
+  "kde": [
+   "LogStore.cs"
+  ]
+ },
+ "t_fa88bb1a21": {
+  "cs": "peer dlouho neodpovídá",
+  "kde": [
+   "Connection.cs"
+  ]
+ },
+ "t_fff10f8b1b": {
+  "cs": "Chyba doplňku: {0}",
+  "kde": [
+   "PluginRuntime.cs"
+  ]
+ },
+ "t_b6e1cedb3c": {
+  "cs": "Neplatný doplněk",
+  "kde": [
+   "PluginStore.cs"
+  ]
+ },
+ "t_e3c4fc8843": {
+  "cs": "stránka",
+  "kde": [
+   "App.xaml.cs"
+  ]
+ },
+ "t_6aade450d7": {
+  "cs": "Heslo nebo PIN",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_73095d4d21": {
+  "cs": "Připojit",
+  "kde": [
+   "MainWindow.cs",
+   "app.js",
+   "index.html"
+  ]
+ },
+ "t_ede7f77ee9": {
+  "cs": "Sdílejte text, odkazy a soubory ve stejné síti. Kdo zadá stejné heslo, vidí totéž: další Lite, telefon s Notes OtuTom i obyčejný prohlížeč.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_eef64c1b26": {
+  "cs": "Autor: OtuTom, notes.otutom.com · Licence Apache 2.0",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_25082f56d5": {
+  "cs": "Zatím tu nic není. Co přidáte, uvidí všichni se stejným heslem.",
+  "kde": [
+   "MainWindow.cs",
+   "index.html"
+  ]
+ },
+ "t_91cef33b55": {
+  "cs": "Ukončit vysílání? Obsah se z tohoto počítače smaže.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_e9f51a7b97": {
+  "cs": "Připojuji…",
+  "kde": [
+   "MainWindow.cs",
+   "app.js"
+  ]
+ },
+ "t_9a9cad34e4": {
+  "cs": "Kanál s tímto heslem už běží.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_0b075c507c": {
+  "cs": "Odpojit se od kanálu? Obsah se z tohoto počítače smaže.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_c85b99fae1": {
+  "cs": "Nepřipojeno",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_727f06e255": {
+  "cs": "Zatím nikdo není připojený",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_056f6b704a": {
+  "cs": "V prohlížeči otevřete:",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_d5004076f8": {
+  "cs": "Počítač není v místní síti.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_ff3943d8c2": {
+  "cs": "Ukázat QR kód",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_41fb69d927": {
+  "cs": "Když se ostatní nemohou připojit, povolte aplikaci v bráně Windows Firewall.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_83774852e9": {
+  "cs": "Odpojit",
+  "kde": [
+   "MainWindow.cs",
+   "index.html"
+  ]
+ },
+ "t_0e75788399": {
+  "cs": "Další kanál",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_49377ef8f3": {
+  "cs": " · čeká na stejnou síť (přes Bluetooth jen do 2 MB)",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_034948508e": {
+  "cs": " · čeká na stažení",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_866225da31": {
+  "cs": "Text položky",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_4a8b0a9232": {
+  "cs": "Smazat všem?",
+  "kde": [
+   "MainWindow.cs",
+   "app.js"
+  ]
+ },
+ "t_56e23199ae": {
+  "cs": "Upravit text",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_edcd0a6d73": {
+  "cs": "kanál už neběží nebo je plný",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_08ccddd258": {
+  "cs": "Soubor {0} nejde přidat: {1}",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_5f4b03a50e": {
+  "cs": "Uložení se nepovedlo: {0}",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_758dbba04f": {
+  "cs": "Schránku právě používá jiný program.",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_9583bfde5b": {
+  "cs": "Jiné heslo = jiný obsah (nejméně 6 znaků).",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_88b1c8f27f": {
+  "cs": "QR kód adresy {0}",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_9629f1a7f8": {
+  "cs": "Kopírovat adresu",
+  "kde": [
+   "MainWindow.cs"
+  ]
+ },
+ "t_7d2c102a9f": {
+  "cs": "Prohlížeč",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_27e61455ba": {
+  "cs": "Heslo má nejméně 6 znaků.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_b85c7a9835": {
+  "cs": "Ověřuji {0} %",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_044bf8964c": {
+  "cs": "Nesprávné heslo, nebo vysílání s tímto heslem neběží.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_71f7ccaef4": {
+  "cs": "Spojení se přerušilo.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_8d062f5af9": {
+  "cs": "Příliš mnoho pokusů. Zkuste to za minutu.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_6f8ef5da35": {
+  "cs": "Vysílání skončilo.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_1538223256": {
+  "cs": "Nepodařilo se připojit. Běží vysílání a jste ve stejné síti?",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_c53966e65f": {
+  "cs": "Soubory, které odsud ještě nikdo nestáhl, zmizí. Odpojit?",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_f77a0a71b6": {
+  "cs": "prohlížeč",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_ae9dc3aedc": {
+  "cs": "Připojeno",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_69ed3e5715": {
+  "cs": "Spojení se obnovuje…",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_53844e9f2e": {
+  "cs": "Kopírování prohlížeč nepovolil",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_21a86d2979": {
+  "cs": "{0} je větší než 512 MB",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_135ee8ad28": {
+  "cs": "Připravuji {0} {1} %",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_4f1871ec24": {
+  "cs": "Přidáno: {0}",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_92cf24d670": {
+  "cs": "Soubor nejde přečíst: {0}",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_1ce665fe4e": {
+  "cs": "Stahování",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_6b26143d47": {
+  "cs": "Soubor dorazil poškozený.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_1666692e65": {
+  "cs": "Soubor není dostupný.",
+  "kde": [
+   "app.js"
+  ]
+ },
+ "t_ce0ffe8efc": {
+  "cs": "Vysílání – Notes OtuTom",
+  "kde": [
+   "index.html"
+  ]
+ },
+ "t_607c789302": {
+  "cs": "Tento prohlížeč je příliš starý. Aktualizujte ho, nebo použijte jiný.",
+  "kde": [
+   "index.html"
+  ]
+ },
+ "t_4ff9fc2942": {
+  "cs": "Heslo nebo PIN vysílání",
+  "kde": [
+   "index.html"
+  ]
+ },
+ "t_16955eabe6": {
+  "cs": "Zobrazit heslo",
+  "kde": [
+   "index.html"
+  ]
+ },
+ "t_3428d685ed": {
+  "cs": "Záznamy: {0}",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_d4f69a953d": {
+  "cs": "Zmínky: {0}",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_7716ede5d9": {
+  "cs": "Verše",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_0932d5957a": {
+  "cs": "Zobrazit další ({0})",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_1c19daecfb": {
+  "cs": "Žádný záznam v doplňcích nemá štítek",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_f3925994f3": {
+  "cs": "Žádný štítek neodpovídá hledání",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_af5ee1c286": {
+  "cs": "Štítek už žádný záznam nemá",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_54b42e3f77": {
+  "cs": "Zatím žádné verše",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_d908361e31": {
+  "cs": "Ukážou se tu záznamy z doplňků, kde řádek začíná veršem, třeba „1Mo 24:8“.",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_8807d7ac12": {
+  "cs": "Vše",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_d400c7773b": {
+  "cs": "Není od autora aplikace",
+  "kde": [
+   "prehled.js"
+  ]
+ },
+ "t_43c7fc53be": {
+  "cs": "Hledat štítek",
+  "kde": [
+   "prehled.js"
+  ]
+ }
+}

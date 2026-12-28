@@ -20,6 +20,8 @@
     if (content !== undefined) e.textContent = content;
     return e;
   };
+  // Texty v tr('…') a v index.html u data-t překládá aplikace, když stránku posílá (Lang.js).
+  const tr = (s, ...a) => s.replace(/\{(\d)\}/g, (m, i) => (i < a.length ? a[i] : m));
   const button = (label, cls, run) => {
     const b = el('button', cls, label);
     b.type = 'button';
@@ -28,9 +30,9 @@
   };
   const size = n => n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(1).replace('.', ',') + ' kB'
     : (n / 1048576).toFixed(1).replace('.', ',') + ' MB';
-  const when = t => new Date(t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const when = t => new Date(t).toLocaleString(document.documentElement.lang, { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   const isLink = s => /^https?:\/\/\S+$/i.test(s.trim());
-  const myName = () => $('name').value.trim() || 'Prohlížeč';
+  const myName = () => $('name').value.trim() || tr('Prohlížeč');
 
   // ------------------------------------------------------------ přihlášení a spojení
   function show(room, error) {
@@ -40,19 +42,19 @@
     $('error').hidden = !error;
     $('error').textContent = error || '';
     $('connect').disabled = false;
-    $('connect').textContent = 'Připojit';
+    $('connect').textContent = tr('Připojit');
     if (!room) $('status').textContent = '';
   }
 
   $('login').onsubmit = async e => {
     e.preventDefault();
     const pw = $('password').value;
-    if (!OTN.passwordOk(pw)) return show(false, 'Heslo má nejméně 6 znaků.');
+    if (!OTN.passwordOk(pw)) return show(false, tr('Heslo má nejméně 6 znaků.'));
     try { localStorage.setItem('otn-name', $('name').value.trim()); } catch (_) { /* soukromý režim */ }
     $('error').hidden = true;
     $('connect').disabled = true;
-    secret = await OTN.secret(pw, p => { $('connect').textContent = 'Ověřuji ' + Math.round(p * 100) + ' %'; });
-    $('connect').textContent = 'Připojuji…';
+    secret = await OTN.secret(pw, p => { $('connect').textContent = tr('Ověřuji {0} %', Math.round(p * 100)); });
+    $('connect').textContent = tr('Připojuji…');
     open();
   };
   $('reveal').onchange = () => { $('password').type = $('reveal').checked ? 'text' : 'password'; };
@@ -70,7 +72,7 @@
       try {
         if (state) return handle(state.open(b));
         state = hs.onOffer(b);
-        if (!state) return end('Nesprávné heslo, nebo vysílání s tímto heslem neběží.');
+        if (!state) return end(tr('Nesprávné heslo, nebo vysílání s tímto heslem neběží.'));
         s.send(state.confirm);
         session = state;
         retry = 0;
@@ -87,10 +89,10 @@
     s.onclose = e => {
       if (ws !== s) return;
       session = null;
-      for (const d of downloads.values()) d.fail('Spojení se přerušilo.');
-      if (e.code === 4001) return end('Příliš mnoho pokusů. Zkuste to za minutu.');
-      if (e.code === 4002) return end('Vysílání skončilo.');
-      if ($('room').hidden) return end('Nepodařilo se připojit. Běží vysílání a jste ve stejné síti?');
+      for (const d of downloads.values()) d.fail(tr('Spojení se přerušilo.'));
+      if (e.code === 4001) return end(tr('Příliš mnoho pokusů. Zkuste to za minutu.'));
+      if (e.code === 4002) return end(tr('Vysílání skončilo.'));
+      if ($('room').hidden) return end(tr('Nepodařilo se připojit. Běží vysílání a jste ve stejné síti?'));
       status();
       retryTimer = setTimeout(open, Math.min(15000, 1000 * 2 ** retry++));
     };
@@ -109,21 +111,21 @@
     show(false, reason);
   }
   $('leave').onclick = () => {
-    if (files.size && !confirm('Soubory, které odsud ještě nikdo nestáhl, zmizí. Odpojit?')) return;
+    if (files.size && !confirm(tr('Soubory, které odsud ještě nikdo nestáhl, zmizí. Odpojit?'))) return;
     end('');
   };
   addEventListener('pagehide', () => { if (session) { send(Uint8Array.of(T.BYE)); ws.close(); } });
 
   function browser() {
     const u = navigator.userAgent;
-    const name = /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : 'prohlížeč';
+    const name = /Edg\//.test(u) ? 'Edge' : /Firefox\//.test(u) ? 'Firefox' : /Chrome\//.test(u) ? 'Chrome' : /Safari\//.test(u) ? 'Safari' : tr('prohlížeč');
     const os = /Android/.test(u) ? 'Android' : /iPhone|iPad/.test(u) ? 'iOS' : /Windows/.test(u) ? 'Windows' : /Mac/.test(u) ? 'macOS' : 'Linux';
     return name + ', ' + os;
   }
   const send = b => { if (session && ws.readyState === 1) ws.send(session.seal(b)); };
   function status() {
     const names = [people.host, ...people.nodes].filter(Boolean);
-    $('status').textContent = session ? 'Připojeno' + (names.length ? ': ' + names.join(', ') : '') : 'Spojení se obnovuje…';
+    $('status').textContent = session ? tr('Připojeno') + (names.length ? ': ' + names.join(', ') : '') : tr('Spojení se obnovuje…');
   }
 
   function handle(b) {
@@ -188,7 +190,7 @@
     if (i.title) li.append(el('p', 'title', i.title));
     if (i.kind === 3) {
       li.append(el('p', 'meta', size(i.size)));
-      row.append(button('Stáhnout', 'plain', () => download(i, li)));
+      row.append(button(tr('Stáhnout'), 'plain', () => download(i, li)));
     } else {
       const p = el('p', 'body' + (i.text.length > 1500 ? ' long' : ''));
       if (i.kind === 2 && isLink(i.text)) {
@@ -197,10 +199,10 @@
         p.append(a);
       } else p.textContent = i.text;
       li.append(p);
-      row.append(button('Kopírovat', 'plain', () => copy(i.text)), button('Upravit', 'plain', () => edit(i.id)));
+      row.append(button(tr('Kopírovat'), 'plain', () => copy(i.text)), button(tr('Upravit'), 'plain', () => edit(i.id)));
     }
     row.append(button('Smazat', 'plain del', () => {
-      if (confirm('Smazat všem?')) put({ kind: i.kind, deleted: true }, i.id);
+      if (confirm(tr('Smazat všem?'))) put({ kind: i.kind, deleted: true }, i.id);
     }));
     li.append(el('p', 'meta', i.author + ' · ' + when(i.time)), row);
     const next = [...cards.entries()].filter(([k]) => k !== i.id && items.get(k).time <= i.time)
@@ -250,8 +252,8 @@
         t.remove();
         if (!ok) throw new Error('copy');
       }
-      toast('Zkopírováno');
-    } catch (_) { toast('Kopírování prohlížeč nepovolil'); }
+      toast(tr('Zkopírováno'));
+    } catch (_) { toast(tr('Kopírování prohlížeč nepovolil')); }
   }
 
   $('compose').onsubmit = e => {
@@ -266,19 +268,19 @@
   // ------------------------------------------------------------ soubory
   async function addFiles(list) {
     for (const f of list) {
-      if (f.size > MAX_FILE) { toast(f.name + ' je větší než 512 MB'); continue; }
+      if (f.size > MAX_FILE) { toast(tr('{0} je větší než 512 MB', f.name)); continue; }
       try {
         const h = new OTN.Sha256();
         for (let o = 0; o < f.size; o += 1 << 20) {
           h.update(new Uint8Array(await f.slice(o, o + (1 << 20)).arrayBuffer()));
-          toast('Připravuji ' + f.name + ' ' + Math.round(Math.min(1, (o + (1 << 20)) / f.size) * 100) + ' %');
+          toast(tr('Připravuji {0} {1} %', f.name, Math.round(Math.min(1, (o + (1 << 20)) / f.size) * 100)));
         }
         if (!secret) return;
         const sha = OTN.hex(h.digest());
         files.set(sha, f);
         put({ kind: 3, title: f.name, sha, size: f.size, mime: f.type });
-        toast('Přidáno: ' + f.name);
-      } catch (_) { toast('Soubor nejde přečíst: ' + f.name); }
+        toast(tr('Přidáno: {0}', f.name));
+      } catch (_) { toast(tr('Soubor nejde přečíst: {0}', f.name)); }
     }
   }
   $('pick').onclick = () => $('file').click();
@@ -313,7 +315,7 @@
     const bar = el('progress'), parts = [], hash = new OTN.Sha256(), got = new Map();
     bar.max = i.size || 1;
     bar.value = 0;
-    bar.setAttribute('aria-label', 'Stahování');
+    bar.setAttribute('aria-label', tr('Stahování'));
     li.append(bar);
     let asked = 0, received = 0, waits = 0, timer = 0;
     const ask = () => {
@@ -336,14 +338,14 @@
         }
         bar.value = received;
         if (received < i.size) return ask();
-        if (OTN.hex(hash.digest()) !== i.sha) return d.fail('Soubor dorazil poškozený.');
+        if (OTN.hex(hash.digest()) !== i.sha) return d.fail(tr('Soubor dorazil poškozený.'));
         done();
         saveAs(new Blob(parts, { type: 'application/octet-stream' }), i.title);
       },
       missing() {
         // Hostitel soubor sám teprve stahuje od toho, kdo ho přidal.
         if (timer) return;
-        if (++waits > 60) return d.fail('Soubor není dostupný.');
+        if (++waits > 60) return d.fail(tr('Soubor není dostupný.'));
         timer = setTimeout(() => { timer = 0; asked = received; got.clear(); ask(); }, 2000);
       },
     };

@@ -43,15 +43,15 @@ internal sealed class DeviceDialogWindow : Window
         Margin = new Thickness(0, 0, 0, 12)
     };
 
-    private void ShowMine() => _mineState.Text = _engine.Db.MyDevice(_peerId) != 1 ? "Štítky se s ním nesynchronizují."
-        : _engine.Db.MarkedByPeer(_peerId) ? "Štítky se synchronizují." : "Čeká se, až druhé zařízení označí za své i toto.";
+    private void ShowMine() => _mineState.Text = _engine.Db.MyDevice(_peerId) != 1 ? Lang.T("Štítky se s ním nesynchronizují.")
+        : _engine.Db.MarkedByPeer(_peerId) ? Lang.T("Štítky se synchronizují.") : Lang.T("Čeká se, až druhé zařízení označí za své i toto.");
 
     public DeviceDialogWindow(Window? owner, Engine engine, string peerId)
     {
         _engine = engine;
         _peerId = peerId;
         Contact? first = engine.Db.GetContact(peerId);
-        if (first == null) throw new InvalidOperationException("Zařízení neexistuje");
+        if (first == null) throw new InvalidOperationException(Lang.T("Zařízení neexistuje"));
 
         Title = first.Name;
         Width = 500;
@@ -73,7 +73,7 @@ internal sealed class DeviceDialogWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 12, 0, 0)
         };
-        var close = UiHelpers.Button("Zavřít", "SecondaryButton", (_, _) => Close());
+        var close = UiHelpers.Button(Lang.T("Zavřít"), "SecondaryButton", (_, _) => Close());
         close.IsCancel = true;
         bottom.Children.Add(close);
         DockPanel.SetDock(bottom, Dock.Bottom);
@@ -83,7 +83,7 @@ internal sealed class DeviceDialogWindow : Window
         content.Children.Add(_pills);
         var mine = new CheckBox
         {
-            Content = "Moje zařízení",
+            Content = Lang.T("Moje zařízení"),
             FontSize = 16,
             Foreground = UiHelpers.Brush("TextBrush"),
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -111,7 +111,7 @@ internal sealed class DeviceDialogWindow : Window
 
         content.Children.Add(new TextBlock
         {
-            Text = "Adresy",
+            Text = Lang.T("Adresy"),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = UiHelpers.Brush("Text2Brush"),
@@ -119,14 +119,14 @@ internal sealed class DeviceDialogWindow : Window
         });
         content.Children.Add(_addresses);
 
-        var add = UiHelpers.Button("Přidat adresu", "SecondaryButton", (_, _) => PickAddresses());
+        var add = UiHelpers.Button(Lang.T("Přidat adresu"), "SecondaryButton", (_, _) => PickAddresses());
         add.HorizontalAlignment = HorizontalAlignment.Stretch;
         add.Margin = new Thickness(0, 8, 0, 0);
         content.Children.Add(add);
 
         _more = new TextBlock
         {
-            Text = "ⓘ  Otisk klíče",
+            Text = Lang.T("ⓘ  Otisk klíče"),
             FontSize = 14,
             Foreground = UiHelpers.Brush("Text2Brush"),
             Margin = new Thickness(0, 14, 0, 6),
@@ -210,7 +210,7 @@ internal sealed class DeviceDialogWindow : Window
         });
         int st = _engine.AddressState(c.Id, addr);
         string state = st == Engine.AddrConnected ? "spojeno"
-            : st == Engine.AddrFailed ? "nedostupná" : "zkouší se";
+            : st == Engine.AddrFailed ? Lang.T("nedostupná") : Lang.T("zkouší se");
         Brush color = st == Engine.AddrConnected ? UiHelpers.Brush("GreenDarkBrush")
             : st == Engine.AddrFailed ? UiHelpers.Brush("DangerBrush")
             : UiHelpers.Brush("Text2Brush");
@@ -228,7 +228,7 @@ internal sealed class DeviceDialogWindow : Window
             _lastRev = null;
             Render();
         });
-        UiHelpers.A11y(trash, "Smazat");
+        UiHelpers.A11y(trash, Lang.T("Smazat"));
         trash.Foreground = UiHelpers.Brush("DangerBrush");
         trash.FontSize = 17;
         trash.MinWidth = 40;
@@ -256,7 +256,7 @@ internal sealed class DeviceDialogWindow : Window
 
         var win = new Window
         {
-            Title = "Přidat adresu",
+            Title = Lang.T("Přidat adresu"),
             Width = 480,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize,
@@ -268,7 +268,7 @@ internal sealed class DeviceDialogWindow : Window
         var root = new StackPanel { Margin = new Thickness(20) };
         root.Children.Add(new TextBlock
         {
-            Text = "Přidat adresu",
+            Text = Lang.T("Přidat adresu"),
             FontSize = 18,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 8)
@@ -303,10 +303,10 @@ internal sealed class DeviceDialogWindow : Window
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 16, 0, 0)
         };
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.Close());
-        var otherBtn = UiHelpers.Button("Jiná…", "SecondaryButton", (_, _) => { other = true; win.Close(); });
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.Close());
+        var otherBtn = UiHelpers.Button(Lang.T("Jiná…"), "SecondaryButton", (_, _) => { other = true; win.Close(); });
         otherBtn.Margin = new Thickness(8, 0, 0, 0);
-        var saveBtn = UiHelpers.Button("Uložit", "PrimaryButton", (_, _) => { save = true; win.Close(); });
+        var saveBtn = UiHelpers.Button(Lang.T("Uložit"), "PrimaryButton", (_, _) => { save = true; win.Close(); });
         saveBtn.Margin = new Thickness(8, 0, 0, 0);
         buttons.Children.Add(cancel);
         buttons.Children.Add(otherBtn);
@@ -337,14 +337,14 @@ internal sealed class DeviceDialogWindow : Window
 
     private void ManualAddress()
     {
-        string? text = Dialogs.Prompt(this, "Přidat adresu",
-            "Domácí nebo Tailscale IP, např. 192.168.1.20", "");
+        string? text = Dialogs.Prompt(this, Lang.T("Přidat adresu"),
+            Lang.T("Domácí nebo Tailscale IP, např. 192.168.1.20"), "");
         if (text == null) return;
         string value = text.Trim();
         if (value.Length == 0) return;
         if (NetInfo.ParseHostPort(value, NetInfo.DefaultPort) == null)
         {
-            ShowToast("Neplatná adresa.");
+            ShowToast(Lang.T("Neplatná adresa."));
             return;
         }
         Contact? c = _engine.Db.GetContact(_peerId);
@@ -352,7 +352,7 @@ internal sealed class DeviceDialogWindow : Window
         var saved = new List<string>(c.Saved);
         if (saved.Contains(value))
         {
-            ShowToast("Adresa už je v seznamu.");
+            ShowToast(Lang.T("Adresa už je v seznamu."));
             return;
         }
         saved.Add(value);
@@ -385,7 +385,7 @@ internal sealed class DeviceDialogWindow : Window
             sb.Append("\n\n").Append(string.Join("\n", learned));
         if (!string.IsNullOrEmpty(c.BtAddress))
             sb.Append("\nBT ").Append(c.BtAddress);
-        sb.Append("\n\n").Append("Porovnejte otisk při osobním setkání. Stejný otisk = stejné zařízení.");
+        sb.Append("\n\n").Append(Lang.T("Porovnejte otisk při osobním setkání. Stejný otisk = stejné zařízení."));
         _details.Text = sb.ToString();
         _details.Visibility = Visibility.Visible;
     }

@@ -35,13 +35,13 @@ public static class RssFeed
         }
         catch (Exception e) when (e is XmlException or InvalidOperationException)
         {
-            return Error("Kanál není platné RSS ani Atom.");
+            return Error(Lang.T("Kanál není platné RSS ani Atom."));
         }
         string kind = root.Name.LocalName;
         bool atom = kind == "feed";
-        if (!atom && kind != "rss" && kind != "RDF") return Error("Kanál není platné RSS ani Atom.");
+        if (!atom && kind != "rss" && kind != "RDF") return Error(Lang.T("Kanál není platné RSS ani Atom."));
         XElement? channel = atom ? root : Child(root, "channel");
-        if (channel == null) return Error("Kanál nemá channel.");
+        if (channel == null) return Error(Lang.T("Kanál nemá channel."));
         var o = new StringBuilder("{\"ok\":true,\"nazev\":").Append(Quote(Text(Child(channel, "title")))).Append(",\"polozky\":[");
         int n = 0;
         foreach (XElement it in (atom || kind == "RDF" ? root : channel).Elements())

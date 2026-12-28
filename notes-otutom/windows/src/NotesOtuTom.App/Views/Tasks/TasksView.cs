@@ -72,7 +72,7 @@ internal sealed class TasksView : UserControl
 
     public bool InAgenda => _space.Length == 0;
 
-    public string HeaderTitle => _projects.FirstOrDefault(p => p.Space == _space)?.Name ?? "Úkoly";
+    public string HeaderTitle => _projects.FirstOrDefault(p => p.Space == _space)?.Name ?? Lang.T("Úkoly");
 
     public bool Selecting => _selected.Count > 0;
 
@@ -80,12 +80,12 @@ internal sealed class TasksView : UserControl
     {
         if (InAgenda)
         {
-            yield return (TaskUi.More, "Nastavení úkolů", Settings);
+            yield return (TaskUi.More, Lang.T("Nastavení úkolů"), Settings);
             yield break;
         }
-        yield return (MainWindow.DeviceAddIcon, "Sdílet se zařízeními", ShareProject);
-        yield return (TaskUi.Unfold, "Sbalit nebo rozbalit vše", FoldAll);
-        yield return (TaskUi.More, "Možnosti projektu", () =>
+        yield return (MainWindow.DeviceAddIcon, Lang.T("Sdílet se zařízeními"), ShareProject);
+        yield return (TaskUi.Unfold, Lang.T("Sbalit nebo rozbalit vše"), FoldAll);
+        yield return (TaskUi.More, Lang.T("Možnosti projektu"), () =>
         {
             if (_projects.FirstOrDefault(p => p.Space == _space) is { } p) ProjectMenu(p);
         });
@@ -158,7 +158,7 @@ internal sealed class TasksView : UserControl
         _projects = _store.Projects();
         if (_projects.All(p => p.Space != _space)) _space = "";
         _tabs.Children.Clear();
-        Tab("Agenda", InAgenda, () => Open(""));
+        Tab(Lang.T("Agenda"), InAgenda, () => Open(""));
         if (ShownProject() is { } p)
         {
             bool more = _projects.Count > 1;
@@ -169,7 +169,7 @@ internal sealed class TasksView : UserControl
             }, more);
             pill.MouseRightButtonUp += (_, _) => ProjectMenu(p);
         }
-        if (_projects.Count < 2) _tabs.Children.Add(TaskUi.IconButton(TaskUi.Add, "Nový projekt", () => NewProject(), "AccentDarkBrush"));
+        if (_projects.Count < 2) _tabs.Children.Add(TaskUi.IconButton(TaskUi.Add, Lang.T("Nový projekt"), () => NewProject(), "AccentDarkBrush"));
         _list.Children.Clear();
         if (InAgenda) DrawAgenda();
         else DrawProject();
@@ -191,7 +191,7 @@ internal sealed class TasksView : UserControl
     {
         List<TaskProject> all = _projects;
         int now = all.FindIndex(p => p.Space == ShownProject()?.Space);
-        int i = NoteDialogs.Choose(Window.GetWindow(this), "Projekty", all.Select(p => p.Name).Append("+ Nový projekt").ToArray(), now);
+        int i = NoteDialogs.Choose(Window.GetWindow(this), Lang.T("Projekty"), all.Select(p => p.Name).Append(Lang.T("+ Nový projekt")).ToArray(), now);
         if (i == all.Count) NewProject();
         else if (i >= 0) Open(all[i].Space);
     }
@@ -204,7 +204,7 @@ internal sealed class TasksView : UserControl
         b.Content = text;
         if (choose)
         {
-            Button arrow = TaskUi.IconButton(TaskUi.Expand, "Vybrat jiný projekt", ChooseProject);
+            Button arrow = TaskUi.IconButton(TaskUi.Expand, Lang.T("Vybrat jiný projekt"), ChooseProject);
             arrow.Content = TaskUi.Icon(TaskUi.Expand, 12, on ? System.Windows.Media.Brushes.White : UiHelpers.Brush("TextBrush"));
             arrow.MinWidth = 30;
             arrow.MinHeight = 24;
@@ -232,7 +232,7 @@ internal sealed class TasksView : UserControl
     {
         if (_projects.Count == 0)
         {
-            Empty("Vytvořte projekt tlačítkem + a přidejte do něj úkoly.");
+            Empty(Lang.T("Vytvořte projekt tlačítkem + a přidejte do něj úkoly."));
             return;
         }
         var all = new List<TaskItem>();
@@ -253,7 +253,7 @@ internal sealed class TasksView : UserControl
                 _list.Children.Add(new Border
                 {
                     Background = UiHelpers.Brush("CardBrush"), Padding = new Thickness(16, 9, 16, 9), Margin = new Thickness(0, 4, 0, 0),
-                    Child = TaskUi.Label(r.Day is { } d ? TaskUi.Day(d) : "Po termínu", 16, r.Day == null ? "DangerBrush" : "TextBrush", true)
+                    Child = TaskUi.Label(r.Day is { } d ? TaskUi.Day(d) : Lang.T("Po termínu"), 16, r.Day == null ? "DangerBrush" : "TextBrush", true)
                 });
                 continue;
             }
@@ -270,7 +270,7 @@ internal sealed class TasksView : UserControl
         _tree = _store.Tree(_space);
         _selected.RemoveWhere(id => _tree.Get(id) == null);
         List<TaskRow> rows = _tree.Rows(_folded);
-        if (rows.Count == 0) Empty("Projekt je prázdný. Úkol přidáte tlačítkem +.");
+        if (rows.Count == 0) Empty(Lang.T("Projekt je prázdný. Úkol přidáte tlačítkem +."));
         foreach (TaskRow r in rows) Row(_space, r.Task, r.Level, r.Parent, _tree.ShownTitle(r.Task), null, false);
     }
 
@@ -308,7 +308,7 @@ internal sealed class TasksView : UserControl
             f.MinWidth = 38;
             f.MinHeight = 38;
             f.VerticalAlignment = VerticalAlignment.Top;
-            UiHelpers.A11y(f, closed ? "Rozbalit (pravým tlačítkem vše uvnitř)" : "Sbalit");
+            UiHelpers.A11y(f, closed ? Lang.T("Rozbalit (pravým tlačítkem vše uvnitř)") : Lang.T("Sbalit"));
             f.MouseRightButtonUp += (_, e) =>
             {
                 e.Handled = true;
@@ -422,10 +422,10 @@ internal sealed class TasksView : UserControl
         if (!agenda)
         {
             if (menu.Items.Count > 0) menu.Items.Add(new Separator());
-            Item(_selected.Contains(t.Id) ? "Zrušit výběr" : "Vybrat a přesouvat", () => Select(t.Id));
+            Item(_selected.Contains(t.Id) ? Lang.T("Zrušit výběr") : Lang.T("Vybrat a přesouvat"), () => Select(t.Id));
         }
         menu.Items.Add(new Separator());
-        Item("Nastavení úkolů", Settings);
+        Item(Lang.T("Nastavení úkolů"), Settings);
         menu.IsOpen = true;
     }
 
@@ -466,7 +466,7 @@ internal sealed class TasksView : UserControl
     {
         long[] minutes = { 15, 60, 180, 0, 0 };
         int[] days = { 0, 0, 0, 1, 7 };
-        int w = NoteDialogs.Choose(Window.GetWindow(this), t.Title, new[] { "O 15 minut", "O hodinu", "O 3 hodiny", "Na zítra", "O týden", "Vybrat čas…" });
+        int w = NoteDialogs.Choose(Window.GetWindow(this), t.Title, new[] { Lang.T("O 15 minut"), Lang.T("O hodinu"), Lang.T("O 3 hodiny"), Lang.T("Na zítra"), Lang.T("O týden"), Lang.T("Vybrat čas…") });
         if (w < 0) return;
         if (w == 5)
         {
@@ -487,14 +487,14 @@ internal sealed class TasksView : UserControl
         _toolsBar.Visibility = Selecting ? Visibility.Visible : Visibility.Collapsed;
         if (!Selecting) return;
         var p = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center };
-        p.Children.Add(TaskUi.IconButton(TaskUi.Left, "O úroveň výš (Alt + ←)", () => Move(TaskMove.LEFT)));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Up, "Nahoru (Alt + ↑)", () => Move(TaskMove.UP)));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Down, "Dolů (Alt + ↓)", () => Move(TaskMove.DOWN)));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Right, "O úroveň níž (Alt + →)", () => Move(TaskMove.RIGHT)));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Check, "Splněno", () => Toggle(_space, _selected.ToArray())));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Calendar, "Termín", () => Time(_space, _selected.ToArray(), false)));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Trash, "Smazat", () => Delete(_space, _selected.ToArray()), "DangerBrush"));
-        p.Children.Add(TaskUi.IconButton(TaskUi.Close, "Zrušit výběr (Esc)", Unselect));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Left, Lang.T("O úroveň výš (Alt + ←)"), () => Move(TaskMove.LEFT)));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Up, Lang.T("Nahoru (Alt + ↑)"), () => Move(TaskMove.UP)));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Down, Lang.T("Dolů (Alt + ↓)"), () => Move(TaskMove.DOWN)));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Right, Lang.T("O úroveň níž (Alt + →)"), () => Move(TaskMove.RIGHT)));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Check, Lang.T("Splněno"), () => Toggle(_space, _selected.ToArray())));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Calendar, Lang.T("Termín"), () => Time(_space, _selected.ToArray(), false)));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Trash, Lang.T("Smazat"), () => Delete(_space, _selected.ToArray()), "DangerBrush"));
+        p.Children.Add(TaskUi.IconButton(TaskUi.Close, Lang.T("Zrušit výběr (Esc)"), Unselect));
         _toolsBar.Child = p;
     }
 
@@ -526,8 +526,8 @@ internal sealed class TasksView : UserControl
     {
         TaskTree tree = space == _space ? _tree : _store.Tree(space);
         List<TaskItem> all = tree.Top(ids).SelectMany(t => tree.Subtree(t.Id)).ToList();
-        if (all.Count == 0 || !Dialogs.Confirm(Window.GetWindow(this), "Smazat úkol",
-                all.Count == 1 ? $"Smazat „{all[0].Title}“?" : $"Smazat úkoly i s podúkoly (celkem {all.Count})?", "Smazat")) return;
+        if (all.Count == 0 || !Dialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat úkol"),
+                all.Count == 1 ? Lang.T("Smazat „{0}“?", all[0].Title) : Lang.T("Smazat úkoly i s podúkoly (celkem {0})?", all.Count), Lang.T("Smazat"))) return;
         _store.Delete(space, all);
         Unselect();
     }
@@ -562,7 +562,7 @@ internal sealed class TasksView : UserControl
             if (NewProject()) AddNew();
             return;
         }
-        int i = _projects.Count == 1 ? 0 : NoteDialogs.Choose(Window.GetWindow(this), "Do kterého projektu?", _projects.Select(p => p.Name).ToArray());
+        int i = _projects.Count == 1 ? 0 : NoteDialogs.Choose(Window.GetWindow(this), Lang.T("Do kterého projektu?"), _projects.Select(p => p.Name).ToArray());
         if (i < 0 || i >= _projects.Count) return;
         string space = _projects[i].Space;
         Edit(space, new TaskItem(TaskStore.NewId(), Due: new TaskTime(DateOnly.FromDateTime(DateTime.Today))),
@@ -590,7 +590,7 @@ internal sealed class TasksView : UserControl
             VerticalContentAlignment = VerticalAlignment.Top, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, FontSize = 16, MaxLength = MaxSource,
             Text = t.Source()
         };
-        System.Windows.Automation.AutomationProperties.SetName(box, "Název úkolu, na dalších řádcích text");
+        System.Windows.Automation.AutomationProperties.SetName(box, Lang.T("Název úkolu, na dalších řádcích text"));
         body.Children.Add(box);
         var states = new System.Windows.Controls.Primitives.UniformGrid { Rows = 1, Margin = new Thickness(0, 8, 0, 8) };
         // Nový úkol (od 0.9.25): bez voleb stavu, pod textem jen Termín a Upozornění.
@@ -600,7 +600,7 @@ internal sealed class TasksView : UserControl
             foreach (bool remind in new[] { false, true })
             {
                 int k = remind ? 1 : 0;
-                string Label() => (remind ? "Upozornění" : "Termín") + (times[k] is { } x ? ": " + TaskUi.Format(x) : "");
+                string Label() => (remind ? Lang.T("Upozornění") : Lang.T("Termín")) + (times[k] is { } x ? ": " + TaskUi.Format(x) : "");
                 Button b = UiHelpers.Button(Label(), "SecondaryButton", null);
                 b.Click += (_, _) =>
                 {
@@ -615,7 +615,7 @@ internal sealed class TasksView : UserControl
         }
         foreach (string s in create != null ? Array.Empty<string>() : new[] { "", TaskItem.StateTodo, TaskItem.StateNext, TaskItem.StateDone })
         {
-            Button b = UiHelpers.Button(s.Length == 0 ? "bez stavu" : s, "SecondaryButton", (_, _) =>
+            Button b = UiHelpers.Button(s.Length == 0 ? Lang.T("bez stavu") : s, "SecondaryButton", (_, _) =>
             {
                 string now = System.Text.RegularExpressions.Regex.Replace(box.Text, @"\A(TODO|NEXT|DONE)(?:[ \t]+|(?=\r?\n)|\z)", "");
                 box.Text = s.Length == 0 ? now : s + " " + now;
@@ -628,16 +628,15 @@ internal sealed class TasksView : UserControl
             states.Children.Add(b);
         }
         body.Children.Add(states);
-        body.Children.Add(TaskUi.Label("Na prvním řádku název, pod ním text. Priorita [#A] před názvem, štítky :doma:nákup: za ním. "
-            + "[/] nebo [%] v názvu počítá hotové podúkoly. Uložit: Ctrl + Enter.", 13, "Text2Brush"));
-        if (Dialogs.Form(Window.GetWindow(this), create == null ? "Upravit úkol" : "Nový úkol", body, "Uložit", null, box) != 1) return;
+        body.Children.Add(TaskUi.Label(Lang.T("Na prvním řádku název, pod ním text. Priorita [#A] před názvem, štítky :doma:nákup: za ním. [/] nebo [%] v názvu počítá hotové podúkoly. Uložit: Ctrl + Enter."), 13, "Text2Brush"));
+        if (Dialogs.Form(Window.GetWindow(this), create == null ? Lang.T("Upravit úkol") : Lang.T("Nový úkol"), body, Lang.T("Uložit"), null, box) != 1) return;
         // Mezitím mohla přijít změna z jiného zařízení: upravuje se aktuální záznam.
         TaskItem current = create == null ? _store.Get(space, t.Id) ?? t : t;
         TaskItem n = current.WithSource(box.Text, DateTime.Now);
         if (create != null) n = n with { Due = times[0], Remind = times[1] };
         if (n.Title.Length == 0)
         {
-            Bus.Toast("Zadejte název.");
+            Bus.Toast(Lang.T("Zadejte název."));
             return;
         }
         if (create != null) create(n);
@@ -649,7 +648,7 @@ internal sealed class TasksView : UserControl
 
     private bool NewProject()
     {
-        string? name = Dialogs.Prompt(Window.GetWindow(this), "Nový projekt", "Název projektu")?.Trim();
+        string? name = Dialogs.Prompt(Window.GetWindow(this), Lang.T("Nový projekt"), Lang.T("Název projektu"))?.Trim();
         if (string.IsNullOrEmpty(name)) return false;
         Open(_store.Create(name));
         return true;
@@ -663,7 +662,7 @@ internal sealed class TasksView : UserControl
         {
             if (_engine.Db.GetContacts().Count == 0)
             {
-                Dialogs.Info(win, HeaderTitle, "Nejdřív přidejte alespoň jedno zařízení.");
+                Dialogs.Info(win, HeaderTitle, Lang.T("Nejdřív přidejte alespoň jedno zařízení."));
                 return;
             }
             _engine.SharePluginSpace(_space, HeaderTitle, null);
@@ -675,11 +674,11 @@ internal sealed class TasksView : UserControl
     {
         Window? win = Window.GetWindow(this);
         bool shared = _engine.Db.GetGroup(p.Space) != null;
-        string remove = shared ? "Opustit projekt" : "Smazat projekt";
-        switch (NoteDialogs.Choose(win, p.Name, new[] { "Přejmenovat projekt", "Sdílet se zařízeními", remove, "Nastavení úkolů" }))
+        string remove = shared ? Lang.T("Opustit projekt") : Lang.T("Smazat projekt");
+        switch (NoteDialogs.Choose(win, p.Name, new[] { Lang.T("Přejmenovat projekt"), Lang.T("Sdílet se zařízeními"), remove, Lang.T("Nastavení úkolů") }))
         {
             case 0:
-                string? name = Dialogs.Prompt(win, "Přejmenovat projekt", "Název projektu", p.Name)?.Trim();
+                string? name = Dialogs.Prompt(win, Lang.T("Přejmenovat projekt"), Lang.T("Název projektu"), p.Name)?.Trim();
                 if (!string.IsNullOrEmpty(name)) _store.Rename(p.Space, name);
                 Refresh();
                 break;
@@ -688,8 +687,8 @@ internal sealed class TasksView : UserControl
                 ShareProject();
                 break;
             case 2:
-                if (!Dialogs.Confirm(win, remove, shared ? $"Smazat projekt {p.Name} z tohoto zařízení? Ostatním zůstane."
-                        : $"Smazat projekt {p.Name} i se všemi úkoly?", "Smazat")) return;
+                if (!Dialogs.Confirm(win, remove, shared ? Lang.T("Smazat projekt {0} z tohoto zařízení? Ostatním zůstane.", p.Name)
+                        : Lang.T("Smazat projekt {0} i se všemi úkoly?", p.Name), Lang.T("Smazat"))) return;
                 _engine.DeletePluginSpace(p.Space);
                 Open("");
                 break;

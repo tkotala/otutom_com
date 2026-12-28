@@ -288,7 +288,7 @@ internal sealed class PluginScreen
                 break;
             default:
                 // Novější prvek, který tato verze nezná.
-                n.View = Label($"Prvek „{type}“ potřebuje novější verzi aplikace", 14, "WarnBrush");
+                n.View = Label(Lang.T("Prvek „{0}“ potřebuje novější verzi aplikace", type), 14, "WarnBrush");
                 break;
         }
         n.View.Margin = row ? new Thickness(0, 0, 6, 0) : new Thickness(0, 0, 0, 10);
@@ -508,8 +508,8 @@ internal sealed class PluginScreen
         n.Edit = e;
         if (multi || Str(s, "ikona") != "hledat") return Labelled(s, e);
         // Hledání (od 0.9.37): křížek na konci pole ho vymaže.
-        Button clear = IconButton("zavrit", "Vymazat hledání", "Text2Brush", () => { e.Clear(); e.Focus(); });
-        clear.ToolTip = "Vymazat hledání";
+        Button clear = IconButton("zavrit", Lang.T("Vymazat hledání"), "Text2Brush", () => { e.Clear(); e.Focus(); });
+        clear.ToolTip = Lang.T("Vymazat hledání");
         clear.HorizontalAlignment = HorizontalAlignment.Right;
         e.Padding = new Thickness(e.Padding.Left, e.Padding.Top, 44, e.Padding.Bottom);
         void Show() => clear.Visibility = e.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -540,7 +540,7 @@ internal sealed class PluginScreen
     {
         JsonElement s = n.Spec;
         string value = Str(s, "hodnota");
-        Button b = FormValue(value.Length == 0 ? "Bez data" : DateText(value), "kalendar", () =>
+        Button b = FormValue(value.Length == 0 ? Lang.T("Bez data") : DateText(value), "kalendar", () =>
         {
             if (PickDate(Window.GetWindow(_root), Str(n.Spec, "popisek"), Str(n.Spec, "hodnota")) is { } d) Fire(n.Spec, "onChange", d);
         });
@@ -549,7 +549,7 @@ internal sealed class PluginScreen
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.Children.Add(b);
-        Button x = IconButton("zavrit", "Zrušit datum", "Text2Brush", () => Fire(n.Spec, "onChange", ""));
+        Button x = IconButton("zavrit", Lang.T("Zrušit datum"), "Text2Brush", () => Fire(n.Spec, "onChange", ""));
         Grid.SetColumn(x, 1);
         row.Children.Add(x);
         return Labelled(s, row);
@@ -564,13 +564,13 @@ internal sealed class PluginScreen
     public static string? PickDate(Window? owner, string title, string iso)
     {
         DateTime start = ParseDate(iso) ?? DateTime.Today;
-        Window win = NoteDialogs.CreateWindow(owner, title.Length == 0 ? "Datum" : title, 320, false);
+        Window win = NoteDialogs.CreateWindow(owner, title.Length == 0 ? Lang.T("Datum") : title, 320, false);
         var calendar = new System.Windows.Controls.Calendar { SelectedDate = start, DisplayDate = start, HorizontalAlignment = HorizontalAlignment.Center };
         // Kalendář si po klepnutí drží myš, první klepnutí na tlačítko by propadlo.
         calendar.PreviewMouseUp += (_, _) => { if (Mouse.Captured is System.Windows.Controls.Primitives.CalendarItem) Mouse.Capture(null); };
-        var ok = UiHelpers.Button("Nastavit", "PrimaryButton", (_, _) => win.DialogResult = true);
+        var ok = UiHelpers.Button(Lang.T("Nastavit"), "PrimaryButton", (_, _) => win.DialogResult = true);
         ok.IsDefault = true;
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.DialogResult = false);
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.DialogResult = false);
         cancel.IsCancel = true;
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         row.Children.Add(cancel);

@@ -53,27 +53,27 @@ public sealed class MainWindow : Window
         SetResourceReference(ForegroundProperty, "TextBrush");
 
         _status = new TextBlock { Foreground = new SolidColorBrush(Color.FromRgb(0xC9, 0xD3, 0xDC)), FontSize = 14, TextTrimming = TextTrimming.CharacterEllipsis };
-        var title = new TextBlock { Text = "Vysílání", FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+        var title = new TextBlock { Text = Lang.T("Vysílání"), FontSize = 20, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
         var head = new Border { Padding = new Thickness(18, 12, 18, 12), Child = new StackPanel { Children = { title, _status } } };
         head.SetResourceReference(Border.BackgroundProperty, "NavBrush");
 
-        _password = Input("Heslo nebo PIN");
+        _password = Input(Lang.T("Heslo nebo PIN"));
         _password.KeyDown += (_, e) => { if (e.Key == Key.Enter) _ = OpenChannel(_password.Text); };
-        _open = Btn("Připojit", "BaseButton", () => _ = OpenChannel(_password.Text));
+        _open = Btn(Lang.T("Připojit"), "BaseButton", () => _ = OpenChannel(_password.Text));
         _error = Label("", "DangerBrush");
         _error.Visibility = Visibility.Collapsed;
         _start.Children.Add(Boxed(new StackPanel
         {
             Children =
             {
-                Label("Sdílejte text, odkazy a soubory ve stejné síti. Kdo zadá stejné heslo, vidí totéž: další Lite, telefon s Notes OtuTom i obyčejný prohlížeč."),
-                Gap(14), Bold("Heslo nebo PIN (nejméně 6 znaků)"), Gap(6), _password, _error, Gap(12),
-                Btn("Náhodný PIN", "OutlineButton", () => _password.Text = RandomPin()), Gap(8), _open,
+                Label(Lang.T("Sdílejte text, odkazy a soubory ve stejné síti. Kdo zadá stejné heslo, vidí totéž: další Lite, telefon s Notes OtuTom i obyčejný prohlížeč.")),
+                Gap(14), Bold(Lang.T("Heslo nebo PIN (nejméně 6 znaků)")), Gap(6), _password, _error, Gap(12),
+                Btn(Lang.T("Náhodný PIN"), "OutlineButton", () => _password.Text = RandomPin()), Gap(8), _open,
             }
         }));
-        _start.Children.Add(Label("Autor: OtuTom, notes.otutom.com · Licence Apache 2.0", "Text2Brush", 14));
+        _start.Children.Add(Label(Lang.T("Autor: OtuTom, notes.otutom.com · Licence Apache 2.0"), "Text2Brush", 14));
 
-        _text = Input("Text nebo odkaz");
+        _text = Input(Lang.T("Text nebo odkaz"));
         _text.AcceptsReturn = true;
         _text.TextWrapping = TextWrapping.Wrap;
         _text.MinHeight = 84;
@@ -86,14 +86,14 @@ public sealed class MainWindow : Window
             e.Handled = true;
             AddText();
         };
-        _empty = Label("Zatím tu nic není. Co přidáte, uvidí všichni se stejným heslem.", "Text2Brush");
+        _empty = Label(Lang.T("Zatím tu nic není. Co přidáte, uvidí všichni se stejným heslem."), "Text2Brush");
         _empty.TextAlignment = TextAlignment.Center;
         _empty.Margin = new Thickness(16, 28, 16, 0);
         _room.Children.Add(_tabs);
         _room.Children.Add(Boxed(_info));
         _room.Children.Add(Boxed(new StackPanel
         {
-            Children = { Bold("Text nebo odkaz"), Gap(6), _text, Gap(10), Row(Btn("Přidat", "BaseButton", AddText), Btn("Soubor", "OutlineButton", PickFiles)) }
+            Children = { Bold(Lang.T("Text nebo odkaz")), Gap(6), _text, Gap(10), Row(Btn(Lang.T("Přidat"), "BaseButton", AddText), Btn(Lang.T("Soubor"), "OutlineButton", PickFiles)) }
         }));
         _room.Children.Add(_empty);
         _room.Children.Add(_items);
@@ -116,7 +116,7 @@ public sealed class MainWindow : Window
         Closing += (_, e) =>
         {
             CastHub.Channel? c = Current();
-            if (c != null && _hub.Items(c).Count > 0 && !Ask("Ukončit vysílání? Obsah se z tohoto počítače smaže.")) e.Cancel = true;
+            if (c != null && _hub.Items(c).Count > 0 && !Ask(Lang.T("Ukončit vysílání? Obsah se z tohoto počítače smaže."))) e.Cancel = true;
         };
         // Změny chodí z pracovních vláken a po dávkách; překreslí se jednou.
         _hub.Changed += () =>
@@ -148,11 +148,11 @@ public sealed class MainWindow : Window
     {
         if (!_open.IsEnabled) return;
         string? problem = null;
-        if (!Cast.PasswordOk(password)) problem = "Heslo musí mít nejméně 6 znaků.";
+        if (!Cast.PasswordOk(password)) problem = Lang.T("Heslo musí mít nejméně 6 znaků.");
         else
         {
             _open.IsEnabled = false;
-            _open.Content = "Připojuji…";
+            _open.Content = Lang.T("Připojuji…");
             try
             {
                 CastHub.Channel? c = await Task.Run(() =>
@@ -163,7 +163,7 @@ public sealed class MainWindow : Window
                     if (made == null && fresh) _hub.Stop();
                     return made;
                 });
-                if (c == null) problem = "Kanál s tímto heslem už běží.";
+                if (c == null) problem = Lang.T("Kanál s tímto heslem už běží.");
                 else
                 {
                     _selected = c.Number;
@@ -172,10 +172,10 @@ public sealed class MainWindow : Window
             }
             catch (Exception e) when (e is IOException or System.Net.Sockets.SocketException or UnauthorizedAccessException)
             {
-                problem = "Vysílání nejde spustit: " + e.Message;
+                problem = Lang.T("Vysílání nejde spustit: {0}", e.Message);
             }
             _open.IsEnabled = true;
-            _open.Content = "Připojit";
+            _open.Content = Lang.T("Připojit");
         }
         _error.Text = problem ?? "";
         _error.Visibility = problem == null ? Visibility.Collapsed : Visibility.Visible;
@@ -185,7 +185,7 @@ public sealed class MainWindow : Window
 
     private void CloseChannel(CastHub.Channel c)
     {
-        if (!Ask("Odpojit se od kanálu? Obsah se z tohoto počítače smaže.")) return;
+        if (!Ask(Lang.T("Odpojit se od kanálu? Obsah se z tohoto počítače smaže."))) return;
         Task.Run(() =>
         {
             if (_hub.Channels().Count > 1) _hub.RemoveChannel(c);
@@ -202,7 +202,7 @@ public sealed class MainWindow : Window
         _room.Visibility = c == null ? Visibility.Collapsed : Visibility.Visible;
         if (c == null)
         {
-            _status.Text = "Nepřipojeno";
+            _status.Text = Lang.T("Nepřipojeno");
             _shownInfo = "";
             _cards.Clear();
             _items.Children.Clear();
@@ -210,7 +210,7 @@ public sealed class MainWindow : Window
         }
         List<CastHub.Channel> all = _hub.Channels();
         List<string> urls = _hub.Urls(), people = _hub.People(c);
-        _status.Text = people.Count == 0 ? "Zatím nikdo není připojený" : "Připojeno: " + string.Join(", ", people);
+        _status.Text = people.Count == 0 ? Lang.T("Zatím nikdo není připojený") : Lang.T("Připojeno: {0}", string.Join(", ", people));
         _status.ToolTip = _status.Text;
         string info = c.Number + "|" + all.Count + "|" + string.Join(",", urls) + "|" + (people.Count == 0);
         if (info != _shownInfo)
@@ -233,27 +233,27 @@ public sealed class MainWindow : Window
         {
             foreach (CastHub.Channel o in all)
             {
-                Button b = Btn("Kanál " + o.Number, o == c ? "BaseButton" : "OutlineButton", () => { _selected = o.Number; Refresh(); });
+                Button b = Btn(Lang.T("Kanál {0}", o.Number), o == c ? "BaseButton" : "OutlineButton", () => { _selected = o.Number; Refresh(); });
                 b.Margin = new Thickness(0, 0, 8, 10);
                 _tabs.Children.Add(b);
             }
         }
         _info.Children.Clear();
-        _info.Children.Add(Label("V prohlížeči otevřete:", "Text2Brush"));
-        if (urls.Count == 0) _info.Children.Add(Label("Počítač není v místní síti.", "WarnBrush"));
+        _info.Children.Add(Label(Lang.T("V prohlížeči otevřete:"), "Text2Brush"));
+        if (urls.Count == 0) _info.Children.Add(Label(Lang.T("Počítač není v místní síti."), "WarnBrush"));
         foreach (string url in urls.Take(3))
         {
             Button b = Btn(url, "TextButton", () => ShowQr(url).ShowDialog());
             b.HorizontalAlignment = HorizontalAlignment.Left;
             b.Padding = new Thickness(0);
-            b.ToolTip = "Ukázat QR kód";
+            b.ToolTip = Lang.T("Ukázat QR kód");
             _info.Children.Add(b);
         }
-        _info.Children.Add(Label("Heslo: " + c.Password));
-        if (alone) _info.Children.Add(Label("Když se ostatní nemohou připojit, povolte aplikaci v bráně Windows Firewall.", "Text2Brush", 14));
+        _info.Children.Add(Label(Lang.T("Heslo: {0}", c.Password)));
+        if (alone) _info.Children.Add(Label(Lang.T("Když se ostatní nemohou připojit, povolte aplikaci v bráně Windows Firewall."), "Text2Brush", 14));
         _info.Children.Add(Gap(10));
-        Button leave = Btn("Odpojit", "OutlineButton", () => CloseChannel(c));
-        _info.Children.Add(all.Count < Cast.MaxChannels ? Row(leave, Btn("Další kanál", "TextButton", AskChannel)) : Row(leave));
+        Button leave = Btn(Lang.T("Odpojit"), "OutlineButton", () => CloseChannel(c));
+        _info.Children.Add(all.Count < Cast.MaxChannels ? Row(leave, Btn(Lang.T("Další kanál"), "TextButton", AskChannel)) : Row(leave));
     }
 
     private void RefreshItems(CastHub.Channel c)
@@ -299,8 +299,8 @@ public sealed class MainWindow : Window
         string meta = i.Author + " · " + DateTimeOffset.FromUnixTimeMilliseconds(Math.Min(i.Time, 253_402_300_799_999)).LocalDateTime.ToString("d. M. H:mm");
         if (i.Kind == Cast.KindFile)
         {
-            meta = Size(i.Size) + " · " + meta + (ready ? "" : progress < 0 ? (_hub.NeedsNetwork(c, i) ? " · čeká na stejnou síť (přes Bluetooth jen do 2 MB)" : " · čeká na stažení") : $" · stahuje se {progress} %");
-            if (ready) row.Add(Btn("Uložit jako…", "TextButton", () => Save(i)));
+            meta = Size(i.Size) + " · " + meta + (ready ? "" : progress < 0 ? (_hub.NeedsNetwork(c, i) ? Lang.T(" · čeká na stejnou síť (přes Bluetooth jen do 2 MB)") : Lang.T(" · čeká na stažení")) : $" · stahuje se {progress} %");
+            if (ready) row.Add(Btn(Lang.T("Uložit jako…"), "TextButton", () => Save(i)));
         }
         else
         {
@@ -312,13 +312,13 @@ public sealed class MainWindow : Window
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto, IsTabStop = false,
             };
             body.SetResourceReference(ForegroundProperty, link ? "LinkBrush" : "TextBrush");
-            AutomationProperties.SetName(body, "Text položky");
+            AutomationProperties.SetName(body, Lang.T("Text položky"));
             p.Children.Add(body);
-            if (link) row.Add(Btn("Otevřít", "TextButton", () => Process.Start(new ProcessStartInfo(i.Text.Trim()) { UseShellExecute = true })?.Dispose()));
-            row.Add(Btn("Kopírovat", "TextButton", () => Copy(i.Text)));
-            row.Add(Btn("Upravit", "TextButton", () => Edit(card, c, i)));
+            if (link) row.Add(Btn(Lang.T("Otevřít"), "TextButton", () => Process.Start(new ProcessStartInfo(i.Text.Trim()) { UseShellExecute = true })?.Dispose()));
+            row.Add(Btn(Lang.T("Kopírovat"), "TextButton", () => Copy(i.Text)));
+            row.Add(Btn(Lang.T("Upravit"), "TextButton", () => Edit(card, c, i)));
         }
-        row.Add(Btn("Smazat", "DangerTextButton", () => { if (Ask("Smazat všem?")) Task.Run(() => _hub.Delete(c, i.Id)); }));
+        row.Add(Btn(Lang.T("Smazat"), "DangerTextButton", () => { if (Ask(Lang.T("Smazat všem?"))) Task.Run(() => _hub.Delete(c, i.Id)); }));
         p.Children.Add(Label(meta, "Text2Brush", 14));
         p.Children.Add(Row(row.ToArray()));
         card.View.Child = p;
@@ -328,7 +328,7 @@ public sealed class MainWindow : Window
     private void Edit(Card card, CastHub.Channel c, Cast.Item i)
     {
         card.Editing = true;
-        TextBox box = Input("Upravit text");
+        TextBox box = Input(Lang.T("Upravit text"));
         box.AcceptsReturn = true;
         box.TextWrapping = TextWrapping.Wrap;
         box.MinHeight = 110;
@@ -350,7 +350,7 @@ public sealed class MainWindow : Window
         box.TextChanged += (_, _) => { timer.Stop(); timer.Start(); };
         card.View.Child = new StackPanel
         {
-            Children = { box, Gap(6), Row(Btn("Hotovo", "TextButton", () =>
+            Children = { box, Gap(6), Row(Btn(Lang.T("Hotovo"), "TextButton", () =>
             {
                 SaveNow();
                 card.Editing = false;
@@ -390,10 +390,10 @@ public sealed class MainWindow : Window
                 try
                 {
                     using var s = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-                    if (!_hub.PutFile(c, Path.GetFileName(f), "", s)) problem = "kanál už neběží nebo je plný";
+                    if (!_hub.PutFile(c, Path.GetFileName(f), "", s)) problem = Lang.T("kanál už neběží nebo je plný");
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { problem = e.Message; }
-                if (problem != null) Dispatcher.BeginInvoke(() => Say($"Soubor {Path.GetFileName(f)} nejde přidat: {problem}"));
+                if (problem != null) Dispatcher.BeginInvoke(() => Say(Lang.T("Soubor {0} nejde přidat: {1}", Path.GetFileName(f), problem)));
             }
         });
     }
@@ -404,28 +404,28 @@ public sealed class MainWindow : Window
         if (from == null) return;
         // Název poslal někdo jiný: jen holé jméno bez cesty a zakázaných znaků.
         string name = string.Concat(i.Title.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch)).Trim(' ', '.');
-        var d = new SaveFileDialog { FileName = name.Length == 0 ? "soubor" : name, Filter = "Všechny soubory|*.*" };
+        var d = new SaveFileDialog { FileName = name.Length == 0 ? "soubor" : name, Filter = Lang.T("Všechny soubory|*.*") };
         if (d.ShowDialog(this) != true) return;
         string to = d.FileName;
         Task.Run(() =>
         {
             try { File.Copy(from, to, true); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Dispatcher.BeginInvoke(() => Say("Uložení se nepovedlo: " + e.Message)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Dispatcher.BeginInvoke(() => Say(Lang.T("Uložení se nepovedlo: {0}", e.Message))); }
         });
     }
 
     private void Copy(string text)
     {
         try { Clipboard.SetText(text); }
-        catch (System.Runtime.InteropServices.ExternalException) { Say("Schránku právě používá jiný program."); }
+        catch (System.Runtime.InteropServices.ExternalException) { Say(Lang.T("Schránku právě používá jiný program.")); }
     }
 
     private void AskChannel()
     {
-        TextBox box = Input("Heslo nebo PIN");
+        TextBox box = Input(Lang.T("Heslo nebo PIN"));
         box.Text = RandomPin();
-        Window d = Popup("Další kanál", new StackPanel { Children = { Label("Jiné heslo = jiný obsah (nejméně 6 znaků)."), Gap(8), box } });
-        Button ok = Btn("Připojit", "BaseButton", () => d.DialogResult = true);
+        Window d = Popup(Lang.T("Další kanál"), new StackPanel { Children = { Label(Lang.T("Jiné heslo = jiný obsah (nejméně 6 znaků).")), Gap(8), box } });
+        Button ok = Btn(Lang.T("Připojit"), "BaseButton", () => d.DialogResult = true);
         ok.IsDefault = true;
         ((StackPanel)d.Content).Children.Add(Gap(14));
         ((StackPanel)d.Content).Children.Add(ok);
@@ -441,8 +441,8 @@ public sealed class MainWindow : Window
         bmp.StreamSource = new MemoryStream(new PngByteQRCode(data).GetGraphic(10));
         bmp.EndInit();
         var img = new Image { Source = bmp, Width = 280, Height = 280 };
-        AutomationProperties.SetName(img, "QR kód adresy " + url);
-        return Popup(url, new StackPanel { Children = { img, Gap(10), Btn("Kopírovat adresu", "OutlineButton", () => Copy(url)) } });
+        AutomationProperties.SetName(img, Lang.T("QR kód adresy {0}", url));
+        return Popup(url, new StackPanel { Children = { img, Gap(10), Btn(Lang.T("Kopírovat adresu"), "OutlineButton", () => Copy(url)) } });
     }
 
     /// <summary>Samokontrola: dialog s QR kódem se musí dát sestavit i vykreslit.</summary>

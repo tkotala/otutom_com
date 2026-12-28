@@ -39,7 +39,7 @@ public static class UiHelpers
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? u) || u.Scheme is not ("http" or "https")) return;
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { NotesOtuTom.Core.Engine.Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
+        catch (System.ComponentModel.Win32Exception) { NotesOtuTom.Core.Engine.Bus.Toast(Lang.T("Odkaz nemá co otevřít, chybí prohlížeč.")); }
     }
 
     private static readonly string[] AvatarColors =
@@ -293,7 +293,7 @@ public static class UiHelpers
 
     public static bool IsDangerAction(string? text)
     {
-        string s = (text ?? "").Trim().ToLowerInvariant();
+        string s = Lang.Source(text ?? "").Trim().ToLowerInvariant();
         return s.StartsWith("smazat") || s.StartsWith("odebrat") || s.StartsWith("odstranit")
             || s.StartsWith("opustit") || s.StartsWith("vyčistit") || s.StartsWith("zahodit");
     }
@@ -326,7 +326,7 @@ public static class UiHelpers
         if (now.Date == then.Date)
             return then.ToString("HH:mm", CultureInfo.InvariantCulture);
         if (now.Date.AddDays(-1) == then.Date)
-            return "Včera";
+            return Lang.T("Včera");
         return then.ToString("dd.MM.", CultureInfo.InvariantCulture);
     }
 
@@ -336,11 +336,11 @@ public static class UiHelpers
         DateTime now = DateTime.Now;
         DateTime then = DateTimeOffset.FromUnixTimeMilliseconds(ts).LocalDateTime;
         long diff = (long)(DateTime.Now - then).TotalMilliseconds;
-        if (diff >= 0 && diff < 60_000) return "nyní";
+        if (diff >= 0 && diff < 60_000) return Lang.T("nyní");
         if (now.Date == then.Date && diff < 6 * 3600_000L)
         {
             long min = diff / 60_000;
-            if (min < 60) return min + " min";
+            if (min < 60) return Lang.T("{0} min", min);
             return then.ToString("HH:mm", CultureInfo.InvariantCulture);
         }
         return Time(ts);

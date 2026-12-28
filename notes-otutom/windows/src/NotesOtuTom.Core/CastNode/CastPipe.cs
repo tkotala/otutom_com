@@ -46,7 +46,7 @@ internal sealed class StreamPipe : ICastPipe, IDisposable
         int len = BinaryPrimitives.ReadInt32BigEndian(head);
         if (len == 0) return null;
         // Záporná nebo obří délka je i „reset relace“ z BLE přenosu.
-        if (len < 0 || len > max) throw new IOException("délka zprávy");
+        if (len < 0 || len > max) throw new IOException(Lang.T("délka zprávy"));
         byte[] b = new byte[len];
         _in.ReadExactly(b);
         return b;
@@ -54,7 +54,7 @@ internal sealed class StreamPipe : ICastPipe, IDisposable
 
     public void Write(byte[] msg)
     {
-        if (msg.Length == 0) throw new IOException("prázdná zpráva");
+        if (msg.Length == 0) throw new IOException(Lang.T("prázdná zpráva"));
         Send(msg);
     }
 
@@ -65,7 +65,7 @@ internal sealed class StreamPipe : ICastPipe, IDisposable
         msg.CopyTo(f, 4);
         lock (_writeLock)
         {
-            if (_closeSent) throw new IOException("zavřeno");
+            if (_closeSent) throw new IOException(Lang.T("zavřeno"));
             if (msg.Length == 0) _closeSent = true;
             _out.Write(f, 0, f.Length);
             _out.Flush();

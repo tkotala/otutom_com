@@ -1,5 +1,6 @@
 package com.otutom.notes;
 
+import com.otutom.notes.core.Lang;
 import android.app.TimePickerDialog;
 import android.view.Gravity;
 import android.view.View;
@@ -22,7 +23,7 @@ import com.otutom.notes.ui.Ui;
  * (zprávy, žádosti, úkoly); co mezitím přijde, ukáže se po konci klidu. Windows: Views/Other/SettingsView.Quiet.cs.
  */
 final class QuietSettings {
-    private static final String[] DAYS = {"po", "út", "st", "čt", "pá", "so", "ne"};
+    private static String[] days() { return new String[]{Lang.t("po"), Lang.t("út"), Lang.t("st"), Lang.t("čt"), Lang.t("pá"), Lang.t("so"), Lang.t("ne")}; }
 
     private QuietSettings() {}
 
@@ -41,11 +42,11 @@ final class QuietSettings {
     }
 
     static String days(int d) {
-        if (d == 127) return "Každý den";
-        if (d == 31) return "Po–Pá";
-        if (d == 96) return "So, Ne";
+        if (d == 127) return Lang.t("Každý den");
+        if (d == 31) return Lang.t("Po–Pá");
+        if (d == 96) return Lang.t("So, Ne");
         StringBuilder b = new StringBuilder();
-        for (int i = 0; i < 7; i++) if ((d & (1 << i)) != 0) b.append(b.length() == 0 ? "" : ", ").append(DAYS[i]);
+        for (int i = 0; i < 7; i++) if ((d & (1 << i)) != 0) b.append(b.length() == 0 ? "" : ", ").append(days()[i]);
         return b.toString();
     }
 
@@ -79,7 +80,7 @@ final class QuietSettings {
             dayRow.removeAllViews();
             for (int i = 0; i < 7; i++) {
                 int bit = 1 << i;
-                TextView c = Ui.text(a, DAYS[i], 15, (days[0] & bit) != 0 ? Ui.WHITE : Ui.TEXT, true);
+                TextView c = Ui.text(a, days()[i], 15, (days[0] & bit) != 0 ? Ui.WHITE : Ui.TEXT, true);
                 c.setGravity(Gravity.CENTER);
                 c.setMinHeight(Ui.dp(a, 44));
                 c.setBackground(Ui.rounded(a, (days[0] & bit) != 0 ? Ui.GREEN : Ui.INPUT_BG, Ui.DIVIDER, 10, 1));
@@ -92,7 +93,7 @@ final class QuietSettings {
                 dayRow.addView(c, lp);
             }
             quick.removeAllViews();
-            String[] names = {"Každý den", "Po–Pá", "So, Ne"};
+            String[] names = {Lang.t("Každý den"), Lang.t("Po–Pá"), Lang.t("So, Ne")};
             int[] masks = {127, 31, 96};
             for (int i = 0; i < 3; i++) {
                 int m = masks[i];
@@ -108,7 +109,7 @@ final class QuietSettings {
             times.removeAllViews();
             for (int k = 0; k < 2; k++) {
                 LocalTime[] which = k == 0 ? from : to;
-                Button b = Ui.button(a, (k == 0 ? "Od " : "Do ") + time(which[0]), true);
+                Button b = Ui.button(a, (k == 0 ? Lang.t("Od ") : Lang.t("Do ")) + time(which[0]), true);
                 b.setOnClickListener(x -> new TimePickerDialog(a, (tp, h, m) -> {
                     which[0] = LocalTime.of(h, m);
                     paint[0].run();

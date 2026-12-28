@@ -1,5 +1,6 @@
 package com.otutom.notes.ui;
 
+import com.otutom.notes.core.Lang;
 import android.app.Activity;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
@@ -27,7 +28,7 @@ import com.otutom.notes.tasks.TaskTime;
  * po splnění se přičítá, dokud termín není v budoucnu. Dřívější čas ukončení a posun úkolu zůstanou, jak byly.
  */
 public final class TaskTimeDialog {
-    private static final String[] DAYS = {"po", "út", "st", "čt", "pá", "so", "ne"};
+    private static String[] days() { return new String[]{Lang.t("po"), Lang.t("út"), Lang.t("st"), Lang.t("čt"), Lang.t("pá"), Lang.t("so"), Lang.t("ne")}; }
     private static final char[] UNITS = {'h', 'd', 'w', 'm', 'y'};
     private static final char[] NAG_UNITS = {'s', 'm', 'h'};
 
@@ -77,7 +78,7 @@ public final class TaskTimeDialog {
     }
 
     public static String day(LocalDate d) {
-        return DAYS[d.getDayOfWeek().getValue() - 1] + " " + d.getDayOfMonth() + ". " + d.getMonthValue() + "."
+        return days()[d.getDayOfWeek().getValue() - 1] + " " + d.getDayOfMonth() + ". " + d.getMonthValue() + "."
                 + (d.getYear() == LocalDate.now().getYear() ? "" : " " + d.getYear());
     }
 

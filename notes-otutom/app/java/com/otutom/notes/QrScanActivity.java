@@ -84,6 +84,9 @@ public final class QrScanActivity extends Activity {
     private final MultiFormatReader zxing = new MultiFormatReader();
 
     @Override
+    protected void attachBaseContext(Context base) { super.attachBaseContext(new LangContext(base)); }
+
+    @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Map<DecodeHintType, Object> hints = new EnumMap<>(DecodeHintType.class);

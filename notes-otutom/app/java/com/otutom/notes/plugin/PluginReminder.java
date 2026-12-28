@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -42,11 +43,11 @@ public final class PluginReminder {
 
     /** Ověří zadání doplňku a vrátí JSON k uložení; null = vypnout. */
     public static String normalize(PluginPackage pkg, String json) throws IOException {
-        if (!pkg.permissions.contains("upozorneni")) throw new IOException("Doplněk nemá oprávnění k upozorněním");
+        if (!pkg.permissions.contains("upozorneni")) throw new IOException(Lang.t("Doplněk nemá oprávnění k upozorněním"));
         if (json == null) return null;
         Object o = Json.parse(json);
         if (o == null) return null;
-        if (!(o instanceof Map)) throw new IOException("Upozornění musí být objekt");
+        if (!(o instanceof Map)) throw new IOException(Lang.t("Upozornění musí být objekt"));
         PluginReminder r = from((Map<?, ?>) o, pkg);
         return "{\"cas\":" + Json.quote(r.timeText()) + ",\"nazev\":" + Json.quote(r.title) + ",\"text\":" + Json.quote(r.text)
                 + ",\"kolekce\":" + Json.quote(r.collection) + "}";
@@ -54,13 +55,13 @@ public final class PluginReminder {
 
     private static PluginReminder from(Map<?, ?> m, PluginPackage pkg) throws IOException {
         Object cas = m.get("cas"), kolekce = m.get("kolekce");
-        if (!(cas instanceof String) || !((String) cas).matches("([01]?\\d|2[0-3]):[0-5]\\d")) throw new IOException("Čas upozornění musí být HH:MM");
+        if (!(cas instanceof String) || !((String) cas).matches("([01]?\\d|2[0-3]):[0-5]\\d")) throw new IOException(Lang.t("Čas upozornění musí být HH:MM"));
         String[] hm = ((String) cas).split(":");
-        if (!(kolekce instanceof String)) throw new IOException("Upozornění nemá kolekci");
+        if (!(kolekce instanceof String)) throw new IOException(Lang.t("Upozornění nemá kolekci"));
         if (pkg != null) {
             boolean known = false;
             for (PluginPackage.Collection x : pkg.collections) known |= x.id.equals(kolekce);
-            if (!known) throw new IOException("Doplněk nemá kolekci " + kolekce);
+            if (!known) throw new IOException(Lang.t("Doplněk nemá kolekci {0}", kolekce));
         }
         String title = text(m.get("nazev")), body = text(m.get("text"));
         if (title.isEmpty()) title = pkg != null ? pkg.name : "";

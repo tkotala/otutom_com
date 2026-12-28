@@ -1,5 +1,6 @@
 package com.otutom.notes.service;
 
+import com.otutom.notes.core.Lang;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -76,7 +77,7 @@ public final class Notifier {
                 .setOnlyAlertOnce(true)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setColor(Color.rgb(124, 179, 66))
-                .addAction(0, "Zastavit", stopPi);
+                .addAction(0, Lang.t("Zastavit"), stopPi);
         return b.build();
     }
 

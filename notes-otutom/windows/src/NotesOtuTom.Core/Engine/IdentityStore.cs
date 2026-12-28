@@ -141,7 +141,7 @@ public static class IdentityStore
             }
 
             LogStore.Warn(Tag, "identita dočasně nedostupná, nepřepisuji", last);
-            throw new InvalidOperationException("Identita je dočasně nedostupná", last);
+            throw new InvalidOperationException(Lang.T("Identita je dočasně nedostupná"), last);
         }
 
         // Částečně zapsaná identita (např. chybí veřejný klíč) se před
@@ -182,7 +182,7 @@ public static class IdentityStore
             // Ověření, že privátní a veřejný klíč patří k sobě.
             byte[] derived = Crypto.EncodePublic(priv);
             if (!Crypto.Same(derived, pub))
-                throw new InvalidOperationException("Veřejný klíč neodpovídá soukromému klíči identity");
+                throw new InvalidOperationException(Lang.T("Veřejný klíč neodpovídá soukromému klíči identity"));
 
             string expected = Crypto.PeerId(pub);
             if (!string.Equals(expected, id, StringComparison.Ordinal))
@@ -224,7 +224,7 @@ public static class IdentityStore
         {
             key?.Dispose();
             pubKey?.Dispose();
-            throw new InvalidOperationException("Nelze vytvořit identitu", e);
+            throw new InvalidOperationException(Lang.T("Nelze vytvořit identitu"), e);
         }
     }
 }

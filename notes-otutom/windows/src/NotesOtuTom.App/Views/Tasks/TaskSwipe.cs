@@ -19,20 +19,20 @@ internal static class TaskSwipe
 
     public static readonly IReadOnlyList<Action> All = new Action[]
     {
-        new("done", TaskUi.Check, "Splněno", true, true),
-        new("due", TaskUi.Calendar, "Termín", true, true),
-        new("remind", TaskUi.Alarm, "Upozornění", true, true),
-        new("postpone", Postpone, "Odložit", true, true),
-        new("edit", TaskUi.Edit, "Upravit", true, true),
-        new("show", TaskUi.Folder, "Ukázat v projektu", false, true),
-        new("new-above", "+↑", "Nový nad", true, false, true),
-        new("new-under", "+↳", "Nový vnořený", true, false, true),
-        new("new-below", "+↓", "Nový pod", true, false, true),
-        new("move-up", TaskUi.Up, "Nahoru", true, false),
-        new("move-down", TaskUi.Down, "Dolů", true, false),
-        new("move-left", TaskUi.Left, "O úroveň výš", true, false),
-        new("move-right", TaskUi.Right, "O úroveň níž", true, false),
-        new("delete", TaskUi.Trash, "Smazat", true, true),
+        new("done", TaskUi.Check, Lang.T("Splněno"), true, true),
+        new("due", TaskUi.Calendar, Lang.T("Termín"), true, true),
+        new("remind", TaskUi.Alarm, Lang.T("Upozornění"), true, true),
+        new("postpone", Postpone, Lang.T("Odložit"), true, true),
+        new("edit", TaskUi.Edit, Lang.T("Upravit"), true, true),
+        new("show", TaskUi.Folder, Lang.T("Ukázat v projektu"), false, true),
+        new("new-above", "+↑", Lang.T("Nový nad"), true, false, true),
+        new("new-under", "+↳", Lang.T("Nový vnořený"), true, false, true),
+        new("new-below", "+↓", Lang.T("Nový pod"), true, false, true),
+        new("move-up", TaskUi.Up, Lang.T("Nahoru"), true, false),
+        new("move-down", TaskUi.Down, Lang.T("Dolů"), true, false),
+        new("move-left", TaskUi.Left, Lang.T("O úroveň výš"), true, false),
+        new("move-right", TaskUi.Right, Lang.T("O úroveň níž"), true, false),
+        new("delete", TaskUi.Trash, Lang.T("Smazat"), true, true),
     };
 
     // Výchozí = dosavadní pevná tlačítka (shodně s Androidem).
@@ -68,15 +68,14 @@ internal static class TaskSwipe
     /// <summary>Nastavení Úkolů: čtyři řádky jako v Orgzly, každý otevře mřížku ikon.</summary>
     public static void Settings(Window? owner, Prefs prefs, System.Action changed)
     {
-        Dialogs.Sheet(owner, "Nastavení úkolů", close =>
+        Dialogs.Sheet(owner, Lang.T("Nastavení úkolů"), close =>
         {
             var box = new StackPanel();
-            box.Children.Add(TaskUi.Label("Tlačítka po přejetí", 16, "TextBrush", true));
-            TextBlock hint = TaskUi.Label("Vyberte, co se ukáže u úkolu. Ve Windows jsou tlačítka „doprava“ na řádku pod myší, "
-                + "obě sady v nabídce pravého tlačítka. Na telefonu, když vyberete jen jedno tlačítko, akce proběhne hned po přejetí.", 14, "Text2Brush");
+            box.Children.Add(TaskUi.Label(Lang.T("Tlačítka po přejetí"), 16, "TextBrush", true));
+            TextBlock hint = TaskUi.Label(Lang.T("Vyberte, co se ukáže u úkolu. Ve Windows jsou tlačítka „doprava“ na řádku pod myší, obě sady v nabídce pravého tlačítka. Na telefonu, když vyberete jen jedno tlačítko, akce proběhne hned po přejetí."), 14, "Text2Brush");
             hint.Margin = new Thickness(0, 4, 0, 8);
             box.Children.Add(hint);
-            string[] names = { "Projekt – přejetí doleva", "Projekt – přejetí doprava", "Agenda – přejetí doleva", "Agenda – přejetí doprava" };
+            string[] names = { Lang.T("Projekt – přejetí doleva"), Lang.T("Projekt – přejetí doprava"), Lang.T("Agenda – přejetí doleva"), Lang.T("Agenda – přejetí doprava") };
             for (int i = 0; i < 4; i++)
             {
                 bool agenda = i >= 2, left = i % 2 == 0;
@@ -107,7 +106,7 @@ internal static class TaskSwipe
     private static string Summary(Prefs prefs, bool agenda, bool left)
     {
         List<Action> on = Chosen(prefs, agenda, left);
-        return on.Count == 0 ? "Nic – přejetí nic nedělá" : string.Join(", ", on.Select(x => x.Label));
+        return on.Count == 0 ? Lang.T("Nic – přejetí nic nedělá") : string.Join(", ", on.Select(x => x.Label));
     }
 
     /// <summary>Mřížka ikon s vícenásobným výběrem; vybraná má světlé pozadí.</summary>

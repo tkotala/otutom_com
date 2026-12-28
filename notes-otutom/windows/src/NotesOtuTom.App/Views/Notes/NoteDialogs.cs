@@ -33,7 +33,7 @@ internal static class NoteDialogs
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 16, 0, 0)
         };
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.Close());
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.Close());
         cancel.IsCancel = true;
         var ok = UiHelpers.Button("OK", "PrimaryButton", (_, _) =>
         {
@@ -67,7 +67,7 @@ internal static class NoteDialogs
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 18, 0, 0)
         };
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.Close());
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.Close());
         cancel.IsCancel = true;
         var ok = UiHelpers.Button(positive, UiHelpers.ActionButtonStyle(positive), (_, _) =>
         {
@@ -90,7 +90,7 @@ internal static class NoteDialogs
         int chosen = -1;
         var win = CreateWindow(owner, title, 440, true);
         var outer = new DockPanel { Margin = new Thickness(16, 12, 16, 12) };
-        var close = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.Close());
+        var close = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.Close());
         close.IsCancel = true;
         var bottom = new StackPanel
         {
@@ -141,18 +141,18 @@ internal static class NoteDialogs
         IReadOnlyList<Contact> contacts)
     {
         (string Name, List<string> ContactIds)? result = null;
-        var win = CreateWindow(owner, "Vytvořit sešit", 440, true);
+        var win = CreateWindow(owner, Lang.T("Vytvořit sešit"), 440, true);
         var root = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
-        root.Children.Add(NoteUi.Label("Název sešitu", 13, false, NoteUi.Text2));
+        root.Children.Add(NoteUi.Label(Lang.T("Název sešitu"), 13, false, NoteUi.Text2));
         var input = new TextBox
         {
             Style = (Style)Application.Current.FindResource("InputBox"),
-            Tag = "Např. Nápady, Práce, Deník",
+            Tag = Lang.T("Např. Nápady, Práce, Deník"),
             Margin = new Thickness(0, 0, 0, 4)
         };
         root.Children.Add(input);
-        root.Children.Add(NoteUi.Label("Např. Nápady, Práce, Deník", 12, false, NoteUi.Text2));
-        var error = NoteUi.Label("Zadejte název sešitu.", 13, false, NoteUi.Danger);
+        root.Children.Add(NoteUi.Label(Lang.T("Např. Nápady, Práce, Deník"), 12, false, NoteUi.Text2));
+        var error = NoteUi.Label(Lang.T("Zadejte název sešitu."), 13, false, NoteUi.Danger);
         error.Visibility = Visibility.Collapsed;
         root.Children.Add(error);
 
@@ -161,7 +161,7 @@ internal static class NoteDialogs
         {
             root.Children.Add(new TextBlock
             {
-                Text = "Pozvat člena",
+                Text = Lang.T("Pozvat člena"),
                 FontSize = 14,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = NoteUi.Text,
@@ -196,9 +196,9 @@ internal static class NoteDialogs
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 18, 0, 0)
         };
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.Close());
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.Close());
         cancel.IsCancel = true;
-        var ok = UiHelpers.Button("Vytvořit sešit", "PrimaryButton", (_, _) =>
+        var ok = UiHelpers.Button(Lang.T("Vytvořit sešit"), "PrimaryButton", (_, _) =>
         {
             string name = input.Text.Trim();
             if (name.Length == 0)

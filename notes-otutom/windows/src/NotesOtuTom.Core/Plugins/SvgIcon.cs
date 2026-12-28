@@ -34,25 +34,25 @@ public sealed class SvgIcon
 
     public static SvgIcon Read(byte[]? svg)
     {
-        if (svg == null) throw new IOException("V balíčku chybí ikona sekce");
-        if (svg.Length > MaxBytes) throw new IOException("Ikona sekce je větší než 32 kB");
+        if (svg == null) throw new IOException(Lang.T("V balíčku chybí ikona sekce"));
+        if (svg.Length > MaxBytes) throw new IOException(Lang.T("Ikona sekce je větší než 32 kB"));
         string s = Encoding.UTF8.GetString(svg);
         Match v = ViewBox.Match(s);
-        if (!v.Success) throw new IOException("Ikona sekce nemá viewBox");
+        if (!v.Success) throw new IOException(Lang.T("Ikona sekce nemá viewBox"));
         string[] p = Regex.Split(v.Groups[1].Value.Trim(), @"[\s,]+");
         var box = new float[4];
-        if (p.Length != 4) throw new IOException("Ikona sekce má neplatný viewBox");
+        if (p.Length != 4) throw new IOException(Lang.T("Ikona sekce má neplatný viewBox"));
         for (int i = 0; i < 4; i++)
-            if (!float.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out box[i])) throw new IOException("Ikona sekce má neplatný viewBox");
-        if (!(box[2] > 0 && box[3] > 0) || float.IsInfinity(box[2]) || float.IsInfinity(box[3])) throw new IOException("Ikona sekce má neplatný viewBox");
+            if (!float.TryParse(p[i], NumberStyles.Float, CultureInfo.InvariantCulture, out box[i])) throw new IOException(Lang.T("Ikona sekce má neplatný viewBox"));
+        if (!(box[2] > 0 && box[3] > 0) || float.IsInfinity(box[2]) || float.IsInfinity(box[3])) throw new IOException(Lang.T("Ikona sekce má neplatný viewBox"));
         var paths = new List<string>();
         foreach (Match m in PathD.Matches(s))
         {
             string d = m.Groups[1].Value.Trim();
-            if (d.Length == 0 || !Data.IsMatch(d)) throw new IOException("Ikona sekce má neplatnou cestu");
+            if (d.Length == 0 || !Data.IsMatch(d)) throw new IOException(Lang.T("Ikona sekce má neplatnou cestu"));
             paths.Add(d);
         }
-        if (paths.Count == 0 || paths.Count > MaxPaths) throw new IOException("Ikona sekce musí mít 1–20 cest");
+        if (paths.Count == 0 || paths.Count > MaxPaths) throw new IOException(Lang.T("Ikona sekce musí mít 1–20 cest"));
         return new SvgIcon(box, paths, EvenOddRule.IsMatch(s));
     }
 }

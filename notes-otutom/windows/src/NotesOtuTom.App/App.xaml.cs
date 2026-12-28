@@ -69,12 +69,13 @@ public partial class App : Application
         {
             LogStore.Warn("App", "nezachycená výjimka UI", args.Exception);
             args.Handled = true;
-            ShowToast("Chyba: " + args.Exception.Message);
+            ShowToast(Lang.T("Chyba: {0}", args.Exception.Message));
         };
 
         LogStore.Init(AppInfo.DataDir);
         Bus.Initialize(new DispatcherSynchronizationContext(Dispatcher));
         Prefs = new Prefs(AppInfo.DataDir);
+        NotesOtuTom.App.Views.Other.LangSettings.Load(Prefs);
         Theme.Apply(Prefs);
 
         _tray = CreateTrayIcon();
@@ -97,7 +98,7 @@ public partial class App : Application
             }
             catch (Exception ex)
             {
-                Dialogs.Message(MainWin, "Chyba: " + ex.Message, "Notes OtuTom", true);
+                Dialogs.Message(MainWin, Lang.T("Chyba: {0}", ex.Message), "Notes OtuTom", true);
                 Shutdown();
                 return;
             }
@@ -120,7 +121,11 @@ public partial class App : Application
         // Po přihlášení (--background) jen ikona v oznamovací oblasti, okno až na kliknutí.
         bool background = Array.IndexOf(e.Args, NotesOtuTom.App.Services.AutoStart.BackgroundArg) >= 0
             && Prefs.ServiceEnabled();
-        if (!background) MainWin.Show();
+        if (!background)
+        {
+            MainWin.Show();
+            Dispatcher.BeginInvoke(() => NotesOtuTom.App.Views.Other.LangSettings.Offer(MainWin, Prefs), DispatcherPriority.ApplicationIdle);
+        }
         StartShowWaiter();
         Engine.Reminders = new NotesOtuTom.Core.Tasks.TaskReminders(Engine, (p, t) => Dispatcher.BeginInvoke(() =>
             NotesOtuTom.App.Views.Tasks.ReminderWindow.Add(Engine, p, t, (space, id) =>
@@ -150,6 +155,15 @@ public partial class App : Application
         }
     }
 
+    /// <summary>Ukončí aplikaci a spustí ji znovu; nová instance počká, až tahle skončí.</summary>
+    public void Restart()
+    {
+        string? exe = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(exe))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--restart") { UseShellExecute = true });
+        ExitApplication();
+    }
+
     /// <summary>Cesta k souboru doplňku, kterou běžící aplikaci předá její druhé spuštění.</summary>
     private static string OpenFile => System.IO.Path.Combine(AppInfo.DataDir, "otevrit.txt");
 
@@ -174,14 +188,14 @@ public partial class App : Application
     private WinForms.NotifyIcon CreateTrayIcon()
     {
         var menu = new WinForms.ContextMenuStrip();
-        var open = new WinForms.ToolStripMenuItem("Otevřít Notes OtuTom");
+        var open = new WinForms.ToolStripMenuItem(Lang.T("Otevřít Notes OtuTom"));
         open.Click += (_, _) => Dispatcher.BeginInvoke(ShowMainWindow);
-        var exit = new WinForms.ToolStripMenuItem("Konec");
+        var exit = new WinForms.ToolStripMenuItem(Lang.T("Konec"));
         exit.Click += (_, _) => Dispatcher.BeginInvoke(ExitApplication);
         menu.Items.Add(open);
-        var logs = new WinForms.ToolStripMenuItem("Složka pro logy…");
+        var logs = new WinForms.ToolStripMenuItem(Lang.T("Složka pro logy…"));
         logs.Click += (_, _) => Dispatcher.BeginInvoke(() => { Views.Other.LogActions.ChooseFolder(); });
-        var openLogs = new WinForms.ToolStripMenuItem("Otevřít složku logů");
+        var openLogs = new WinForms.ToolStripMenuItem(Lang.T("Otevřít složku logů"));
         openLogs.Click += (_, _) =>
         {
             try

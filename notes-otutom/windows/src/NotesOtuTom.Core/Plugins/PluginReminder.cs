@@ -30,11 +30,11 @@ public sealed record PluginReminder(TimeOnly Time, string Title, string Text, st
     /// <summary>Ověří zadání doplňku a vrátí JSON k uložení; null = vypnout.</summary>
     public static string? Normalize(PluginPackage pkg, string? json)
     {
-        if (!pkg.Permissions.Contains("upozorneni")) throw new IOException("Doplněk nemá oprávnění k upozorněním");
+        if (!pkg.Permissions.Contains("upozorneni")) throw new IOException(Lang.T("Doplněk nemá oprávnění k upozorněním"));
         if (json == null) return null;
         using JsonDocument d = JsonDocument.Parse(json);
         if (d.RootElement.ValueKind == JsonValueKind.Null) return null;
-        if (d.RootElement.ValueKind != JsonValueKind.Object) throw new IOException("Upozornění musí být objekt");
+        if (d.RootElement.ValueKind != JsonValueKind.Object) throw new IOException(Lang.T("Upozornění musí být objekt"));
         PluginReminder r = From(d.RootElement, pkg);
         return JsonSerializer.Serialize(new Dictionary<string, string>
             { ["cas"] = r.TimeText, ["nazev"] = r.Title, ["text"] = r.Text, ["kolekce"] = r.Collection });
@@ -43,9 +43,9 @@ public sealed record PluginReminder(TimeOnly Time, string Title, string Text, st
     private static PluginReminder From(JsonElement m, PluginPackage? pkg)
     {
         string? cas = Str(m, "cas"), kolekce = Str(m, "kolekce");
-        if (cas == null || !Regex.IsMatch(cas, @"\A([01]?\d|2[0-3]):[0-5]\d\z")) throw new IOException("Čas upozornění musí být HH:MM");
-        if (kolekce == null) throw new IOException("Upozornění nemá kolekci");
-        if (pkg != null && pkg.Collections.All(x => x.Id != kolekce)) throw new IOException("Doplněk nemá kolekci " + kolekce);
+        if (cas == null || !Regex.IsMatch(cas, @"\A([01]?\d|2[0-3]):[0-5]\d\z")) throw new IOException(Lang.T("Čas upozornění musí být HH:MM"));
+        if (kolekce == null) throw new IOException(Lang.T("Upozornění nemá kolekci"));
+        if (pkg != null && pkg.Collections.All(x => x.Id != kolekce)) throw new IOException(Lang.T("Doplněk nemá kolekci {0}", kolekce));
         string title = Clip(Str(m, "nazev")), body = Clip(Str(m, "text"));
         if (title.Length == 0) title = pkg?.Name ?? "";
         string[] hm = cas.Split(':');

@@ -24,7 +24,7 @@ internal sealed class ImageZoomWindow : Window
 
     private ImageZoomWindow(string path, string title)
     {
-        Title = string.IsNullOrEmpty(title) ? "Obrázek" : title;
+        Title = string.IsNullOrEmpty(title) ? Lang.T("Obrázek") : title;
         Width = 900;
         Height = 700;
         MinWidth = 420;
@@ -80,7 +80,7 @@ internal sealed class ImageZoomWindow : Window
         }
 
         var minus = SmallButton("−");
-        UiHelpers.A11y(minus, "Zmenšit");
+        UiHelpers.A11y(minus, Lang.T("Zmenšit"));
         minus.Click += (_, _) => SetZoom(_zoom / 1.25);
         _zoomSlider = new Slider
         {
@@ -93,12 +93,12 @@ internal sealed class ImageZoomWindow : Window
         };
         _zoomSlider.ValueChanged += OnSlider;
         var plus = SmallButton("+");
-        UiHelpers.A11y(plus, "Zvětšit");
+        UiHelpers.A11y(plus, Lang.T("Zvětšit"));
         plus.Click += (_, _) => SetZoom(_zoom * 1.25);
-        var fit = SmallButton("Přizpůsobit");
+        var fit = SmallButton(Lang.T("Přizpůsobit"));
         fit.Width = 92;
         fit.Click += (_, _) => FitToWindow();
-        var close = SmallButton("Zavřít");
+        var close = SmallButton(Lang.T("Zavřít"));
         close.Width = 64;
         close.Click += (_, _) => Close();
         _percent = new TextBlock
@@ -208,7 +208,7 @@ internal sealed class ImageZoomWindow : Window
     {
         if (!File.Exists(path))
         {
-            Dialogs.Message(owner, "Příloha zatím není stažena.", "Chyba");
+            Dialogs.Message(owner, Lang.T("Příloha zatím není stažena."), Lang.T("Chyba"));
             return;
         }
         try
@@ -219,7 +219,7 @@ internal sealed class ImageZoomWindow : Window
         }
         catch
         {
-            Dialogs.Message(owner, "Obrázek nelze otevřít.", "Chyba", true);
+            Dialogs.Message(owner, Lang.T("Obrázek nelze otevřít."), Lang.T("Chyba"), true);
         }
     }
 

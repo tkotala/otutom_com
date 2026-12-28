@@ -76,7 +76,7 @@ public sealed class PluginHost
         // Denní upozornění (od 0.9.29, PluginReminder): nastavení jen v tomto zařízení.
         if (op == "upozorneni_cti")
         {
-            if (!_pkg.Permissions.Contains("upozorneni")) throw new IOException("Doplněk nemá oprávnění k upozorněním");
+            if (!_pkg.Permissions.Contains("upozorneni")) throw new IOException(Lang.T("Doplněk nemá oprávnění k upozorněním"));
             string? j = _data.Local(PluginReminder.LocalKey);
             if (j == null || PluginReminder.Parse(j) == null) return null;
             using JsonDocument d = JsonDocument.Parse(j);
@@ -89,11 +89,11 @@ public sealed class PluginHost
             return null;
         }
         if (op!.StartsWith("prehled_", StringComparison.Ordinal)) return Overview(op, r);
-        if (!_pkg.Permissions.Contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
+        if (!_pkg.Permissions.Contains("data")) throw new IOException(Lang.T("Doplněk nemá oprávnění k datům"));
         string? c = r[1].GetString();
-        if (c == null || _pkg.Collections.All(x => x.Id != c)) throw new IOException("Doplněk nemá kolekci " + c);
+        if (c == null || _pkg.Collections.All(x => x.Id != c)) throw new IOException(Lang.T("Doplněk nemá kolekci {0}", c));
         if (op.StartsWith("stitky_", StringComparison.Ordinal) && !_pkg.Permissions.Contains("stitky"))
-            throw new IOException("Doplněk nemá oprávnění ke štítkům");
+            throw new IOException(Lang.T("Doplněk nemá oprávnění ke štítkům"));
         switch (op)
         {
             case "stitky_seznam":
@@ -102,9 +102,9 @@ public sealed class PluginHost
                 return _data.Tags(c);
             case "stitky_nastav":
                 return _data.SetTag(c, Enumerable.Range(0, r[2].GetArrayLength()).Select(i => Key(r[2], i)).ToList(),
-                    TagList.Clean(r[3].GetString()) ?? throw new IOException("Neplatný štítek"), r[4].GetBoolean());
+                    TagList.Clean(r[3].GetString()) ?? throw new IOException(Lang.T("Neplatný štítek")), r[4].GetBoolean());
             case "stitky_prejmenuj":
-                _data.RenameTag(r[2].GetString()!, TagList.Clean(r[3].GetString()) ?? throw new IOException("Neplatný štítek"));
+                _data.RenameTag(r[2].GetString()!, TagList.Clean(r[3].GetString()) ?? throw new IOException(Lang.T("Neplatný štítek")));
                 return null;
             case "stitky_prevezmi":
                 _data.AdoptTags(c, r[2].EnumerateObject().ToDictionary(p => Key(p.Name), p => Strings(p.Value), StringComparer.Ordinal), Strings(r[3]));
@@ -114,7 +114,7 @@ public sealed class PluginHost
             case "cti":
                 return _data.Get(c, Key(r, 2));
             case "uloz":
-                string json = (r.GetArrayLength() > 3 ? r[3].GetString() : null) ?? throw new IOException("Chybí hodnota záznamu");
+                string json = (r.GetArrayLength() > 3 ? r[3].GetString() : null) ?? throw new IOException(Lang.T("Chybí hodnota záznamu"));
                 JsonDocument.Parse(json).Dispose();
                 _data.Put(c, Key(r, 2), json);
                 return null;
@@ -122,7 +122,7 @@ public sealed class PluginHost
                 _data.Put(c, Key(r, 2), null);
                 return null;
             default:
-                throw new IOException("Neznámé volání " + op);
+                throw new IOException(Lang.T("Neznámé volání {0}", op));
         }
     }
 
@@ -132,7 +132,7 @@ public sealed class PluginHost
     /// <summary>Volání přehledu Doplňky; záznamy a štítky jen ze zapnutého doplňku, který je sám uvádí ve svém popisu.</summary>
     private object? Overview(string op, JsonElement r)
     {
-        if (_overview == null) throw new IOException("Doplněk nemá oprávnění k přehledu");
+        if (_overview == null) throw new IOException(Lang.T("Doplněk nemá oprávnění k přehledu"));
         IReadOnlyList<InstalledPlugin> all = _overview.Plugins();
         if (op == "prehled_doplnky")
             return all.Select(p => new Dictionary<string, object>
@@ -150,7 +150,7 @@ public sealed class PluginHost
         if (x != null && op == "prehled_zaznamy") return Rows(_overview.Data(x), c!);
         if (x != null && op == "prehled_stitky")
             return CanTag(x.Package, c!) ? _overview.Data(x).Tags(c!) : new Dictionary<string, List<string>>();
-        throw new IOException("Neznámé volání " + op);
+        throw new IOException(Lang.T("Neznámé volání {0}", op));
     }
 
     private static List<string> Strings(JsonElement l) => l.EnumerateArray().Select(x => x.GetString() ?? "").ToList();
@@ -163,6 +163,6 @@ public sealed class PluginHost
 
     private static string Key(string? k)
     {
-        return k != null && Regex.IsMatch(k, @"\A[A-Za-z0-9_.:-]{1,100}\z") ? k : throw new IOException("Neplatný klíč záznamu");
+        return k != null && Regex.IsMatch(k, @"\A[A-Za-z0-9_.:-]{1,100}\z") ? k : throw new IOException(Lang.T("Neplatný klíč záznamu"));
     }
 }

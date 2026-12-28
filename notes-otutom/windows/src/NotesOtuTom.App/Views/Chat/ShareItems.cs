@@ -14,8 +14,9 @@ namespace NotesOtuTom.App.Views.Chat;
 /// <summary>Společné pro Přístupy zařízení, okno sady a členy (ui/ShareItems.java): co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou.</summary>
 internal static class ShareItems
 {
-    public const string Uninstalled = "Odinstalované doplňky", UninstalledSub = "doplněk tu není nainstalovaný";
-    public const string WaitText = "Čeká se, až druhé zařízení označí za své i toto.";
+    public static string Uninstalled => Lang.T("Odinstalované doplňky");
+    public static string UninstalledSub => Lang.T("doplněk tu není nainstalovaný");
+    public static string WaitText => Lang.T("Čeká se, až druhé zařízení označí za své i toto.");
 
     /// <summary>Řádek se zaškrtávátkem a stavem pod názvem; Line = celý řádek i s případným tlačítkem.</summary>
     public sealed class Row
@@ -74,7 +75,7 @@ internal static class ShareItems
         var taskSpaces = new HashSet<string>(engine.Db.GetPluginSpaces(TaskItem.Plugin));
         DataGroup Local(string space, string name) => new(space, name, null, selfId, "", 0, null, 0, 0, 0, 0, 2);
         var result = new List<(string, List<DataGroup>)>();
-        string[] heads = { "Skupiny", "Sešity poznámek", "Doplňky", "Úkoly" };
+        string[] heads = { Lang.T("Skupiny"), Lang.T("Sešity poznámek"), Lang.T("Doplňky"), Lang.T("Úkoly") };
         var left = new List<DataGroup>();
         for (int kind = 0; kind < heads.Length; kind++)
         {
@@ -115,7 +116,7 @@ internal static class ShareItems
         if (!g.PluginSpace()) return g.Name;
         List<string> ids = engine.Db.GetPluginIds(g.Id);
         if (ids.Contains(TaskItem.Plugin)) return g.Name;
-        return Installed(engine, g)?.Package.Name ?? (ids.Contains("otutom.lide") ? "Vděčnost" : g.Name);
+        return Installed(engine, g)?.Package.Name ?? (ids.Contains("otutom.lide") ? Lang.T("Vděčnost") : g.Name);
     }
 
     /// <summary>Kdo v ní je, když je stejně pojmenovaných víc (doplněk sdílený zvlášť s různými lidmi), jinak prázdné.</summary>
@@ -125,7 +126,7 @@ internal static class ShareItems
         string selfId = IdentityStore.Get(engine.Prefs).Id;
         List<string> names = engine.Db.GetActiveMembers(g.Id).Where(m => m.PeerId != selfId)
             .Select(m => engine.Db.GetContact(m.PeerId) is { } c ? Name(c) : string.IsNullOrEmpty(m.Name) ? NetInfo.ShortId(m.PeerId) : m.Name).ToList();
-        return names.Count == 0 ? "" : "sdíleno s: " + string.Join(", ", names);
+        return names.Count == 0 ? "" : Lang.T("sdíleno s: {0}", string.Join(", ", names));
     }
 
     /// <summary>Doplněk (ne projekt úkolů): před sdílením se ptá, protože se s daty posílá i on.</summary>
@@ -154,7 +155,7 @@ internal static class ShareItems
             : engine.Db.GetMember(p.Group, p.Peer)?.Name is { Length: > 0 } n ? n : NetInfo.ShortId(p.Peer);
         string list = string.Join("\n", losses.GroupBy(Who).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase)
             .Select(g => "• " + g.Key + ": " + string.Join(", ", g.Select(p => engine.Db.GetGroup(p.Group) is { } x ? Title(engine, x) : ""))));
-        int answer = Dialogs.Choice(owner, "Odebrat přístup?", "Ze sady už se nebude sdílet:\n" + list, "Odebrat přístup", "Nechat přístup");
+        int answer = Dialogs.Choice(owner, Lang.T("Odebrat přístup?"), Lang.T("Ze sady už se nebude sdílet:\n{0}", list), Lang.T("Odebrat přístup"), Lang.T("Nechat přístup"));
         return answer < 0 ? null : answer == 1;
     }
 

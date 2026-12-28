@@ -146,8 +146,8 @@ public sealed class SearchView : UserControl
         _resultsPanel.Margin = new Thickness(16, 12, 16, 24);
         resultsScroll.Content = _resultsPanel;
 
-        _emptyState = OtherUi.EmptyState("🔍", "Nic nenalezeno",
-            "Zkuste jiná slova nebo jiný štítek.");
+        _emptyState = OtherUi.EmptyState("🔍", Lang.T("Nic nenalezeno"),
+            Lang.T("Zkuste jiná slova nebo jiný štítek."));
         _emptyState.Visibility = Visibility.Collapsed;
 
         var resultsArea = new Grid();
@@ -181,10 +181,10 @@ public sealed class SearchView : UserControl
     private string HintText()
     {
         if (_groupId != null)
-            return _groupIsNotebook ? "Hledat v tomto sešitě…" : "Hledat v této skupině…";
+            return _groupIsNotebook ? Lang.T("Hledat v tomto sešitě…") : Lang.T("Hledat v této skupině…");
         if (_peerId != null)
-            return "Hledat v tomto chatu…";
-        return _notesEnabled ? "Hledat ve zprávách a poznámkách…" : "Hledat ve všech skupinách…";
+            return Lang.T("Hledat v tomto chatu…");
+        return _notesEnabled ? Lang.T("Hledat ve zprávách a poznámkách…") : Lang.T("Hledat ve všech skupinách…");
     }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
@@ -351,9 +351,9 @@ public sealed class SearchView : UserControl
         {
             DataMessage m = r.Message;
             string title = r.GroupName
-                ?? (_groupId != null ? ConvName() : (_peerId != null ? ConvName() : "Skupina"));
+                ?? (_groupId != null ? ConvName() : (_peerId != null ? ConvName() : Lang.T("Skupina")));
             if (string.IsNullOrWhiteSpace(title))
-                title = "Skupina";
+                title = Lang.T("Skupina");
             string author = string.IsNullOrWhiteSpace(m.AuthorName)
                 ? NetInfo.ShortId(m.AuthorId) : m.AuthorName!;
             string text = m.Text ?? "";
@@ -378,8 +378,8 @@ public sealed class SearchView : UserControl
         foreach (DataNote n in notes)
         {
             string nb = groupNames is not null && groupNames.TryGetValue(n.NotebookId, out string? name)
-                ? name : "Poznámka";
-            string author = string.IsNullOrWhiteSpace(n.AuthorName) ? "Vy" : n.AuthorName!;
+                ? name : Lang.T("Poznámka");
+            string author = string.IsNullOrWhiteSpace(n.AuthorName) ? Lang.T("Vy") : n.AuthorName!;
             string body = NoteMarkup.Plain(n.Content).Trim();
             if (body.Length > 260) body = body[..260] + "…";
             List<string> tags;
@@ -388,7 +388,7 @@ public sealed class SearchView : UserControl
             hits.Add(new SearchHit
             {
                 Note = n,
-                Title = string.IsNullOrWhiteSpace(n.Title) ? "Bez názvu" : n.Title!,
+                Title = string.IsNullOrWhiteSpace(n.Title) ? Lang.T("Bez názvu") : n.Title!,
                 Meta = nb + " · " + author + " · " + UiHelpers.ListTime(n.Updated),
                 Body = body,
                 Tags = tags,
@@ -501,7 +501,7 @@ public sealed class SearchView : UserControl
 
         var open = new TextBlock
         {
-            Text = hit.IsNote ? "› Otevřít poznámku" : "› Zobrazit v chatu",
+            Text = hit.IsNote ? Lang.T("› Otevřít poznámku") : Lang.T("› Zobrazit v chatu"),
             FontSize = 12,
             FontWeight = FontWeights.Bold,
             Foreground = UiHelpers.Brush("GreenDarkBrush"),

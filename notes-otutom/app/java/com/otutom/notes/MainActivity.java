@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import com.otutom.notes.core.Lang;
 import com.otutom.notes.core.MenuLayout;
 import java.util.Map;
 
@@ -143,6 +144,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 int t = savedInstanceState.getInt(STATE_TAB, -1);
                 if (t >= 0) switchTab(t);
             }
+            LangSettings.offer(this);
         } else {
             showOnboarding();
         }
@@ -1461,6 +1463,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         fontHint.setLineSpacing(Ui.dp(this, 2), 1f);
         appearance.addView(fontHint);
         appearance.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        appearance.addView(valueRow(Lang.t("Jazyk"), LangSettings.label(this), () -> LangSettings.show(this)));
+        appearance.addView(Ui.divider(this, Ui.DIVIDER, 1));
         appearance.addView(valueRow(getString(R.string.settings_theme),
                 themeLabel(), this::showThemeDialog));
         appearance.addView(Ui.divider(this, Ui.DIVIDER, 1));
@@ -1807,6 +1811,12 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 })
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    /** Po přepnutí jazyka se obrazovka hned překreslí a zůstane v Nastavení. */
+    void langChanged() {
+        pendingTab = tab;
+        recreate();
     }
 
     /** Volba velikosti písma 80–200 % po deseti procentech. */

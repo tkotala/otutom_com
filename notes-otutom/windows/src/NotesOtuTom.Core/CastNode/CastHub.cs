@@ -158,7 +158,7 @@ public sealed class CastHub
     public Channel? AddChannel(string password)
     {
         string pw = Cast.NormalizePassword(password);
-        if (!Cast.PasswordOk(pw)) throw new ArgumentException("krátké heslo");
+        if (!Cast.PasswordOk(pw)) throw new ArgumentException(Lang.T("krátké heslo"));
         var secret = new Spake2.Secret(Cast.PasswordToW(pw));
         Channel c;
         lock (_lock)
@@ -232,8 +232,8 @@ public sealed class CastHub
                 while ((n = data.Read(buf)) > 0)
                 {
                     size += n;
-                    if (size > MaxFile) throw new IOException("Soubor je větší než 512 MB");
-                    if ((size & 0xFFFFF) < n && FreeSpace() < DiskReserve) throw new IOException("Málo místa na disku");
+                    if (size > MaxFile) throw new IOException(Lang.T("Soubor je větší než 512 MB"));
+                    if ((size & 0xFFFFF) < n && FreeSpace() < DiskReserve) throw new IOException(Lang.T("Málo místa na disku"));
                     sha.AppendData(buf, 0, n);
                     o.Write(buf, 0, n);
                 }
@@ -530,7 +530,7 @@ public sealed class CastHub
         if (c.Download != null)
         {
             if (Now - c.Download.Last < (c.Download.Link.Ws.Ble ? IdleBle : 20_000) && References(c, c.Download.Sha)) return;
-            FailDownload(c, "soubor se přestal stahovat");
+            FailDownload(c, Lang.T("soubor se přestal stahovat"));
         }
         if (c.Links.Count == 0) return;
         Cast.Item? best = null;
@@ -573,7 +573,7 @@ public sealed class CastHub
         if (d == null || d.Link != l || !d.Sha.AsSpan().SequenceEqual(p.Sha256) || p.Offset != d.Received) return false;
         if (p.Data.Length != Math.Min(Cast.Chunk, d.Size - d.Received))
         {
-            FailDownload(c, "soubor má jinou velikost");
+            FailDownload(c, Lang.T("soubor má jinou velikost"));
             return true;
         }
         try
@@ -588,7 +588,7 @@ public sealed class CastHub
                 return false;
             }
             d.Out.Dispose();
-            if (!d.Hash.GetHashAndReset().AsSpan().SequenceEqual(d.Sha)) FailDownload(c, "soubor nemá správný otisk");
+            if (!d.Hash.GetHashAndReset().AsSpan().SequenceEqual(d.Sha)) FailDownload(c, Lang.T("soubor nemá správný otisk"));
             else
             {
                 c.Download = null;
@@ -666,7 +666,7 @@ public sealed class CastHub
         const string Plain = "text/plain; charset=utf-8";
         if (line.Length != 3 || !line[2].StartsWith("HTTP/1.", StringComparison.Ordinal) || !CastNet.IpHost(host))
         {
-            Reply(s, net, "400 Bad Request", Plain, Crypto.Utf8("Otevřete stránku přes IP adresu."), null);
+            Reply(s, net, "400 Bad Request", Plain, Crypto.Utf8(Lang.T("Otevřete stránku přes IP adresu.")), null);
             return;
         }
         if (line[0] != "GET")
@@ -704,10 +704,10 @@ public sealed class CastHub
     private static byte[] Asset(string name)
     {
         using Stream s = typeof(CastHub).Assembly.GetManifestResourceStream("cast/" + name)
-            ?? throw new InvalidOperationException("chybí cast/" + name);
+            ?? throw new InvalidOperationException(Lang.T("chybí cast/{0}", name));
         byte[] b = new byte[s.Length];
         s.ReadExactly(b);
-        return b;
+        return name.EndsWith(".css", StringComparison.Ordinal) ? b : Encoding.UTF8.GetBytes(Lang.Asset(name, Encoding.UTF8.GetString(b)));
     }
 
     private static void Reply(Socket s, NetworkStream net, string status, string type, byte[] body, string? host)
@@ -804,7 +804,7 @@ public sealed class CastHub
     private void Drop(Link l)
     {
         l.Channel.Links.Remove(l);
-        if (l.Channel.Download?.Link == l) FailDownload(l.Channel, "soubor: spojení se přerušilo");
+        if (l.Channel.Download?.Link == l) FailDownload(l.Channel, Lang.T("soubor: spojení se přerušilo"));
         l.Ws.Abort();
         Monitor.PulseAll(_lock);
     }
@@ -812,7 +812,7 @@ public sealed class CastHub
     /// <summary>Konec kanálu: protějšky dostanou důvod zavření. Pod zámkem.</summary>
     private void CloseChannel(Channel c)
     {
-        FailDownload(c, "kanál skončil");
+        FailDownload(c, Lang.T("kanál skončil"));
         foreach (Link l in c.Links) l.Closing = CloseEnded;
         c.Items.Clear();
         Monitor.PulseAll(_lock);
@@ -880,7 +880,7 @@ public sealed class CastHub
                 {
                     if (c.Download?.Link == l && c.Download.Sha.AsSpan().SequenceEqual(sha))
                     {
-                        FailDownload(c, "soubor zatím protějšek nemá");
+                        FailDownload(c, Lang.T("soubor zatím protějšek nemá"));
                         NextDownload(c);
                     }
                 }

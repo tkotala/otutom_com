@@ -272,7 +272,7 @@ public sealed class Connection : IDisposable
                 long now = Clock();
                 if (now - LastActivity > silentLimit)
                 {
-                    Close(new IOException("peer dlouho neodpovídá"));
+                    Close(new IOException(Lang.T("peer dlouho neodpovídá")));
                     return;
                 }
                 try { Ping(); } catch { }

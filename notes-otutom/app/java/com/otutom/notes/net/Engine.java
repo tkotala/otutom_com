@@ -1,5 +1,6 @@
 package com.otutom.notes.net;
 
+import com.otutom.notes.core.Lang;
 import android.content.Context;
 import android.util.Log;
 
@@ -1942,14 +1943,14 @@ public final class Engine implements Connection.Host {
                     NetInfo.localAddresses(ctx), token);
             return inv.encode();
         } catch (Throwable t) {
-            throw new IllegalStateException("Pozvánku nelze vytvořit", t);
+            throw new IllegalStateException(Lang.t("Pozvánku nelze vytvořit"), t);
         }
     }
 
     /** Druhá polovina výměny: náš QR s klíčem a tokenem pozvánky protějšku. */
     public String createResponseInvite(byte[] inviteToken) {
         if (inviteToken == null || inviteToken.length != 16) {
-            throw new IllegalArgumentException("Neplatný token pozvánky");
+            throw new IllegalArgumentException(Lang.t("Neplatný token pozvánky"));
         }
         try {
             IdentityStore.Identity id = IdentityStore.get(ctx);
@@ -1957,7 +1958,7 @@ public final class Engine implements Connection.Host {
                     NetInfo.localAddresses(ctx), null, inviteToken);
             return inv.encode();
         } catch (Throwable t) {
-            throw new IllegalStateException("Odpověď na pozvánku nelze vytvořit", t);
+            throw new IllegalStateException(Lang.t("Odpověď na pozvánku nelze vytvořit"), t);
         }
     }
 
@@ -2313,7 +2314,7 @@ public final class Engine implements Connection.Host {
 
     public Message sendText(String peerId, String text, String replyTo, PreparedAttachment att) {
         Contact ct = app.db.getContact(peerId);
-        if (ct == null || !ct.accepted()) throw new IllegalStateException("Zařízení není přidané");
+        if (ct == null || !ct.accepted()) throw new IllegalStateException(Lang.t("Zařízení není přidané"));
         if (text != null && text.length() > Protocol.MAX_TEXT) {
             throw new IllegalArgumentException(ctx.getString(R.string.message_too_long));
         }
@@ -2325,7 +2326,7 @@ public final class Engine implements Connection.Host {
             try {
                 AttachmentStore.moveIntoPlace(ctx, attId, att.file);
             } catch (Exception e) {
-                throw new IllegalStateException("Přílohu nelze uložit", e);
+                throw new IllegalStateException(Lang.t("Přílohu nelze uložit"), e);
             }
             attName = att.name;
             attMime = att.mime;
@@ -2730,7 +2731,7 @@ public final class Engine implements Connection.Host {
 
     public Group createGroup(String name, List<String> contactIds) {
         name = name == null ? "" : name.trim();
-        if (name.isEmpty()) throw new IllegalArgumentException("Název je prázdný");
+        if (name.isEmpty()) throw new IllegalArgumentException(Lang.t("Název je prázdný"));
         if (name.length() > Protocol.MAX_GROUP_NAME) name = name.substring(0, Protocol.MAX_GROUP_NAME);
         IdentityStore.Identity id = IdentityStore.get(ctx);
         String gid = randomId();
@@ -2801,12 +2802,12 @@ public final class Engine implements Connection.Host {
 
     /** Uloží přílohu vloženou do poznámky a vrátí její ID. */
     public String storeNoteAttachment(PreparedAttachment att) {
-        if (att == null) throw new IllegalArgumentException("Příloha chybí");
+        if (att == null) throw new IllegalArgumentException(Lang.t("Příloha chybí"));
         String id = randomId();
         try {
             AttachmentStore.moveIntoPlace(ctx, id, att.file);
         } catch (Exception e) {
-            throw new IllegalStateException("Přílohu nelze uložit", e);
+            throw new IllegalStateException(Lang.t("Přílohu nelze uložit"), e);
         }
         return id;
     }
@@ -3291,11 +3292,11 @@ public final class Engine implements Connection.Host {
 
     public Message sendGroupPost(String groupId, String text, String replyTo, PreparedAttachment att) {
         Group g = app.db.getGroup(groupId);
-        if (g == null) throw new IllegalStateException("Skupina neexistuje");
+        if (g == null) throw new IllegalStateException(Lang.t("Skupina neexistuje"));
         IdentityStore.Identity id = IdentityStore.get(ctx);
         Member me = app.db.getMember(groupId, id.id);
         if (me == null || me.status != Protocol.MEMBER_JOINED) {
-            throw new IllegalStateException("Nejste členem skupiny");
+            throw new IllegalStateException(Lang.t("Nejste členem skupiny"));
         }
         if (text != null && text.length() > Protocol.MAX_TEXT) {
             throw new IllegalArgumentException(ctx.getString(R.string.message_too_long));
@@ -3308,7 +3309,7 @@ public final class Engine implements Connection.Host {
             try {
                 AttachmentStore.moveIntoPlace(ctx, attId, att.file);
             } catch (Exception e) {
-                throw new IllegalStateException("Přílohu nelze uložit", e);
+                throw new IllegalStateException(Lang.t("Přílohu nelze uložit"), e);
             }
             attName = att.name;
             attMime = att.mime;
@@ -3336,7 +3337,7 @@ public final class Engine implements Connection.Host {
             Bus.post(Bus.REFRESH, null);
             return app.db.getMessage(mid);
         } catch (Exception e) {
-            throw new IllegalStateException("Příspěvek nelze podepsat", e);
+            throw new IllegalStateException(Lang.t("Příspěvek nelze podepsat"), e);
         }
     }
 
@@ -3354,7 +3355,7 @@ public final class Engine implements Connection.Host {
         Group g = app.db.getGroup(groupId);
         Member me = app.db.getMember(groupId, id.id);
         if (g == null || g.kind != 0 || me == null || me.status != Protocol.MEMBER_JOINED) {
-            throw new IllegalStateException("Nejste členem skupiny");
+            throw new IllegalStateException(Lang.t("Nejste členem skupiny"));
         }
         ImportResult r = new ImportResult();
         try {
@@ -3853,10 +3854,10 @@ public final class Engine implements Connection.Host {
     public Note saveNote(String noteId, String notebookId, String title, String content) {
         Group g = app.db.getGroup(notebookId);
         IdentityStore.Identity id = IdentityStore.get(ctx);
-        if (g == null || !g.notebook()) throw new IllegalStateException("Sešit neexistuje");
+        if (g == null || !g.notebook()) throw new IllegalStateException(Lang.t("Sešit neexistuje"));
         Member me = app.db.getMember(notebookId, id.id);
         if (me == null || me.status != Protocol.MEMBER_JOINED) {
-            throw new IllegalStateException("Nejste členem sešitu");
+            throw new IllegalStateException(Lang.t("Nejste členem sešitu"));
         }
         Note old = noteId == null ? null : app.db.getNote(noteId);
         String nid = old != null ? old.id : randomId();
@@ -3879,7 +3880,7 @@ public final class Engine implements Connection.Host {
             Bus.post(Bus.REFRESH, null);
             return app.db.getNote(nid);
         } catch (Throwable e) {
-            throw new IllegalStateException("Poznámku nelze uložit", e);
+            throw new IllegalStateException(Lang.t("Poznámku nelze uložit"), e);
         }
     }
 
@@ -4468,9 +4469,9 @@ public final class Engine implements Connection.Host {
         if (spaceId != null) spaceId = app.db.pluginSpace(spaceId);
         name = name == null ? "" : name.trim();
         if (name.isEmpty() || spaceId == null || !spaceId.matches("[0-9a-f]{32}")) {
-            throw new IllegalArgumentException("Neplatný prostor doplňku");
+            throw new IllegalArgumentException(Lang.t("Neplatný prostor doplňku"));
         }
-        if (app.db.getGroup(spaceId) != null) throw new IllegalStateException("Prostor už se sdílí");
+        if (app.db.getGroup(spaceId) != null) throw new IllegalStateException(Lang.t("Prostor už se sdílí"));
         if (name.length() > Protocol.MAX_GROUP_NAME) name = name.substring(0, Protocol.MAX_GROUP_NAME);
         IdentityStore.Identity id = IdentityStore.get(ctx);
         long now = System.currentTimeMillis();
@@ -4527,7 +4528,7 @@ public final class Engine implements Connection.Host {
         if (g != null) {
             Member me = app.db.getMember(spaceId, id.id);
             if (!g.pluginSpace() || me == null || me.status != Protocol.MEMBER_JOINED) {
-                throw new IllegalStateException("Nejste členem prostoru doplňku");
+                throw new IllegalStateException(Lang.t("Nejste členem prostoru doplňku"));
             }
         }
         PluginRecord r;
@@ -4547,7 +4548,7 @@ public final class Engine implements Connection.Host {
                 app.db.putPluginRecord(r, PluginCodec.digest(r), d.signature);
             }
         } catch (Exception e) {
-            throw new IllegalStateException("Záznam doplňku nelze uložit", e);
+            throw new IllegalStateException(Lang.t("Záznam doplňku nelze uložit"), e);
         }
         if (g != null) {
             for (Member m : app.db.getMembers(spaceId)) {
@@ -4958,12 +4959,12 @@ public final class Engine implements Connection.Host {
         List<TagSync.Row> tags = new ArrayList<>();
         synchronized (mergeLock) {
             com.otutom.notes.plugin.PluginStore.Installed p = app.plugins.get(pluginId);
-            if (p == null) throw new java.io.IOException("Doplněk není nainstalovaný");
+            if (p == null) throw new java.io.IOException(Lang.t("Doplněk není nainstalovaný"));
             String current = app.db.pluginSpace(p.spaceId);
             try {
                 if (!current.equals(spaceId)) movePluginData(current, spaceId, pluginId, tags);
             } catch (Exception e) {
-                throw new java.io.IOException("Data doplňku se nepodařilo sloučit", e);
+                throw new java.io.IOException(Lang.t("Data doplňku se nepodařilo sloučit"), e);
             }
             app.plugins.setSpace(pluginId, spaceId);
         }
@@ -5285,8 +5286,7 @@ public final class Engine implements Connection.Host {
                     + ", posílám odkaz na verzi " + base);
             pool.execute(() -> {
                 try {
-                    sendText(peerId, "Je k dispozici nová verze Notes OtuTom " + base
-                            + " (Windows i Android): " + WEB_URL, null, null);
+                    sendText(peerId, Lang.t("Je k dispozici nová verze Notes OtuTom {0} (Windows i Android): {1}", base, WEB_URL), null, null);
                 } catch (Throwable t) {
                     LogStore.warn(TAG, "upozornění na novou verzi", t);
                 }
@@ -5328,7 +5328,7 @@ public final class Engine implements Connection.Host {
                     while ((n = in.read(buf)) > 0) {
                         total += n;
                         if (total > Protocol.MAX_ATTACHMENT) {
-                            throw new IllegalStateException("APK je příliš velké");
+                            throw new IllegalStateException(Lang.t("APK je příliš velké"));
                         }
                         out.write(buf, 0, n);
                     }

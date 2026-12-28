@@ -35,12 +35,12 @@ public abstract class BaseActivity extends Activity {
     protected void attachBaseContext(Context newBase) {
         int percent = Prefs.fontPercent(newBase);
         if (percent == 100) {
-            super.attachBaseContext(newBase);
+            super.attachBaseContext(new LangContext(newBase));
             return;
         }
         Configuration cfg = new Configuration(newBase.getResources().getConfiguration());
         cfg.fontScale = percent / 100f;
-        super.attachBaseContext(newBase.createConfigurationContext(cfg));
+        super.attachBaseContext(new LangContext(newBase.createConfigurationContext(cfg)));
     }
 
     private static final String STATE_PLUGIN = "plugin_data_for";

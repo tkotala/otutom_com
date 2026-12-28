@@ -1,5 +1,6 @@
 package com.otutom.notes.ui;
 
+import com.otutom.notes.core.Lang;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -465,7 +466,7 @@ public final class Ui {
         y.add(Calendar.DAY_OF_YEAR, -1);
         if (y.get(Calendar.YEAR) == then.get(Calendar.YEAR)
                 && y.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR)) {
-            return "Včera";
+            return Lang.t("Včera");
         }
         return new SimpleDateFormat("dd.MM.", Locale.getDefault()).format(new Date(ts));
     }
@@ -476,12 +477,12 @@ public final class Ui {
         Calendar then = Calendar.getInstance();
         then.setTimeInMillis(ts);
         long diff = System.currentTimeMillis() - ts;
-        if (diff >= 0 && diff < 60_000) return "nyní";
+        if (diff >= 0 && diff < 60_000) return Lang.t("nyní");
         boolean sameDay = now.get(Calendar.YEAR) == then.get(Calendar.YEAR)
                 && now.get(Calendar.DAY_OF_YEAR) == then.get(Calendar.DAY_OF_YEAR);
         if (sameDay && diff < 6 * 3600_000L) {
             long min = diff / 60_000;
-            if (min < 60) return min + " min";
+            if (min < 60) return Lang.t("{0} min", min);
             return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(ts));
         }
         return time(ts);

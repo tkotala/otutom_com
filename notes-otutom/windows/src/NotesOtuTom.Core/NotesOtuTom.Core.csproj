@@ -14,6 +14,7 @@
     <!-- Stránka Vysílání je společná s Androidem (app/assets/cast). -->
     <EmbeddedResource Include="..\..\..\app\assets\cast\*" LogicalName="cast/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\app\assets\plugin\*" LogicalName="plugin/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\app\assets\jazyk\*" LogicalName="jazyk/%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\..\app\assets\licence\*" LogicalName="licence/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>

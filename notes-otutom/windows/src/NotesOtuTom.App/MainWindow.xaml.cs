@@ -62,6 +62,8 @@ public partial class MainWindow : Window
         _prefs = prefs;
         _db = engine.Db;
         InitializeComponent();
+        UiHelpers.A11y(BackButton, Lang.T("Zpět"));
+        HeaderTitle.Text = Lang.T("Zařízení");
         _main = this;
         try
         {
@@ -220,12 +222,12 @@ public partial class MainWindow : Window
     {
         var values = Enumerable.Range(0, 13).Select(i => 80 + i * 10).ToList();
         int selected = values.IndexOf(_prefs.FontPercent());
-        int pick = Views.Dialogs.Pick(this, "Velikost písma", values.Select(v => v + " %").ToList(), selected);
+        int pick = Views.Dialogs.Pick(this, Lang.T("Velikost písma"), values.Select(v => v + " %").ToList(), selected);
         if (pick < 0 || pick == selected) return;
         _prefs.SetFontPercent(values[pick]);
         foreach (Window w in Application.Current.Windows)
             App.ApplyFontScale(w);
-        Bus.Toast("Velikost písma změněna");
+        Bus.Toast(Lang.T("Velikost písma změněna"));
         if (_tab == 4) SwitchTab(4);
     }
 
@@ -299,7 +301,7 @@ public partial class MainWindow : Window
         NavAvatarHost.Child = UiHelpers.Avatar(name, 56);
         int n = _engine.ConnectionCount();
         NavStatus.Text = "ID " + NetInfo.ShortId(IdentityStore.Get(_prefs).Id)
-            + (n > 0 ? $" · spojení: {n}" : "");
+            + (n > 0 ? Lang.T(" · spojení: {0}", n) : "");
         Brush green = UiHelpers.Brush("AccentBrush");
         LanIcon.Foreground = _engine.LanReady() ? green : NavOff;
         BtIcon.Foreground = _engine.BtReady() ? green : NavOff;
@@ -334,7 +336,7 @@ public partial class MainWindow : Window
                 BuildGroupsPage();
                 break;
             case TabNotes:
-                HeaderInfo.ToolTip = "Poznámky a sešity se synchronizují přímo mezi zařízeními.";
+                HeaderInfo.ToolTip = Lang.T("Poznámky a sešity se synchronizují přímo mezi zařízeními.");
                 _notes = new NotesView(_engine);
                 _notes.HeaderChanged += ApplyNotesHeader;
                 _notes.EditorVisibleChanged += open =>
@@ -347,7 +349,7 @@ public partial class MainWindow : Window
                 HeaderTitleBox.Cursor = Cursors.Hand;
                 ContentHost.Children.Add(_notes);
                 ApplyNotesHeader();
-                SetFab("Nová poznámka", () => _notes?.NewNote());
+                SetFab(Lang.T("Nová poznámka"), () => _notes?.NewNote());
                 break;
             case TabTasks:
                 HeaderInfo.Visibility = Visibility.Collapsed;
@@ -357,8 +359,8 @@ public partial class MainWindow : Window
                 ApplyTasksHeader();
                 break;
             case TabQueue:
-                HeaderTitle.Text = "Fronta zpráv";
-                HeaderInfo.ToolTip = "Zprávy čekající na doručení.";
+                HeaderTitle.Text = Lang.T("Fronta zpráv");
+                HeaderInfo.ToolTip = Lang.T("Zprávy čekající na doručení.");
                 HeaderActions.Children.Clear();
                 ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.QueueView(_engine)
                     { OpenConversation = (id, g) => OpenChat(id, g) });
@@ -379,8 +381,8 @@ public partial class MainWindow : Window
                 ContentHost.Children.Add(_pluginView);
                 break;
             default:
-                HeaderTitle.Text = "Nastavení";
-                HeaderInfo.ToolTip = "Profil, síť, přílohy a diagnostika.";
+                HeaderTitle.Text = Lang.T("Nastavení");
+                HeaderInfo.ToolTip = Lang.T("Profil, síť, přílohy a diagnostika.");
                 HeaderActions.Children.Clear();
                 ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.SettingsView(_engine));
                 break;
@@ -394,7 +396,7 @@ public partial class MainWindow : Window
         HeaderActions.Children.Clear();
         foreach ((string glyph, string label, Action run) in view.HeaderActions())
             HeaderActions.Children.Add(HeaderIcon(glyph, label, run));
-        SetFab("Nový úkol", view.Selecting ? null : view.AddNew);
+        SetFab(Lang.T("Nový úkol"), view.Selecting ? null : view.AddNew);
     }
 
     /// <summary>Klepnutí na upozornění úkolu.</summary>
@@ -470,7 +472,7 @@ public partial class MainWindow : Window
         HeaderSubtitle.Text = _notes.HeaderSubtitle;
         HeaderSubtitle.Visibility = Visibility.Visible;
         HeaderInfo.Visibility = Visibility.Collapsed;
-        HeaderTitleBox.ToolTip = "Vybrat sešit";
+        HeaderTitleBox.ToolTip = Lang.T("Vybrat sešit");
         HeaderActions.Children.Clear();
         foreach (var (glyph, tip, run) in _notes.HeaderActions())
         {
@@ -586,7 +588,7 @@ public partial class MainWindow : Window
             Padding = new Thickness(10, 10, 12, 10)
         };
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        var back = HeaderIcon("\uE72B", "Zpět", CloseSubPage);
+        var back = HeaderIcon("\uE72B", Lang.T("Zpět"), CloseSubPage);
         back.Margin = new Thickness(0, 0, 8, 0);
         row.Children.Add(back);
         row.Children.Add(MenuIcon());
@@ -643,7 +645,7 @@ public partial class MainWindow : Window
                 OpenChat(groupId!, true, msgId);
             }
         };
-        OpenSubPage("Hledat", ConvName(group, convId), view);
+        OpenSubPage(Lang.T("Hledat"), ConvName(group, convId), view);
     }
 
     /// <summary>Štítky chatu: okno filtru, Hotovo ukáže zprávy s vybranými štítky.</summary>
@@ -666,7 +668,7 @@ public partial class MainWindow : Window
         };
         box.Children.Add(new TextBlock
         {
-            Text = "Připravuje se",
+            Text = Lang.T("Připravuje se"),
             FontSize = 22,
             FontWeight = FontWeights.SemiBold,
             Foreground = UiHelpers.Brush("Text2Brush"),
@@ -687,12 +689,12 @@ public partial class MainWindow : Window
 
     private void BuildDevicesPage()
     {
-        HeaderTitle.Text = "Zařízení";
-        HeaderInfo.ToolTip = "Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.";
+        HeaderTitle.Text = Lang.T("Zařízení");
+        HeaderInfo.ToolTip = Lang.T("Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.");
         HeaderActions.Children.Clear();
         // Fronta (dřív v menu) je v liště Zařízení, jako v Androidu.
-        HeaderActions.Children.Add(HeaderIcon("\uE8AB", "Fronta zpráv", () => SwitchTab(TabQueue)));
-        SetFab("Přidat zařízení", () => OpenAddDeviceWindow());
+        HeaderActions.Children.Add(HeaderIcon("\uE8AB", Lang.T("Fronta zpráv"), () => SwitchTab(TabQueue)));
+        SetFab(Lang.T("Přidat zařízení"), () => OpenAddDeviceWindow());
 
         var scroll = new ScrollViewer
         {
@@ -724,9 +726,9 @@ public partial class MainWindow : Window
         List<DataContact> devices = _db.GetDeviceList();
         if (devices.Count == 0)
         {
-            list.Children.Add(BuildEmptyState("\uE8EA", "Zatím žádná zařízení",
-                "Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem.",
-                "Přidat zařízení", () => OpenAddDeviceWindow()));
+            list.Children.Add(BuildEmptyState("\uE8EA", Lang.T("Zatím žádná zařízení"),
+                Lang.T("Přidejte zařízení – vyhledáním v okolí, podle IP nebo QR kódem."),
+                Lang.T("Přidat zařízení"), () => OpenAddDeviceWindow()));
             return;
         }
 
@@ -750,7 +752,7 @@ public partial class MainWindow : Window
             row.Children.Add(b);
         }
         foreach (Engine.SetInfo s in _engine.GetDeviceSets()) Add(s.Name, () => SetDialog.Show(this, _engine, s.Id));
-        Add("+ Nová sada", () => SetDialog.Create(this, _engine));
+        Add(Lang.T("+ Nová sada"), () => SetDialog.Create(this, _engine));
         return row;
     }
 
@@ -762,12 +764,12 @@ public partial class MainWindow : Window
             var header = new StackPanel { Orientation = Orientation.Horizontal };
             header.Children.Add(new TextBlock
             {
-                Text = $"Žádosti o přidání ({reqs.Count})",
+                Text = Lang.T("Žádosti o přidání ({0})", reqs.Count),
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = UiHelpers.Brush("AccentDarkBrush")
             });
-            header.Children.Add(UiHelpers.InfoIcon("Druhé zařízení chce přidat toto zařízení. Přijměte nebo odmítněte."));
+            header.Children.Add(UiHelpers.InfoIcon(Lang.T("Druhé zařízení chce přidat toto zařízení. Přijměte nebo odmítněte.")));
             box.Children.Add(header);
         }
         foreach (PendingRequest r in reqs)
@@ -786,8 +788,7 @@ public partial class MainWindow : Window
             col.Children.Add(new TextBlock
             {
                 // Jako Android: „X chce přidat toto zařízení. · kód 123 456“.
-                Text = $"{name} chce přidat toto zařízení."
-                    + (check == null ? "" : $" · kód {check.Substring(0, 3)} {check.Substring(3)}"),
+                Text = Lang.T("{0} chce přidat toto zařízení.{1}", name, (check == null ? "" : Lang.T(" · kód {0} {1}", check.Substring(0, 3), check.Substring(3)))),
                 TextWrapping = TextWrapping.Wrap,
                 FontSize = 12,
                 Foreground = UiHelpers.Brush("Text2Brush")
@@ -795,13 +796,13 @@ public partial class MainWindow : Window
             Grid.SetColumn(col, 1);
             row.Children.Add(col);
             var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var decline = UiHelpers.Button("Odmítnout", "DangerTextButton", (_, _) =>
+            var decline = UiHelpers.Button(Lang.T("Odmítnout"), "DangerTextButton", (_, _) =>
             {
                 _engine.DeclineRequest(r.PeerId);
                 RefreshCurrent();
             });
             decline.FontSize = 14;
-            var accept = UiHelpers.Button("Přijmout", "SecondaryButton", (_, _) =>
+            var accept = UiHelpers.Button(Lang.T("Přijmout"), "SecondaryButton", (_, _) =>
             {
                 // Jako Android: přijetí bez dalšího dotazu – kontrolní kód je vidět přímo v řádku.
                 _engine.AcceptRequest(r.PeerId);
@@ -821,12 +822,12 @@ public partial class MainWindow : Window
             var header = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, reqs.Count > 0 ? 12 : 0, 0, 0) };
             header.Children.Add(new TextBlock
             {
-                Text = $"Čeká na druhou stranu ({pendingOut.Count})",
+                Text = Lang.T("Čeká na druhou stranu ({0})", pendingOut.Count),
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = UiHelpers.Brush("AccentDarkBrush")
             });
-            header.Children.Add(UiHelpers.InfoIcon("Nechte protějšek naskenovat váš QR."));
+            header.Children.Add(UiHelpers.InfoIcon(Lang.T("Nechte protějšek naskenovat váš QR.")));
             box.Children.Add(header);
         }
         foreach (DataContact c in pendingOut)
@@ -842,15 +843,15 @@ public partial class MainWindow : Window
             col.Children.Add(new Emoji.Wpf.TextBlock { Text = c.Name, FontWeight = FontWeights.SemiBold });
             col.Children.Add(new TextBlock
             {
-                Text = "Čeká se na potvrzení protějškem.",
+                Text = Lang.T("Čeká se na potvrzení protějškem."),
                 FontSize = 12,
                 Foreground = UiHelpers.Brush("Text2Brush")
             });
             Grid.SetColumn(col, 1);
             row.Children.Add(col);
-            var cancel = UiHelpers.Button("Zrušit", "DangerTextButton", (_, _) =>
+            var cancel = UiHelpers.Button(Lang.T("Zrušit"), "DangerTextButton", (_, _) =>
             {
-                if (Dialogs.Confirm(this, "Zrušit", $"Zrušit čekající zařízení „{c.Name}“?", "Zrušit"))
+                if (Dialogs.Confirm(this, Lang.T("Zrušit"), Lang.T("Zrušit čekající zařízení „{0}“?", c.Name), Lang.T("Zrušit")))
                 {
                     _engine.DeleteContact(c.Id);
                     RefreshCurrent();
@@ -894,7 +895,7 @@ public partial class MainWindow : Window
         var pills = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 5, 0, 0) };
         if (c.Removed())
         {
-            pills.Children.Add(UiHelpers.PillCustom("Odebráno", UiHelpers.Brush("DangerFillBrush"), Brushes.White));
+            pills.Children.Add(UiHelpers.PillCustom(Lang.T("Odebráno"), UiHelpers.Brush("DangerFillBrush"), Brushes.White));
         }
         else
         {
@@ -957,33 +958,33 @@ public partial class MainWindow : Window
         };
         row.MouseLeftButtonUp += (_, _) => OpenChat(c.Id, false);
         row.ContextMenu = BuildDeviceMenu(c);
-        row.ToolTip = "Pravým tlačítkem další možnosti";
+        row.ToolTip = Lang.T("Pravým tlačítkem další možnosti");
         return row;
     }
 
     private ContextMenu BuildDeviceMenu(DataContact c)
     {
         var menu = new ContextMenu();
-        var rename = new MenuItem { Header = "Přejmenovat zařízení" };
+        var rename = new MenuItem { Header = Lang.T("Přejmenovat zařízení") };
         rename.Click += (_, _) =>
         {
-            string? text = Dialogs.Prompt(this, "Přejmenovat zařízení", "Název zařízení", c.Name);
+            string? text = Dialogs.Prompt(this, Lang.T("Přejmenovat zařízení"), Lang.T("Název zařízení"), c.Name);
             if (!string.IsNullOrWhiteSpace(text))
             {
                 _db.UpdateContactName(c.Id, text.Trim());
                 RefreshCurrent();
             }
         };
-        var info = new MenuItem { Header = "Zařízení" };
+        var info = new MenuItem { Header = Lang.T("Zařízení") };
         info.Click += (_, _) => ShowDeviceInfo(c);
-        var access = new MenuItem { Header = "Přístupy" };
+        var access = new MenuItem { Header = Lang.T("Přístupy") };
         access.Click += (_, _) => AccessDialog.Show(this, _engine, c.Id);
-        var delete = new MenuItem { Header = "Odebrat zařízení" };
+        var delete = new MenuItem { Header = Lang.T("Odebrat zařízení") };
         delete.Click += (_, _) =>
         {
-            if (Dialogs.Confirm(this, "Odebrat zařízení",
-                $"Odebrat zařízení {c.Name}? Historie zpráv bude smazána a zařízení ztratí přístup do společných skupin a sešitů.",
-                "Smazat"))
+            if (Dialogs.Confirm(this, Lang.T("Odebrat zařízení"),
+                Lang.T("Odebrat zařízení {0}? Historie zpráv bude smazána a zařízení ztratí přístup do společných skupin a sešitů.", c.Name),
+                Lang.T("Smazat")))
             {
                 _engine.DeleteContact(c.Id);
                 RefreshCurrent();
@@ -1052,11 +1053,11 @@ public partial class MainWindow : Window
 
     private void BuildGroupsPage()
     {
-        HeaderTitle.Text = "Skupiny";
-        HeaderInfo.ToolTip = "Vytvořte skupinu a pozvěte do ní zařízení.";
+        HeaderTitle.Text = Lang.T("Skupiny");
+        HeaderInfo.ToolTip = Lang.T("Vytvořte skupinu a pozvěte do ní zařízení.");
         HeaderActions.Children.Clear();
-        HeaderActions.Children.Add(HeaderIcon("\uE721", "Hledat", () => OpenSearch(null, null)));
-        SetFab("Nová skupina", CreateGroupDialog);
+        HeaderActions.Children.Add(HeaderIcon("\uE721", Lang.T("Hledat"), () => OpenSearch(null, null)));
+        SetFab(Lang.T("Nová skupina"), CreateGroupDialog);
 
         var scroll = new ScrollViewer
         {
@@ -1082,9 +1083,9 @@ public partial class MainWindow : Window
         List<DataGroup> groups = _db.GetGroups(0);
         if (groups.Count == 0)
         {
-            list.Children.Add(BuildEmptyState("\uE716", "Zatím žádné skupiny",
-                "Vytvořte skupinu a pozvěte do ní zařízení.",
-                "Nová skupina", () => CreateGroupDialog()));
+            list.Children.Add(BuildEmptyState("\uE716", Lang.T("Zatím žádné skupiny"),
+                Lang.T("Vytvořte skupinu a pozvěte do ní zařízení."),
+                Lang.T("Nová skupina"), () => CreateGroupDialog()));
             return;
         }
         foreach (DataGroup g in groups)
@@ -1113,7 +1114,7 @@ public partial class MainWindow : Window
         });
         col.Children.Add(new TextBlock
         {
-            Text = string.IsNullOrEmpty(g.LastMessage) ? "Zatím žádné zprávy" : g.LastMessage!,
+            Text = string.IsNullOrEmpty(g.LastMessage) ? Lang.T("Zatím žádné zprávy") : g.LastMessage!,
             FontSize = 13,
             Foreground = UiHelpers.Brush("Text2Brush"),
             TextTrimming = TextTrimming.CharacterEllipsis,
@@ -1121,7 +1122,7 @@ public partial class MainWindow : Window
         });
         col.Children.Add(new TextBlock
         {
-            Text = $"{g.MemberCount} členů",
+            Text = Lang.T("{0} členů", g.MemberCount),
             FontSize = 11,
             Foreground = UiHelpers.Brush("Text2Brush")
         });
@@ -1132,7 +1133,7 @@ public partial class MainWindow : Window
         {
             col.Children.Add(new TextBlock
             {
-                Text = $"{invited} pozvánek čeká",
+                Text = Lang.T("{0} pozvánek čeká", invited),
                 FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = UiHelpers.Brush("WarnBrush")
@@ -1192,15 +1193,15 @@ public partial class MainWindow : Window
         row.MouseLeftButtonUp += (_, _) => OpenChat(g.Id, true);
 
         var menu = new ContextMenu();
-        var members = new MenuItem { Header = "Členové" };
+        var members = new MenuItem { Header = Lang.T("Členové") };
         members.Click += (_, _) => ShowGroupMembers(g.Id);
-        var rename = new MenuItem { Header = "Přejmenovat skupinu" };
+        var rename = new MenuItem { Header = Lang.T("Přejmenovat skupinu") };
         rename.Click += (_, _) => RenameGroupFlow(g);
-        var leave = new MenuItem { Header = "Opustit skupinu" };
+        var leave = new MenuItem { Header = Lang.T("Opustit skupinu") };
         leave.Click += (_, _) =>
         {
-            if (Dialogs.Confirm(this, "Opustit skupinu",
-                $"Opustit skupinu {g.Name}? Místní historie bude smazána.", "Opustit skupinu"))
+            if (Dialogs.Confirm(this, Lang.T("Opustit skupinu"),
+                Lang.T("Opustit skupinu {0}? Místní historie bude smazána.", g.Name), Lang.T("Opustit skupinu")))
             {
                 _engine.LeaveGroup(g.Id);
                 RefreshCurrent();
@@ -1210,23 +1211,23 @@ public partial class MainWindow : Window
         menu.Items.Add(rename);
         menu.Items.Add(leave);
         row.ContextMenu = menu;
-        row.ToolTip = "Pravým tlačítkem další možnosti";
+        row.ToolTip = Lang.T("Pravým tlačítkem další možnosti");
         return row;
     }
 
     private void RenameGroupFlow(DataGroup g)
     {
-        string? text = Dialogs.Prompt(this, "Přejmenovat skupinu", "Název skupiny", g.Name);
+        string? text = Dialogs.Prompt(this, Lang.T("Přejmenovat skupinu"), Lang.T("Název skupiny"), g.Name);
         if (text == null) return;
         try
         {
             _engine.RenameGroup(g.Id, text);
-            ShowToast("Skupina přejmenována");
+            ShowToast(Lang.T("Skupina přejmenována"));
             RefreshCurrent();
         }
         catch (Exception ex)
         {
-            ShowToast(string.IsNullOrWhiteSpace(ex.Message) ? "Chyba" : ex.Message);
+            ShowToast(string.IsNullOrWhiteSpace(ex.Message) ? Lang.T("Chyba") : ex.Message);
         }
     }
 
@@ -1239,7 +1240,7 @@ public partial class MainWindow : Window
     {
         var win = new Window
         {
-            Title = "Nová skupina",
+            Title = Lang.T("Nová skupina"),
             Width = 440,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize,
@@ -1249,21 +1250,21 @@ public partial class MainWindow : Window
             Background = UiHelpers.Brush("BgBrush")
         };
         var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(new TextBlock { Text = "Nová skupina", FontSize = 18, FontWeight = FontWeights.SemiBold });
+        root.Children.Add(new TextBlock { Text = Lang.T("Nová skupina"), FontSize = 18, FontWeight = FontWeights.SemiBold });
         var nameBox = new TextBox
         {
             Style = (Style)FindResource("InputBox"),
-            Tag = "Např. Sousedé, Práce, Tým",
+            Tag = Lang.T("Např. Sousedé, Práce, Tým"),
             Margin = new Thickness(0, 4, 0, 12)
         };
-        root.Children.Add(new TextBlock { Text = "Název skupiny", FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
+        root.Children.Add(new TextBlock { Text = Lang.T("Název skupiny"), FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 0) });
         root.Children.Add(nameBox);
-        root.Children.Add(UiHelpers.Hint("Vytvořte skupinu a pozvěte do ní zařízení."));
-        root.Children.Add(new TextBlock { Text = "Členové", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+        root.Children.Add(UiHelpers.Hint(Lang.T("Vytvořte skupinu a pozvěte do ní zařízení.")));
+        root.Children.Add(new TextBlock { Text = Lang.T("Členové"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
         var contacts = _db.GetContacts();
         var boxes = new List<(string Id, CheckBox Box)>();
         if (contacts.Count == 0)
-            root.Children.Add(UiHelpers.Hint("Nejdřív přidejte alespoň jedno zařízení."));
+            root.Children.Add(UiHelpers.Hint(Lang.T("Nejdřív přidejte alespoň jedno zařízení.")));
         var contactsPanel = new StackPanel { MaxHeight = 220 };
         var cs = new ScrollViewer { Content = contactsPanel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         foreach (DataContact c in contacts)
@@ -1273,15 +1274,15 @@ public partial class MainWindow : Window
             contactsPanel.Children.Add(cb);
         }
         root.Children.Add(cs);
-        root.Children.Add(UiHelpers.Hint("Novému členovi se automaticky nahraje celá historie skupiny."));
+        root.Children.Add(UiHelpers.Hint(Lang.T("Novému členovi se automaticky nahraje celá historie skupiny.")));
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.DialogResult = false);
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.DialogResult = false);
         // Jako Android: bez názvu dialog nezavírat (výběr členů zůstane).
-        var create = UiHelpers.Button("Vytvořit skupinu", "PrimaryButton", (_, _) =>
+        var create = UiHelpers.Button(Lang.T("Vytvořit skupinu"), "PrimaryButton", (_, _) =>
         {
             if (nameBox.Text.Trim().Length == 0)
             {
-                ShowToast("Název skupiny");
+                ShowToast(Lang.T("Název skupiny"));
                 nameBox.Focus();
                 return;
             }
@@ -1297,7 +1298,7 @@ public partial class MainWindow : Window
         string name = nameBox.Text.Trim();
         if (name.Length == 0)
         {
-            ShowToast("Zadejte název skupiny.");
+            ShowToast(Lang.T("Zadejte název skupiny."));
             return;
         }
         try
@@ -1309,7 +1310,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowToast("Chyba: " + ex.Message);
+            ShowToast(Lang.T("Chyba: {0}", ex.Message));
         }
     }
 
@@ -1417,7 +1418,7 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                ShowToast("Otevření se nepovedlo: " + ex.Message);
+                ShowToast(Lang.T("Otevření se nepovedlo: {0}", ex.Message));
             }
         });
     }
@@ -1451,11 +1452,11 @@ public partial class MainWindow : Window
                     files.Add(Path.GetFullPath(action.Path));
                     Clipboard.SetFileDropList(files);
                 }
-                ShowToast("Zkopírováno do schránky");
+                ShowToast(Lang.T("Zkopírováno do schránky"));
             }
             catch (Exception ex)
             {
-                ShowToast("Kopírování do schránky se nepovedlo: " + ex.Message);
+                ShowToast(Lang.T("Kopírování do schránky se nepovedlo: {0}", ex.Message));
             }
         });
     }
@@ -1466,19 +1467,19 @@ public partial class MainWindow : Window
         {
             var dlg = new SaveFileDialog
             {
-                Title = "Uložit jako…",
+                Title = Lang.T("Uložit jako…"),
                 FileName = string.IsNullOrWhiteSpace(action.Name) ? Path.GetFileName(action.Path) : action.Name,
-                Filter = "Všechny soubory (*.*)|*.*"
+                Filter = Lang.T("Všechny soubory (*.*)|*.*")
             };
             if (dlg.ShowDialog(this) != true) return;
             try
             {
                 File.Copy(action.Path, dlg.FileName, overwrite: true);
-                ShowToast("Uloženo");
+                ShowToast(Lang.T("Uloženo"));
             }
             catch (Exception ex)
             {
-                Dialogs.Info(this, "Chyba", "Uložení se nepovedlo.\n" + ex.Message);
+                Dialogs.Info(this, Lang.T("Chyba"), Lang.T("Uložení se nepovedlo.\n{0}", ex.Message));
             }
         });
     }

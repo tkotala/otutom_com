@@ -7,8 +7,9 @@
 const O = notes.overview, UI = notes.ui, L = notes.local;
 const NARAZ = 40, DLOUHY = 400;
 const dve = (n) => (n < 10 ? '0' : '') + n;
-const tvar = (n, a, b, c) => n + ' ' + (n === 1 ? a : n > 1 && n < 5 ? b : c);
-const zaznamu = (n) => tvar(n, 'záznam', 'záznamy', 'záznamů'), zminek = (n) => tvar(n, 'zmínka', 'zmínky', 'zmínek');
+// Texty v tr('…') před spuštěním překládá aplikace (Lang.js). Názvy biblických knih zůstávají česky, podle nich se verše poznávají.
+const tr = (s, ...a) => s.replace(/\{(\d)\}/g, (m, i) => (i < a.length ? a[i] : m));
+const zaznamu = (n) => tr('Záznamy: {0}', n), zminek = (n) => tr('Zmínky: {0}', n);
 const drobne = (text) => ({ typ: 'text', styl: 'drobny', barva: 'tlumena', text: text });
 
 // ------------------------------------------------------------------ biblická místa (shodně s doplňky Čtení Bible a JW Library)
@@ -207,13 +208,13 @@ function zminky() {
 }
 
 // ------------------------------------------------------------------ obrazovky
-const ZALOZKY = [['stitky', 'Štítky'], ['verse', 'Verše'], ['doplnky', 'Doplňky']];
+const ZALOZKY = [['stitky', tr('Štítky')], ['verse', tr('Verše')], ['doplnky', tr('Doplňky')]];
 /** Kde uživatel byl: po návratu ze záznamu i po novém otevření pokračuje tam. */
 const S = Object.assign({ zalozka: O.plugins().length ? 'stitky' : 'doplnky', stitky: [], kniha: 0, kapitola: 0 }, L.get('stav') || {});
 let ulozeno = JSON.stringify(S), pocet = NARAZ;
 const uloz = () => { const t = JSON.stringify(S); if (t !== ulozeno) { ulozeno = t; L.put('stav', S); } };
 const zkrat = (t) => (t.length > DLOUHY ? t.slice(0, Math.max(t.lastIndexOf(' ', DLOUHY), DLOUHY - 40)) + ' …' : t);
-const dalsi = (n) => n > pocet && { typ: 'tlacitko', klic: 'dalsi', text: 'Zobrazit další (' + (n - pocet) + ')', onClick: () => { pocet += NARAZ; } };
+const dalsi = (n) => n > pocet && { typ: 'tlacitko', klic: 'dalsi', text: tr('Zobrazit další ({0})', n - pocet), onClick: () => { pocet += NARAZ; } };
 const otevri = (z) => () => O.open(z.p.id, z.kolekce, z.klic);
 const hlavicka = (z) => ({ typ: 'radek', klic: 'hlava', obsah: [Object.assign(drobne(z.p.sekce || z.p.nazev), { klic: 'zdroj' }), Object.assign(drobne(kdy(z.cas)), { klic: 'cas', vpravo: true })] });
 
@@ -223,8 +224,8 @@ function stitky() {
   const pocty = {};
   nacti().zaznamy.forEach((z) => z.st.forEach((n) => { pocty[n] = (pocty[n] || 0) + 1; }));
   const vse = Object.keys(pocty), q = bezZnamenek(hledat), l = vse.filter((n) => bezZnamenek(n).indexOf(q) >= 0).sort((a, b) => a.localeCompare(b, 'cs'));
-  if (!vse.length) return [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: 'Žádný záznam v doplňcích nemá štítek' }];
-  if (!l.length) return [{ typ: 'prazdno', klic: 'nic', ikona: 'hledat', text: 'Žádný štítek neodpovídá hledání' }];
+  if (!vse.length) return [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: tr('Žádný záznam v doplňcích nemá štítek') }];
+  if (!l.length) return [{ typ: 'prazdno', klic: 'nic', ikona: 'hledat', text: tr('Žádný štítek neodpovídá hledání') }];
   return [{ typ: 'seznam', klic: 'seznam', polozky: l.map((n) => ({ klic: 's' + n, ikona: 'stitek', text: n, popis: zaznamu(pocty[n]),
     onClick: () => { S.stitky = [n]; pocet = NARAZ; UI.open(stitekObr); } })) }];
 }
@@ -235,7 +236,7 @@ function stitekObr() {
   // Štítek mezitím smazaný nebo přejmenovaný z výběru zmizí.
   S.stitky = S.stitky.filter((n) => vse[n]);
   uloz();
-  if (!S.stitky.length) return { nazev: 'Štítky', obsah: [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: 'Štítek už žádný záznam nemá' }] };
+  if (!S.stitky.length) return { nazev: tr('Štítky'), obsah: [{ typ: 'prazdno', klic: 'prazdno', ikona: 'stitek', text: tr('Štítek už žádný záznam nemá') }] };
   const vybrane = l.filter((z) => S.stitky.every((n) => z.st.indexOf(n) >= 0));
   vybrane.forEach((z) => z.st.forEach((n) => { pocty[n] = (pocty[n] || 0) + 1; }));
   const pridej = (n) => () => { S.stitky = S.stitky.concat([n]); pocet = NARAZ; };
@@ -254,7 +255,7 @@ function stitekObr() {
 
 function verse() {
   const o = zminky(), knihy = Object.keys(o).map(Number).sort((a, b) => a - b);
-  if (!knihy.length) return [{ typ: 'prazdno', klic: 'prazdno', ikona: 'kniha', text: 'Zatím žádné verše', popis: 'Ukážou se tu záznamy z doplňků, kde řádek začíná veršem, třeba „1Mo 24:8“.' }];
+  if (!knihy.length) return [{ typ: 'prazdno', klic: 'prazdno', ikona: 'kniha', text: tr('Zatím žádné verše'), popis: tr('Ukážou se tu záznamy z doplňků, kde řádek začíná veršem, třeba „1Mo 24:8“.') }];
   return [{ typ: 'seznam', klic: 'knihy', polozky: knihy.map((k) => ({ klic: 'k' + k, ikona: 'kniha', text: KNIHY[k - 1][0], popis: zminek(o[k].length),
     onClick: () => { S.kniha = k; S.kapitola = 0; pocet = NARAZ; UI.open(knihaObr); } })) }];
 }
@@ -265,21 +266,21 @@ function knihaObr() {
   uloz();
   const videt = S.kapitola ? l.filter((m) => m.kapitoly.indexOf(S.kapitola) >= 0) : l, vyber = (k) => () => { S.kapitola = k; pocet = NARAZ; };
   return { nazev: KNIHY[S.kniha - 1][0], podnazev: zminek(videt.length), obsah: [
-    { typ: 'stitky', klic: 'kapitoly', polozky: [{ text: 'Vše', vybrano: !S.kapitola, onClick: vyber(0) }]
+    { typ: 'stitky', klic: 'kapitoly', polozky: [{ text: tr('Vše'), vybrano: !S.kapitola, onClick: vyber(0) }]
       .concat(Object.keys(kapitoly).map(Number).sort((a, b) => a - b).map((k) => ({ text: String(k), vybrano: S.kapitola === k, onClick: vyber(k) }))) }]
     .concat(videt.slice(0, pocet).map((m) => ({ typ: 'karta', klic: m.id, onClick: otevri(m.z), obsah: [
       hlavicka(m.z),
       { typ: 'text', klic: 'misto', styl: 'tucny', barva: 'zelena', text: '📖 ' + mistoText(m.r), onClick: () => UI.link(adresa(m.r)) },
       m.z.nadpis && Object.assign(drobne(m.z.nadpis), { klic: 'nadpis' }),
       m.text && { typ: 'text', klic: 'text', text: zkrat(m.text) }] })), [dalsi(videt.length),
-      !l.length && { typ: 'prazdno', klic: 'prazdno', ikona: 'kniha', text: 'Zatím žádné verše' }]) };
+      !l.length && { typ: 'prazdno', klic: 'prazdno', ikona: 'kniha', text: tr('Zatím žádné verše') }]) };
 }
 
 function doplnky() {
   const l = nacti().doplnky;
   return [l.length && { typ: 'seznam', klic: 'doplnky', polozky: l.map((p) => ({ klic: p.id, text: p.nazev,
-    popis: p.verze + ' · ' + p.autor + (p.zapnuto ? '' : ' · vypnuto') + (p.cizi ? '\n⚠ Není od autora aplikace' : ''), onClick: () => O.menu(p.id) })) },
-  { typ: 'tlacitko', klic: 'instalovat', ikona: 'pridat', text: 'Nainstalovat ze souboru', onClick: () => O.install() }];
+    popis: p.verze + ' · ' + p.autor + (p.zapnuto ? '' : ' · ' + tr('vypnuto')) + (p.cizi ? '\n⚠ ' + tr('Není od autora aplikace') : ''), onClick: () => O.menu(p.id) })) },
+  { typ: 'tlacitko', klic: 'instalovat', ikona: 'pridat', text: tr('Nainstalovat ze souboru'), onClick: () => O.install() }];
 }
 
 notes.section(() => {
@@ -287,8 +288,8 @@ notes.section(() => {
   S.stitky = [];
   const obsah = { stitky: stitky, verse: verse, doplnky: doplnky }[S.zalozka]();
   uloz();
-  const hledani = S.zalozka === 'stitky' && obsah[0].klic !== 'prazdno' && { typ: 'pole', klic: 'hledat', ikona: 'hledat', napoveda: 'Hledat štítek', hodnota: hledat, onChange: (t) => { hledat = t; } };
-  return { nazev: 'Doplňky', obsah: obsah,
+  const hledani = S.zalozka === 'stitky' && obsah[0].klic !== 'prazdno' && { typ: 'pole', klic: 'hledat', ikona: 'hledat', napoveda: tr('Hledat štítek'), hodnota: hledat, onChange: (t) => { hledat = t; } };
+  return { nazev: tr('Doplňky'), obsah: obsah,
     nahore: [{ typ: 'zalozky', klic: 'zalozky', polozky: ZALOZKY.map((z) => ({ text: z[1], vybrano: S.zalozka === z[0], onClick: () => { S.zalozka = z[0]; pocet = NARAZ; } })) }, hledani] };
 });
 if (S.zalozka === 'verse' && S.kniha) UI.open(knihaObr);

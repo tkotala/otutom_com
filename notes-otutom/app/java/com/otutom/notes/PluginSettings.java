@@ -1,5 +1,6 @@
 package com.otutom.notes;
 
+import com.otutom.notes.core.Lang;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
@@ -72,7 +73,16 @@ final class PluginSettings {
     }
 
     static void install(BaseActivity a, Uri uri) {
-        attempt(a, () -> confirmInstall(a, read(a, uri, PluginPackage.MAX_PACKAGE), a::refreshSettings));
+        attempt(a, () -> {
+            byte[] zip = read(a, uri, PluginPackage.MAX_PACKAGE);
+            if (!language(a, zip)) confirmInstall(a, zip, a::refreshSettings);
+        });
+    }
+
+    private static boolean language(Activity a, byte[] zip) throws IOException {
+        PluginPackage p = PluginPackage.read(zip);
+        if (p.language != null) LangSettings.install(a, p);
+        return p.language != null;
     }
 
     /** Víc doplňků najednou (sdílení více souborů): jeden dotaz se seznamem, pak instalace všech. */
@@ -133,8 +143,9 @@ final class PluginSettings {
     /** Doplněk z přílohy v chatu. */
     static void installFromChat(Activity a, java.io.File file) {
         attempt(a, () -> {
-            if (file.length() > PluginPackage.MAX_PACKAGE) throw new IOException("Balíček doplňku je příliš velký");
+            if (file.length() > PluginPackage.MAX_PACKAGE) throw new IOException(Lang.t("Balíček doplňku je příliš velký"));
             byte[] zip = java.nio.file.Files.readAllBytes(file.toPath());
+            if (language(a, zip)) return;
             PluginPackage p = App.get(a).plugins.inspect(zip);
             PluginStore.Installed old = App.get(a).plugins.get(p.id);
             if (old != null && old.pkg.version.equals(p.version)) {

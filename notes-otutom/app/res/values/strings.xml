@@ -304,7 +304,7 @@
     <string name="about_web">Web aplikace</string>
     <string name="about_source">Zdrojový kód na GitHubu</string>
     <string name="about_libs">Cizí knihovny a licence</string>
-    <string name="about_libs_desc">ZXing, Shizuku API, Material Icons</string>
+    <string name="about_libs_desc" translatable="false">ZXing, Shizuku API, Material Icons</string>
     <string name="storage_used">Využito %1$s</string>
     <string name="unavailable">Nedostupné</string>
     <string name="permission_bt_title">Bluetooth</string>
@@ -671,7 +671,8 @@
     <string name="addr_failed">nedostupná</string>
     <string name="device_info_more">Otisk klíče</string>
     <string name="own_addresses_legacy">Moje obvyklé IP</string>
-    <string name="note_conflict_suffix">(souběžná úprava – %1$s)</string>
+    <!-- Značka v názvu poznámky se synchronizuje a poznává se podle ní, nepřekládat. -->
+    <string name="note_conflict_suffix" translatable="false">(souběžná úprava – %1$s)</string>
     <string name="add_member">Přidat člena</string>
     <string name="pair_code_ok">✓ Kód sedí – dokončuji…</string>
     <string name="pair_waiting_other">✓ Potvrzeno – čeká se na druhé zařízení</string>

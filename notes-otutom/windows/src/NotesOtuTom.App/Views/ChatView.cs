@@ -123,7 +123,7 @@ public sealed class ChatView : UserControl
         headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var back = UiHelpers.Button("←", "IconButton", (_, _) => BackRequested?.Invoke());
-        UiHelpers.A11y(back, "Zpět");
+        UiHelpers.A11y(back, Lang.T("Zpět"));
         back.FontSize = 20;
         var nav = new StackPanel { Orientation = Orientation.Horizontal, Children = { back, MainWindow.MenuIcon() } };
         Grid.SetColumn(nav, 0);
@@ -138,11 +138,11 @@ public sealed class ChatView : UserControl
         headerGrid.Children.Add(titleCol);
 
         // Lišta jako Android: 🏷 Štítky, 🔍 Hledat v chatu/skupině, ⋮ menu.
-        var tagsBtn = MainWindow.HeaderIcon("\uE8EC", "Štítky", () => _owner.OpenTags(_group, _convId));
-        var searchBtn = MainWindow.HeaderIcon("\uE721", _group ? "Hledat ve skupině" : "Hledat v chatu",
+        var tagsBtn = MainWindow.HeaderIcon("\uE8EC", Lang.T("Štítky"), () => _owner.OpenTags(_group, _convId));
+        var searchBtn = MainWindow.HeaderIcon("\uE721", _group ? Lang.T("Hledat ve skupině") : Lang.T("Hledat v chatu"),
             () => _owner.OpenSearch(_group, _convId));
         Button menuBtn = null!;
-        menuBtn = MainWindow.HeaderIcon("\uE712", "Další možnosti", () => { });
+        menuBtn = MainWindow.HeaderIcon("\uE712", Lang.T("Další možnosti"), () => { });
         menuBtn.ContextMenu = BuildChatMenu();
         menuBtn.Click += (_, _) =>
         {
@@ -181,12 +181,12 @@ public sealed class ChatView : UserControl
         replyGrid.Children.Add(replyIcon);
         _replyLabel.Margin = new Thickness(8, 7, 6, 7);
         _replyLabel.Cursor = Cursors.Hand;
-        _replyLabel.ToolTip = "Přejít na zprávu";
+        _replyLabel.ToolTip = Lang.T("Přejít na zprávu");
         _replyLabel.MouseLeftButtonUp += (_, _) => { if (_replyTo != null) ScrollToMessage(_replyTo); };
         Grid.SetColumn(_replyLabel, 1);
         replyGrid.Children.Add(_replyLabel);
         var cancelReply = UiHelpers.Button("✕", "IconButton", (_, _) => CancelReply());
-        UiHelpers.A11y(cancelReply, "Zrušit odpověď");
+        UiHelpers.A11y(cancelReply, Lang.T("Zrušit odpověď"));
         Grid.SetColumn(cancelReply, 2);
         replyGrid.Children.Add(cancelReply);
         _replyBar = new Border
@@ -200,7 +200,7 @@ public sealed class ChatView : UserControl
 
         // ---------- pozvánky odeslané
         _inviteLabel.Margin = new Thickness(14, 7, 12, 7);
-        _inviteLabel.ToolTip = "Odeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.";
+        _inviteLabel.ToolTip = Lang.T("Odeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.");
         _inviteBar = new Border
         {
             Background = UiHelpers.Brush("GreenLightBrush"),
@@ -237,7 +237,7 @@ public sealed class ChatView : UserControl
         _jumpNewest = new Button
         {
             Content = new TextBlock { Text = "\uE74B", FontFamily = UiHelpers.IconFont, FontSize = 18, Foreground = Brushes.White },
-            ToolTip = "Na nejnovější",
+            ToolTip = Lang.T("Na nejnovější"),
             Width = 44,
             Height = 44,
             HorizontalAlignment = HorizontalAlignment.Right,
@@ -246,7 +246,7 @@ public sealed class ChatView : UserControl
             Visibility = Visibility.Collapsed,
             Style = (Style)Application.Current.FindResource("FabButton")
         };
-        System.Windows.Automation.AutomationProperties.SetName(_jumpNewest, "Na nejnovější");
+        System.Windows.Automation.AutomationProperties.SetName(_jumpNewest, Lang.T("Na nejnovější"));
         _jumpNewest.Click += (_, _) => JumpToNewest();
         var scrollHost = new Grid();
         scrollHost.Children.Add(_scroll);
@@ -260,7 +260,7 @@ public sealed class ChatView : UserControl
         removedGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var removedText = new TextBlock
         {
-            Text = "Druhé zařízení vás odebralo. Spojení nefunguje – je potřeba znovu spárovat.",
+            Text = Lang.T("Druhé zařízení vás odebralo. Spojení nefunguje – je potřeba znovu spárovat."),
             Foreground = UiHelpers.Brush("DangerBrush"),
             FontWeight = FontWeights.SemiBold,
             FontSize = 14,
@@ -268,7 +268,7 @@ public sealed class ChatView : UserControl
             Margin = new Thickness(0, 0, 10, 0)
         };
         removedGrid.Children.Add(removedText);
-        var rePair = UiHelpers.Button("Spárovat znovu", "DangerButton", (_, _) =>
+        var rePair = UiHelpers.Button(Lang.T("Spárovat znovu"), "DangerButton", (_, _) =>
         {
             App.Current.MainWin?.OpenAddDeviceWindow();
         });
@@ -298,7 +298,7 @@ public sealed class ChatView : UserControl
         Grid.SetColumn(_attachLabel, 1);
         attachGrid.Children.Add(_attachLabel);
         var cancelAttach = UiHelpers.Button("✕", "IconButton", (_, _) => ClearAttachment());
-        UiHelpers.A11y(cancelAttach, "Zrušit");
+        UiHelpers.A11y(cancelAttach, Lang.T("Zrušit"));
         Grid.SetColumn(cancelAttach, 2);
         attachGrid.Children.Add(cancelAttach);
         _attachBar = new Border
@@ -318,9 +318,9 @@ public sealed class ChatView : UserControl
         var attachBtn = UiHelpers.Button("📎", "IconButton");
         // Jako Android pickAttachment: nabídka Fotografie / Soubor.
         var attachMenu = new ContextMenu();
-        var attachImage = new MenuItem { Header = "Fotografie" };
+        var attachImage = new MenuItem { Header = Lang.T("Fotografie") };
         attachImage.Click += (_, _) => PickAttachment(true);
-        var attachFile = new MenuItem { Header = "Soubor" };
+        var attachFile = new MenuItem { Header = Lang.T("Soubor") };
         attachFile.Click += (_, _) => PickAttachment(false);
         attachMenu.Items.Add(attachImage);
         attachMenu.Items.Add(attachFile);
@@ -331,7 +331,7 @@ public sealed class ChatView : UserControl
             attachMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Top;
             attachMenu.IsOpen = true;
         };
-        UiHelpers.A11y(attachBtn, "Přiložit soubor");
+        UiHelpers.A11y(attachBtn, Lang.T("Přiložit soubor"));
         attachBtn.FontSize = 20;
         Grid.SetColumn(attachBtn, 0);
         composerGrid.Children.Add(attachBtn);
@@ -346,9 +346,9 @@ public sealed class ChatView : UserControl
             MinHeight = 44,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalContentAlignment = VerticalAlignment.Center,
-            ToolTip = _group ? "Napsat příspěvek…" : "Napište zprávu…"
+            ToolTip = _group ? Lang.T("Napsat příspěvek…") : Lang.T("Napište zprávu…")
         };
-        _placeholder.Text = _group ? "Napsat příspěvek…" : "Napište zprávu…";
+        _placeholder.Text = _group ? Lang.T("Napsat příspěvek…") : Lang.T("Napište zprávu…");
         _input.TextChanged += (_, _) => UpdatePlaceholder();
         _input.GotFocus += (_, _) => UpdatePlaceholder();
         _input.LostFocus += (_, _) => UpdatePlaceholder();
@@ -373,8 +373,8 @@ public sealed class ChatView : UserControl
         _sendButton.Height = 44;
         _sendButton.Margin = new Thickness(6, 0, 0, 0);
         _sendButton.VerticalAlignment = VerticalAlignment.Bottom;
-        UiHelpers.A11y(_sendButton, "Odeslat");
-        _sendButton.ToolTip = "Odeslat";
+        UiHelpers.A11y(_sendButton, Lang.T("Odeslat"));
+        _sendButton.ToolTip = Lang.T("Odeslat");
         Grid.SetColumn(_sendButton, 2);
         composerGrid.Children.Add(_sendButton);
 
@@ -382,14 +382,14 @@ public sealed class ChatView : UserControl
         selectGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         selectGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         selectGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var selCancel = MainWindow.HeaderIcon("\uE711", "Zrušit výběr", ExitSelection);
+        var selCancel = MainWindow.HeaderIcon("\uE711", Lang.T("Zrušit výběr"), ExitSelection);
         selectGrid.Children.Add(selCancel);
         Grid.SetColumn(_selectLabel, 1);
         selectGrid.Children.Add(_selectLabel);
-        var selDelete = MainWindow.HeaderIcon("\uE74D", "Smazat vybrané", DeleteSelected);
+        var selDelete = MainWindow.HeaderIcon("\uE74D", Lang.T("Smazat vybrané"), DeleteSelected);
         selDelete.Foreground = UiHelpers.Brush("DangerBrush");
         var selActions = new StackPanel { Orientation = Orientation.Horizontal };
-        selActions.Children.Add(MainWindow.HeaderIcon("\uE8EC", "Štítky vybraných", () => EditTags(_selected.Values.ToList())));
+        selActions.Children.Add(MainWindow.HeaderIcon("\uE8EC", Lang.T("Štítky vybraných"), () => EditTags(_selected.Values.ToList())));
         selActions.Children.Add(selDelete);
         Grid.SetColumn(selActions, 2);
         selectGrid.Children.Add(selActions);
@@ -532,14 +532,14 @@ public sealed class ChatView : UserControl
         if (_group)
         {
             _groupObj ??= _db.GetGroup(_convId);
-            string name = _groupObj?.Name ?? "Skupina";
+            string name = _groupObj?.Name ?? Lang.T("Skupina");
             _titleText.Text = name;
             _avatarHost.Child = UiHelpers.Avatar(name, 40);
             List<Member> members = _db.GetActiveMembers(_convId);
             int online = 0;
             foreach (Member m in members)
                 if (_engine.IsOnline(m.PeerId)) online++;
-            _subtitleText.Text = $"{online} z {members.Count} online";
+            _subtitleText.Text = Lang.T("{0} z {1} online", online, members.Count);
         }
         else
         {
@@ -550,7 +550,7 @@ public sealed class ChatView : UserControl
             bool removed = _contact?.Removed() == true;
             if (removed)
             {
-                _subtitleText.Text = "Odebráno";
+                _subtitleText.Text = Lang.T("Odebráno");
                 _removedBar.Visibility = Visibility.Visible;
                 _composer.Visibility = Visibility.Collapsed;
                 _attachBar.Visibility = Visibility.Collapsed;
@@ -592,8 +592,7 @@ public sealed class ChatView : UserControl
             _inviteBar.Visibility = Visibility.Collapsed;
             return;
         }
-        _inviteLabel.Text = $"{waiting.Count} pozvánek čeká · {string.Join(", ", waiting)}\n"
-            + "Odeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.";
+        _inviteLabel.Text = Lang.T("{0} pozvánek čeká · {1}\nOdeslané pozvánky vidíte tady i v seznamu skupin. Po připojení člena se pozvánka sama doručí.", waiting.Count, string.Join(", ", waiting));
         _inviteBar.Visibility = Visibility.Visible;
     }
 
@@ -691,7 +690,7 @@ public sealed class ChatView : UserControl
         {
             _messagesPanel.Children.Add(new TextBlock
             {
-                Text = "Zatím žádné zprávy",
+                Text = Lang.T("Zatím žádné zprávy"),
                 FontSize = 14,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -859,8 +858,8 @@ public sealed class ChatView : UserControl
         var col = new StackPanel();
         col.Children.Add(new TextBlock
         {
-            Text = inv.Notebook() ? "Byli jste pozváni do sešitu"
-                : inv.PluginSpace() ? "Byli jste pozváni ke sdílení dat" : "Byli jste pozváni do skupiny",
+            Text = inv.Notebook() ? Lang.T("Byli jste pozváni do sešitu")
+                : inv.PluginSpace() ? Lang.T("Byli jste pozváni ke sdílení dat") : Lang.T("Byli jste pozváni do skupiny"),
             FontSize = 14,
             Foreground = UiHelpers.Brush("Text2Brush")
         });
@@ -880,16 +879,16 @@ public sealed class ChatView : UserControl
         if (inv.State == Engine.InvitePending)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 10, 0, 0) };
-            var decline = UiHelpers.Button("Odmítnout", "SecondaryButton", (_, _) =>
+            var decline = UiHelpers.Button(Lang.T("Odmítnout"), "SecondaryButton", (_, _) =>
             {
                 _engine.AnswerGroupInvite(inv.GroupId, false);
                 RefreshMessages(false);
             });
             decline.Margin = new Thickness(0, 0, 8, 0);
-            var accept = UiHelpers.Button("Přijmout", "PrimaryButton", (_, _) =>
+            var accept = UiHelpers.Button(Lang.T("Přijmout"), "PrimaryButton", (_, _) =>
             {
                 if (!_engine.AnswerGroupInvite(inv.GroupId, true))
-                    _owner.ShowToast("Pozvánku se nepodařilo přijmout.");
+                    _owner.ShowToast(Lang.T("Pozvánku se nepodařilo přijmout."));
                 RefreshMessages(false);
             });
             row.Children.Add(decline);
@@ -901,7 +900,7 @@ public sealed class ChatView : UserControl
             bool ok = inv.State == Engine.InviteAccepted;
             col.Children.Add(new TextBlock
             {
-                Text = ok ? "✓ Přijato" : "Odmítnuto",
+                Text = ok ? Lang.T("✓ Přijato") : Lang.T("Odmítnuto"),
                 FontSize = 16,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = ok ? UiHelpers.Brush("GreenDarkBrush") : UiHelpers.Brush("Text2Brush"),
@@ -955,7 +954,7 @@ public sealed class ChatView : UserControl
         head.Children.Add(metaText);
 
         var copyBtn = UiHelpers.Button("⧉", "IconButton", (_, _) => CopyText(CopyTextOf(m)));
-        UiHelpers.A11y(copyBtn, "Kopírovat zprávu");
+        UiHelpers.A11y(copyBtn, Lang.T("Kopírovat zprávu"));
         copyBtn.FontSize = 13;
         copyBtn.MinWidth = 26;
         copyBtn.MinHeight = 24;
@@ -974,7 +973,7 @@ public sealed class ChatView : UserControl
             string quoteText;
             if (q == null)
             {
-                quoteText = "↪ Odpovědět";
+                quoteText = Lang.T("↪ Odpovědět");
             }
             else
             {
@@ -1066,7 +1065,7 @@ public sealed class ChatView : UserControl
                 BorderThickness = new Thickness(0)
             };
             prow.Children.Add(pb);
-            string label = string.Format(progress.Incoming ? "Stahování {0} %" : "Přenos {0} %", progress.Percent());
+            string label = string.Format(progress.Incoming ? Lang.T("Stahování {0} %") : Lang.T("Přenos {0} %"), progress.Percent());
             if (!string.IsNullOrEmpty(progress.Transport))
                 label += " · " + TransportLabel(progress.Transport);
             var pl = new TextBlock
@@ -1087,11 +1086,11 @@ public sealed class ChatView : UserControl
             bool delivered = m.State == Protocol.StateDelivered || m.State == Protocol.StateDeliveredBt;
             int ticks = delivered ? 2 : m.State == Protocol.StateSent ? 1 : 0;
             string state;
-            if (m.State == Protocol.StateDeliveredBt) state = "Doručeno přes Bluetooth";
-            else if (m.State == Protocol.StateDelivered) state = _group ? "Doručeno všem" : "Doručeno";
-            else if (m.State == Protocol.StateSent) state = "Odesláno";
-            else if (m.State == Protocol.StateQueued) state = "Ve frontě";
-            else if (m.State == Protocol.StateFailed) state = "Odeslání se nezdařilo. Zpráva zůstane ve frontě.";
+            if (m.State == Protocol.StateDeliveredBt) state = Lang.T("Doručeno přes Bluetooth");
+            else if (m.State == Protocol.StateDelivered) state = _group ? Lang.T("Doručeno všem") : Lang.T("Doručeno");
+            else if (m.State == Protocol.StateSent) state = Lang.T("Odesláno");
+            else if (m.State == Protocol.StateQueued) state = Lang.T("Ve frontě");
+            else if (m.State == Protocol.StateFailed) state = Lang.T("Odeslání se nezdařilo. Zpráva zůstane ve frontě.");
             else state = "";
             if (!_group && m.State == Protocol.StateSent)
             {
@@ -1227,7 +1226,7 @@ public sealed class ChatView : UserControl
         var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         col.Children.Add(new TextBlock
         {
-            Text = string.IsNullOrEmpty(m.AttachmentName) ? "Soubor" : m.AttachmentName,
+            Text = string.IsNullOrEmpty(m.AttachmentName) ? Lang.T("Soubor") : m.AttachmentName,
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = outgoing ? Brushes.White : UiHelpers.Brush("TextBrush"),
@@ -1237,8 +1236,8 @@ public sealed class ChatView : UserControl
         });
         bool pluginFile = Plugins.PluginSharing.IsPluginFile(m.AttachmentName);
         string sub = available
-            ? pluginFile ? "Nainstalovat doplněk" : "Otevřít přílohu"
-            : AttachmentStore.HumanSize(m.AttachmentSize) + " · Stáhnout přílohu";
+            ? pluginFile ? Lang.T("Nainstalovat doplněk") : Lang.T("Otevřít přílohu")
+            : Lang.T("{0} · Stáhnout přílohu", AttachmentStore.HumanSize(m.AttachmentSize));
         col.Children.Add(new TextBlock
         {
             Text = sub,
@@ -1274,11 +1273,11 @@ public sealed class ChatView : UserControl
     private ContextMenu BuildImageMenu(string path, string name)
     {
         var menu = new ContextMenu();
-        var open = new MenuItem { Header = "Otevřít" };
+        var open = new MenuItem { Header = Lang.T("Otevřít") };
         open.Click += (_, _) => OpenImageViewer(path, name);
-        var save = new MenuItem { Header = "Uložit jako…" };
+        var save = new MenuItem { Header = Lang.T("Uložit jako…") };
         save.Click += (_, _) => SaveFileAs(path, name);
-        var copy = new MenuItem { Header = "Kopírovat" };
+        var copy = new MenuItem { Header = Lang.T("Kopírovat") };
         copy.Click += (_, _) => CopyImage(path);
         menu.Items.Add(open);
         menu.Items.Add(save);
@@ -1291,11 +1290,11 @@ public sealed class ChatView : UserControl
         var menu = new ContextMenu();
         if (path != null)
         {
-            var open = new MenuItem { Header = "Otevřít přílohu" };
+            var open = new MenuItem { Header = Lang.T("Otevřít přílohu") };
             open.Click += (_, _) => OpenAttachmentFile(path);
-            var save = new MenuItem { Header = "Uložit jako…" };
+            var save = new MenuItem { Header = Lang.T("Uložit jako…") };
             save.Click += (_, _) => SaveFileAs(path, m.AttachmentName ?? Path.GetFileName(path));
-            var copy = new MenuItem { Header = "Kopírovat" };
+            var copy = new MenuItem { Header = Lang.T("Kopírovat") };
             copy.Click += (_, _) =>
             {
                 if (m.IsImage()) CopyImage(path);
@@ -1307,7 +1306,7 @@ public sealed class ChatView : UserControl
         }
         else
         {
-            var download = new MenuItem { Header = "Stáhnout přílohu" };
+            var download = new MenuItem { Header = Lang.T("Stáhnout přílohu") };
             download.Click += (_, _) => _engine.DownloadAttachment(m);
             menu.Items.Add(download);
         }
@@ -1319,14 +1318,14 @@ public sealed class ChatView : UserControl
         var menu = new ContextMenu();
         if (!string.IsNullOrEmpty(m.Text))
         {
-            var copy = new MenuItem { Header = "Kopírovat" };
+            var copy = new MenuItem { Header = Lang.T("Kopírovat") };
             copy.Click += (_, _) => CopyText(CopyTextOf(m));
             menu.Items.Add(copy);
         }
-        var reply = new MenuItem { Header = "Odpovědět" };
+        var reply = new MenuItem { Header = Lang.T("Odpovědět") };
         reply.Click += (_, _) => SetReply(m);
         menu.Items.Add(reply);
-        var editTags = new MenuItem { Header = "Upravit štítky" };
+        var editTags = new MenuItem { Header = Lang.T("Upravit štítky") };
         editTags.Click += (_, _) => EditTags(new List<DataMessage> { m });
         menu.Items.Add(editTags);
 
@@ -1336,15 +1335,15 @@ public sealed class ChatView : UserControl
             if (available)
             {
                 string path = AttachmentStore.FileFor(m.AttachmentId!);
-                var open = new MenuItem { Header = "Otevřít přílohu" };
+                var open = new MenuItem { Header = Lang.T("Otevřít přílohu") };
                 open.Click += (_, _) =>
                 {
                     if (m.IsImage()) OpenImageViewer(path, m.AttachmentName);
                     else OpenAttachmentFile(path);
                 };
-                var save = new MenuItem { Header = "Uložit jako…" };
+                var save = new MenuItem { Header = Lang.T("Uložit jako…") };
                 save.Click += (_, _) => SaveFileAs(path, m.AttachmentName ?? Path.GetFileName(path));
-                var copy = new MenuItem { Header = m.IsImage() ? "Kopírovat obrázek" : "Kopírovat název" };
+                var copy = new MenuItem { Header = m.IsImage() ? Lang.T("Kopírovat obrázek") : Lang.T("Kopírovat název") };
                 copy.Click += (_, _) =>
                 {
                     if (m.IsImage()) CopyImage(path);
@@ -1356,21 +1355,21 @@ public sealed class ChatView : UserControl
             }
             else
             {
-                var dl = new MenuItem { Header = "Stáhnout přílohu" };
+                var dl = new MenuItem { Header = Lang.T("Stáhnout přílohu") };
                 dl.Click += (_, _) => _engine.DownloadAttachment(m);
                 menu.Items.Add(dl);
             }
         }
 
-        var info = new MenuItem { Header = "Informace o zprávě" };
+        var info = new MenuItem { Header = Lang.T("Informace o zprávě") };
         info.Click += (_, _) => ShowMessageInfo(m);
         menu.Items.Add(info);
 
-        var select = new MenuItem { Header = "Označit více zpráv" };
+        var select = new MenuItem { Header = Lang.T("Označit více zpráv") };
         select.Click += (_, _) => StartSelection(m);
         menu.Items.Add(select);
 
-        var delete = new MenuItem { Header = "Smazat zprávu" };
+        var delete = new MenuItem { Header = Lang.T("Smazat zprávu") };
         delete.Click += (_, _) => ConfirmDelete(new List<DataMessage> { m });
         menu.Items.Add(delete);
         return menu;
@@ -1381,46 +1380,46 @@ public sealed class ChatView : UserControl
         var menu = new ContextMenu();
         if (_group)
         {
-            var members = new MenuItem { Header = "Členové" };
+            var members = new MenuItem { Header = Lang.T("Členové") };
             members.Click += (_, _) => ShowMembersInfo();
-            var invite = new MenuItem { Header = "Pozvat člena" };
+            var invite = new MenuItem { Header = Lang.T("Pozvat člena") };
             invite.Click += (_, _) => InviteMember();
-            var clear = new MenuItem { Header = "Vyčistit chat" };
+            var clear = new MenuItem { Header = Lang.T("Vyčistit chat") };
             clear.Click += (_, _) => ClearChat();
-            var rename = new MenuItem { Header = "Přejmenovat skupinu" };
+            var rename = new MenuItem { Header = Lang.T("Přejmenovat skupinu") };
             rename.Click += (_, _) => RenameGroup();
-            var leave = new MenuItem { Header = "Opustit skupinu" };
+            var leave = new MenuItem { Header = Lang.T("Opustit skupinu") };
             leave.Click += (_, _) =>
             {
                 string name = _groupObj?.Name ?? "skupinu";
-                if (Dialogs.Confirm(Window.GetWindow(this), "Opustit skupinu",
-                    $"Opustit skupinu {name}? Místní historie bude smazána.", "Opustit skupinu"))
+                if (Dialogs.Confirm(Window.GetWindow(this), Lang.T("Opustit skupinu"),
+                    Lang.T("Opustit skupinu {0}? Místní historie bude smazána.", name), Lang.T("Opustit skupinu")))
                 {
                     _engine.LeaveGroup(_convId);
                     BackRequested?.Invoke();
                 }
             };
-            var selectG = new MenuItem { Header = "Označit více zpráv" };
+            var selectG = new MenuItem { Header = Lang.T("Označit více zpráv") };
             selectG.Click += (_, _) => StartSelection(null);
             menu.Items.Add(members);
             menu.Items.Add(invite);
             menu.Items.Add(selectG);
             menu.Items.Add(clear);
             menu.Items.Add(rename);
-            var import = new MenuItem { Header = "Import zpráv" };
+            var import = new MenuItem { Header = Lang.T("Import zpráv") };
             import.Click += (_, _) => ImportMessages();
             menu.Items.Add(import);
             menu.Items.Add(leave);
         }
         else
         {
-            var info = new MenuItem { Header = "Zařízení" };
+            var info = new MenuItem { Header = Lang.T("Zařízení") };
             info.Click += (_, _) => ShowDeviceInfo();
-            var access = new MenuItem { Header = "Přístupy" };
+            var access = new MenuItem { Header = Lang.T("Přístupy") };
             access.Click += (_, _) => AccessDialog.Show(Window.GetWindow(this), _engine, _convId);
-            var clear = new MenuItem { Header = "Vyčistit chat" };
+            var clear = new MenuItem { Header = Lang.T("Vyčistit chat") };
             clear.Click += (_, _) => ClearChat();
-            var selectC = new MenuItem { Header = "Označit více zpráv" };
+            var selectC = new MenuItem { Header = Lang.T("Označit více zpráv") };
             selectC.Click += (_, _) => StartSelection(null);
             menu.Items.Add(info);
             menu.Items.Add(access);
@@ -1435,8 +1434,8 @@ public sealed class ChatView : UserControl
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Import zpráv",
-            Filter = "Zprávy (*.json)|*.json|Všechny soubory (*.*)|*.*"
+            Title = Lang.T("Import zpráv"),
+            Filter = Lang.T("Zprávy (*.json)|*.json|Všechny soubory (*.*)|*.*")
         };
         Window? win = Window.GetWindow(this);
         if (dlg.ShowDialog(win) != true) return;
@@ -1446,37 +1445,35 @@ public sealed class ChatView : UserControl
             List<MessageImportItem> items = await Task.Run(() =>
             {
                 if (new System.IO.FileInfo(dlg.FileName).Length > MessageImport.MaxFile)
-                    throw new System.IO.IOException("Soubor se zprávami je příliš velký");
+                    throw new System.IO.IOException(Lang.T("Soubor se zprávami je příliš velký"));
                 return MessageImport.Read(System.IO.File.ReadAllBytes(dlg.FileName));
             });
-            if (!Dialogs.Confirm(win, $"Importovat do skupiny „{_groupObj?.Name}“?", $"Zpráv v souboru: {items.Count}\n\n"
-                + "Uloží se pod vaším jménem s původním datem a dostanou je i ostatní členové skupiny. "
-                + "Zprávy, které už tu jsou, se nezdvojí.", "Importovat")) return;
+            if (!Dialogs.Confirm(win, Lang.T("Importovat do skupiny „{0}“?", _groupObj?.Name), Lang.T("Zpráv v souboru: {0}\n\nUloží se pod vaším jménem s původním datem a dostanou je i ostatní členové skupiny. Zprávy, které už tu jsou, se nezdvojí.", items.Count), Lang.T("Importovat"))) return;
             var (added, same, deleted) = await Task.Run(() => _engine.ImportMessages(group, items));
-            Bus.Toast($"Importováno: {added}, už tu bylo: {same}" + (deleted > 0 ? $", dřív smazané: {deleted}" : ""));
+            Bus.Toast(Lang.T("Importováno: {0}, už tu bylo: {1}{2}", added, same, (deleted > 0 ? Lang.T(", dřív smazané: {0}", deleted) : "")));
         }
         catch (Exception e)
         {
-            Dialogs.Info(win, "Import zpráv", e.Message);
+            Dialogs.Info(win, Lang.T("Import zpráv"), e.Message);
         }
     }
 
     private void RenameGroup()
     {
-        string name = _groupObj?.Name ?? _db.GetGroup(_convId)?.Name ?? "Skupina";
-        string? text = Dialogs.Prompt(Window.GetWindow(this), "Přejmenovat skupinu",
-            "Název skupiny", name);
+        string name = _groupObj?.Name ?? _db.GetGroup(_convId)?.Name ?? Lang.T("Skupina");
+        string? text = Dialogs.Prompt(Window.GetWindow(this), Lang.T("Přejmenovat skupinu"),
+            Lang.T("Název skupiny"), name);
         if (text == null) return;
         try
         {
             _engine.RenameGroup(_convId, text);
-            Bus.Toast("Skupina přejmenována");
+            Bus.Toast(Lang.T("Skupina přejmenována"));
             RefreshContactState();
             UpdateHeaderAndState();
         }
         catch (Exception ex)
         {
-            Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? "Chyba" : ex.Message);
+            Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? Lang.T("Chyba") : ex.Message);
         }
     }
 
@@ -1499,12 +1496,12 @@ public sealed class ChatView : UserControl
         }
         if (candidates.Count == 0)
         {
-            Dialogs.Info(Window.GetWindow(this), "Pozvat člena", "Všechna zařízení už jsou ve skupině.");
+            Dialogs.Info(Window.GetWindow(this), Lang.T("Pozvat člena"), Lang.T("Všechna zařízení už jsou ve skupině."));
             return;
         }
         var win = new Window
         {
-            Title = "Pozvat člena",
+            Title = Lang.T("Pozvat člena"),
             Width = 400,
             SizeToContent = SizeToContent.Height,
             ResizeMode = ResizeMode.NoResize,
@@ -1514,14 +1511,14 @@ public sealed class ChatView : UserControl
             Background = UiHelpers.Brush("BgBrush")
         };
         var root = new StackPanel { Margin = new Thickness(20) };
-        root.Children.Add(new TextBlock { Text = "Pozvat člena", FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
+        root.Children.Add(new TextBlock { Text = Lang.T("Pozvat člena"), FontSize = 18, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         var list = new StackPanel();
         foreach (DataContact c in candidates)
         {
             var b = UiHelpers.Button(c.Name, "SecondaryButton", (_, _) =>
             {
                 _engine.InviteToGroup(_convId, c.Id);
-                _owner.ShowToast("Novému členovi se automaticky nahraje celá historie skupiny.");
+                _owner.ShowToast(Lang.T("Novému členovi se automaticky nahraje celá historie skupiny."));
                 win.DialogResult = true;
             });
             b.Margin = new Thickness(0, 0, 0, 6);
@@ -1529,7 +1526,7 @@ public sealed class ChatView : UserControl
             list.Children.Add(b);
         }
         root.Children.Add(list);
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => win.DialogResult = false);
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => win.DialogResult = false);
         cancel.HorizontalAlignment = HorizontalAlignment.Right;
         root.Children.Add(cancel);
         win.Content = root;
@@ -1548,7 +1545,7 @@ public sealed class ChatView : UserControl
         _attachBar.Visibility = Visibility.Collapsed;
         _selectBar.Visibility = Visibility.Visible;
         UpdateSelectBar();
-        if (first == null) Bus.Toast("Kliknutím na zprávy je označte.");
+        if (first == null) Bus.Toast(Lang.T("Kliknutím na zprávy je označte."));
     }
 
     private void ToggleSelected(DataMessage m)
@@ -1570,7 +1567,7 @@ public sealed class ChatView : UserControl
 
     private void UpdateSelectBar()
     {
-        _selectLabel.Text = "Vybráno: " + _selected.Count;
+        _selectLabel.Text = Lang.T("Vybráno: {0}", _selected.Count);
         RefreshMessages(false);
     }
 
@@ -1578,7 +1575,7 @@ public sealed class ChatView : UserControl
     {
         if (_selected.Count == 0)
         {
-            Bus.Toast("Kliknutím na zprávy je označte.");
+            Bus.Toast(Lang.T("Kliknutím na zprávy je označte."));
             return;
         }
         ConfirmDelete(_selected.Values.ToList());
@@ -1590,10 +1587,10 @@ public sealed class ChatView : UserControl
         if (list.Count == 0) return;
         bool one = list.Count == 1;
         int r = Dialogs.Choice(Window.GetWindow(this),
-            one ? "Smazat zprávu" : $"Smazat zprávy ({list.Count})",
-            one ? "Smazat zprávu jen na tomto zařízení, nebo i u ostatních v konverzaci?"
-                : "Smazat vybrané zprávy jen na tomto zařízení, nebo i u ostatních v konverzaci?",
-            "U všech", "Jen tady");
+            one ? Lang.T("Smazat zprávu") : Lang.T("Smazat zprávy ({0})", list.Count),
+            one ? Lang.T("Smazat zprávu jen na tomto zařízení, nebo i u ostatních v konverzaci?")
+                : Lang.T("Smazat vybrané zprávy jen na tomto zařízení, nebo i u ostatních v konverzaci?"),
+            Lang.T("U všech"), Lang.T("Jen tady"));
         if (r < 0) return;
         _selecting = false;
         _selected.Clear();
@@ -1608,7 +1605,7 @@ public sealed class ChatView : UserControl
     {
         if (list.Count == 0)
         {
-            Bus.Toast("Kliknutím na zprávy je označte.");
+            Bus.Toast(Lang.T("Kliknutím na zprávy je označte."));
             return;
         }
         if (TagPicker.Edit(Window.GetWindow(this), _db, Db.TagScope(_group, _convId), list.Select(m => m.Id),
@@ -1621,22 +1618,22 @@ public sealed class ChatView : UserControl
         // S jiným zařízením jde chat vyčistit i u něj.
         if (!_group)
         {
-            int pick = Dialogs.Pick(Window.GetWindow(this), "Vyčistit chat",
-                new List<string> { "Na obou zařízeních", "Jen tady" }, -1);
+            int pick = Dialogs.Pick(Window.GetWindow(this), Lang.T("Vyčistit chat"),
+                new List<string> { Lang.T("Na obou zařízeních"), Lang.T("Jen tady") }, -1);
             if (pick < 0) return;
-            if (!Dialogs.Confirm(Window.GetWindow(this), "Vyčistit chat",
-                    pick == 0 ? "Smazat všechny zprávy této konverzace? Smažou se i u druhého zařízení (až se příště spojí). Nejde to vrátit."
-                        : "Smazat všechny zprávy této konverzace jen na tomto zařízení? Druhému zařízení zůstanou. Nejde to vrátit.",
-                    "Vyčistit chat"))
+            if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Vyčistit chat"),
+                    pick == 0 ? Lang.T("Smazat všechny zprávy této konverzace? Smažou se i u druhého zařízení (až se příště spojí). Nejde to vrátit.")
+                        : Lang.T("Smazat všechny zprávy této konverzace jen na tomto zařízení? Druhému zařízení zůstanou. Nejde to vrátit."),
+                    Lang.T("Vyčistit chat")))
                 return;
             if (pick == 0) _engine.ClearConversationEverywhere(_convId);
             else _engine.ClearConversation(false, _convId);
             RefreshMessages(true);
             return;
         }
-        if (Dialogs.Confirm(Window.GetWindow(this), "Vyčistit chat",
-            "Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit.",
-            "Vyčistit chat"))
+        if (Dialogs.Confirm(Window.GetWindow(this), Lang.T("Vyčistit chat"),
+            Lang.T("Smazat všechny zprávy této konverzace jen na tomto zařízení? Ostatním zůstanou. Nejde to vrátit."),
+            Lang.T("Vyčistit chat")))
         {
             _engine.ClearConversation(_group, _convId);
             RefreshMessages(true);
@@ -1646,23 +1643,23 @@ public sealed class ChatView : UserControl
     private void ShowMessageInfo(DataMessage m)
     {
         var sb = new System.Text.StringBuilder();
-        sb.AppendLine("Autor: " + (m.AuthorName ?? NetInfo.ShortId(m.AuthorId)));
-        sb.AppendLine("Čas: " + UiHelpers.DateTimeText(m.Timestamp));
-        sb.AppendLine("ID zprávy: " + m.Id);
+        sb.AppendLine(Lang.T("Autor: {0}", (m.AuthorName ?? NetInfo.ShortId(m.AuthorId))));
+        sb.AppendLine(Lang.T("Čas: {0}", UiHelpers.DateTimeText(m.Timestamp)));
+        sb.AppendLine(Lang.T("ID zprávy: {0}", m.Id));
         if (m.HasAttachment())
-            sb.AppendLine("Příloha: " + m.AttachmentName + " (" + AttachmentStore.HumanSize(m.AttachmentSize) + ")");
+            sb.AppendLine(Lang.T("Příloha: {0} ({1})", m.AttachmentName, AttachmentStore.HumanSize(m.AttachmentSize)));
         sb.AppendLine();
         string state = m.State switch
         {
-            Protocol.StateDeliveredBt => "Doručeno přes Bluetooth",
-            Protocol.StateDelivered => _group ? "Doručeno všem" : "Doručeno",
-            Protocol.StateSent => "Odesláno",
-            Protocol.StateQueued => "Ve frontě",
-            Protocol.StateFailed => "Odeslání se nezdařilo. Zpráva zůstane ve frontě.",
-            _ => "Přijato"
+            Protocol.StateDeliveredBt => Lang.T("Doručeno přes Bluetooth"),
+            Protocol.StateDelivered => _group ? Lang.T("Doručeno všem") : Lang.T("Doručeno"),
+            Protocol.StateSent => Lang.T("Odesláno"),
+            Protocol.StateQueued => Lang.T("Ve frontě"),
+            Protocol.StateFailed => Lang.T("Odeslání se nezdařilo. Zpráva zůstane ve frontě."),
+            _ => Lang.T("Přijato")
         };
         sb.AppendLine(state);
-        Dialogs.Info(Window.GetWindow(this), "Informace o zprávě", sb.ToString());
+        Dialogs.Info(Window.GetWindow(this), Lang.T("Informace o zprávě"), sb.ToString());
     }
 
     // ------------------------------------------------------------------ odesílání a přílohy
@@ -1674,7 +1671,7 @@ public sealed class ChatView : UserControl
         if (string.IsNullOrWhiteSpace(text) && _pendingAttachment == null) return;
         if (text.Length > Protocol.MaxText)
         {
-            _owner.ShowToast("Zpráva je příliš dlouhá (max. 8 000 znaků).");
+            _owner.ShowToast(Lang.T("Zpráva je příliš dlouhá (max. 8 000 znaků)."));
             return;
         }
         try
@@ -1692,7 +1689,7 @@ public sealed class ChatView : UserControl
         }
         catch (Exception ex)
         {
-            _owner.ShowToast(string.IsNullOrWhiteSpace(ex.Message) ? "Odeslání se nezdařilo. Zpráva zůstane ve frontě." : ex.Message);
+            _owner.ShowToast(string.IsNullOrWhiteSpace(ex.Message) ? Lang.T("Odeslání se nezdařilo. Zpráva zůstane ve frontě.") : ex.Message);
         }
     }
 
@@ -1700,10 +1697,10 @@ public sealed class ChatView : UserControl
     {
         var dlg = new OpenFileDialog
         {
-            Title = image ? "Přiložit fotografii" : "Přiložit soubor",
+            Title = image ? Lang.T("Přiložit fotografii") : Lang.T("Přiložit soubor"),
             Filter = image
-                ? "Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic|Všechny soubory (*.*)|*.*"
-                : "Všechny soubory (*.*)|*.*|Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp"
+                ? Lang.T("Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic|Všechny soubory (*.*)|*.*")
+                : Lang.T("Všechny soubory (*.*)|*.*|Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp")
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try
@@ -1715,31 +1712,29 @@ public sealed class ChatView : UserControl
             long limit = isImage ? _prefs.ImageLimit() : _prefs.FileLimit();
             if (info.Length > Protocol.MaxAttachment)
             {
-                _owner.ShowToast("Příloha je příliš velká.");
+                _owner.ShowToast(Lang.T("Příloha je příliš velká."));
                 return;
             }
             if (info.Length > limit
-                && !Dialogs.Confirm(Window.GetWindow(this), "Příloha je větší než limit",
-                    $"Soubor má {AttachmentStore.HumanSize(info.Length)}, limit v Nastavení je "
-                    + $"{AttachmentStore.HumanSize(limit)}.\n\nVelký soubor se může přenášet dlouho "
-                    + "(přes Bluetooth i desítky minut) a příjemci zabere místo. Odeslat i tak?",
-                    "Odeslat i tak"))
+                && !Dialogs.Confirm(Window.GetWindow(this), Lang.T("Příloha je větší než limit"),
+                    Lang.T("Soubor má {0}, limit v Nastavení je {1}.\n\nVelký soubor se může přenášet dlouho (přes Bluetooth i desítky minut) a příjemci zabere místo. Odeslat i tak?", AttachmentStore.HumanSize(info.Length), AttachmentStore.HumanSize(limit)),
+                    Lang.T("Odeslat i tak")))
                 return;
             string tempDir = Path.Combine(Path.GetTempPath(), "NotesOtuTom-attach");
             Directory.CreateDirectory(tempDir);
             string temp = Path.Combine(tempDir, Guid.NewGuid().ToString("N") + Path.GetExtension(name));
-            _attachLabel.Text = $"{name} · {AttachmentStore.HumanSize(info.Length)} · Načítání…";
+            _attachLabel.Text = Lang.T("{0} · {1} · Načítání…", name, AttachmentStore.HumanSize(info.Length));
             _attachBar.Visibility = Visibility.Visible;
             // Velký soubor kopírovat mimo UI vlákno, okno nesmí zamrznout.
             await System.Threading.Tasks.Task.Run(() => File.Copy(source, temp, overwrite: true));
             CleanupPendingAttachment();
             _pendingAttachment = new PreparedAttachment(temp, name, AttachmentStore.MimeFromName(name), info.Length);
-            _attachLabel.Text = $"{name} · {AttachmentStore.HumanSize(info.Length)} · Příloha připravena k odeslání";
+            _attachLabel.Text = Lang.T("{0} · {1} · Příloha připravena k odeslání", name, AttachmentStore.HumanSize(info.Length));
             _attachBar.Visibility = Visibility.Visible;
         }
         catch (Exception ex)
         {
-            _owner.ShowToast("Přílohu se nepodařilo připravit: " + ex.Message);
+            _owner.ShowToast(Lang.T("Přílohu se nepodařilo připravit: {0}", ex.Message));
         }
     }
 
@@ -1752,9 +1747,9 @@ public sealed class ChatView : UserControl
     private void SetReply(DataMessage m)
     {
         _replyTo = m.Id;
-        string author = m.AuthorId == _selfId ? "Vy" : (m.AuthorName ?? "");
+        string author = m.AuthorId == _selfId ? Lang.T("Vy") : (m.AuthorName ?? "");
         string preview = Db.Preview(m);
-        _replyLabel.Text = $"Odpovídáte {author}: {preview}";
+        _replyLabel.Text = Lang.T("Odpovídáte {0}: {1}", author, preview);
         _replyBar.Visibility = Visibility.Visible;
         _input.Focus();
     }
@@ -1768,7 +1763,7 @@ public sealed class ChatView : UserControl
     private void ScrollToMessage(string id)
     {
         if (!JumpTo(id))
-            _owner.ShowToast("Původní zpráva už není v chatu.");
+            _owner.ShowToast(Lang.T("Původní zpráva už není v chatu."));
     }
 
     private static string CopyTextOf(DataMessage m)
@@ -1783,11 +1778,11 @@ public sealed class ChatView : UserControl
         try
         {
             Clipboard.SetText(text ?? "");
-            _owner.ShowToast("Zkopírováno do schránky");
+            _owner.ShowToast(Lang.T("Zkopírováno do schránky"));
         }
         catch (Exception ex)
         {
-            _owner.ShowToast("Chyba: " + ex.Message);
+            _owner.ShowToast(Lang.T("Chyba: {0}", ex.Message));
         }
     }
 
@@ -1799,7 +1794,7 @@ public sealed class ChatView : UserControl
             if (bmp != null)
             {
                 Clipboard.SetImage(bmp);
-                _owner.ShowToast("Zkopírováno do schránky");
+                _owner.ShowToast(Lang.T("Zkopírováno do schránky"));
                 return;
             }
         }
@@ -1814,19 +1809,19 @@ public sealed class ChatView : UserControl
     {
         var dlg = new SaveFileDialog
         {
-            Title = "Uložit jako…",
+            Title = Lang.T("Uložit jako…"),
             FileName = string.IsNullOrWhiteSpace(name) ? Path.GetFileName(path) : name,
-            Filter = "Všechny soubory|*.*"
+            Filter = Lang.T("Všechny soubory|*.*")
         };
         if (dlg.ShowDialog(Window.GetWindow(this)) != true) return;
         try
         {
             File.Copy(path, dlg.FileName, overwrite: true);
-            _owner.ShowToast("Uloženo");
+            _owner.ShowToast(Lang.T("Uloženo"));
         }
         catch (Exception ex)
         {
-            Dialogs.Info(Window.GetWindow(this), "Chyba", "Uložení se nepovedlo.\n" + ex.Message);
+            Dialogs.Info(Window.GetWindow(this), Lang.T("Chyba"), Lang.T("Uložení se nepovedlo.\n{0}", ex.Message));
         }
     }
 
@@ -1844,7 +1839,7 @@ public sealed class ChatView : UserControl
         }
         catch (Exception ex)
         {
-            _owner.ShowToast("Pro tento soubor není nainstalovaná aplikace. " + ex.Message);
+            _owner.ShowToast(Lang.T("Pro tento soubor není nainstalovaná aplikace. {0}", ex.Message));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -49,14 +50,14 @@ public final class RssFeed {
             b.setErrorHandler(new org.xml.sax.helpers.DefaultHandler());
             d = b.parse(new ByteArrayInputStream(xml));
         } catch (Exception e) {
-            return error("Kanál není platné RSS ani Atom.");
+            return error(Lang.t("Kanál není platné RSS ani Atom."));
         }
         Element root = d.getDocumentElement();
         String kind = root.getLocalName() == null ? root.getNodeName() : root.getLocalName();
         boolean atom = "feed".equals(kind);
         Element channel = atom ? root : child(root, "channel");
-        if (!atom && !"rss".equals(kind) && !"RDF".equals(kind)) return error("Kanál není platné RSS ani Atom.");
-        if (channel == null) return error("Kanál nemá channel.");
+        if (!atom && !"rss".equals(kind) && !"RDF".equals(kind)) return error(Lang.t("Kanál není platné RSS ani Atom."));
+        if (channel == null) return error(Lang.t("Kanál nemá channel."));
         StringBuilder out = new StringBuilder("{\"ok\":true,\"nazev\":").append(Json.quote(text(child(channel, "title")))).append(",\"polozky\":[");
         NodeList all = (atom ? root : "RDF".equals(kind) ? root : channel).getChildNodes();
         int n = 0;

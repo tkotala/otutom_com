@@ -1629,7 +1629,7 @@ public sealed partial class Engine
         }
         catch (Exception t)
         {
-            throw new InvalidOperationException("Pozvánku nelze vytvořit", t);
+            throw new InvalidOperationException(Lang.T("Pozvánku nelze vytvořit"), t);
         }
     }
 
@@ -1637,7 +1637,7 @@ public sealed partial class Engine
     public string CreateResponseInvite(byte[] inviteToken)
     {
         if (inviteToken == null || inviteToken.Length != 16)
-            throw new ArgumentException("Neplatný token pozvánky", nameof(inviteToken));
+            throw new ArgumentException(Lang.T("Neplatný token pozvánky"), nameof(inviteToken));
         try
         {
             IdentityStore.Identity id = EnsureIdentity();
@@ -1647,7 +1647,7 @@ public sealed partial class Engine
         }
         catch (Exception t)
         {
-            throw new InvalidOperationException("Odpověď na pozvánku nelze vytvořit", t);
+            throw new InvalidOperationException(Lang.T("Odpověď na pozvánku nelze vytvořit"), t);
         }
     }
 
@@ -1683,7 +1683,7 @@ public sealed partial class Engine
                 AcceptedConnected(c);
             }
             EnsureConnected(inv.PeerId);
-            Bus.Toast("Zařízení přidáno");
+            Bus.Toast(Lang.T("Zařízení přidáno"));
             Bus.Post(Bus.REFRESH, null);
             return inv;
         }
@@ -1737,7 +1737,7 @@ public sealed partial class Engine
             SendContactAccept(c);
             AcceptedConnected(c);
         }
-        Bus.Toast("Zařízení přidáno");
+        Bus.Toast(Lang.T("Zařízení přidáno"));
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -1861,7 +1861,7 @@ public sealed partial class Engine
         _db.TouchContact(pid, d.Name);
         LogStore.Log(TAG, "contact accepted " + NetInfo.ShortId(pid));
         if (pair == null)
-            Bus.Toast("Zařízení přidáno");
+            Bus.Toast(Lang.T("Zařízení přidáno"));
         AcceptedConnected(c);
         Bus.Post(Bus.REFRESH, null);
     }
@@ -1875,7 +1875,7 @@ public sealed partial class Engine
         DataContact? ct = _db.GetContact(pid);
         if (ct != null && ct.Status == Protocol.ContactPending)
             _db.DeleteContact(pid);
-        Bus.Toast("Druhé zařízení přidání odmítlo.");
+        Bus.Toast(Lang.T("Druhé zařízení přidání odmítlo."));
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -2054,9 +2054,9 @@ public sealed partial class Engine
     {
         DataContact? ct = _db.GetContact(peerId);
         if (ct == null || !ct.Accepted())
-            throw new InvalidOperationException("Zařízení není přidané");
+            throw new InvalidOperationException(Lang.T("Zařízení není přidané"));
         if (text != null && text.Length > Protocol.MaxText)
-            throw new ArgumentException("Zpráva je příliš dlouhá (max. 8 000 znaků).");
+            throw new ArgumentException(Lang.T("Zpráva je příliš dlouhá (max. 8 000 znaků)."));
         string id = RandomId();
         string? attId = null, attName = null, attMime = null, attPath = null;
         long attSize = 0;
@@ -2069,7 +2069,7 @@ public sealed partial class Engine
             }
             catch (Exception e)
             {
-                throw new InvalidOperationException("Přílohu nelze uložit", e);
+                throw new InvalidOperationException(Lang.T("Přílohu nelze uložit"), e);
             }
             attName = att.Name;
             attMime = att.Mime;
@@ -2296,28 +2296,28 @@ public sealed partial class Engine
                 }
             }
             if (joined == 0 && invited.Count > 0)
-                return "Čeká, až " + string.Join(", ", invited) + " přijme pozvánku do skupiny (na druhém zařízení v chatu nebo v doplňku). Pak odejde sama.";
+                return Lang.T("Čeká, až {0} přijme pozvánku do skupiny (na druhém zařízení v chatu nebo v doplňku). Pak odejde sama.", string.Join(", ", invited));
             if (joined == 0)
-                return "Ve skupině zatím není nikdo další – pozvi člena nebo počkej, až pozvánku přijme.";
+                return Lang.T("Ve skupině zatím není nikdo další – pozvi člena nebo počkej, až pozvánku přijme.");
             if (online == 0)
-                return string.Join(", ", offline) + " teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.";
+                return Lang.T("{0} teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.", string.Join(", ", offline));
             return QueueHintAuto;
         }
         var c = m.PeerId == null ? null : _db.GetContact(m.PeerId);
         if (c == null || c.Removed())
-            return "Kontakt byl odebrán – zprávu už nelze doručit, můžeš ji smazat.";
+            return Lang.T("Kontakt byl odebrán – zprávu už nelze doručit, můžeš ji smazat.");
         if (!c.Accepted())
-            return c.Name + " ještě nepřijal(a) žádost o kontakt. Po přijetí zpráva odejde sama.";
+            return Lang.T("{0} ještě nepřijal(a) žádost o kontakt. Po přijetí zpráva odejde sama.", c.Name);
         if (!IsOnline(m.PeerId) && !HasBleConnection(m.PeerId))
         {
             if (!LanReady() && !BtReady())
-                return "Na tomto počítači je vypnutá Wi-Fi/LAN i Bluetooth. Zapni aspoň jedno, zpráva pak odejde sama.";
-            return c.Name + " teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.";
+                return Lang.T("Na tomto počítači je vypnutá Wi-Fi/LAN i Bluetooth. Zapni aspoň jedno, zpráva pak odejde sama.");
+            return Lang.T("{0} teď není spojeno (Wi-Fi/LAN ani Bluetooth). Zpráva odejde sama, až bude zařízení v dosahu a s otevřenou aplikací.", c.Name);
         }
         return QueueHintAuto;
     }
 
-    private const string QueueHintAuto = "Spojení je, odesílá se automaticky (každých 15 s). Pokud zůstává, druhé zařízení zprávu nepotvrdilo – zkontroluj na něm aplikaci.";
+    private static string QueueHintAuto => Lang.T("Spojení je, odesílá se automaticky (každých 15 s). Pokud zůstává, druhé zařízení zprávu nepotvrdilo – zkontroluj na něm aplikaci.");
 
     private string HintName(string peerId)
     {
@@ -2578,7 +2578,7 @@ public sealed partial class Engine
         if (m.Group)
         {
             DataGroup? g = m.GroupId == null ? null : _db.GetGroup(m.GroupId);
-            title = g == null ? "Skupiny" : g.Name;
+            title = g == null ? Lang.T("Skupiny") : g.Name;
             body = (m.AuthorName == null ? "" : m.AuthorName + ": ") + DataDb.Preview(m);
         }
         else

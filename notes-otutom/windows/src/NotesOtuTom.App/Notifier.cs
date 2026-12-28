@@ -30,7 +30,7 @@ public sealed class Notifier : INotifier
             _held.Clear();
         }
         if (held.Count == 1) Balloon(held[0].Title, held[0].Text, WinForms.ToolTipIcon.Info, true);
-        else Balloon("Během Nočního klidu", $"Oznámení: {held.Count} · poslední: {held[^1].Title}", WinForms.ToolTipIcon.Info, true);
+        else Balloon(Lang.T("Během Nočního klidu"), Lang.T("Oznámení: {0} · poslední: {1}", held.Count, held[^1].Title), WinForms.ToolTipIcon.Info, true);
     }
 
     public void Init()
@@ -45,8 +45,8 @@ public sealed class Notifier : INotifier
             WinForms.NotifyIcon? tray = _tray();
             if (tray is null || !tray.Visible) return;
             tray.Text = connections > 0
-                ? AppInfo.VersionLabel + " · spojení: " + connections
-                : AppInfo.VersionLabel + " · běží";
+                ? Lang.T("{0} · spojení: {1}", AppInfo.VersionLabel, connections)
+                : Lang.T("{0} · běží", AppInfo.VersionLabel);
         });
     }
 
@@ -60,15 +60,15 @@ public sealed class Notifier : INotifier
     public void Request(string peerId, string name)
     {
         string shown = string.IsNullOrWhiteSpace(name) ? NetInfoShort(peerId) : name;
-        Balloon("Žádosti o přidání zařízení",
-            $"Zařízení {shown} chce přidat toto zařízení.", WinForms.ToolTipIcon.Info);
+        Balloon(Lang.T("Žádosti o přidání zařízení"),
+            Lang.T("Zařízení {0} chce přidat toto zařízení.", shown), WinForms.ToolTipIcon.Info);
     }
 
     public void Pairing(string peerId, string? name)
     {
         string shown = string.IsNullOrWhiteSpace(name) ? NetInfoShort(peerId) : name!;
-        Balloon("Párování zařízení",
-            $"Zařízení {shown} chce spárovat. Otevřete NotesOtuTom.", WinForms.ToolTipIcon.Info, true);
+        Balloon(Lang.T("Párování zařízení"),
+            Lang.T("Zařízení {0} chce spárovat. Otevřete NotesOtuTom.", shown), WinForms.ToolTipIcon.Info, true);
     }
 
     public void Cancel(string? key)

@@ -1,5 +1,6 @@
 package com.otutom.notes.data;
 
+import com.otutom.notes.core.Lang;
 import com.otutom.notes.core.TagList;
 import com.otutom.notes.core.TagSync;
 import android.content.ContentValues;
@@ -2846,7 +2847,7 @@ public final class Db extends SQLiteOpenHelper {
     public static String preview(Message m) {
         String text;
         if (m.hasAttachment()) {
-            if (m.isImage()) text = "📷 Fotografie";
+            if (m.isImage()) text = Lang.t("📷 Fotografie");
             else text = "📎 " + (m.attachmentName == null ? "Soubor" : m.attachmentName);
             if (m.text != null && !m.text.trim().isEmpty()) text += " – " + m.text.trim();
         } else {

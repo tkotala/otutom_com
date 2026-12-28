@@ -117,7 +117,7 @@ public static class LogStore
     public static void SetRoot(string? path)
     {
         string p = (path ?? "").Trim().TrimEnd('\\', '/');
-        if (p.Length > 0 && !Path.IsPathFullyQualified(p)) throw new ArgumentException("Zadejte úplnou cestu ke složce.");
+        if (p.Length > 0 && !Path.IsPathFullyQualified(p)) throw new ArgumentException(Lang.T("Zadejte úplnou cestu ke složce."));
         if (p.Length > 0) Directory.CreateDirectory(Path.Combine(p, App));
         _prefs?.SetLogRoot(p);
     }

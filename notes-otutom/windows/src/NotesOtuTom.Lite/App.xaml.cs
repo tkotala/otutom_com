@@ -26,6 +26,9 @@ public partial class App : Application
         };
         // Lite po sobě nic nenechává, takže ani protokol BLE přenosu na disku.
         NotesOtuTom.Core.Engine.LogStore.OnDiagnosticsChanged(false);
+        // Lite nemá nastavení ani balíčky: česky v češtině a slovenštině, jinak anglicky.
+        var lang = new NotesOtuTom.Core.Plugins.LangStore(Path.Combine(Root, "bez-balicku"));
+        lang.Apply(lang.Resolve("", System.Globalization.CultureInfo.CurrentUICulture.Name));
         Theme.Apply(Theme.IsSystemDark());
         CleanOld();
         _hub = new CastHub(Environment.MachineName, "Windows", Path.Combine(Root, Environment.ProcessId.ToString()));
@@ -68,7 +71,7 @@ public partial class App : Application
             _hub.PutFile(c, "soubor.txt", "text/plain", new MemoryStream(new byte[100_000]));
             using var http = new HttpClient();
             string page = await http.GetStringAsync($"http://127.0.0.1:{_hub.Port}/");
-            if (!page.Contains("crypto.js")) throw new InvalidOperationException("stránka");
+            if (!page.Contains("crypto.js")) throw new InvalidOperationException(Lang.T("stránka"));
             w.Refresh();
             w.UpdateLayout();
             if (w.CardCount != 3) throw new InvalidOperationException("karet " + w.CardCount);

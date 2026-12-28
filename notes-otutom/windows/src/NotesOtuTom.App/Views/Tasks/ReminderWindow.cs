@@ -15,7 +15,7 @@ internal sealed class ReminderWindow : Window
 
     private ReminderWindow()
     {
-        Title = "Upozornění";
+        Title = Lang.T("Upozornění");
         Width = 400;
         MaxHeight = SystemParameters.WorkArea.Height;
         SizeToContent = SizeToContent.Height;
@@ -52,7 +52,7 @@ internal sealed class ReminderWindow : Window
             if (win._items.Children.Count == 0) win.Close();
         }
         var head = new DockPanel();
-        Button x = TaskUi.IconButton(TaskUi.Close, "Zavřít", Done, "Text2Brush");
+        Button x = TaskUi.IconButton(TaskUi.Close, Lang.T("Zavřít"), Done, "Text2Brush");
         DockPanel.SetDock(x, Dock.Right);
         head.Children.Add(x);
         FrameworkElement icon = TaskUi.Icon(TaskUi.Alarm, 20, UiHelpers.Brush("AccentDarkBrush"));
@@ -70,12 +70,12 @@ internal sealed class ReminderWindow : Window
         head.Children.Add(text);
         body.Children.Add(head);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        row.Children.Add(UiHelpers.Button("Odložit 5 min", "TextButton", (_, _) =>
+        row.Children.Add(UiHelpers.Button(Lang.T("Odložit 5 min"), "TextButton", (_, _) =>
         {
             engine.Reminders?.Snooze(p.Space, t.Id);
             Done();
         }));
-        Button ok = UiHelpers.Button("Splněno", "PrimaryButton", (_, _) =>
+        Button ok = UiHelpers.Button(Lang.T("Splněno"), "PrimaryButton", (_, _) =>
         {
             var store = new TaskStore(engine);
             if (store.Get(p.Space, t.Id) is { Done: false } now) store.Save(p.Space, new[] { now.WithState(TaskItem.StateDone, DateTime.Now) });
@@ -106,7 +106,7 @@ internal sealed class ReminderWindow : Window
             if (win._items.Children.Count == 0) win.Close();
         }
         var head = new DockPanel();
-        Button x = TaskUi.IconButton(TaskUi.Close, "Zavřít", Done, "Text2Brush");
+        Button x = TaskUi.IconButton(TaskUi.Close, Lang.T("Zavřít"), Done, "Text2Brush");
         DockPanel.SetDock(x, Dock.Right);
         head.Children.Add(x);
         FrameworkElement icon = TaskUi.Icon(TaskUi.Alarm, 20, UiHelpers.Brush("AccentDarkBrush"));
@@ -124,7 +124,7 @@ internal sealed class ReminderWindow : Window
         head.Children.Add(text);
         body.Children.Add(head);
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
-        row.Children.Add(UiHelpers.Button("Otevřít", "PrimaryButton", (_, _) =>
+        row.Children.Add(UiHelpers.Button(Lang.T("Otevřít"), "PrimaryButton", (_, _) =>
         {
             Done();
             open(p.Package.Id);

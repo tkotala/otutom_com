@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -45,13 +46,14 @@ public final class PluginStore {
     /** Ověří balíček i to, zda ho lze nainstalovat; nic neukládá (podklad pro dialog). */
     public synchronized PluginPackage inspect(byte[] zip) throws IOException {
         PluginPackage p = PluginPackage.read(zip);
-        if (!p.platforms.contains(platform)) throw new IOException("Doplněk není pro toto zařízení");
+        if (p.language != null) throw new IOException(Lang.t("Jazykový balíček otevřete samostatně"));
+        if (!p.platforms.contains(platform)) throw new IOException(Lang.t("Doplněk není pro toto zařízení"));
         if (PluginPackage.compareVersions(appVersion, p.minApp) < 0) {
-            throw new IOException("Doplněk potřebuje Notes OtuTom " + p.minApp + " nebo novější");
+            throw new IOException(Lang.t("Doplněk potřebuje Notes OtuTom {0} nebo novější", p.minApp));
         }
         Installed old = get(p.id);
         if (old != null && PluginPackage.compareVersions(p.version, old.pkg.version) < 0) {
-            throw new IOException("Je nainstalovaná novější verze " + old.pkg.version);
+            throw new IOException(Lang.t("Je nainstalovaná novější verze {0}", old.pkg.version));
         }
         return p;
     }
@@ -109,13 +111,13 @@ public final class PluginStore {
 
     /** Přepne doplněk na jiný prostor dat (například sdílený někým jiným). */
     public synchronized void setSpace(String id, String spaceId) throws IOException {
-        if (spaceId == null || !spaceId.matches("[0-9a-f]{32}")) throw new IOException("Neplatný prostor doplňku");
+        if (spaceId == null || !spaceId.matches("[0-9a-f]{32}")) throw new IOException(Lang.t("Neplatný prostor doplňku"));
         saveState(id, require(id).enabled, spaceId);
     }
 
     /** Odebere balíček; forgetData zapomene i prostor (záznamy v databázi maže volající). */
     public synchronized void uninstall(String id, boolean forgetData) throws IOException {
-        if (!validId(id)) throw new IOException("Neplatné id doplňku");
+        if (!validId(id)) throw new IOException(Lang.t("Neplatné id doplňku"));
         Files.deleteIfExists(packageFile(id).toPath());
         if (!forgetData) return;
         Files.deleteIfExists(stateFile(id).toPath());
@@ -129,7 +131,7 @@ public final class PluginStore {
 
     /** json null = smazat. */
     public synchronized void setLocal(String id, String key, String json) throws IOException {
-        if (!validId(id)) throw new IOException("Neplatné id doplňku");
+        if (!validId(id)) throw new IOException(Lang.t("Neplatné id doplňku"));
         Map<String, Object> m = localValues(id);
         if (json == null) m.remove(key);
         else m.put(key, json);
@@ -139,7 +141,7 @@ public final class PluginStore {
             b.append(Json.quote(e.getKey())).append(':').append(Json.quote((String) e.getValue()));
         }
         byte[] data = Crypto.utf8(b.append('}').toString());
-        if (data.length > MAX_LOCAL) throw new IOException("Místní úložiště doplňku je plné");
+        if (data.length > MAX_LOCAL) throw new IOException(Lang.t("Místní úložiště doplňku je plné"));
         write(localFile(id), data);
     }
 
@@ -162,7 +164,7 @@ public final class PluginStore {
 
     private Installed require(String id) throws IOException {
         Installed p = get(id);
-        if (p == null) throw new IOException("Doplněk není nainstalovaný");
+        if (p == null) throw new IOException(Lang.t("Doplněk není nainstalovaný"));
         return p;
     }
 
@@ -186,7 +188,7 @@ public final class PluginStore {
                 return new Object[]{on, space};
             }
         }
-        throw new IOException("Poškozený stav doplňku " + id);
+        throw new IOException(Lang.t("Poškozený stav doplňku {0}", id));
     }
 
     private void saveState(String id, boolean enabled, String space) throws IOException {

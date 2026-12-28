@@ -37,7 +37,7 @@ public static class JwPub
         }
     }
 
-    private static string Bad() => RssFeed.Error("Soubor není publikace .jwpub.");
+    private static string Bad() => RssFeed.Error(Lang.T("Soubor není publikace .jwpub."));
 
     private static string Manifest(byte[] json)
     {

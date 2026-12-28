@@ -42,9 +42,9 @@ public sealed partial class Engine
         spaceId = _db.PluginSpace(spaceId);
         string n = name == null ? "" : name.Trim();
         if (n.Length == 0 || !CodecUtil.IsHex32(spaceId))
-            throw new ArgumentException("Neplatný prostor doplňku");
+            throw new ArgumentException(Lang.T("Neplatný prostor doplňku"));
         if (_db.GetGroup(spaceId) != null)
-            throw new InvalidOperationException("Prostor už se sdílí");
+            throw new InvalidOperationException(Lang.T("Prostor už se sdílí"));
         if (n.Length > Protocol.MaxGroupName)
             n = n[..Protocol.MaxGroupName];
         IdentityStore.Identity id = EnsureIdentity();
@@ -106,7 +106,7 @@ public sealed partial class Engine
         {
             DataMember? me = _db.GetMember(spaceId, id.Id);
             if (!g.PluginSpace() || me == null || me.Status != Protocol.MemberJoined)
-                throw new InvalidOperationException("Nejste členem prostoru doplňku");
+                throw new InvalidOperationException(Lang.T("Nejste členem prostoru doplňku"));
         }
         PluginRecord r;
         byte[] payload;
@@ -127,7 +127,7 @@ public sealed partial class Engine
         }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Záznam doplňku nelze uložit", e);
+            throw new InvalidOperationException(Lang.T("Záznam doplňku nelze uložit"), e);
         }
         if (g != null)
         {
@@ -305,7 +305,7 @@ public sealed partial class Engine
                 File.WriteAllBytes(tmp, zip);
                 string file = string.Concat(name.Select(ch => "\\/:*?\"<>|".Contains(ch) ? '_' : ch))
                     + " " + version + PluginPackage.Extension;
-                SendText(peerId, $"Doplněk {name} {version} ke sdíleným datům. Nainstalujete ho klepnutím na přílohu.", null,
+                SendText(peerId, Lang.T("Doplněk {0} {1} ke sdíleným datům. Nainstalujete ho klepnutím na přílohu.", name, version), null,
                     new PreparedAttachment(tmp, file, "application/octet-stream", zip.Length));
             }
             catch (Exception t)

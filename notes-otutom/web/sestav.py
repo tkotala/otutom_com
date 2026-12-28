@@ -11,6 +11,9 @@ REPO = 'https://github.com/tkotala/otutom_com'
 CS = json.loads((W / 'texty/cs.json').read_text())
 ZNAK = re.compile(r'\{[a-z]+\}|\[|\]|\.notesplugin|https?://\S+|\b\d[\d.]*\b')
 
+# Prohlížeč si soubory pamatuje 3 dny; otisk v adrese načte změněný hned.
+OTISK = {f: f + '?' + hashlib.sha256((W / 'statika' / f).read_bytes()).hexdigest()[:8] for f in ('styl.css', 'app.js', 'kopie.js')}
+
 def chyby(j):
     """Co v překladu chybí nebo nesedí; prázdné = v pořádku."""
     p = W / f'texty/{j}.json'
@@ -35,6 +38,11 @@ def main(balicky):
     shutil.copytree(W / 'statika', out)
     st = out / 'stazeni/doplnky'; st.mkdir(parents=True)
     (st / '.htaccess').write_text('AddType application/octet-stream .notesplugin\nOptions -Indexes\n')
+    # Jazykové balíčky aplikace (<balíčky>/jazyky/<kód>.notesplugin); adresu má aplikace pevně v LangStore.
+    (out / 'jazyky').mkdir(); shutil.copyfile(st / '.htaccess', out / 'jazyky/.htaccess')
+    for f in sorted(pathlib.Path(balicky).glob('jazyky/*.notesplugin')):
+        with zipfile.ZipFile(f) as z: assert 'podpis' in z.namelist() and json.loads(z.read('doplnek.json'))['jazyk'] == f.stem, f
+        shutil.copyfile(f, out / 'jazyky' / f.name)
     B = {}
     for pid, jm in (('otutom.rss', 'rss'), ('otutom.mesic', 'mesicni-plan')):
         for f in pathlib.Path(balicky).glob('*.notesplugin'):
@@ -86,7 +94,7 @@ def stranky(out, j, TX, hotove, B, navody):
 <title>{titulek}</title><meta name="description" content="{meta}">{presmeruj}
 <link rel="canonical" href="{URL}{adresa(j, s)}">{"".join(f'<link rel="alternate" hreflang="{h}" href="{URL}{adresa(x, s)}">' for h, x in hrefl(hotove))}
 <meta property="og:title" content="{titulek}"><meta property="og:description" content="{meta}"><meta property="og:image" content="{URL}ikona.png">
-<link rel="icon" href="{z}ikona.svg"><link rel="stylesheet" href="{z}styl.css"></head>
+<link rel="icon" href="{z}ikona.svg"><link rel="stylesheet" href="{z}{OTISK["styl.css"]}"></head>
 <body><header><details class="jazyky"><summary>{html.escape(TX[j]["jmeno_jazyka"])}</summary><nav aria-label="{T["jazyk"]}">{vyber}</nav></details>
 <img src="{z}ikona.svg" alt=""><h1>{nadpis}</h1><p>{podtitul}</p><nav class="hlavni">{nav}</nav></header>
 <main>{obsah}</main>
@@ -98,14 +106,18 @@ def stranky(out, j, TX, hotove, B, navody):
     signpath = 'Free code signing provided by <a href="https://about.signpath.io">SignPath.io</a>, certificate by <a href="https://signpath.org">SignPath Foundation</a>. Committers, reviewers and approvers: <a href="https://github.com/tkotala">tkotala</a>.'
     vlastni = 'This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.'
     karta = lambda p, jm, pro, dl: f'<div class="karta"><h2>{jm}</h2><p class="meta">{T[pro]}<br><span id="ver-{p}"></span></p><a class="tlacitko" id="dl-{p}" href="{z}stazeni/">{T[dl]}</a><div class="hash" id="sha-{p}"></div></div>'
+    lite = (f'<div class="karta"><h2>Notes OtuTom Lite</h2><p>{T["lite_popis"]}</p><p class="meta">{T["windows_pro"]}' + f'<br>{T["jazyk"]}: Čeština, English'
+            + f'<br><span id="ver-lite"></span></p><a class="tlacitko" id="dl-lite" href="{z}stazeni/">{T["stahnout_exe"]}</a><div class="hash" id="sha-lite"></div></div>')
+    balicky_jazyku = ''.join(f', <a download lang="{x}" href="{z}jazyky/{x}.notesplugin">{html.escape(TX[x]["jmeno_jazyka"])}</a>' for x in hotove if (out / f'jazyky/{x}.notesplugin').exists())
+    verze_js = f'<script>window.ZAKLAD="{z}";</script><script src="{z}{OTISK["app.js"]}"></script>'
     stranka('uvod', T['uvod_titulek'], T['uvod_meta'], 'Notes OtuTom', T['uvod_podtitul'],
-        '<div class="karty">' + karta('android', 'Android', 'android_pro', 'stahnout_apk') + karta('windows', 'Windows', 'windows_pro', 'stahnout_exe') + '</div>'
+        '<div class="karty">' + karta('android', 'Android', 'android_pro', 'stahnout_apk') + karta('windows', 'Windows', 'windows_pro', 'stahnout_exe') + lite + '</div>'
         + f'<section class="tahak"><h2>{T["tahak_nadpis"]}</h2><p>{T["tahak_1"]}</p><p>{T["tahak_2"]}</p><p><a class="tlacitko" href="{odkaz("doplnky")}">{T["tahak_odkaz"]}</a></p></section>'
         + sekce('umi_nadpis', seznam('umi', 5))
         + sekce('vys_kratce_nadpis', f'<p>{T["vys_kratce"]}</p><p><a href="{odkaz("vysilani")}">{T["vys_kratce_odkaz"]}</a></p>')
-        + sekce('inst_nadpis', f'<ol><li><b>Android:</b> {T["inst_android"]}</li><li><b>Windows:</b> {T["inst_windows"]}</li><li>{T["inst_sparovat"]}</li></ol>' + ('' if j == 'cs' else f'<p class="meta">{T["inst_jazyk"]}</p>'))
+        + sekce('inst_nadpis', f'<ol><li><b>Android:</b> {T["inst_android"]}</li><li><b>Windows:</b> {T["inst_windows"]}</li><li>{T["inst_sparovat"]}</li></ol>' + f'<p class="meta">{T["jazyk"]}: Čeština, English{balicky_jazyku}</p>')
         + sekce('kod_nadpis', f'<p>{sh(T["kod_text"])}</p><p>{signpath} {T["kod_schvaleni"]}</p><p><b><a href="{odkaz("soukromi")}">{T["nav_soukromi"]}</a>:</b> {vlastni} {T["kod_soukromi"]}</p>', 'code-signing'),
-        f'<script>window.ZAKLAD="{z}";</script><script src="{z}app.js"></script>')
+        verze_js)
     def balik(pid, jm, p):
         b = B[pid]
         return (f'<div class="karta"><h2>{jm}</h2><p>{T[p + "_popis"]}</p>{seznam(p, 3)}<p class="meta">{T["verze"]} {b["verze"]}, {T["od_verze"].replace("{verze}", b["min"])}'
@@ -117,9 +129,10 @@ def stranky(out, j, TX, hotove, B, navody):
         + sekce('dop_inst_nadpis', seznam('dop_inst', 3, 'ol'))
         + f'<section class="tahak" id="ai"><h2>{T["mira_nadpis"]}</h2><p>{T["mira_1"]}</p>{seznam("mira_krok", 4, "ol")}<h3>{T["mira_zadani_nadpis"]}</h3><pre id="zadani">{T["mira_zadani"].replace("{adresa}", URL + navod)}</pre>'
         + f'<p class="tlacitka"><button class="tlacitko" id="kopie" data-hotovo="{T["zkopirovano"]}">{T["kopirovat"]}</button> <a class="tlacitko druhe" download href="{z}{navod}">{T["mira_navod"]}</a> <a class="tlacitko druhe" download href="{z}stazeni/doplnky/priklad-meridla-1.0.0.notesplugin">{T["mira_priklad"]}</a></p></section>'
-        + sekce('napady_nadpis', seznam('napady', 5)) + sekce('bezp_nadpis', seznam('bezp', 4)), f'<script src="{z}kopie.js"></script>')
+        + sekce('napady_nadpis', seznam('napady', 5)) + sekce('bezp_nadpis', seznam('bezp', 4)), f'<script src="{z}{OTISK["kopie.js"]}"></script>')
     stranka('vysilani', T['vys_titulek'], T['vys_meta'], T['vys_nadpis'], T['vys_podtitul'],
-        sekce('vys_jak_nadpis', seznam('vys_jak', 4, 'ol')) + sekce('vys_kdy_nadpis', seznam('vys_kdy', 4)) + sekce('vys_vic_nadpis', seznam('vys_vic', 5)))
+        sekce('vys_jak_nadpis', seznam('vys_jak', 4, 'ol')) + sekce('vys_kdy_nadpis', seznam('vys_kdy', 4)) + sekce('vys_vic_nadpis', seznam('vys_vic', 5))
+        + f'<div class="karty">{lite}</div>', verze_js)
     stranka('soukromi', T['souk_titulek'], T['souk_meta'], T['souk_nadpis'], T['souk_podtitul'],
         f'<section><p>{T["souk_uvod"]}</p>{seznam("souk", 7)}<p>{T["souk_web"]} <a href="{REPO}">github.com/tkotala/otutom_com</a>.</p></section>')
 

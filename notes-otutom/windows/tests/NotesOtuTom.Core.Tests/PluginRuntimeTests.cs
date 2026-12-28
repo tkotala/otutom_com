@@ -84,7 +84,7 @@ public sealed class PluginRuntimeTests
         Assert.False(r.TryGetProperty("chyba", out _), r.ToString());
         r = rt.Event(Fn(r.GetProperty("obrazovka").GetProperty("nahore")[1], "onChange"), "NADE");
         Assert.Equal("Naděje", Body(r, 0).GetProperty("polozky")[0].GetProperty("text").GetString());
-        Assert.Equal("1 záznam", Body(r, 0).GetProperty("polozky")[0].GetProperty("popis").GetString());
+        Assert.Equal("Záznamy: 1", Body(r, 0).GetProperty("polozky")[0].GetProperty("popis").GetString());
         r = rt.Event(Fn(Body(r, 0).GetProperty("polozky")[0], "onClick"));
         r = rt.Event(Fn(Body(r, 0), "onClick"));
         Assert.Equal("k1", r.GetProperty("ucinky")[0].GetProperty("data").GetProperty("klic").GetString());

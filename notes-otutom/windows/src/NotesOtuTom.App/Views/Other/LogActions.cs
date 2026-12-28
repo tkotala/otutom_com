@@ -12,7 +12,7 @@ internal static class LogActions
     {
         using var dlg = new WinForms.FolderBrowserDialog
         {
-            Description = "Hlavní složka logů (složku Notes OtuTom si aplikace přidá sama)",
+            Description = Lang.T("Hlavní složka logů (složku Notes OtuTom si aplikace přidá sama)"),
             SelectedPath = LogStore.Root,
             UseDescriptionForTitle = true
         };
@@ -24,7 +24,7 @@ internal static class LogActions
         }
         catch (Exception e)
         {
-            Bus.Toast("Složku nejde použít: " + e.Message);
+            Bus.Toast(Lang.T("Složku nejde použít: {0}", e.Message));
             return false;
         }
     }
@@ -34,12 +34,12 @@ internal static class LogActions
     {
         try
         {
-            if (LogStore.Send() is not { } file) { Bus.Toast("Zatím není co poslat."); return; }
+            if (LogStore.Send() is not { } file) { Bus.Toast(Lang.T("Zatím není co poslat.")); return; }
             Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + file + "\"") { UseShellExecute = true });
         }
         catch (Exception e)
         {
-            Bus.Toast("S logy se něco nepovedlo: " + e.Message);
+            Bus.Toast(Lang.T("S logy se něco nepovedlo: {0}", e.Message));
         }
     }
 }

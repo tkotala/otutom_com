@@ -1,5 +1,6 @@
 package com.otutom.notes.tasks;
 
+import com.otutom.notes.core.Lang;
 import android.content.Context;
 
 import java.io.IOException;
@@ -51,9 +52,9 @@ public final class TaskStore {
         if (r == null || r.record.deleted) return null;
         try {
             Object o = Json.parse(r.record.json), n = o instanceof Map ? ((Map<?, ?>) o).get("nazev") : null;
-            return new Project(space, n instanceof String && !((String) n).isEmpty() ? (String) n : "Projekt");
+            return new Project(space, n instanceof String && !((String) n).isEmpty() ? (String) n : Lang.t("Projekt"));
         } catch (IOException e) {
-            return new Project(space, "Projekt");
+            return new Project(space, Lang.t("Projekt"));
         }
     }
 

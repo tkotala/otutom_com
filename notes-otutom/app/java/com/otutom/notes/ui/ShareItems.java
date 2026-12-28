@@ -1,5 +1,6 @@
 package com.otutom.notes.ui;
 
+import com.otutom.notes.core.Lang;
 import android.app.Activity;
 import android.content.res.ColorStateList;
 import android.view.Gravity;
@@ -112,7 +113,7 @@ final class ShareItems {
         List<String> ids = app.db.getPluginIds(g.id);
         if (ids.contains(Task.PLUGIN)) return g.name;
         PluginStore.Installed p = installed(app, g);
-        return p != null ? p.pkg.name : ids.contains("otutom.lide") ? "Vděčnost" : g.name;
+        return p != null ? p.pkg.name : ids.contains("otutom.lide") ? Lang.t("Vděčnost") : g.name;
     }
 
     private static Group local(String space, String name, String selfId) { return new Group(space, name, null, selfId, "", 0, null, 0, 0, 0, 0, 2); }

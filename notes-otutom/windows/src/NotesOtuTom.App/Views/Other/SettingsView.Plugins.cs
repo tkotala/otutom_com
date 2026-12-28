@@ -13,9 +13,9 @@ public sealed partial class SettingsView
     /// <summary>Úkoly jsou základní funkce, ne doplněk (od 0.9.29 vlastní oddíl).</summary>
     private void BuildTasks(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Úkoly"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Úkoly")));
         var box = new StackPanel();
-        box.Children.Add(OtherUi.ActionRow("Tlačítka po přejetí", "Co se ukáže u úkolu v projektu a v Agendě",
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Tlačítka po přejetí"), Lang.T("Co se ukáže u úkolu v projektu a v Agendě"),
             () => NotesOtuTom.App.Views.Tasks.TaskSwipe.Settings(Window.GetWindow(this), _prefs, () => { })));
         panel.Children.Add(OtherUi.Card(box));
     }
@@ -24,7 +24,7 @@ public sealed partial class SettingsView
 
     private void BuildPlugins(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Doplňky"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Doplňky")));
         var box = new StackPanel();
         foreach (InstalledPlugin p in _engine.Plugins.List())
         {
@@ -34,7 +34,7 @@ public sealed partial class SettingsView
             {
                 col.Children.Add(new TextBlock
                 {
-                    Text = "⚠ Není od autora aplikace",
+                    Text = Lang.T("⚠ Není od autora aplikace"),
                     FontSize = 12,
                     Foreground = UiHelpers.Brush("WarnBrush"),
                     TextWrapping = TextWrapping.Wrap
@@ -43,7 +43,7 @@ public sealed partial class SettingsView
             box.Children.Add(row);
             box.Children.Add(OtherUi.Divider());
         }
-        box.Children.Add(OtherUi.ActionRow("Nainstalovat ze souboru", null, () => Manager().Install()));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Nainstalovat ze souboru"), null, () => Manager().Install()));
         panel.Children.Add(OtherUi.Card(box));
     }
 }

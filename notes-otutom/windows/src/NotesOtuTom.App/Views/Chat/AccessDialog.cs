@@ -50,7 +50,7 @@ internal sealed class AccessDialogWindow : Window
         _peerId = peerId;
         _peerName = contact.Name;
 
-        Title = $"Přístupy – {contact.Name}";
+        Title = Lang.T("Přístupy – {0}", contact.Name);
         Width = 460;
         SizeToContent = SizeToContent.Height;
         MaxHeight = 720;
@@ -74,9 +74,9 @@ internal sealed class AccessDialogWindow : Window
         };
         if (canEdit)
         {
-            var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) => Close());
+            var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) => Close());
             cancel.IsCancel = true;
-            var save = UiHelpers.Button("Uložit", "PrimaryButton", (_, _) => SaveChanges());
+            var save = UiHelpers.Button(Lang.T("Uložit"), "PrimaryButton", (_, _) => SaveChanges());
             save.IsDefault = true;
             save.Margin = new Thickness(8, 0, 0, 0);
             bottom.Children.Add(cancel);
@@ -84,7 +84,7 @@ internal sealed class AccessDialogWindow : Window
         }
         else
         {
-            var close = UiHelpers.Button("Zavřít", "TextButton", (_, _) => Close());
+            var close = UiHelpers.Button(Lang.T("Zavřít"), "TextButton", (_, _) => Close());
             close.IsCancel = true;
             bottom.Children.Add(close);
         }
@@ -92,7 +92,7 @@ internal sealed class AccessDialogWindow : Window
         root.Children.Add(bottom);
 
         var content = new StackPanel();
-        content.Children.Add(ShareItems.Head("Sady", true));
+        content.Children.Add(ShareItems.Head(Lang.T("Sady"), true));
         foreach (Engine.SetInfo set in engine.GetDeviceSets())
         {
             var row = new ShareItems.Row(set.Name, ShareItems.InSet(engine, set, peerId), RefreshItems);
@@ -113,7 +113,7 @@ internal sealed class AccessDialogWindow : Window
                 bool invited = status == Protocol.MemberInvited, member = invited || status == Protocol.MemberJoined;
                 var row = new ShareItems.Row(g.Name, member);
                 if (invited && canEdit)
-                    row.AddRight(NotesOtuTom.App.MainWindow.HeaderIcon("\uE724", "Odeslat pozvánku znovu", () => _engine.ResendInvite(g.Id, _peerId)));
+                    row.AddRight(NotesOtuTom.App.MainWindow.HeaderIcon("\uE724", Lang.T("Odeslat pozvánku znovu"), () => _engine.ResendInvite(g.Id, _peerId)));
                 content.Children.Add(row.Line);
                 _items.Add(new Item { Group = g, Member = member, Invited = invited, Row = row, Left = left, Who = left ? ShareItems.UninstalledSub : ShareItems.Who(engine, g, groups) });
             }
@@ -143,7 +143,7 @@ internal sealed class AccessDialogWindow : Window
             if (it.FromSet) it.Row.Box.IsChecked = true;
             else if (before) it.Row.Box.IsChecked = it.Member && !sets.Any(s => s.Was);
             it.Row.Box.IsEnabled = _canEdit && !it.FromSet && (it.Member || !it.Left);
-            string state = !it.Member ? "" : it.Invited ? "pozváno – čeká na připojení" : "přijato";
+            string state = !it.Member ? "" : it.Invited ? Lang.T("pozváno – čeká na připojení") : Lang.T("přijato");
             if (it.FromSet) state += (state.Length == 0 ? "" : " · ") + "ze sady " + string.Join(", ", from.Select(s => s.Name));
             if (it.Who.Length > 0) state += (state.Length == 0 ? "" : " · ") + it.Who;
             it.Row.Sub(state, it.Invited ? "WarnBrush" : "AccentDarkBrush");
@@ -153,7 +153,7 @@ internal sealed class AccessDialogWindow : Window
     private void SaveChanges()
     {
         List<string> stopped = _items.Where(i => i.Left && i.Member && !i.Row.Checked).Select(i => i.Group.Name).ToList();
-        if (stopped.Count > 0 && !Dialogs.Confirm(this, "Ukončit sdílení?", $"{_peerName} už nebude mít přístup k datům: {string.Join(", ", stopped)}.\n\nV tomto zařízení data zůstanou, v druhém mohou zmizet.", "Ukončit sdílení")) return;
+        if (stopped.Count > 0 && !Dialogs.Confirm(this, Lang.T("Ukončit sdílení?"), Lang.T("{0} už nebude mít přístup k datům: {1}.\n\nV tomto zařízení data zůstanou, v druhém mohou zmizet.", _peerName, string.Join(", ", stopped)), Lang.T("Ukončit sdílení"))) return;
         if (!ShareItems.ConfirmPlugins(this, _items.Where(i => i.Row.Checked && !i.Member && ShareItems.IsPlugin(_engine, i.Group))
                 .Select(i => i.Group.Name).ToList(), _peerName)) return;
         int changed = 0;
@@ -178,7 +178,7 @@ internal sealed class AccessDialogWindow : Window
             changed++;
         }
         if (changed > 0)
-            Bus.Toast($"Změněno přístupů: {changed}");
+            Bus.Toast(Lang.T("Změněno přístupů: {0}", changed));
         Close();
     }
 }

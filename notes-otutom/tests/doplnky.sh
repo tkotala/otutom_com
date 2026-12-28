@@ -8,9 +8,9 @@ trap 'rm -rf "$OUT"' EXIT
 V=windows/vectors P=com.otutom.notes
 mkdir "$OUT/d" "$OUT/l"
 javac -encoding UTF-8 --release 11 -Xlint:-options -d "$OUT/c" app/java/com/otutom/notes/core/*.java \
-  app/java/com/otutom/notes/plugin/{PluginPackage,PluginStore,PluginHost,PluginImport,PluginReminder,SvgIcon,RssFeed,JsonFeed,JwPub}.java \
+  app/java/com/otutom/notes/plugin/{PluginPackage,PluginStore,PluginHost,PluginImport,PluginReminder,LangStore,SvgIcon,RssFeed,JsonFeed,JwPub}.java \
   app/java/com/otutom/notes/tasks/{Agenda,QuietHours,Task,TaskTime,TaskTree}.java nastroje/PodepsatDoplnek.java \
-  tests/{PluginStoreTest,PluginHostMain,PluginPageMain,TasksTest,RssTest,JwPubTest,LinksTest,PluginReminderTest,MenuLayoutTest,MessageImportTest,TagListTest,TagSyncTest,RunHistoryTest,LogBookTest,PluginSpacesTest,DeviceSetsTest,BackoffTest}.java
+  tests/{PluginStoreTest,PluginHostMain,PluginPageMain,TasksTest,RssTest,JwPubTest,LinksTest,PluginReminderTest,MenuLayoutTest,MessageImportTest,TagListTest,TagSyncTest,RunHistoryTest,LogBookTest,PluginSpacesTest,DeviceSetsTest,BackoffTest,LangTest,LangStoreTest}.java
 # SvgIconTest potřebuje java.awt, proto bez --release.
 javac -encoding UTF-8 -cp "$OUT/c" -d "$OUT/c" tests/SvgIconTest.java
 J=(java -XX:TieredStopAtLevel=1 -Djava.awt.headless=true -Dfile.encoding=UTF-8 -cp "$OUT/c")
@@ -40,6 +40,8 @@ t TagSync "${J[@]}" $P.core.TagSyncTest $V/tag-sync.json $V/tag-edit.json $V/tag
 t PluginSpaces "${J[@]}" $P.core.PluginSpacesTest $V/plugin-spaces.json
 t DeviceSets "${J[@]}" $P.core.DeviceSetsTest $V/device-sets.json
 t Backoff "${J[@]}" $P.core.BackoffTest
+t Lang "${J[@]}" $P.core.LangTest
+t LangStore "${J[@]}" $P.plugin.LangStoreTest app/assets/jazyk/en.json
 t RunHistory "${J[@]}" $P.core.RunHistoryTest
 # Jednotné logy (stejně LogBookTests.cs).
 t LogBook "${J[@]}" $P.core.LogBookTest

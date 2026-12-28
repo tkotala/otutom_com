@@ -56,7 +56,7 @@ public sealed class OnboardingWindow : Window
 
         box.Children.Add(new TextBlock
         {
-            Text = "Lokální messenger bez serveru",
+            Text = Lang.T("Lokální messenger bez serveru"),
             FontSize = 15,
             Foreground = UiHelpers.Hex("#B8C4CF"),
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -65,7 +65,7 @@ public sealed class OnboardingWindow : Window
 
         box.Children.Add(new TextBlock
         {
-            Text = "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.",
+            Text = Lang.T("Šifrovaný messenger pro LAN, Tailscale a Bluetooth."),
             FontSize = 18,
             Foreground = Brushes.White,
             TextWrapping = TextWrapping.Wrap,
@@ -73,7 +73,7 @@ public sealed class OnboardingWindow : Window
         });
         box.Children.Add(new TextBlock
         {
-            Text = "Bez internetových serverů, bez Toru, bez cloudu. Zprávy jdou přímo mezi zařízeními.",
+            Text = Lang.T("Bez internetových serverů, bez Toru, bez cloudu. Zprávy jdou přímo mezi zařízeními."),
             FontSize = 14,
             Foreground = UiHelpers.Hex("#B8C4CF"),
             TextWrapping = TextWrapping.Wrap,
@@ -83,7 +83,7 @@ public sealed class OnboardingWindow : Window
 
         box.Children.Add(new TextBlock
         {
-            Text = "Vaše jméno",
+            Text = Lang.T("Vaše jméno"),
             FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = UiHelpers.Hex("#B8C4CF"),
@@ -94,7 +94,7 @@ public sealed class OnboardingWindow : Window
         {
             Text = IdentityStore.DefaultName(),
             Style = (Style)Application.Current.FindResource("InputBox"),
-            Tag = "Jak vás uvidí ostatní"
+            Tag = Lang.T("Jak vás uvidí ostatní")
         };
         box.Children.Add(nameBox);
 
@@ -107,14 +107,14 @@ public sealed class OnboardingWindow : Window
         };
         box.Children.Add(error);
 
-        var create = UiHelpers.Button("Vytvořit identitu", "PrimaryButton");
+        var create = UiHelpers.Button(Lang.T("Vytvořit identitu"), "PrimaryButton");
         create.Margin = new Thickness(0, 14, 0, 0);
         create.Click += (_, _) =>
         {
             string n = nameBox.Text.Trim();
             if (n.Length == 0)
             {
-                error.Text = "Zadejte prosím jméno.";
+                error.Text = Lang.T("Zadejte prosím jméno.");
                 error.Visibility = Visibility.Visible;
                 return;
             }
@@ -125,7 +125,7 @@ public sealed class OnboardingWindow : Window
 
         box.Children.Add(new TextBlock
         {
-            Text = "Identita a zprávy zůstávají pouze v tomto zařízení. Při odinstalaci je nelze obnovit.",
+            Text = Lang.T("Identita a zprávy zůstávají pouze v tomto zařízení. Při odinstalaci je nelze obnovit."),
             FontSize = 12,
             Foreground = UiHelpers.Hex("#8FA3B5"),
             TextWrapping = TextWrapping.Wrap,

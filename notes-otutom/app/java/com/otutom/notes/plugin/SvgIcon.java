@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -34,27 +35,27 @@ public final class SvgIcon {
     }
 
     public static SvgIcon read(byte[] svg) throws IOException {
-        if (svg == null) throw new IOException("V balíčku chybí ikona sekce");
-        if (svg.length > MAX_BYTES) throw new IOException("Ikona sekce je větší než 32 kB");
+        if (svg == null) throw new IOException(Lang.t("V balíčku chybí ikona sekce"));
+        if (svg.length > MAX_BYTES) throw new IOException(Lang.t("Ikona sekce je větší než 32 kB"));
         String s = new String(svg, StandardCharsets.UTF_8);
         Matcher v = VIEW_BOX.matcher(s);
-        if (!v.find()) throw new IOException("Ikona sekce nemá viewBox");
+        if (!v.find()) throw new IOException(Lang.t("Ikona sekce nemá viewBox"));
         String[] p = v.group(1).trim().split("[\\s,]+");
         float[] box = new float[4];
         try {
             if (p.length != 4) throw new NumberFormatException();
             for (int i = 0; i < 4; i++) box[i] = Float.parseFloat(p[i]);
         } catch (NumberFormatException e) {
-            throw new IOException("Ikona sekce má neplatný viewBox");
+            throw new IOException(Lang.t("Ikona sekce má neplatný viewBox"));
         }
-        if (!(box[2] > 0 && box[3] > 0) || Float.isInfinite(box[2]) || Float.isInfinite(box[3])) throw new IOException("Ikona sekce má neplatný viewBox");
+        if (!(box[2] > 0 && box[3] > 0) || Float.isInfinite(box[2]) || Float.isInfinite(box[3])) throw new IOException(Lang.t("Ikona sekce má neplatný viewBox"));
         List<String> paths = new ArrayList<>();
         for (Matcher m = PATH.matcher(s); m.find(); ) {
             String d = m.group(1).trim();
-            if (d.isEmpty() || !DATA.matcher(d).matches()) throw new IOException("Ikona sekce má neplatnou cestu");
+            if (d.isEmpty() || !DATA.matcher(d).matches()) throw new IOException(Lang.t("Ikona sekce má neplatnou cestu"));
             paths.add(d);
         }
-        if (paths.isEmpty() || paths.size() > MAX_PATHS) throw new IOException("Ikona sekce musí mít 1–20 cest");
+        if (paths.isEmpty() || paths.size() > MAX_PATHS) throw new IOException(Lang.t("Ikona sekce musí mít 1–20 cest"));
         return new SvgIcon(box, paths, EVEN_ODD.matcher(s).find());
     }
 
@@ -74,7 +75,7 @@ public final class SvgIcon {
         char prev = ' ', cmd = ' ';
         while (t.more()) {
             if (t.isCommand()) cmd = t.command();
-            else if (cmd == ' ' || cmd == 'Z' || cmd == 'z') throw new IllegalArgumentException("chybí příkaz");
+            else if (cmd == ' ' || cmd == 'Z' || cmd == 'z') throw new IllegalArgumentException(Lang.t("chybí příkaz"));
             boolean rel = Character.isLowerCase(cmd);
             float ox = rel ? cx : 0, oy = rel ? cy : 0;
             switch (Character.toUpperCase(cmd)) {
@@ -129,7 +130,7 @@ public final class SvgIcon {
                     out.close();
                     cx = sx; cy = sy;
                     break;
-                default: throw new IllegalArgumentException("neznámý příkaz " + cmd);
+                default: throw new IllegalArgumentException(Lang.t("neznámý příkaz {0}", cmd));
             }
             prev = cmd;
         }
@@ -197,7 +198,7 @@ public final class SvgIcon {
 
         boolean flag() {
             skip();
-            if (i >= s.length() || (s.charAt(i) != '0' && s.charAt(i) != '1')) throw new IllegalArgumentException("chybí příznak oblouku");
+            if (i >= s.length() || (s.charAt(i) != '0' && s.charAt(i) != '1')) throw new IllegalArgumentException(Lang.t("chybí příznak oblouku"));
             return s.charAt(i++) == '1';
         }
 
@@ -219,7 +220,7 @@ public final class SvgIcon {
                 while (i < s.length() && Character.isDigit(s.charAt(i))) i++;
                 if (i == ds) i = save;
             }
-            if (!digits) throw new IllegalArgumentException("chybí číslo na pozici " + st);
+            if (!digits) throw new IllegalArgumentException(Lang.t("chybí číslo na pozici {0}", st));
             return Float.parseFloat(s.substring(st, i));
         }
     }

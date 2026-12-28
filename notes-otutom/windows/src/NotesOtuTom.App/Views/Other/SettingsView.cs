@@ -62,7 +62,7 @@ public sealed partial class SettingsView : UserControl
         var filter = new SettingsFilter(panel);
         var none = new TextBlock
         {
-            Text = "Nic neodpovídá hledanému textu.",
+            Text = Lang.T("Nic neodpovídá hledanému textu."),
             FontSize = 16,
             Foreground = UiHelpers.Brush("Text2Brush"),
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -77,11 +77,11 @@ public sealed partial class SettingsView : UserControl
             Background = UiHelpers.Brush("CardBrush"),
             Foreground = UiHelpers.Brush("TextBrush"),
             BorderBrush = UiHelpers.Brush("DividerBrush"),
-            ToolTip = "Hledat v nastavení"
+            ToolTip = Lang.T("Hledat v nastavení")
         };
         var placeholder = new TextBlock
         {
-            Text = "🔍  Hledat v nastavení",
+            Text = Lang.T("🔍  Hledat v nastavení"),
             FontSize = 16,
             Foreground = UiHelpers.Brush("Text2Brush"),
             IsHitTestVisible = false,
@@ -90,7 +90,7 @@ public sealed partial class SettingsView : UserControl
         };
         search.TextChanged += (_, _) =>
         {
-            placeholder.Text = search.Text.Length == 0 ? "🔍  Hledat v nastavení" : "🔍";
+            placeholder.Text = search.Text.Length == 0 ? Lang.T("🔍  Hledat v nastavení") : "🔍";
             bool any = filter.Apply(search.Text);
             none.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
             scroll.ScrollToTop();
@@ -121,12 +121,12 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildProfile(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Profil"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Profil")));
 
         var box = new StackPanel();
         box.Children.Add(new TextBlock
         {
-            Text = "Jméno",
+            Text = Lang.T("Jméno"),
             FontSize = 16,
             FontWeight = FontWeights.SemiBold,
             Foreground = UiHelpers.Brush("TextBrush")
@@ -134,28 +134,28 @@ public sealed partial class SettingsView : UserControl
         _nameBox.Text = _prefs.Name();
         _nameBox.Style = (Style)Application.Current.FindResource("InputBox");
         _nameBox.Margin = new Thickness(0, 8, 0, 0);
-        _nameBox.ToolTip = "Vaše jméno";
+        _nameBox.ToolTip = Lang.T("Vaše jméno");
         box.Children.Add(_nameBox);
 
-        var save = UiHelpers.Button("Uložit jméno", "PrimaryButton", (_, _) =>
+        var save = UiHelpers.Button(Lang.T("Uložit jméno"), "PrimaryButton", (_, _) =>
         {
             string name = _nameBox.Text.Trim();
             if (name.Length == 0)
             {
-                Bus.Toast("Zadejte prosím jméno.");
+                Bus.Toast(Lang.T("Zadejte prosím jméno."));
                 return;
             }
             try
             {
                 _engine.RenameSelf(name);
                 if (_prefs.Name() != name)
-                    Bus.Toast("Jméno je příliš dlouhé.");
+                    Bus.Toast(Lang.T("Jméno je příliš dlouhé."));
                 else
-                    Bus.Toast("Jméno změněno");
+                    Bus.Toast(Lang.T("Jméno změněno"));
             }
             catch (Exception ex)
             {
-                Bus.Toast("Chyba: " + ex.Message);
+                Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
             }
         });
         save.HorizontalAlignment = HorizontalAlignment.Left;
@@ -168,13 +168,15 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildAppearance(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Vzhled"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Vzhled")));
         var box = new StackPanel();
-        box.Children.Add(HintRow("Barevné téma a velikost textů pro celou aplikaci."));
+        box.Children.Add(HintRow(Lang.T("Barevné téma a velikost textů pro celou aplikaci.")));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Barevné téma", ThemeLabel(), ShowThemeDialog));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Jazyk"), LangSettings.Label(_prefs), () => LangSettings.Show(Window.GetWindow(this), _prefs)));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Velikost písma", _prefs.FontPercent() + " %", ShowFontDialog));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Barevné téma"), ThemeLabel(), ShowThemeDialog));
+        box.Children.Add(OtherUi.Divider());
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Velikost písma"), _prefs.FontPercent() + " %", ShowFontDialog));
         panel.Children.Add(OtherUi.Card(box));
     }
 
@@ -189,41 +191,41 @@ public sealed partial class SettingsView : UserControl
 
     private static readonly (string Key, string Label)[] ThemeOptions =
     {
-        (Prefs.ThemeLight, "Světlý"),
-        (Prefs.ThemeDark, "Tmavý"),
-        (Prefs.ThemeSystem, "Podle systému")
+        (Prefs.ThemeLight, Lang.T("Světlý")),
+        (Prefs.ThemeDark, Lang.T("Tmavý")),
+        (Prefs.ThemeSystem, Lang.T("Podle systému"))
     };
 
     private string ThemeLabel()
     {
         foreach ((string key, string label) in ThemeOptions)
             if (key == _prefs.Theme()) return label;
-        return "Podle systému";
+        return Lang.T("Podle systému");
     }
 
     private void ShowThemeDialog()
     {
         int selected = Array.FindIndex(ThemeOptions, o => o.Key == _prefs.Theme());
-        int pick = Dialogs.Pick(Window.GetWindow(this), "Barevné téma",
+        int pick = Dialogs.Pick(Window.GetWindow(this), Lang.T("Barevné téma"),
             ThemeOptions.Select(o => o.Label).ToList(), selected);
         if (pick < 0 || pick == selected) return;
         _prefs.SetTheme(ThemeOptions[pick].Key);
         Theme.Apply(_prefs);
         (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.ReloadTheme();
-        Bus.Toast("Vzhled změněn");
+        Bus.Toast(Lang.T("Vzhled změněn"));
     }
 
     private void ShowFontDialog()
     {
         var values = Enumerable.Range(0, 13).Select(i => 80 + i * 10).ToList();
         int selected = values.IndexOf(_prefs.FontPercent());
-        int pick = Dialogs.Pick(Window.GetWindow(this), "Velikost písma",
+        int pick = Dialogs.Pick(Window.GetWindow(this), Lang.T("Velikost písma"),
             values.Select(v => v + " %").ToList(), selected);
         if (pick < 0 || pick == selected) return;
         _prefs.SetFontPercent(values[pick]);
         foreach (Window w in Application.Current.Windows)
             App.ApplyFontScale(w);
-        Bus.Toast("Velikost písma změněna");
+        Bus.Toast(Lang.T("Velikost písma změněna"));
         Reopen();
     }
 
@@ -241,7 +243,7 @@ public sealed partial class SettingsView : UserControl
     /// </summary>
     private void BuildStartScreen(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Menu a úvodní obrazovka"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Menu a úvodní obrazovka")));
         var box = new StackPanel();
         FillMenuBox(box);
         panel.Children.Add(OtherUi.Card(box));
@@ -259,9 +261,9 @@ public sealed partial class SettingsView : UserControl
             FillMenuBox(box);
             (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.PluginsChanged();
         }
-        box.Children.Add(HintRow("Klepnutím na položku ji nastavíte jako úvodní obrazovku (domeček). Okem položku v menu skryjete, šipkami změníte pořadí, i přes zelenou čáru."));
+        box.Children.Add(HintRow(Lang.T("Klepnutím na položku ji nastavíte jako úvodní obrazovku (domeček). Okem položku v menu skryjete, šipkami změníte pořadí, i přes zelenou čáru.")));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(MenuRow(last, null, "Poslední otevřená" + (last ? " – " + MenuItems.Label(_engine, shown) : ""), false, () =>
+        box.Children.Add(MenuRow(last, null, Lang.T("Poslední otevřená{0}", (last ? " – " + MenuItems.Label(_engine, shown) : "")), false, () =>
         {
             _prefs.SetStartKey(MenuLayout.Last);
             Changed();
@@ -271,19 +273,19 @@ public sealed partial class SettingsView : UserControl
             MenuLayout.Entry e = l[i];
             var tools = new StackPanel { Orientation = Orientation.Horizontal };
             if (MenuLayout.CanHide(e.Key))
-                tools.Children.Add(NotesOtuTom.App.Views.Tasks.TaskUi.IconButton(e.Hidden ? "\uED1A" : "\uE890", e.Hidden ? "Ukázat v menu" : "Skrýt v menu", () =>
+                tools.Children.Add(NotesOtuTom.App.Views.Tasks.TaskUi.IconButton(e.Hidden ? "\uED1A" : "\uE890", e.Hidden ? Lang.T("Ukázat v menu") : Lang.T("Skrýt v menu"), () =>
                 {
                     _prefs.SetMenuHidden(MenuLayout.SetHidden(_prefs.MenuHidden(), e.Key, !e.Hidden));
                     Changed();
                 }, "Text2Brush"));
             else
                 tools.Children.Add(new Border { Width = 38 });
-            Button up = NotesOtuTom.App.Views.Tasks.TaskUi.IconButton("\uE74A", "Posunout nahoru", () =>
+            Button up = NotesOtuTom.App.Views.Tasks.TaskUi.IconButton("\uE74A", Lang.T("Posunout nahoru"), () =>
             {
                 _prefs.SetMenuOrder(MenuLayout.Move(l, e.Key, -1));
                 Changed();
             }, "Text2Brush");
-            Button down = NotesOtuTom.App.Views.Tasks.TaskUi.IconButton("\uE74B", "Posunout dolů", () =>
+            Button down = NotesOtuTom.App.Views.Tasks.TaskUi.IconButton("\uE74B", Lang.T("Posunout dolů"), () =>
             {
                 _prefs.SetMenuOrder(MenuLayout.Move(l, e.Key, 1));
                 Changed();
@@ -300,7 +302,7 @@ public sealed partial class SettingsView : UserControl
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 var bar = new Border { Height = 2, Background = new SolidColorBrush(Color.FromRgb(0x7C, 0xB3, 0x42)), Margin = new Thickness(34, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-                System.Windows.Automation.AutomationProperties.SetName(bar, "Zelená čára");
+                System.Windows.Automation.AutomationProperties.SetName(bar, Lang.T("Zelená čára"));
                 line.Children.Add(bar);
                 tools.Children.RemoveAt(0);
                 tools.Children.Insert(0, new Border { Width = 38 });
@@ -326,7 +328,7 @@ public sealed partial class SettingsView : UserControl
         if (isStart)
         {
             var home = new TextBlock { Text = "\uE80F", FontFamily = MenuItems.IconFont, FontSize = 18, Foreground = UiHelpers.Brush("AccentBrush"), VerticalAlignment = VerticalAlignment.Center };
-            System.Windows.Automation.AutomationProperties.SetName(home, "Úvodní obrazovka");
+            System.Windows.Automation.AutomationProperties.SetName(home, Lang.T("Úvodní obrazovka"));
             grid.Children.Add(home);
         }
         if (key != null)
@@ -364,29 +366,28 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildNotesSettings(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Poznámky"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Poznámky")));
         var box = new StackPanel();
-        box.Children.Add(HintRow("Vzhled editoru poznámek. Poslední nadpis (H4) má stejnou velikost jako běžný text, "
-            + "H3, H2 a H1 jsou postupně větší."));
+        box.Children.Add(HintRow(Lang.T("Vzhled editoru poznámek. Poslední nadpis (H4) má stejnou velikost jako běžný text, H3, H2 a H1 jsou postupně větší.")));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Velikost písma poznámky", _prefs.NoteFontSp() + " sp", () =>
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Velikost písma poznámky"), _prefs.NoteFontSp() + " sp", () =>
         {
             int[] values = { 12, 14, 16, 18, 20, 22, 24, 26, 28 };
-            int pick = Dialogs.Pick(Window.GetWindow(this), "Velikost písma poznámky",
+            int pick = Dialogs.Pick(Window.GetWindow(this), Lang.T("Velikost písma poznámky"),
                 values.Select(v => v + " sp").ToList(), Array.IndexOf(values, _prefs.NoteFontSp()));
             if (pick < 0) return;
             _prefs.SetNoteFontSp(values[pick]);
             Reopen();
         }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Krok nadpisů", _prefs.NoteHeadingStep() + " sp",
-            () => NoteSlider("Krok nadpisů", _prefs.NoteHeadingStep(), 1, 16, "sp", _prefs.SetNoteHeadingStep)));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Krok nadpisů"), _prefs.NoteHeadingStep() + " sp",
+            () => NoteSlider(Lang.T("Krok nadpisů"), _prefs.NoteHeadingStep(), 1, 16, "sp", _prefs.SetNoteHeadingStep)));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Mezera nad nadpisy", _prefs.NoteHeadingSpace() + " px",
-            () => NoteSlider("Mezera nad nadpisy", _prefs.NoteHeadingSpace(), 0, 50, "px", _prefs.SetNoteHeadingSpace)));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Mezera nad nadpisy"), _prefs.NoteHeadingSpace() + " px",
+            () => NoteSlider(Lang.T("Mezera nad nadpisy"), _prefs.NoteHeadingSpace(), 0, 50, "px", _prefs.SetNoteHeadingSpace)));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Mezera pod bloky", _prefs.NoteBlockSpace() + " px",
-            () => NoteSlider("Mezera pod bloky", _prefs.NoteBlockSpace(), 0, 50, "px", _prefs.SetNoteBlockSpace)));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Mezera pod bloky"), _prefs.NoteBlockSpace() + " px",
+            () => NoteSlider(Lang.T("Mezera pod bloky"), _prefs.NoteBlockSpace(), 0, 50, "px", _prefs.SetNoteBlockSpace)));
         panel.Children.Add(OtherUi.Card(box));
     }
 
@@ -402,7 +403,7 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildIdentity(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Moje identita"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Moje identita")));
 
         var box = new StackPanel();
         try
@@ -410,14 +411,14 @@ public sealed partial class SettingsView : UserControl
             IdentityStore.Identity id = IdentityStore.Get(_prefs);
             box.Children.Add(new TextBlock
             {
-                Text = "ID identity",
+                Text = Lang.T("ID identity"),
                 FontSize = 12,
                 Foreground = UiHelpers.Brush("Text2Brush")
             });
             box.Children.Add(MonoBox(id.Id, 13, false, new Thickness(0, 2, 0, 8)));
             box.Children.Add(new TextBlock
             {
-                Text = "Otisk klíče",
+                Text = Lang.T("Otisk klíče"),
                 FontSize = 12,
                 Foreground = UiHelpers.Brush("Text2Brush")
             });
@@ -427,33 +428,33 @@ public sealed partial class SettingsView : UserControl
         {
             box.Children.Add(new TextBlock
             {
-                Text = "Identitu nelze načíst: " + ex.Message,
+                Text = Lang.T("Identitu nelze načíst: {0}", ex.Message),
                 FontSize = 13,
                 Foreground = UiHelpers.Brush("DangerBrush"),
                 TextWrapping = TextWrapping.Wrap
             });
         }
-        box.Children.Add(UiHelpers.Hint("Porovnejte otisk při osobním setkání. Stejný otisk = stejné zařízení."));
+        box.Children.Add(UiHelpers.Hint(Lang.T("Porovnejte otisk při osobním setkání. Stejný otisk = stejné zařízení.")));
         // Jako Android: Zobrazit QR a Sdílet pozvánku (na PC = zkopírovat do schránky).
         var buttons = new Grid { Margin = new Thickness(0, 10, 0, 0) };
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         buttons.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var qr = UiHelpers.Button("Zobrazit QR", "PrimaryButton", (_, _) =>
+        var qr = UiHelpers.Button(Lang.T("Zobrazit QR"), "PrimaryButton", (_, _) =>
             (Window.GetWindow(this) as NotesOtuTom.App.MainWindow)?.OpenMyQr());
         qr.Margin = new Thickness(0, 0, 4, 0);
-        var share = UiHelpers.Button("Sdílet pozvánku", "SecondaryButton", (_, _) =>
+        var share = UiHelpers.Button(Lang.T("Sdílet pozvánku"), "SecondaryButton", (_, _) =>
         {
             try
             {
                 Clipboard.SetText(_engine.CreateInvite());
-                Bus.Toast("Pozvánka zkopírována do schránky");
+                Bus.Toast(Lang.T("Pozvánka zkopírována do schránky"));
             }
             catch (Exception ex)
             {
-                Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? "Chyba" : ex.Message);
+                Bus.Toast(string.IsNullOrWhiteSpace(ex.Message) ? Lang.T("Chyba") : ex.Message);
             }
         });
-        share.ToolTip = "Zkopíruje pozvánku notesotutom://… do schránky.";
+        share.ToolTip = Lang.T("Zkopíruje pozvánku notesotutom://… do schránky.");
         share.Margin = new Thickness(4, 0, 0, 0);
         Grid.SetColumn(share, 1);
         buttons.Children.Add(qr);
@@ -484,11 +485,11 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildNetwork(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Síť"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Síť")));
 
         var box = new StackPanel();
-        box.Children.Add(OtherUi.ToggleRow("LAN a Tailscale",
-            "TCP server a objevování na místní síti",
+        box.Children.Add(OtherUi.ToggleRow(Lang.T("LAN a Tailscale"),
+            Lang.T("TCP server a objevování na místní síti"),
             _prefs.LanEnabled(), on =>
             {
                 _prefs.SetLanEnabled(on);
@@ -496,23 +497,23 @@ public sealed partial class SettingsView : UserControl
             }));
         box.Children.Add(OtherUi.Divider());
         box.Children.Add(OtherUi.ToggleRow("Bluetooth (BLE)",
-            "BLE spojení; zprávy se zkoušejí doručit i přes Bluetooth",
+            Lang.T("BLE spojení; zprávy se zkoušejí doručit i přes Bluetooth"),
             _prefs.BtEnabled(), on =>
             {
                 _prefs.SetBtEnabled(on);
                 _engine.ApplySettings();
             }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ToggleRow("Úsporný režim",
-            "Méně časté objevování, nižší spotřeba baterie",
+        box.Children.Add(OtherUi.ToggleRow(Lang.T("Úsporný režim"),
+            Lang.T("Méně časté objevování, nižší spotřeba baterie"),
             _prefs.Eco(), on =>
             {
                 _prefs.SetEco(on);
                 _engine.ApplySettings();
             }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ToggleRow("Běh na pozadí",
-            "Přijímat zprávy i při zavřené aplikaci",
+        box.Children.Add(OtherUi.ToggleRow(Lang.T("Běh na pozadí"),
+            Lang.T("Přijímat zprávy i při zavřené aplikaci"),
             _prefs.ServiceEnabled(), on =>
             {
                 // Windows: zapnuto = zavření okna jen schová do oznamovací oblasti a aplikace
@@ -520,14 +521,14 @@ public sealed partial class SettingsView : UserControl
                 _prefs.SetServiceEnabled(on);
                 try { NotesOtuTom.App.Services.AutoStart.Set(on); }
                 catch (Exception ex) { LogStore.Warn("Settings", "autostart", ex); }
-                Bus.Toast(on ? "Běh na pozadí zapnut" : "Běh na pozadí vypnut");
+                Bus.Toast(on ? Lang.T("Běh na pozadí zapnut") : Lang.T("Běh na pozadí vypnut"));
             }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Porty",
-            $"TCP {_engine.Port} · objevování UDP {NetInfo.DiscoveryPort}",
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Porty"),
+            Lang.T("TCP {0} · objevování UDP {1}", _engine.Port, NetInfo.DiscoveryPort),
             null, chevron: false));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Aktivní spojení",
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Aktivní spojení"),
             _engine.ConnectionCount().ToString(), null, chevron: false));
         panel.Children.Add(OtherUi.Card(box));
     }
@@ -536,15 +537,14 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildCustomAddresses(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Moje obvyklé IP"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Moje obvyklé IP")));
         panel.Children.Add(UiHelpers.Hint(
-            "Adresy, na kterých toto zařízení bývá (např. Tailscale 100.x nebo pevná IP doma). Při připojování se zkoušejí první "
-            + "a předávají se druhým zařízením při párování a v místní síti."));
+            Lang.T("Adresy, na kterých toto zařízení bývá (např. Tailscale 100.x nebo pevná IP doma). Při připojování se zkoušejí první a předávají se druhým zařízením při párování a v místní síti.")));
 
         var box = new StackPanel();
         box.Children.Add(new TextBlock
         {
-            Text = "Adresy seřaďte podle priority. První se zkouší jako první.",
+            Text = Lang.T("Adresy seřaďte podle priority. První se zkouší jako první."),
             FontSize = 12,
             Foreground = UiHelpers.Brush("Text2Brush"),
             TextWrapping = TextWrapping.Wrap,
@@ -553,7 +553,7 @@ public sealed partial class SettingsView : UserControl
         _addressesPanel.Margin = new Thickness(0, 4, 0, 2);
         box.Children.Add(_addressesPanel);
 
-        var add = UiHelpers.Button("Přidat adresu", "SecondaryButton", (_, _) => AddAddress());
+        var add = UiHelpers.Button(Lang.T("Přidat adresu"), "SecondaryButton", (_, _) => AddAddress());
         add.HorizontalAlignment = HorizontalAlignment.Left;
         add.Margin = new Thickness(0, 6, 0, 6);
         box.Children.Add(add);
@@ -568,7 +568,7 @@ public sealed partial class SettingsView : UserControl
         {
             _addressesPanel.Children.Add(new TextBlock
             {
-                Text = "Zatím žádné. Přidejte IP adresu, hostname nebo host:port.",
+                Text = Lang.T("Zatím žádné. Přidejte IP adresu, hostname nebo host:port."),
                 FontSize = 14,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 Margin = new Thickness(0, 8, 0, 8)
@@ -616,15 +616,15 @@ public sealed partial class SettingsView : UserControl
                 Content = "🗑",
                 Style = (Style)Application.Current.FindResource("IconButton"),
                 Foreground = UiHelpers.Brush("DangerBrush"),
-                ToolTip = "Smazat",
+                ToolTip = Lang.T("Smazat"),
                 FontSize = 16
             };
-            System.Windows.Automation.AutomationProperties.SetName(delete, "Smazat adresu");
+            System.Windows.Automation.AutomationProperties.SetName(delete, Lang.T("Smazat adresu"));
             delete.Click += (_, _) =>
             {
                 _prefs.RemoveCustomAddress(address);
                 _engine.ApplySettings();
-                Bus.Toast("Adresa odebrána");
+                Bus.Toast(Lang.T("Adresa odebrána"));
                 RenderAddresses();
             };
 
@@ -644,23 +644,23 @@ public sealed partial class SettingsView : UserControl
 
     private void AddAddress()
     {
-        string? text = Dialogs.Prompt(Window.GetWindow(this), "Přidat adresu",
-            "Zadejte hostname, IP adresu nebo host:port.", "");
+        string? text = Dialogs.Prompt(Window.GetWindow(this), Lang.T("Přidat adresu"),
+            Lang.T("Zadejte hostname, IP adresu nebo host:port."), "");
         if (text is null) return;
         string value = text.Trim();
         if (value.Length == 0) return;
         if (NetInfo.ParseHostPort(value, NetInfo.DefaultPort) is null)
         {
-            Bus.Toast("Neplatná adresa.");
+            Bus.Toast(Lang.T("Neplatná adresa."));
             return;
         }
         if (!_prefs.AddCustomAddress(value))
         {
-            Bus.Toast("Adresa už je v seznamu.");
+            Bus.Toast(Lang.T("Adresa už je v seznamu."));
             return;
         }
         _engine.ApplySettings();
-        Bus.Toast("Adresa přidána");
+        Bus.Toast(Lang.T("Adresa přidána"));
         RenderAddresses();
     }
 
@@ -668,21 +668,20 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildAttachments(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Přílohy"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Přílohy")));
         panel.Children.Add(UiHelpers.Hint(
-            "Strop pro odesílané přílohy. Obrázky se nad limit automaticky zmenší do JPEG; "
-            + "ostatní soubory nad limit se odmítnou. Bez jednotky se zadává MB."));
+            Lang.T("Strop pro odesílané přílohy. Obrázky se nad limit automaticky zmenší do JPEG; ostatní soubory nad limit se odmítnou. Bez jednotky se zadává MB.")));
 
         var box = new StackPanel();
-        box.Children.Add(LimitRow("Limit obrázků", _imageLimitValue, () => EditLimit(true)));
+        box.Children.Add(LimitRow(Lang.T("Limit obrázků"), _imageLimitValue, () => EditLimit(true)));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(LimitRow("Limit ostatních příloh", _fileLimitValue, () => EditLimit(false)));
+        box.Children.Add(LimitRow(Lang.T("Limit ostatních příloh"), _fileLimitValue, () => EditLimit(false)));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Obnovit výchozí 1 MB",
-            "Obrázky i ostatní přílohy zpět na 1 MB", () =>
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Obnovit výchozí 1 MB"),
+            Lang.T("Obrázky i ostatní přílohy zpět na 1 MB"), () =>
             {
                 _prefs.ResetAttachmentLimits();
-                Bus.Toast("Limity příloh obnoveny na 1 MB");
+                Bus.Toast(Lang.T("Limity příloh obnoveny na 1 MB"));
                 UpdateLimits();
             }));
         panel.Children.Add(OtherUi.Card(box));
@@ -749,28 +748,28 @@ public sealed partial class SettingsView : UserControl
     {
         string label = Prefs.FormatAttachmentLimit(bytes);
         if (bytes == defaultBytes)
-            label += " · výchozí 1 MB";
+            label += Lang.T(" · výchozí 1 MB");
         return label;
     }
 
     private void EditLimit(bool image)
     {
-        string title = image ? "Limit obrázků" : "Limit ostatních příloh";
+        string title = image ? Lang.T("Limit obrázků") : Lang.T("Limit ostatních příloh");
         int current = image ? _prefs.ImageLimit() : _prefs.FileLimit();
         string? text = Dialogs.Prompt(Window.GetWindow(this), title,
-            "Např. 1,5 MB nebo 800 kB", Prefs.FormatAttachmentLimit(current));
+            Lang.T("Např. 1,5 MB nebo 800 kB"), Prefs.FormatAttachmentLimit(current));
         if (text is null) return;
         long parsed = Prefs.ParseAttachmentLimit(text);
         if (parsed < Prefs.MinAttachmentLimit || parsed > Prefs.MaxAttachmentLimit)
         {
-            Bus.Toast("Neplatná hodnota. Zadejte číslo a jednotku (kB, MB), např. 1,5 MB.");
+            Bus.Toast(Lang.T("Neplatná hodnota. Zadejte číslo a jednotku (kB, MB), např. 1,5 MB."));
             return;
         }
         if (image)
             _prefs.SetImageLimit((int)parsed);
         else
             _prefs.SetFileLimit((int)parsed);
-        Bus.Toast("Limit příloh změněn");
+        Bus.Toast(Lang.T("Limit příloh změněn"));
         UpdateLimits();
     }
 
@@ -778,7 +777,7 @@ public sealed partial class SettingsView : UserControl
 
     private void BuildDiagnostics(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Úložiště"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Úložiště")));
 
         var box = new StackPanel();
         _storageValue.FontSize = 14;
@@ -793,8 +792,8 @@ public sealed partial class SettingsView : UserControl
             Child = new StackPanel { Children = { _storageValue, _filesValue } }
         });
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Smazat všechna data",
-            "Odstranit zařízení, skupiny, zprávy a identitu", ConfirmDeleteAll));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Smazat všechna data"),
+            Lang.T("Odstranit zařízení, skupiny, zprávy a identitu"), ConfirmDeleteAll));
         panel.Children.Add(OtherUi.Card(box));
         BuildLogs(panel);
     }
@@ -802,8 +801,8 @@ public sealed partial class SettingsView : UserControl
     /// <summary>Jako Android confirmDeleteAll: zastavit síť, smazat DB, přílohy, nastavení a identitu, začít znovu.</summary>
     private void ConfirmDeleteAll()
     {
-        if (!Dialogs.Confirm(Window.GetWindow(this), "Smazat všechna data",
-                "Opravdu smazat všechna data? Tuto akci nelze vrátit.", "Smazat vše"))
+        if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat všechna data"),
+                Lang.T("Opravdu smazat všechna data? Tuto akci nelze vrátit."), Lang.T("Smazat vše")))
             return;
         try
         {
@@ -816,14 +815,11 @@ public sealed partial class SettingsView : UserControl
             _prefs.Reset();
             IdentityStore.ResetCache();
             // Nové spuštění = úvodní průvodce jako po instalaci.
-            string? exe = Environment.ProcessPath;
-            if (!string.IsNullOrEmpty(exe))
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe, "--restart") { UseShellExecute = true });
-            ((App)Application.Current).ExitApplication();
+            ((App)Application.Current).Restart();
         }
         catch (Exception ex)
         {
-            Bus.Toast("Chyba: " + ex.Message);
+            Bus.Toast(Lang.T("Chyba: {0}", ex.Message));
         }
     }
 
@@ -845,42 +841,41 @@ public sealed partial class SettingsView : UserControl
         try { messages = _db.CountMessages(); }
         catch { }
         _storageValue.Text =
-            $"{AttachmentStore.HumanSize(files + dbSize)} dat, {messages} zpráv";
-        _filesValue.Text = $"Přílohy: {AttachmentStore.HumanSize(files)}";
+            Lang.T("{0} dat, {1} zpráv", AttachmentStore.HumanSize(files + dbSize), messages);
+        _filesValue.Text = Lang.T("Přílohy: {0}", AttachmentStore.HumanSize(files));
     }
 
     /// <summary>Logy: stejně ve všech aplikacích (od 0.9.42).</summary>
     private void BuildLogs(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("Logy"));
+        panel.Children.Add(OtherUi.Section(Lang.T("Logy")));
         var box = new StackPanel();
-        box.Children.Add(OtherUi.ToggleRow("Ukládat logy", "Do složky se zapisují nejvýš jednou za 30 minut. Vypnutí nic nesmaže.",
+        box.Children.Add(OtherUi.ToggleRow(Lang.T("Ukládat logy"), Lang.T("Do složky se zapisují nejvýš jednou za 30 minut. Vypnutí nic nesmaže."),
             _prefs.DiagnosticsEnabled(), on =>
             {
                 _prefs.SetDiagnosticsEnabled(on);
                 LogStore.OnDiagnosticsChanged(on);
             }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Kam", LogStore.DirectoryPath, () => { if (LogActions.ChooseFolder()) Reopen(); }));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Kam"), LogStore.DirectoryPath, () => { if (LogActions.ChooseFolder()) Reopen(); }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Kolik dnů provozu nechat", _prefs.LogDays().ToString(), () =>
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Kolik dnů provozu nechat"), _prefs.LogDays().ToString(), () =>
         {
-            const string hint = "1 až 365. Dny, kdy aplikace neběžela, se nepočítají.";
-            string? text = Dialogs.Prompt(Window.GetWindow(this), "Kolik dnů provozu nechat", hint, _prefs.LogDays().ToString());
+            string hint = Lang.T("1 až 365. Dny, kdy aplikace neběžela, se nepočítají.");
+            string? text = Dialogs.Prompt(Window.GetWindow(this), Lang.T("Kolik dnů provozu nechat"), hint, _prefs.LogDays().ToString());
             if (text is null) return;
             if (int.TryParse(text.Trim(), out int n)) _prefs.SetLogDays(n);
             else Bus.Toast(hint);
             Reopen();
         }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Poslat log", "Zapsat hned a ukázat soubor ve složce", LogActions.Send));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Poslat log"), Lang.T("Zapsat hned a ukázat soubor ve složce"), LogActions.Send));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Smazat logy tohoto zařízení", "", () =>
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Smazat logy tohoto zařízení"), "", () =>
         {
-            if (!Dialogs.Confirm(Window.GetWindow(this), "Smazat logy tohoto zařízení", "Smažou se logy, které uložilo toto zařízení ve složce "
-                + LogStore.DirectoryPath + ". Logy jiných zařízení a starší logy z dřívějších složek zůstanou.", "Smazat")) return;
-            try { Bus.Toast("Smazáno logů: " + LogStore.Clear()); }
-            catch (Exception ex) { Bus.Toast("S logy se něco nepovedlo: " + ex.Message); }
+            if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat logy tohoto zařízení"), Lang.T("Smažou se logy, které uložilo toto zařízení ve složce {0}. Logy jiných zařízení a starší logy z dřívějších složek zůstanou.", LogStore.DirectoryPath), Lang.T("Smazat"))) return;
+            try { Bus.Toast(Lang.T("Smazáno logů: {0}", LogStore.Clear())); }
+            catch (Exception ex) { Bus.Toast(Lang.T("S logy se něco nepovedlo: {0}", ex.Message)); }
         }));
         panel.Children.Add(OtherUi.Card(box));
     }
@@ -890,45 +885,35 @@ public sealed partial class SettingsView : UserControl
     private static void OpenWeb(string url)
     {
         try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
-        catch (System.ComponentModel.Win32Exception) { Bus.Toast("Odkaz nemá co otevřít, chybí prohlížeč."); }
+        catch (System.ComponentModel.Win32Exception) { Bus.Toast(Lang.T("Odkaz nemá co otevřít, chybí prohlížeč.")); }
     }
 
     private void BuildAbout(StackPanel panel)
     {
-        panel.Children.Add(OtherUi.Section("O aplikaci"));
+        panel.Children.Add(OtherUi.Section(Lang.T("O aplikaci")));
         string version = AppInfo.VersionLabel;
         string aboutText =
-            version + "\n\n"
-            + "Malý, šifrovaný peer-to-peer messenger pro Windows, "
-            + "bez Toru a bez internetových serverů. Komunikuje pouze přes místní LAN, "
-            + "Tailscale a Bluetooth (BLE GATT).\n\n"
-            + "Zprávy jsou end-to-end šifrované (ECDH P-256 + AES-GCM). Podpisy skupinových "
-            + "příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; "
-            + "v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh.\n\n"
-            + $"Verze: {AppInfo.VersionName} (kód {AppInfo.VersionCode})\n\n"
-            + "Autor: OtuTom, https://otutom.com\nWeb: https://notes.otutom.com\n"
-            + "Zdrojový kód: https://github.com/tkotala/otutom_com\n\n"
-            + "Licence: Apache License 2.0. Aplikaci smíte používat, měnit i šířit; při šíření musí zůstat uvedený autor a web.";
+            Lang.T("{0}\n\nMalý, šifrovaný peer-to-peer messenger pro Windows, bez Toru a bez internetových serverů. Komunikuje pouze přes místní LAN, Tailscale a Bluetooth (BLE GATT).\n\nZprávy jsou end-to-end šifrované (ECDH P-256 + AES-GCM). Podpisy skupinových příspěvků (ECDSA P-256) brání podvržení. Přílohy mají výchozí limit 1 MB; v Nastavení lze zvlášť nastavit limit obrázků a ostatních příloh.\n\nVerze: {1} (kód {2})\n\nAutor: OtuTom, https://otutom.com\nWeb: https://notes.otutom.com\nZdrojový kód: https://github.com/tkotala/otutom_com\n\nLicence: Apache License 2.0. Aplikaci smíte používat, měnit i šířit; při šíření musí zůstat uvedený autor a web.", version, AppInfo.VersionName, AppInfo.VersionCode);
 
         var box = new StackPanel();
-        box.Children.Add(OtherUi.ActionRow("O aplikaci Notes OtuTom",
-            version + " · Licence Apache 2.0", () =>
+        box.Children.Add(OtherUi.ActionRow(Lang.T("O aplikaci Notes OtuTom"),
+            Lang.T("{0} · Licence Apache 2.0", version), () =>
             {
-                Dialogs.Info(Window.GetWindow(this), "O aplikaci Notes OtuTom", aboutText);
+                Dialogs.Info(Window.GetWindow(this), Lang.T("O aplikaci Notes OtuTom"), aboutText);
             }));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Web aplikace", "notes.otutom.com", () => OpenWeb("https://notes.otutom.com/")));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Web aplikace"), "notes.otutom.com", () => OpenWeb("https://notes.otutom.com/")));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Zdrojový kód na GitHubu", "github.com/tkotala/otutom_com",
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Zdrojový kód na GitHubu"), "github.com/tkotala/otutom_com",
             () => OpenWeb("https://github.com/tkotala/otutom_com")));
         box.Children.Add(OtherUi.Divider());
-        box.Children.Add(OtherUi.ActionRow("Cizí knihovny a licence", ".NET, SQLite, Jint, QRCoder, ZXing.Net, Emoji.Wpf", () =>
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Cizí knihovny a licence"), ".NET, SQLite, Jint, QRCoder, ZXing.Net, Emoji.Wpf", () =>
         {
             using var r = new System.IO.StreamReader(typeof(AppInfo).Assembly.GetManifestResourceStream("licence/third-party.txt")!);
-            Dialogs.Info(Window.GetWindow(this), "Cizí knihovny a licence", r.ReadToEnd());
+            Dialogs.Info(Window.GetWindow(this), Lang.T("Cizí knihovny a licence"), r.ReadToEnd());
         }));
         panel.Children.Add(OtherUi.Card(box));
         panel.Children.Add(UiHelpers.Hint(
-            "NotesOtuTom nikdy neposílá data na internet. LAN, Tailscale a Bluetooth jen mezi vašimi zařízeními."));
+            Lang.T("NotesOtuTom nikdy neposílá data na internet. LAN, Tailscale a Bluetooth jen mezi vašimi zařízeními.")));
     }
 }

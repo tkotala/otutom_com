@@ -3062,7 +3062,7 @@ public sealed class Db : IDisposable
         {
             if (m.IsImage())
             {
-                text = "📷 Fotografie";
+                text = Lang.T("📷 Fotografie");
             }
             else
             {

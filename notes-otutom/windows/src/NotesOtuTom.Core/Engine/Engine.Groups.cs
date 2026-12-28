@@ -53,7 +53,7 @@ public sealed partial class Engine
     {
         string n = name == null ? "" : name.Trim();
         if (n.Length == 0)
-            throw new ArgumentException("Název je prázdný");
+            throw new ArgumentException(Lang.T("Název je prázdný"));
         if (n.Length > Protocol.MaxGroupName)
             n = n[..Protocol.MaxGroupName];
         IdentityStore.Identity id = EnsureIdentity();
@@ -76,7 +76,7 @@ public sealed partial class Engine
                 SendGroupInvite(gid, pid);
             }
         }
-        Bus.Toast("Skupina vytvořena");
+        Bus.Toast(Lang.T("Skupina vytvořena"));
         Bus.Post(Bus.REFRESH, null);
         return _db.GetGroup(gid)!;
     }
@@ -86,7 +86,7 @@ public sealed partial class Engine
     {
         string n = name == null ? "" : name.Trim();
         if (n.Length == 0)
-            throw new ArgumentException("Zadejte název sešitu.");
+            throw new ArgumentException(Lang.T("Zadejte název sešitu."));
         if (n.Length > Protocol.MaxGroupName)
             n = n[..Protocol.MaxGroupName];
         IdentityStore.Identity id = EnsureIdentity();
@@ -124,7 +124,7 @@ public sealed partial class Engine
             return;
         string n = name == null ? "" : name.Trim();
         if (n.Length == 0)
-            throw new ArgumentException("Zadejte název sešitu.");
+            throw new ArgumentException(Lang.T("Zadejte název sešitu."));
         if (n.Length > Protocol.MaxGroupName)
             n = n[..Protocol.MaxGroupName];
         _db.SetGroupName(groupId, n);
@@ -137,7 +137,7 @@ public sealed partial class Engine
     public string StoreNoteAttachment(PreparedAttachment? att)
     {
         if (att == null)
-            throw new ArgumentException("Příloha chybí");
+            throw new ArgumentException(Lang.T("Příloha chybí"));
         string id = RandomId();
         try
         {
@@ -145,7 +145,7 @@ public sealed partial class Engine
         }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Přílohu nelze uložit", e);
+            throw new InvalidOperationException(Lang.T("Přílohu nelze uložit"), e);
         }
         return id;
     }
@@ -189,7 +189,7 @@ public sealed partial class Engine
     private void ToastInvite(DataGroup g, DataContact ct)
     {
         bool sent = AnyConnection(ct.Id) != null && (!g.PluginSpace() || SupportsPlugins(ct.Id));
-        Bus.Toast(sent ? "Pozvánka odeslána" : ct.Name + " teď není připojeno. Pozvánka se odešle, až se spojí.");
+        Bus.Toast(sent ? Lang.T("Pozvánka odeslána") : Lang.T("{0} teď není připojeno. Pozvánka se odešle, až se spojí.", ct.Name));
     }
 
     private void SendGroupInvitesFor(Connection c)
@@ -232,9 +232,9 @@ public sealed partial class Engine
                 g.Created, g.LastMessage, g.LastMessageTime, g.Unread,
                 all.Count, updated, g.Kind);
             string intro = g.Notebook()
-                ? "Přidejte se k sešitu „" + g.Name + "“. Poznámky se synchronizují přímo mezi zařízeními."
-                : g.PluginSpace() ? "Přidejte se ke sdílení dat „" + g.Name + "“. Data se synchronizují přímo mezi zařízeními."
-                : "Přidejte se do skupiny „" + g.Name + "“. Je to šifrované a jde přímo mezi zařízeními.";
+                ? Lang.T("Přidejte se k sešitu „{0}“. Poznámky se synchronizují přímo mezi zařízeními.", g.Name)
+                : g.PluginSpace() ? Lang.T("Přidejte se ke sdílení dat „{0}“. Data se synchronizují přímo mezi zařízeními.", g.Name)
+                : Lang.T("Přidejte se do skupiny „{0}“. Je to šifrované a jde přímo mezi zařízeními.", g.Name);
             byte[] payload = Codec.EncodeInvite(signed, ToCodecMembers(all), intro, id.Priv);
             _db.SetGroupMembersUpdated(groupId, updated);
             int sent = 0;
@@ -325,9 +325,9 @@ public sealed partial class Engine
         _db.PutGroupInvite(data.Group.Id, inviterId, msgId, data.Group.Name,
             data.Group.Kind, payload, data.Updated);
         string text = data.Group.Notebook()
-            ? "Pozvánka do sešitu „" + data.Group.Name + "“"
-            : data.Group.Kind == 2 ? "Pozvánka ke sdílení dat „" + data.Group.Name + "“"
-            : "Pozvánka do skupiny „" + data.Group.Name + "“";
+            ? Lang.T("Pozvánka do sešitu „{0}“", data.Group.Name)
+            : data.Group.Kind == 2 ? Lang.T("Pozvánka ke sdílení dat „{0}“", data.Group.Name)
+            : Lang.T("Pozvánka do skupiny „{0}“", data.Group.Name);
         var m = new DataMessage(msgId, false, inviterId, null, inviterId, inviterName,
             text, null, null, 0, null, null, NowMillis(), null, null,
             Protocol.StateIncoming, true);
@@ -369,7 +369,7 @@ public sealed partial class Engine
             Connection? c = AnyConnection(inv.PeerId);
             ApplyGroupInvite(data, c);
             if (c == null)
-                Bus.Toast("Přijato. Data dorazí, až se " + ct.Name + " připojí.");
+                Bus.Toast(Lang.T("Přijato. Data dorazí, až se {0} připojí.", ct.Name));
             return true;
         }
         catch (Exception t)
@@ -431,7 +431,7 @@ public sealed partial class Engine
         if (isNew && data.Group.Kind == 2) SchedulePluginMerge();
         if (isNew)
         {
-            string joinedText = (data.Group.Kind == 2 ? "Sdílíte doplněk " : "Byli jste přidáni do skupiny ") + data.Group.Name;
+            string joinedText = data.Group.Kind == 2 ? Lang.T("Sdílíte doplněk {0}", data.Group.Name) : Lang.T("Byli jste přidáni do skupiny {0}", data.Group.Name);
             try { _notifier?.Message("g:" + data.Group.Id, true, data.Group.Name ?? "", joinedText); }
             catch { }
             Bus.Toast(joinedText);
@@ -492,7 +492,7 @@ public sealed partial class Engine
         }
         else
             BackfillHistory(d.GroupId, c.PeerId);
-        Bus.Toast((m.Name ?? c.PeerName ?? "") + " se přidal(a) do skupiny");
+        Bus.Toast(Lang.T("{0} se přidal(a) do skupiny", (m.Name ?? c.PeerName ?? "")));
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -586,7 +586,7 @@ public sealed partial class Engine
             + " → potřeba znovu spárovat");
         foreach (Connection x in AllConnections(pid))
             x.Close(null);
-        Bus.Toast(ct.Name + " vás odebral(o) – spojení je potřeba znovu spárovat");
+        Bus.Toast(Lang.T("{0} vás odebral(o) – spojení je potřeba znovu spárovat", ct.Name));
         Bus.Post(Bus.CONNECTION, null);
         Bus.Post(Bus.REFRESH, null);
     }
@@ -681,7 +681,7 @@ public sealed partial class Engine
         {
             // Novější seznam, ve kterém nejsme, znamená, že nás někdo odebral.
             DropGroup(g, c.PeerId);
-            Bus.Toast("Byli jste odebráni ze skupiny " + g.Name);
+            Bus.Toast(Lang.T("Byli jste odebráni ze skupiny {0}", g.Name));
             Bus.Post(Bus.REFRESH, null);
             return;
         }
@@ -746,13 +746,13 @@ public sealed partial class Engine
     {
         DataGroup? g = _db.GetGroup(groupId);
         if (g == null)
-            throw new InvalidOperationException("Skupina neexistuje");
+            throw new InvalidOperationException(Lang.T("Skupina neexistuje"));
         IdentityStore.Identity id = EnsureIdentity();
         DataMember? me = _db.GetMember(groupId, id.Id);
         if (me == null || me.Status != Protocol.MemberJoined)
-            throw new InvalidOperationException("Nejste členem skupiny");
+            throw new InvalidOperationException(Lang.T("Nejste členem skupiny"));
         if (text != null && text.Length > Protocol.MaxText)
-            throw new ArgumentException("Zpráva je příliš dlouhá (max. 8 000 znaků).");
+            throw new ArgumentException(Lang.T("Zpráva je příliš dlouhá (max. 8 000 znaků)."));
         string mid = RandomId();
         string? attId = null, attName = null, attMime = null, attPath = null;
         long attSize = 0;
@@ -765,7 +765,7 @@ public sealed partial class Engine
             }
             catch (Exception e)
             {
-                throw new InvalidOperationException("Přílohu nelze uložit", e);
+                throw new InvalidOperationException(Lang.T("Přílohu nelze uložit"), e);
             }
             attName = att.Name;
             attMime = att.Mime;
@@ -800,7 +800,7 @@ public sealed partial class Engine
         }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Příspěvek nelze podepsat", e);
+            throw new InvalidOperationException(Lang.T("Příspěvek nelze podepsat"), e);
         }
     }
 
@@ -814,7 +814,7 @@ public sealed partial class Engine
         DataGroup? g = _db.GetGroup(groupId);
         DataMember? me = _db.GetMember(groupId, id.Id);
         if (g == null || g.Kind != 0 || me == null || me.Status != Protocol.MemberJoined)
-            throw new InvalidOperationException("Nejste členem skupiny");
+            throw new InvalidOperationException(Lang.T("Nejste členem skupiny"));
         int added = 0, same = 0, deleted = 0;
         try
         {
@@ -996,7 +996,7 @@ public sealed partial class Engine
         ExceptFromSets(groupId, id.Id);
         _db.DeleteGroup(groupId);
         if (!g.PluginSpace())
-            Bus.Toast("Skupina opuštěna");
+            Bus.Toast(Lang.T("Skupina opuštěna"));
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -1015,7 +1015,7 @@ public sealed partial class Engine
         }
         _db.RemoveMember(d.GroupId, d.PeerId, d.Timestamp);
         ExceptFromSets(d.GroupId, d.PeerId);
-        Bus.Toast((m.Name ?? "") + " opustil(a) skupinu");
+        Bus.Toast(Lang.T("{0} opustil(a) skupinu", (m.Name ?? "")));
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -1061,7 +1061,7 @@ public sealed partial class Engine
         if (toast)
         {
             string name = string.IsNullOrEmpty(target.Name) ? NetInfo.ShortId(peerId) : target.Name!;
-            Bus.Toast(name + " byl(a) odebrán(a) ze skupiny");
+            Bus.Toast(Lang.T("{0} byl(a) odebrán(a) ze skupiny", name));
         }
         // Odebírá se i ze sloučených prostorů, jinak by se přes ně zařízení vrátilo.
         if (g.PluginSpace())
@@ -1092,7 +1092,7 @@ public sealed partial class Engine
         if (d.TargetId == selfId)
         {
             DropGroup(g, c.PeerId);
-            Bus.Toast("Byli jste odebráni ze skupiny " + g.Name);
+            Bus.Toast(Lang.T("Byli jste odebráni ze skupiny {0}", g.Name));
             Bus.Post(Bus.REFRESH, null);
             return;
         }
@@ -1102,7 +1102,7 @@ public sealed partial class Engine
         ExceptFromSets(d.GroupId, d.TargetId);
         string name = string.IsNullOrEmpty(target.Name)
             ? NetInfo.ShortId(d.TargetId) : target.Name!;
-        Bus.Toast(name + " byl(a) odebrán(a) ze skupiny");
+        Bus.Toast(Lang.T("{0} byl(a) odebrán(a) ze skupiny", name));
         Bus.Post(Bus.REFRESH, null);
     }
 
@@ -1504,10 +1504,10 @@ public sealed partial class Engine
         DataGroup? g = _db.GetGroup(notebookId);
         IdentityStore.Identity id = EnsureIdentity();
         if (g == null || !g.Notebook())
-            throw new InvalidOperationException("Sešit neexistuje");
+            throw new InvalidOperationException(Lang.T("Sešit neexistuje"));
         DataMember? me = _db.GetMember(notebookId, id.Id);
         if (me == null || me.Status != Protocol.MemberJoined)
-            throw new InvalidOperationException("Nejste členem sešitu");
+            throw new InvalidOperationException(Lang.T("Nejste členem sešitu"));
         DataNote? old = noteId == null ? null : _db.GetNote(noteId);
         string nid = old != null ? old.Id : RandomId();
         long now = NowMillis();
@@ -1532,7 +1532,7 @@ public sealed partial class Engine
         }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Poznámku nelze uložit", e);
+            throw new InvalidOperationException(Lang.T("Poznámku nelze uložit"), e);
         }
     }
 
@@ -1687,8 +1687,7 @@ public sealed partial class Engine
                 return;
             string who = string.IsNullOrEmpty(loser.AuthorName)
                 ? NetInfo.ShortId(loser.AuthorId) : loser.AuthorName!;
-            string title = (loser.Title.Length == 0 ? "" : loser.Title + " ")
-                + "(souběžná úprava – " + who + ")";
+            string title = (loser.Title.Length == 0 ? "" : loser.Title + " ") + "(souběžná úprava – " + who + ")";
             if (title.Length > Protocol.MaxNoteTitle)
                 title = title[..Protocol.MaxNoteTitle];
             // Pevný čas verze: obě strany vytvoří stejnou kopii.

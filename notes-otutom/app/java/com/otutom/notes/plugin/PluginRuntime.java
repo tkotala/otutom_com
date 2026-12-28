@@ -1,5 +1,6 @@
 package com.otutom.notes.plugin;
 
+import com.otutom.notes.core.Lang;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.os.Handler;
@@ -71,7 +72,7 @@ public final class PluginRuntime {
 
             @Override
             public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
-                fail("Doplněk spadl");
+                fail(Lang.t("Doplněk spadl"));
                 return true;
             }
         });
@@ -113,7 +114,7 @@ public final class PluginRuntime {
 
     private void evaluate(String script) {
         if (web == null) return;
-        Runnable timeout = () -> fail("Doplněk neodpovídá");
+        Runnable timeout = () -> fail(Lang.t("Doplněk neodpovídá"));
         main.postDelayed(timeout, TIMEOUT_MS);
         web.evaluateJavascript(script, value -> {
             main.removeCallbacks(timeout);
@@ -121,7 +122,7 @@ public final class PluginRuntime {
             try {
                 callback.onResult((Map<?, ?>) Json.parse((String) Json.parse(value)));
             } catch (IOException | RuntimeException e) {
-                fail("Doplněk vrátil neplatnou odpověď");
+                fail(Lang.t("Doplněk vrátil neplatnou odpověď"));
             }
         });
     }
@@ -145,7 +146,8 @@ public final class PluginRuntime {
     /** Přehled Doplňky jako nainstalovaný doplněk; vlastní data nemá. */
     public static PluginStore.Installed overviewPlugin(Context ctx) {
         try {
-            return new PluginStore.Installed(PluginPackage.builtIn(asset(ctx, "prehled.json"), "prehled.js", asset(ctx, "prehled.js")), true, "");
+            return new PluginStore.Installed(PluginPackage.builtIn(asset(ctx, "prehled.json"), "prehled.js",
+                    com.otutom.notes.core.Crypto.utf8(com.otutom.notes.core.Lang.asset("prehled.js", PluginPackage.utf8(asset(ctx, "prehled.js"))))), true, "");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

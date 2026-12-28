@@ -2,6 +2,7 @@ package com.otutom.notes.service;
 
 import android.app.Service;
 import android.content.Context;
+import com.otutom.notes.LangContext;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Handler;
@@ -44,6 +45,9 @@ public final class NetService extends Service {
             ctx.stopService(new Intent(ctx, NetService.class));
         } catch (Throwable ignored) {}
     }
+
+    @Override
+    protected void attachBaseContext(Context base) { super.attachBaseContext(new LangContext(base)); }
 
     @Override
     public void onCreate() {

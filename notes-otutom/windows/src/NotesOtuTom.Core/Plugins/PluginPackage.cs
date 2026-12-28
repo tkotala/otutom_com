@@ -35,6 +35,8 @@ public sealed class PluginPackage
     public string Description { get; }
     public string MinApp { get; }
     public string Entry { get; }
+    /// <summary>Kód jazyka, null = obyčejný doplněk (LangStore).</summary>
+    public string? Language { get; }
     /// <summary>Název sekce v menu, null = doplněk sekci nemá.</summary>
     public string? Section { get; }
     /// <summary>Ikona sekce (kniha, ruce, usmev, kalendar, film), "" = obecná.</summary>
@@ -56,8 +58,8 @@ public sealed class PluginPackage
         Id = Text(m, "id", Protocol.MaxPluginId, true);
         if (!ValidId(Id)) throw Bad("id");
         if (Id.StartsWith(AuthorPrefix, StringComparison.Ordinal) != byAuthor)
-            throw new IOException(byAuthor ? "Id doplňku autora musí začínat " + AuthorPrefix
-                : "Doplněk se vydává za doplněk autora aplikace");
+            throw new IOException(byAuthor ? Lang.T("Id doplňku autora musí začínat {0}", AuthorPrefix)
+                : Lang.T("Doplněk se vydává za doplněk autora aplikace"));
         Name = Text(m, "nazev", 60, true);
         Version = VersionOf(m, "verze");
         Author = Text(m, "autor", 100, true);
@@ -66,9 +68,12 @@ public sealed class PluginPackage
         Platforms = Strings(m, "platformy", true);
         Permissions = Strings(m, "opravneni", false);
         foreach (string p in Permissions)
-            if (!KnownPermissions.Contains(p)) throw new IOException("Doplněk chce neznámé oprávnění: " + p);
+            if (!KnownPermissions.Contains(p)) throw new IOException(Lang.T("Doplněk chce neznámé oprávnění: {0}", p));
         Entry = Text(m, "vstup", 100, true);
-        if (!files.ContainsKey(Entry)) throw new IOException("V balíčku chybí " + Entry);
+        if (!files.ContainsKey(Entry)) throw new IOException(Lang.T("V balíčku chybí {0}", Entry));
+        string lang = Text(m, "jazyk", 12, false);
+        Language = lang.Length == 0 ? null : lang;
+        if (Language != null && (!LangStore.ValidCode(Language) || !byAuthor || Id != AuthorPrefix + "jazyk." + Language)) throw Bad("jazyk");
         if (Field(m, "sekce") is { } sec)
         {
             Section = sec.ValueKind == JsonValueKind.Object ? Text(sec, "nazev", 60, true) : throw Bad("sekce");
@@ -101,14 +106,14 @@ public sealed class PluginPackage
         if (!files.TryGetValue(Signature, out byte[]? sig)) return false;
         using var pub = Crypto.DecodePublic(Crypto.Unhex(key));
         return Crypto.Verify(pub, SignedData(files), sig) ? true
-            : throw new IOException("Podpis doplňku nesouhlasí, balíček je poškozený nebo upravený");
+            : throw new IOException(Lang.T("Podpis doplňku nesouhlasí, balíček je poškozený nebo upravený"));
     }
 
     public static PluginPackage Read(byte[] zip) => Read(zip, AuthorKey);
 
     internal static PluginPackage Read(byte[] zip, string authorKey)
     {
-        if (zip.Length > MaxPackage) throw new IOException("Balíček doplňku je příliš velký");
+        if (zip.Length > MaxPackage) throw new IOException(Lang.T("Balíček doplňku je příliš velký"));
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         try
         {
@@ -119,7 +124,7 @@ public sealed class PluginPackage
             {
                 string n = e.FullName;
                 if (!ValidPath(n.EndsWith('/') ? n[..^1] : n))
-                    throw new IOException("Nepovolený název souboru v balíčku");
+                    throw new IOException(Lang.T("Nepovolený název souboru v balíčku"));
                 if (n.EndsWith('/')) continue;
                 using Stream s = e.Open();
                 var o = new MemoryStream();
@@ -127,29 +132,29 @@ public sealed class PluginPackage
                 while ((r = s.Read(buf, 0, buf.Length)) > 0)
                 {
                     total += r;
-                    if (total > MaxUnpacked) throw new IOException("Balíček doplňku je příliš velký");
+                    if (total > MaxUnpacked) throw new IOException(Lang.T("Balíček doplňku je příliš velký"));
                     o.Write(buf, 0, r);
                 }
-                if (!files.TryAdd(n, o.ToArray())) throw new IOException("Soubor je v balíčku dvakrát");
-                if (files.Count > MaxFiles) throw new IOException("Balíček má příliš mnoho souborů");
+                if (!files.TryAdd(n, o.ToArray())) throw new IOException(Lang.T("Soubor je v balíčku dvakrát"));
+                if (files.Count > MaxFiles) throw new IOException(Lang.T("Balíček má příliš mnoho souborů"));
             }
         }
         catch (InvalidDataException e)
         {
-            throw new IOException($"Soubor není doplněk (chybí {Manifest})", e);
+            throw new IOException(Lang.T("Soubor není doplněk (chybí {0})", Manifest), e);
         }
         if (!files.TryGetValue(Manifest, out byte[]? manifest))
-            throw new IOException($"Soubor není doplněk (chybí {Manifest})");
+            throw new IOException(Lang.T("Soubor není doplněk (chybí {0})", Manifest));
         try
         {
             using JsonDocument doc = JsonDocument.Parse(Utf8.GetString(manifest));
-            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new IOException("Neplatný " + Manifest);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) throw new IOException(Lang.T("Neplatný {0}", Manifest));
             return new PluginPackage(doc.RootElement, files, Signed(files, authorKey));
         }
         // InvalidOperationException = osamocená polovina znaku v textu.
         catch (Exception e) when (e is JsonException or DecoderFallbackException or InvalidOperationException)
         {
-            throw new IOException("Neplatný " + Manifest, e);
+            throw new IOException(Lang.T("Neplatný {0}", Manifest), e);
         }
     }
 
@@ -174,7 +179,7 @@ public sealed class PluginPackage
     private static bool ValidPath(string p)
         => p.Length <= 100 && Regex.IsMatch(p, @"\A[a-z0-9_-][a-z0-9_.-]*(/[a-z0-9_-][a-z0-9_.-]*)*\z");
 
-    private static IOException Bad(string field) => new($"Neplatný údaj „{field}“ v {Manifest}");
+    private static IOException Bad(string field) => new(Lang.T("Neplatný údaj „{0}“ v {1}", field, Manifest));
 
     private static JsonElement? Field(JsonElement m, string key)
         => m.TryGetProperty(key, out JsonElement v) && v.ValueKind != JsonValueKind.Null ? v : null;

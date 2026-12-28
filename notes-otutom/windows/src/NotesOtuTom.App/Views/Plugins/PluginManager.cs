@@ -14,8 +14,8 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Nainstalovat doplněk",
-            Filter = "Doplněk (*.notesplugin)|*.notesplugin|Všechny soubory (*.*)|*.*",
+            Title = Lang.T("Nainstalovat doplněk"),
+            Filter = Lang.T("Doplněk (*.notesplugin)|*.notesplugin|Všechny soubory (*.*)|*.*"),
             Multiselect = true
         };
         if (dlg.ShowDialog(win) != true) return;
@@ -26,9 +26,9 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
             Attempt(() =>
             {
                 if (new FileInfo(file).Length > PluginPackage.MaxPackage)
-                    throw new IOException("Balíček doplňku je příliš velký: " + Path.GetFileName(file));
+                    throw new IOException(Lang.T("Balíček doplňku je příliš velký: {0}", Path.GetFileName(file)));
                 byte[] zip = File.ReadAllBytes(file);
-                if (PluginSharing.ConfirmInstall(win, engine, zip)) any = true;
+                if (!PluginSharing.Language(win, zip) && PluginSharing.ConfirmInstall(win, engine, zip)) any = true;
             });
         }
         if (any) changed();
@@ -39,8 +39,8 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
     {
         var dlg = new OpenFileDialog
         {
-            Title = "Načíst data ze souboru",
-            Filter = "Data doplňku (*.json)|*.json|Všechny soubory (*.*)|*.*"
+            Title = Lang.T("Načíst data ze souboru"),
+            Filter = Lang.T("Data doplňku (*.json)|*.json|Všechny soubory (*.*)|*.*")
         };
         if (dlg.ShowDialog(win) != true) return;
         try
@@ -48,18 +48,18 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
             List<PluginImportRow> rows = await Task.Run(() =>
             {
                 if (new FileInfo(dlg.FileName).Length > PluginImport.MaxFile)
-                    throw new IOException("Soubor s daty je příliš velký");
+                    throw new IOException(Lang.T("Soubor s daty je příliš velký"));
                 return PluginImport.Read(File.ReadAllBytes(dlg.FileName), p.Package);
             });
-            string msg = $"Záznamů v souboru: {rows.Count}\n\nZáznamy, které už v doplňku jsou, se přepíšou podle souboru.";
-            if (engine.Db.GetGroup(engine.Db.PluginSpace(p.SpaceId)) != null) msg += "\n\nData dostanou i zařízení, se kterými doplněk sdílíte.";
-            if (!Dialogs.Confirm(win, $"Načíst data do doplňku „{p.Package.Name}“?", msg, "Načíst")) return;
+            string msg = Lang.T("Záznamů v souboru: {0}\n\nZáznamy, které už v doplňku jsou, se přepíšou podle souboru.", rows.Count);
+            if (engine.Db.GetGroup(engine.Db.PluginSpace(p.SpaceId)) != null) msg += Lang.T("\n\nData dostanou i zařízení, se kterými doplněk sdílíte.");
+            if (!Dialogs.Confirm(win, Lang.T("Načíst data do doplňku „{0}“?", p.Package.Name), msg, Lang.T("Načíst"))) return;
             int n = await Task.Run(() => engine.ImportPluginRecords(p.SpaceId, p.Package.Id, rows));
-            Bus.Toast($"Načteno: {n}, beze změny: {rows.Count - n}");
+            Bus.Toast(Lang.T("Načteno: {0}, beze změny: {1}", n, rows.Count - n));
         }
         catch (Exception e)
         {
-            Dialogs.Info(win, "Doplňky", e.Message);
+            Dialogs.Info(win, Lang.T("Doplňky"), e.Message);
         }
     }
 
@@ -67,20 +67,19 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
     {
         var items = new List<(string Label, Action Run)>
         {
-            (p.Enabled ? "Vypnout" : "Zapnout", () =>
+            (p.Enabled ? Lang.T("Vypnout") : Lang.T("Zapnout"), () =>
             {
                 engine.Plugins.SetEnabled(p.Package.Id, !p.Enabled);
                 changed();
             })
         };
         if (p.Enabled && engine.Prefs.PluginHasSettings(p.Package.Id))
-            items.Add(("Nastavení doplňku", () => (win as MainWindow)?.OpenPluginSettings(p.Package.Id)));
+            items.Add((Lang.T("Nastavení doplňku"), () => (win as MainWindow)?.OpenPluginSettings(p.Package.Id)));
         items.AddRange(PluginSharing.Items(win, engine, p, changed));
-        if (p.Package.Permissions.Contains("data")) items.Add(("Načíst data ze souboru", () => ImportPluginData(p)));
-        items.Add(("Odinstalovat", () =>
+        if (p.Package.Permissions.Contains("data")) items.Add((Lang.T("Načíst data ze souboru"), () => ImportPluginData(p)));
+        items.Add((Lang.T("Odinstalovat"), () =>
         {
-            int c = Dialogs.Choice(win, $"Odinstalovat „{p.Package.Name}“", "Data můžete ponechat, po nové instalaci "
-                + "se znovu zobrazí. Smazání dat platí jen pro toto zařízení.", "Smazat i data", "Ponechat data");
+            int c = Dialogs.Choice(win, Lang.T("Odinstalovat „{0}“", p.Package.Name), Lang.T("Data můžete ponechat, po nové instalaci se znovu zobrazí. Smazání dat platí jen pro toto zařízení."), Lang.T("Smazat i data"), Lang.T("Ponechat data"));
             if (c < 0) return;
             engine.Plugins.Uninstall(p.Package.Id, c == 1);
             if (c == 1) engine.DeletePluginSpace(p.SpaceId);
@@ -95,7 +94,7 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
         try { run(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            Dialogs.Info(win, "Doplňky", e.Message);
+            Dialogs.Info(win, Lang.T("Doplňky"), e.Message);
         }
     }
 }

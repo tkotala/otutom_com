@@ -123,9 +123,9 @@ public sealed class NoteEditor : UserControl
             Padding = new Thickness(10, 7, 10, 7)
         };
         var headerRow = new DockPanel { LastChildFill = true };
-        var back = NoteUi.Button("Zpět");
-        back.Content = Labeled("\uE72B", "Zpět");
-        back.ToolTip = "Zpět";
+        var back = NoteUi.Button(Lang.T("Zpět"));
+        back.Content = Labeled("\uE72B", Lang.T("Zpět"));
+        back.ToolTip = Lang.T("Zpět");
         back.Click += (_, _) => RequestClose();
         DockPanel.SetDock(back, Dock.Left);
         headerRow.Children.Add(back);
@@ -139,21 +139,21 @@ public sealed class NoteEditor : UserControl
             VerticalAlignment = VerticalAlignment.Center
         };
         var tags = NoteUi.Button("🏷");
-        UiHelpers.A11y(tags, "Štítky poznámky");
-        tags.ToolTip = "Štítky poznámky";
+        UiHelpers.A11y(tags, Lang.T("Štítky poznámky"));
+        tags.ToolTip = Lang.T("Štítky poznámky");
         tags.Click += (_, _) => EditTags();
         headerActions.Children.Add(tags);
-        var allAttachments = NoteUi.Button("Přílohy");
-        allAttachments.Content = Labeled("\uE723", "Přílohy");
-        allAttachments.ToolTip = "Všechny přílohy";
+        var allAttachments = NoteUi.Button(Lang.T("Přílohy"));
+        allAttachments.Content = Labeled("\uE723", Lang.T("Přílohy"));
+        allAttachments.ToolTip = Lang.T("Všechny přílohy");
         allAttachments.Click += (_, _) => ShowObjects(false);
-        var allImages = NoteUi.Button("Obrázky");
-        allImages.Content = Labeled("\uEB9F", "Obrázky");
-        allImages.ToolTip = "Všechny obrázky";
+        var allImages = NoteUi.Button(Lang.T("Obrázky"));
+        allImages.Content = Labeled("\uEB9F", Lang.T("Obrázky"));
+        allImages.ToolTip = Lang.T("Všechny obrázky");
         allImages.Click += (_, _) => ShowObjects(true);
-        var save = NoteUi.Button("Uložit", true);
-        save.Content = Labeled("\uE74E", "Uložit");
-        save.ToolTip = "Uložit poznámku";
+        var save = NoteUi.Button(Lang.T("Uložit"), true);
+        save.Content = Labeled("\uE74E", Lang.T("Uložit"));
+        save.ToolTip = Lang.T("Uložit poznámku");
         save.Click += (_, _) => SaveCore(false, true);
         headerActions.Children.Add(allAttachments);
         headerActions.Children.Add(allImages);
@@ -224,7 +224,7 @@ public sealed class NoteEditor : UserControl
         titleGrid.Children.Add(_titleBox);
         _titleHint = new TextBlock
         {
-            Text = "Název poznámky",
+            Text = Lang.T("Název poznámky"),
             FontSize = _style.HeadingPx(1),
             FontWeight = FontWeights.Bold,
             Foreground = NoteUi.Text2,
@@ -254,19 +254,19 @@ public sealed class NoteEditor : UserControl
             Orientation = Orientation.Horizontal,
             VerticalAlignment = VerticalAlignment.Center
         };
-        Button headingButton = NoteUi.ToolButton(NoteUi.Glyph("H", FontWeights.Bold, size: 17), "Nadpis", () => { });
+        Button headingButton = NoteUi.ToolButton(NoteUi.Glyph("H", FontWeights.Bold, size: 17), Lang.T("Nadpis"), () => { });
         headingButton.Click += (_, _) => ShowHeadingMenu(headingButton);
         toolbar.Children.Add(headingButton);
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("B", FontWeights.Bold), "Tučné", ToggleBold));
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("I", style: FontStyles.Italic), "Kurzíva", ToggleItalic));
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("S", strike: true), "Přeškrtnuté", ToggleStrike));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("B", FontWeights.Bold), Lang.T("Tučné"), ToggleBold));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("I", style: FontStyles.Italic), Lang.T("Kurzíva"), ToggleItalic));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("S", strike: true), Lang.T("Přeškrtnuté"), ToggleStrike));
         toolbar.Children.Add(new Border { Margin = new Thickness(6, 8, 6, 8), Width = 1, Background = NoteUi.Divider });
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE8FD"), "Odrážkový seznam", () => ApplyList(1)));
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("1.", FontWeights.SemiBold), "Číslovaný seznam", () => ApplyList(2)));
-        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE73A"), "Úkoly (zaškrtávací seznam)", () => ApplyList(3)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE8FD"), Lang.T("Odrážkový seznam"), () => ApplyList(1)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.Glyph("1.", FontWeights.SemiBold), Lang.T("Číslovaný seznam"), () => ApplyList(2)));
+        toolbar.Children.Add(NoteUi.ToolButton(NoteUi.IconLabel("\uE73A"), Lang.T("Úkoly (zaškrtávací seznam)"), () => ApplyList(3)));
         toolbar.Children.Add(new Border { Margin = new Thickness(6, 8, 6, 8), Width = 1, Background = NoteUi.Divider });
-        toolbar.Children.Add(NoteUi.ToolButton(Labeled("\uEB9F", "Obrázek"), "Vložit obrázek", () => PickFile(true)));
-        toolbar.Children.Add(NoteUi.ToolButton(Labeled("\uE723", "Příloha"), "Vložit přílohu", () => PickFile(false)));
+        toolbar.Children.Add(NoteUi.ToolButton(Labeled("\uEB9F", Lang.T("Obrázek")), Lang.T("Vložit obrázek"), () => PickFile(true)));
+        toolbar.Children.Add(NoteUi.ToolButton(Labeled("\uE723", Lang.T("Příloha")), Lang.T("Vložit přílohu"), () => PickFile(false)));
         toolbarScroll.Content = toolbar;
         toolbarBorder.Child = toolbarScroll;
         Grid.SetRow(toolbarBorder, 2);
@@ -280,7 +280,7 @@ public sealed class NoteEditor : UserControl
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(14, 6, 14, 6),
             Visibility = Visibility.Collapsed,
-            Child = NoteUi.Label("Toto je konfliktní kopie poznámky – zachovává souběžnou úpravu.",
+            Child = NoteUi.Label(Lang.T("Toto je konfliktní kopie poznámky – zachovává souběžnou úpravu."),
                 13, false, NoteUi.GreenDark)
         };
         Grid.SetRow(_conflictBanner, 3);
@@ -317,7 +317,7 @@ public sealed class NoteEditor : UserControl
         bodyGrid.Children.Add(_body);
         _bodyHint = new TextBlock
         {
-            Text = "Pište poznámku…",
+            Text = Lang.T("Pište poznámku…"),
             FontSize = _style.FontPx,
             Foreground = NoteUi.Text2,
             IsHitTestVisible = false,
@@ -373,7 +373,7 @@ public sealed class NoteEditor : UserControl
         UpdateBodyHint();
         UpdateHeader();
         UpdateConflictBanner();
-        UpdateStatus("Uloženo");
+        UpdateStatus(Lang.T("Uloženo"));
         RequestMissingAttachments();
     }
 
@@ -406,7 +406,7 @@ public sealed class NoteEditor : UserControl
         UpdateBodyHint();
         UpdateHeader();
         UpdateConflictBanner();
-        UpdateStatus("Uloženo");
+        UpdateStatus(Lang.T("Uloženo"));
         RequestMissingAttachments();
     }
 
@@ -432,16 +432,16 @@ public sealed class NoteEditor : UserControl
             _autosave.Stop();
             UpdateHeader();
             UpdateConflictBanner();
-            UpdateStatus("Uloženo");
-            if (toast) Bus.Toast("Poznámka uložena");
+            UpdateStatus(Lang.T("Uloženo"));
+            if (toast) Bus.Toast(Lang.T("Poznámka uložena"));
             Saved?.Invoke();
             if (finishAfter) CloseRequested?.Invoke();
             return true;
         }
         catch (Exception e)
         {
-            UpdateStatus("Uložení se nepovedlo.");
-            Bus.Toast(string.IsNullOrWhiteSpace(e.Message) ? "Chyba" : e.Message);
+            UpdateStatus(Lang.T("Uložení se nepovedlo."));
+            Bus.Toast(string.IsNullOrWhiteSpace(e.Message) ? Lang.T("Chyba") : e.Message);
             if (_dirty) _autosave.Start();
             return false;
         }
@@ -487,28 +487,28 @@ public sealed class NoteEditor : UserControl
     {
         UnsavedChoice result = UnsavedChoice.Cancel;
         Window? owner = Window.GetWindow(this);
-        Window win = NoteDialogs.CreateWindow(owner, "Neuložené změny", 420, false);
+        Window win = NoteDialogs.CreateWindow(owner, Lang.T("Neuložené změny"), 420, false);
         var root = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
-        root.Children.Add(NoteUi.Label("Chcete uložit změny poznámky?", 15));
+        root.Children.Add(NoteUi.Label(Lang.T("Chcete uložit změny poznámky?"), 15));
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 18, 0, 0)
         };
-        var discard = UiHelpers.Button("Zahodit", "DangerButton", (_, _) =>
+        var discard = UiHelpers.Button(Lang.T("Zahodit"), "DangerButton", (_, _) =>
         {
             result = UnsavedChoice.Discard;
             win.Close();
         });
-        var cancel = UiHelpers.Button("Zrušit", "TextButton", (_, _) =>
+        var cancel = UiHelpers.Button(Lang.T("Zrušit"), "TextButton", (_, _) =>
         {
             result = UnsavedChoice.Cancel;
             win.Close();
         });
         cancel.IsCancel = true;
         cancel.Margin = new Thickness(8, 0, 0, 0);
-        var save = UiHelpers.Button("Uložit", "PrimaryButton", (_, _) =>
+        var save = UiHelpers.Button(Lang.T("Uložit"), "PrimaryButton", (_, _) =>
         {
             result = UnsavedChoice.Save;
             win.Close();
@@ -528,7 +528,7 @@ public sealed class NoteEditor : UserControl
     {
         if (_loading) return;
         _dirty = true;
-        UpdateStatus("Neuložené změny");
+        UpdateStatus(Lang.T("Neuložené změny"));
         _autosave.Stop();
         _autosave.Start();
     }
@@ -571,8 +571,8 @@ public sealed class NoteEditor : UserControl
         if (_headerSubtitle == null) return;
         DataGroup? g = _engine.Db.GetGroup(_notebookId);
         string t = _titleBox?.Text.Trim() ?? "";
-        _headerSubtitle.Text = t.Length > 0 ? t : (_noteId == null ? "Nová poznámka" : "Bez názvu");
-        if (_headerNotebook != null) _headerNotebook.Text = g?.Name ?? "Sešit";
+        _headerSubtitle.Text = t.Length > 0 ? t : (_noteId == null ? Lang.T("Nová poznámka") : Lang.T("Bez názvu"));
+        if (_headerNotebook != null) _headerNotebook.Text = g?.Name ?? Lang.T("Sešit");
     }
 
     private void UpdateConflictBanner()
@@ -639,7 +639,7 @@ public sealed class NoteEditor : UserControl
                 }
                 else
                 {
-                    UpdateStatus("Poznámka byla upravena jinde – uložte prosím změny.");
+                    UpdateStatus(Lang.T("Poznámka byla upravena jinde – uložte prosím změny."));
                 }
             }
         }
@@ -689,7 +689,7 @@ public sealed class NoteEditor : UserControl
         }
         catch
         {
-            Bus.Toast("Odkaz nelze otevřít.");
+            Bus.Toast(Lang.T("Odkaz nelze otevřít."));
         }
     }
 
@@ -716,7 +716,7 @@ public sealed class NoteEditor : UserControl
                         Stretch = Stretch.Uniform,
                         HorizontalAlignment = HorizontalAlignment.Left,
                         Cursor = Cursors.Hand,
-                        ToolTip = string.IsNullOrEmpty(data.Name) ? "Obrázek" : data.Name
+                        ToolTip = string.IsNullOrEmpty(data.Name) ? Lang.T("Obrázek") : data.Name
                     };
                     RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
                     img.MouseLeftButtonUp += (_, ev) =>
@@ -747,7 +747,7 @@ public sealed class NoteEditor : UserControl
                 var phRow = new StackPanel { Orientation = Orientation.Horizontal };
                 phRow.Children.Add(NoteUi.Label("🖼", 16, false, NoteUi.Text2));
                 phRow.Children.Add(NoteUi.Label(
-                    (string.IsNullOrEmpty(data.Name) ? "Obrázek" : data.Name)
+                    (string.IsNullOrEmpty(data.Name) ? Lang.T("Obrázek") : data.Name)
                     + "  (stahuji…)", 14, false, NoteUi.Text2));
                 placeholder.Child = phRow;
                 placeholder.MouseLeftButtonUp += (_, ev) =>
@@ -791,13 +791,13 @@ public sealed class NoteEditor : UserControl
     private ContextMenu BuildObjectMenu(NoteObjectData data, InlineUIContainer container)
     {
         var menu = new ContextMenu();
-        var open = new MenuItem { Header = "Otevřít" };
+        var open = new MenuItem { Header = Lang.T("Otevřít") };
         open.Click += (_, _) => OpenObject(data);
-        var del = new MenuItem { Header = "Smazat objekt" };
+        var del = new MenuItem { Header = Lang.T("Smazat objekt") };
         del.Click += (_, _) =>
         {
-            if (!NoteDialogs.Confirm(Window.GetWindow(this), "Smazat objekt",
-                    "Smazat tento objekt z poznámky?", "Smazat"))
+            if (!NoteDialogs.Confirm(Window.GetWindow(this), Lang.T("Smazat objekt"),
+                    Lang.T("Smazat tento objekt z poznámky?"), Lang.T("Smazat")))
                 return;
             container.SiblingInlines?.Remove(container);
             MarkDirty();
@@ -813,14 +813,14 @@ public sealed class NoteEditor : UserControl
         if (!AttachmentStore.Exists(data.Id))
         {
             _engine.RequestNoteAttachment(data.Id, _notebookId);
-            Bus.Toast("Stahuji přílohu…");
+            Bus.Toast(Lang.T("Stahuji přílohu…"));
             return;
         }
         if (data.Image())
         {
             string path = AttachmentStore.FileFor(data.Id);
             ImageZoomWindow.Show(Window.GetWindow(this), path,
-                string.IsNullOrWhiteSpace(data.Name) ? "Obrázek" : data.Name);
+                string.IsNullOrWhiteSpace(data.Name) ? Lang.T("Obrázek") : data.Name);
         }
         else
         {
@@ -830,7 +830,7 @@ public sealed class NoteEditor : UserControl
             }
             catch
             {
-                Bus.Toast("Soubor nelze otevřít.");
+                Bus.Toast(Lang.T("Soubor nelze otevřít."));
             }
         }
     }
@@ -902,8 +902,8 @@ public sealed class NoteEditor : UserControl
         if (filtered.Count == 0)
         {
             Bus.Toast(imagesOnly
-                ? "Poznámka neobsahuje žádné obrázky."
-                : "Poznámka neobsahuje žádné přílohy.");
+                ? Lang.T("Poznámka neobsahuje žádné obrázky.")
+                : Lang.T("Poznámka neobsahuje žádné přílohy."));
             return;
         }
         string[] items = new string[filtered.Count];
@@ -913,7 +913,7 @@ public sealed class NoteEditor : UserControl
             items[i] = o.Name + " · " + AttachmentStore.HumanSize(o.Size);
         }
         int idx = NoteDialogs.Choose(Window.GetWindow(this),
-            imagesOnly ? "Všechny obrázky" : "Všechny přílohy", items);
+            imagesOnly ? Lang.T("Všechny obrázky") : Lang.T("Všechny přílohy"), items);
         if (idx >= 0 && idx < filtered.Count)
             OpenObject(filtered[idx]);
     }
@@ -931,17 +931,17 @@ public sealed class NoteEditor : UserControl
 
         var dialog = new OpenFileDialog
         {
-            Title = imageOnly ? "Vložit obrázek" : "Vložit přílohu",
+            Title = imageOnly ? Lang.T("Vložit obrázek") : Lang.T("Vložit přílohu"),
             Multiselect = false,
             Filter = imageOnly
-                ? "Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic;*.heif;*.avif;*.tif;*.tiff|Všechny soubory|*.*"
-                : "Všechny soubory|*.*"
+                ? Lang.T("Obrázky|*.jpg;*.jpeg;*.png;*.gif;*.bmp;*.webp;*.heic;*.heif;*.avif;*.tif;*.tiff|Všechny soubory|*.*")
+                : Lang.T("Všechny soubory|*.*")
         };
         if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
 
         try
         {
-            Bus.Toast("Načítání…");
+            Bus.Toast(Lang.T("Načítání…"));
             PreparedAttachment prep;
             try
             {
@@ -949,11 +949,9 @@ public sealed class NoteEditor : UserControl
             }
             catch (NoteAttachments.TooLargeException e) when (e.CanOverride)
             {
-                if (!Dialogs.Confirm(Window.GetWindow(this), "Příloha je větší než limit",
-                        $"Soubor má {AttachmentStore.HumanSize(e.Size)}, limit v Nastavení je "
-                        + $"{AttachmentStore.HumanSize(e.Limit)}.\n\nVelký soubor se může přenášet "
-                        + "dlouho (přes Bluetooth i desítky minut) a příjemci zabere místo. Vložit i tak?",
-                        "Vložit i tak"))
+                if (!Dialogs.Confirm(Window.GetWindow(this), Lang.T("Příloha je větší než limit"),
+                        Lang.T("Soubor má {0}, limit v Nastavení je {1}.\n\nVelký soubor se může přenášet dlouho (přes Bluetooth i desítky minut) a příjemci zabere místo. Vložit i tak?", AttachmentStore.HumanSize(e.Size), AttachmentStore.HumanSize(e.Limit)),
+                        Lang.T("Vložit i tak")))
                     return;
                 prep = NoteAttachments.Prepare(dialog.FileName, imageOnly, _engine.Prefs, force: true);
             }
@@ -963,24 +961,24 @@ public sealed class NoteEditor : UserControl
         }
         catch (NoteAttachments.TooLargeException)
         {
-            Bus.Toast("Příloha je příliš velká.");
+            Bus.Toast(Lang.T("Příloha je příliš velká."));
         }
         catch (NoteAttachments.UnsupportedImageException)
         {
-            Bus.Toast("Tento typ obrázku nelze zpracovat.");
+            Bus.Toast(Lang.T("Tento typ obrázku nelze zpracovat."));
         }
         catch (NoteAttachments.CompressFailedException)
         {
-            Bus.Toast("Obrázek se nepodařilo zmenšit pod nastavený limit.");
+            Bus.Toast(Lang.T("Obrázek se nepodařilo zmenšit pod nastavený limit."));
         }
         catch (IOException)
         {
-            Bus.Toast("Soubor se nepodařilo přečíst.");
+            Bus.Toast(Lang.T("Soubor se nepodařilo přečíst."));
         }
         catch (Exception ex)
         {
             Bus.Toast(string.IsNullOrWhiteSpace(ex.Message)
-                ? "Přílohu se nepodařilo vložit." : ex.Message);
+                ? Lang.T("Přílohu se nepodařilo vložit.") : ex.Message);
         }
     }
 
@@ -1005,7 +1003,7 @@ public sealed class NoteEditor : UserControl
             PlacementTarget = anchor,
             Placement = PlacementMode.Bottom
         };
-        string[] items = { "Text", "Nadpis 1", "Nadpis 2", "Nadpis 3", "Nadpis 4" };
+        string[] items = { "Text", Lang.T("Nadpis 1"), Lang.T("Nadpis 2"), Lang.T("Nadpis 3"), Lang.T("Nadpis 4") };
         for (int i = 0; i < items.Length; i++)
         {
             int level = i;
@@ -1084,7 +1082,7 @@ public sealed class NoteEditor : UserControl
     {
         if (_body.Selection.IsEmpty)
         {
-            Bus.Toast("Nejprve vyberte text.");
+            Bus.Toast(Lang.T("Nejprve vyberte text."));
             return false;
         }
         return true;

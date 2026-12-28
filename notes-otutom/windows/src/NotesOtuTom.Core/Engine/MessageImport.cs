@@ -23,7 +23,7 @@ public static class MessageImport
 
     public static List<MessageImportItem> Read(byte[] file)
     {
-        if (file.Length > MaxFile) throw new IOException("Soubor se zprávami je příliš velký");
+        if (file.Length > MaxFile) throw new IOException(Lang.T("Soubor se zprávami je příliš velký"));
         try
         {
             using JsonDocument d = JsonDocument.Parse(Utf8.GetString(file));
@@ -32,37 +32,37 @@ public static class MessageImport
         // InvalidOperationException = osamocená polovina znaku v textu.
         catch (Exception e) when (e is JsonException or DecoderFallbackException or InvalidOperationException)
         {
-            throw new IOException("Soubor neobsahuje zprávy", e);
+            throw new IOException(Lang.T("Soubor neobsahuje zprávy"), e);
         }
     }
 
     private static List<MessageImportItem> Read(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object || Text(root, "format") != Format)
-            throw new IOException("Soubor neobsahuje zprávy");
+            throw new IOException(Lang.T("Soubor neobsahuje zprávy"));
         if (!root.TryGetProperty("messages", out JsonElement list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
-            throw new IOException("V souboru nejsou žádné zprávy");
-        if (list.GetArrayLength() > MaxMessages) throw new IOException("Soubor má příliš mnoho zpráv");
+            throw new IOException(Lang.T("V souboru nejsou žádné zprávy"));
+        if (list.GetArrayLength() > MaxMessages) throw new IOException(Lang.T("Soubor má příliš mnoho zpráv"));
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var items = new List<MessageImportItem>();
         foreach (JsonElement m in list.EnumerateArray())
         {
             int no = items.Count + 1;
-            if (m.ValueKind != JsonValueKind.Object) throw Bad(no, "není objekt");
+            if (m.ValueKind != JsonValueKind.Object) throw Bad(no, Lang.T("není objekt"));
             string? k = Text(m, "key"), x = Text(m, "text");
-            if (k == null || !Regex.IsMatch(k, @"\A[A-Za-z0-9_.:-]{1,100}\z")) throw Bad(no, "neplatný klíč");
-            if (!seen.Add(k)) throw Bad(no, "opakovaný klíč");
+            if (k == null || !Regex.IsMatch(k, @"\A[A-Za-z0-9_.:-]{1,100}\z")) throw Bad(no, Lang.T("neplatný klíč"));
+            if (!seen.Add(k)) throw Bad(no, Lang.T("opakovaný klíč"));
             if (!m.TryGetProperty("time", out JsonElement t) || t.ValueKind != JsonValueKind.Number
-                || !t.TryGetDouble(out double time) || !(time >= 1 && time <= MaxTime)) throw Bad(no, "neplatný čas");
-            if (x == null) throw Bad(no, "chybí text");
-            if (x.Length > Protocol.MaxText) throw Bad(no, "příliš dlouhý text");
+                || !t.TryGetDouble(out double time) || !(time >= 1 && time <= MaxTime)) throw Bad(no, Lang.T("neplatný čas"));
+            if (x == null) throw Bad(no, Lang.T("chybí text"));
+            if (x.Length > Protocol.MaxText) throw Bad(no, Lang.T("příliš dlouhý text"));
             var tags = new List<string>();
             if (Has(m, "tags", out JsonElement g))
             {
-                if (g.ValueKind != JsonValueKind.Array || g.GetArrayLength() > MaxTags) throw Bad(no, "neplatné štítky");
+                if (g.ValueKind != JsonValueKind.Array || g.GetArrayLength() > MaxTags) throw Bad(no, Lang.T("neplatné štítky"));
                 foreach (JsonElement s in g.EnumerateArray())
                 {
-                    if (s.ValueKind != JsonValueKind.String) throw Bad(no, "neplatné štítky");
+                    if (s.ValueKind != JsonValueKind.String) throw Bad(no, Lang.T("neplatné štítky"));
                     tags.Add(s.GetString()!);
                 }
             }
@@ -75,18 +75,18 @@ public static class MessageImport
                 mime = map ? Text(a, "mime") : null;
                 string? b64 = map ? Text(a, "data") : null;
                 if (string.IsNullOrEmpty(name) || name.Length > Protocol.MaxFileName || mime == null
-                    || !Regex.IsMatch(mime, @"\A[a-z0-9.+-]{1,60}/[a-z0-9.+-]{1,60}\z") || b64 == null) throw Bad(no, "neplatná příloha");
+                    || !Regex.IsMatch(mime, @"\A[a-z0-9.+-]{1,60}/[a-z0-9.+-]{1,60}\z") || b64 == null) throw Bad(no, Lang.T("neplatná příloha"));
                 try
                 {
                     data = Convert.FromBase64String(b64);
                 }
                 catch (FormatException)
                 {
-                    throw Bad(no, "neplatná příloha");
+                    throw Bad(no, Lang.T("neplatná příloha"));
                 }
-                if (data.Length == 0) throw Bad(no, "neplatná příloha");
+                if (data.Length == 0) throw Bad(no, Lang.T("neplatná příloha"));
             }
-            if (string.IsNullOrWhiteSpace(x) && data == null) throw Bad(no, "prázdná zpráva");
+            if (string.IsNullOrWhiteSpace(x) && data == null) throw Bad(no, Lang.T("prázdná zpráva"));
             items.Add(new MessageImportItem(k, (long)time, x, tags, data, name, mime));
         }
         return items;
@@ -98,5 +98,5 @@ public static class MessageImport
     private static string? Text(JsonElement m, string key)
         => m.TryGetProperty(key, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    private static IOException Bad(int no, string why) => new($"Zpráva {no}: {why}");
+    private static IOException Bad(int no, string why) => new(Lang.T("Zpráva {0}: {1}", no, why));
 }

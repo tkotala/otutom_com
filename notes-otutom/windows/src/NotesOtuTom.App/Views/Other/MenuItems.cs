@@ -16,14 +16,14 @@ internal static class MenuItems
 
     public static string Label(Engine engine, string key) => key switch
     {
-        MenuLayout.Devices => "Zařízení",
-        MenuLayout.Groups => "Skupiny",
-        MenuLayout.Notes => "Poznámky",
-        MenuLayout.Tasks => "Úkoly",
-        MenuLayout.Plugins => "Doplňky",
-        MenuLayout.Font => "Velikost písma",
-        MenuLayout.Settings => "Nastavení",
-        MenuLayout.Line => "Zelená čára",
+        MenuLayout.Devices => Lang.T("Zařízení"),
+        MenuLayout.Groups => Lang.T("Skupiny"),
+        MenuLayout.Notes => Lang.T("Poznámky"),
+        MenuLayout.Tasks => Lang.T("Úkoly"),
+        MenuLayout.Plugins => Lang.T("Doplňky"),
+        MenuLayout.Font => Lang.T("Velikost písma"),
+        MenuLayout.Settings => Lang.T("Nastavení"),
+        MenuLayout.Line => Lang.T("Zelená čára"),
         _ => engine.Plugins.Get(key[Math.Min(key.Length, MenuLayout.Plugin.Length)..])?.Package.Section ?? key
     };
 

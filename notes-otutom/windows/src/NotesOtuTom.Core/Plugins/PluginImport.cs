@@ -16,8 +16,8 @@ public static class PluginImport
 
     public static List<PluginImportRow> Read(byte[] file, PluginPackage pkg)
     {
-        if (file.Length > MaxFile) throw new IOException("Soubor s daty je příliš velký");
-        if (!pkg.Permissions.Contains("data")) throw new IOException("Doplněk nemá oprávnění k datům");
+        if (file.Length > MaxFile) throw new IOException(Lang.T("Soubor s daty je příliš velký"));
+        if (!pkg.Permissions.Contains("data")) throw new IOException(Lang.T("Doplněk nemá oprávnění k datům"));
         try
         {
             using JsonDocument d = JsonDocument.Parse(Utf8.GetString(file));
@@ -26,30 +26,30 @@ public static class PluginImport
         // InvalidOperationException = osamocená polovina znaku v textu.
         catch (Exception e) when (e is JsonException or DecoderFallbackException or InvalidOperationException)
         {
-            throw new IOException("Soubor neobsahuje data doplňku", e);
+            throw new IOException(Lang.T("Soubor neobsahuje data doplňku"), e);
         }
     }
 
     private static List<PluginImportRow> Read(JsonElement m, PluginPackage pkg)
     {
         if (m.ValueKind != JsonValueKind.Object || Text(m, "format") != Format)
-            throw new IOException("Soubor neobsahuje data doplňku");
-        if (Text(m, "plugin") != pkg.Id) throw new IOException("Data patří jinému doplňku");
+            throw new IOException(Lang.T("Soubor neobsahuje data doplňku"));
+        if (Text(m, "plugin") != pkg.Id) throw new IOException(Lang.T("Data patří jinému doplňku"));
         if (!m.TryGetProperty("records", out JsonElement list) || list.ValueKind != JsonValueKind.Array || list.GetArrayLength() == 0)
-            throw new IOException("V souboru nejsou žádné záznamy");
-        if (list.GetArrayLength() > MaxRecords) throw new IOException("Soubor má příliš mnoho záznamů");
+            throw new IOException(Lang.T("V souboru nejsou žádné záznamy"));
+        if (list.GetArrayLength() > MaxRecords) throw new IOException(Lang.T("Soubor má příliš mnoho záznamů"));
         var collections = pkg.Collections.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var rows = new List<PluginImportRow>();
         foreach (JsonElement o in list.EnumerateArray())
         {
             int no = rows.Count + 1;
-            if (o.ValueKind != JsonValueKind.Object) throw Bad(no, "není objekt");
+            if (o.ValueKind != JsonValueKind.Object) throw Bad(no, Lang.T("není objekt"));
             string? c = Text(o, "collection"), k = Text(o, "key"), j = Text(o, "json");
-            if (c == null || !collections.Contains(c)) throw Bad(no, "neznámá kolekce");
-            if (k == null || !Regex.IsMatch(k, @"\A[A-Za-z0-9_.:-]{1,100}\z")) throw Bad(no, "neplatný klíč");
-            if (j == null) throw Bad(no, "chybí hodnota");
-            if (j.Length > Protocol.MaxPluginJson) throw Bad(no, "příliš velká hodnota");
+            if (c == null || !collections.Contains(c)) throw Bad(no, Lang.T("neznámá kolekce"));
+            if (k == null || !Regex.IsMatch(k, @"\A[A-Za-z0-9_.:-]{1,100}\z")) throw Bad(no, Lang.T("neplatný klíč"));
+            if (j == null) throw Bad(no, Lang.T("chybí hodnota"));
+            if (j.Length > Protocol.MaxPluginJson) throw Bad(no, Lang.T("příliš velká hodnota"));
             try
             {
                 using JsonDocument v = JsonDocument.Parse(j);
@@ -57,9 +57,9 @@ public static class PluginImport
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException)
             {
-                throw Bad(no, "neplatná hodnota");
+                throw Bad(no, Lang.T("neplatná hodnota"));
             }
-            if (!seen.Add(c + "/" + k)) throw Bad(no, "opakovaný klíč");
+            if (!seen.Add(c + "/" + k)) throw Bad(no, Lang.T("opakovaný klíč"));
             rows.Add(new PluginImportRow(c, k, j));
         }
         return rows;
@@ -81,5 +81,5 @@ public static class PluginImport
     private static string? Text(JsonElement m, string key)
         => m.TryGetProperty(key, out JsonElement v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    private static IOException Bad(int no, string why) => new($"Záznam {no}: {why}");
+    private static IOException Bad(int no, string why) => new(Lang.T("Záznam {0}: {1}", no, why));
 }
