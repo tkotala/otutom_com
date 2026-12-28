@@ -17,7 +17,9 @@ každý soubor ke stažení odpovídá kódu, který je tu vidět.
 
 ## Licence
 
-GNU General Public License v3.0 – viz [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE). Aplikace smíte používat, měnit i šířit, také komerčně; při šíření musí zůstat soubor
+[NOTICE](NOTICE) s autorem a webem. Verze Notes OtuTom do 0.9.47 vyšly pod GNU GPL v3.
+Cizí knihovny a jejich licence: [third-party.txt](notes-otutom/app/assets/licence/third-party.txt).
 
 ## Code signing policy
 
