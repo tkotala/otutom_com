@@ -95,7 +95,8 @@ public final class Discovery {
             } catch (Throwable t) {
                 Log.w(TAG, "joinGroup", t);
             }
-            socket.setSoTimeout(2000);
+            // Čekání ukončí stop() zavřením socketu; krátký limit by jen budil procesor.
+            socket.setSoTimeout(0);
             running = true;
             receiver = new Thread(this::receiveLoop, "vatra-udp-rx");
             receiver.setDaemon(true);

@@ -20,6 +20,9 @@ public final class Bus {
     /** Změna ve Vysílání (položky, uzly, začátek a konec). */
     public static final String CAST = "cast";
 
+    /** Aplikace se objevila na obrazovce. */
+    public static final String VISIBLE = "visible";
+
     public interface Listener {
         void onBus(String event, Object data);
     }
@@ -62,7 +65,10 @@ public final class Bus {
     }
 
     public static void activityStarted() {
-        if (foreground.incrementAndGet() > 0) appVisible = true;
+        if (foreground.incrementAndGet() > 0 && !appVisible) {
+            appVisible = true;
+            post(VISIBLE, null);
+        }
     }
 
     public static void activityStopped() {

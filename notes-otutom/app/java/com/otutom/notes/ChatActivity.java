@@ -169,7 +169,7 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!group) engine.ensureConnected(convId);
+        if (!group) engine.connectNow(convId);
         updateSubtitle();
     }
 

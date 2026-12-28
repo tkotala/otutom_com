@@ -29,6 +29,7 @@ import com.otutom.notes.Bus;
 import com.otutom.notes.IdentityStore;
 import com.otutom.notes.LogStore;
 import com.otutom.notes.R;
+import com.otutom.notes.core.Backoff;
 import com.otutom.notes.core.Crypto;
 import com.otutom.notes.core.Invite;
 import com.otutom.notes.core.Protocol;
@@ -75,6 +76,16 @@ public final class Engine implements Connection.Host {
     private final Map<String, Long> connectAttempts = new ConcurrentHashMap<>();
     /** Zařízení, u kterých se právě zkoušejí adresy; nedostupných bývá víc a každá trvá až 8 s. */
     private final Set<String> connecting = ConcurrentHashMap.newKeySet();
+    /** Rozestupy pokusů: klíč je adresa, u Bluetooth bleKey(peerId). */
+    private final Backoff backoff = new Backoff();
+    /** Kdy naposledy některé zařízení přišlo o spojení nebo se změnila síť. */
+    private volatile long lastChange;
+    private volatile long lastNetwork, lastVisible;
+    private boolean networkPending;
+    private android.net.ConnectivityManager.NetworkCallback networkCallback;
+    private final Bus.Listener visibility = (event, data) -> {
+        if (Bus.VISIBLE.equals(event)) onVisible();
+    };
     private final Map<String, Long> lanUpgrades = new ConcurrentHashMap<>();
     /** ID zpráv čekajících na potvrzení → [nejbližší pokus, počet pokusů]. */
     private final Map<String, long[]> receiptRetries = new ConcurrentHashMap<>();
@@ -175,6 +186,9 @@ public final class Engine implements Connection.Host {
         } catch (Throwable t) {
             Log.w(TAG, "obnova čekajících potvrzení", t);
         }
+        lastChange = monotonic();
+        Bus.register(visibility);
+        watchNetwork();
         applySettings();
         app.db.cleanupInvites();
         schedulePluginMerge();
@@ -185,6 +199,8 @@ public final class Engine implements Connection.Host {
     public synchronized void stop() {
         if (!running) return;
         running = false;
+        Bus.unregister(visibility);
+        unwatchNetwork();
         try { if (server != null) server.close(); } catch (Throwable ignored) {}
         server = null;
         if (discovery != null) discovery.stop();
@@ -270,8 +286,7 @@ public final class Engine implements Connection.Host {
                         app.db.mergeContactEndpoints(peer.id, peer.addresses, null);
                     }
                     if (ct.accepted()) {
-                        Connection c = connections.get(peer.id);
-                        if (c == null || c.isClosed()) ensureConnected(peer.id);
+                        dialHeard(peer);
                     }
                 }
                 Bus.post(Bus.REFRESH, null);
@@ -392,7 +407,11 @@ public final class Engine implements Connection.Host {
                             if (!mac.equalsIgnoreCase(old)) {
                                 app.db.mergeContactEndpoints(pid, null, mac);
                             }
-                            if (!hasBleConnection(pid)) ble.connectTo(mac);
+                            long t = monotonic();
+                            if (!hasBleConnection(pid) && backoff.ready(bleKey(pid), t, Backoff.NEARBY)) {
+                                backoff.tried(bleKey(pid), t);
+                                ble.connectTo(mac);
+                            }
                         }
                         return;
                     }
@@ -414,12 +433,14 @@ public final class Engine implements Connection.Host {
                 }
 
                 @Override
-                public void onBleTick() {
-                    for (Contact ct : app.db.getContacts()) {
-                        if (!ct.accepted()) continue;
-                        if (ct.btAddress == null || ct.btAddress.isEmpty()) continue;
-                        if (!hasBleConnection(ct.id)) ble.connectTo(ct.btAddress);
+                public long scanPauseMs() {
+                    boolean visible = Bus.isAppVisible(), all = true;
+                    if (!visible) {
+                        for (Contact ct : app.db.getContacts()) {
+                            if (ct.accepted() && !isOnline(ct.id)) all = false;
+                        }
                     }
+                    return Backoff.scanPause(visible, all, monotonic() - lastChange);
                 }
             });
         }
@@ -519,6 +540,8 @@ public final class Engine implements Connection.Host {
             // Wi-Fi nebo Bluetooth mohl vypnout systém: ikony v menu se mají přebarvit.
             int ready = (lanReady() ? 1 : 0) + (btReady() ? 2 : 0);
             if (ready != lastReady) {
+                // Přibyla LAN nebo Bluetooth: nečekat na rozestupy z doby, kdy to nešlo.
+                if (lastReady >= 0 && (ready & ~lastReady) != 0) connectAll();
                 lastReady = ready;
                 Bus.post(Bus.CONNECTION, null);
             }
@@ -724,6 +747,8 @@ public final class Engine implements Connection.Host {
         }
         notifyConnections();
         if (c.btMac != null) bleUnknownFail.remove(c.btMac.toUpperCase());
+        String key = pathKey(c);
+        if (key != null) backoff.forget(key);
         LogStore.log(TAG, "handshake " + c.transport + " peer=" + NetInfo.shortId(pid)
                 + " name=" + hello.name);
         Bus.post(Bus.CONNECTION, null);
@@ -936,13 +961,19 @@ public final class Engine implements Connection.Host {
         if (running && pid != null && !replaced) {
             Contact ct = app.db.getContact(pid);
             if (ct != null && ct.accepted()) {
-                if (btLink) {
-                    if (ct.btAddress != null && !ct.btAddress.isEmpty()
-                            && !hasBleConnection(pid)) {
-                        reconnectBluetooth(pid, ct);
-                    }
-                } else {
-                    ensureConnected(pid);
+                if (!isOnline(pid)) {
+                    lastChange = monotonic();
+                    wakeScan();
+                }
+                // Po delším spojení hned; když hned zase spadlo, až po rozestupu.
+                boolean lived = System.currentTimeMillis() - c.connectedAt > LIVED_MS;
+                String key = pathKey(c);
+                if (!lived && key != null) backoff.tried(key, monotonic());
+                if (!btLink) {
+                    ensureConnected(pid, lived);
+                } else if (lived) {
+                    backoff.tried(key, monotonic());
+                    reconnectBluetooth(pid, ct);
                 }
             }
         }
@@ -1072,7 +1103,111 @@ public final class Engine implements Connection.Host {
 
     private static final long SEEN_TTL_MS = 5 * 60_000L;
 
+    /** Spojení kratší než tohle se po pádu neobnovuje hned dokola. */
+    private static final long LIVED_MS = 60_000L;
+
+    private static long monotonic() {
+        return android.os.SystemClock.elapsedRealtime();
+    }
+
+    private static String bleKey(String peerId) {
+        return "ble:" + peerId;
+    }
+
+    /** Klíč rozestupů pro cestu, kterou spojení vede. */
+    private static String pathKey(Connection c) {
+        return isBtTransport(c.transport) ? bleKey(c.peerId) : c.remoteHost;
+    }
+
+    /** Doplní chybějící spojení; adresy, které nedávno neodpověděly, čekají na svůj rozestup. */
     public void ensureConnected(String peerId) {
+        ensureConnected(peerId, false);
+    }
+
+    /** Totéž hned a bez rozestupů: uživatel něco chce nebo se změnila situace. */
+    public void connectNow(String peerId) {
+        ensureConnected(peerId, true);
+    }
+
+    private void connectAll() {
+        lastChange = monotonic();
+        wakeScan();
+        pool.execute(() -> {
+            if (!running) return;
+            searchNow();
+            for (Contact ct : app.db.getContacts()) if (ct.accepted()) connectNow(ct.id);
+        });
+    }
+
+    private void wakeScan() {
+        BleTransport b = ble;
+        if (b != null) b.wakeScan();
+    }
+
+    private void onVisible() {
+        wakeScan();
+        long now = monotonic();
+        if (lastVisible != 0 && now - lastVisible < 15_000L) return;
+        lastVisible = now;
+        connectAll();
+    }
+
+    /** Zařízení se ohlásilo v síti: adresa, ze které volá, má přednost před rozestupem. */
+    private void dialHeard(SeenPeer peer) {
+        if (peer.host == null || ipTransport(peer.id) != null) return;
+        long now = monotonic();
+        if (!backoff.ready(peer.host, now, Backoff.NEARBY)) return;
+        backoff.tried(peer.host, now);
+        pool.execute(() -> connectHost(new HostPort(peer.host, peer.port), peer.id));
+    }
+
+    /** Každá nová síť (Wi-Fi, data, VPN) = zkusit všechna zařízení; i bez internetu a pod Tailscale. */
+    private void watchNetwork() {
+        android.net.ConnectivityManager cm = ctx.getSystemService(android.net.ConnectivityManager.class);
+        if (cm == null) return;
+        networkCallback = new android.net.ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(android.net.Network network) {
+                networkChanged();
+            }
+        };
+        try {
+            cm.registerNetworkCallback(new android.net.NetworkRequest.Builder()
+                    .removeCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(), networkCallback);
+        } catch (Throwable t) {
+            networkCallback = null;
+            LogStore.warn(TAG, "změny sítě nejde sledovat", t);
+        }
+    }
+
+    private void unwatchNetwork() {
+        if (networkCallback == null) return;
+        try {
+            ctx.getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(networkCallback);
+        } catch (Throwable ignored) {}
+        networkCallback = null;
+    }
+
+    /** Za 3 s, ať má síť adresu; při kolísání signálu nejvýš jednou za 30 s. */
+    private void networkChanged() {
+        long delay;
+        synchronized (backoff) {
+            if (networkPending) return;
+            networkPending = true;
+            delay = lastNetwork == 0 ? 3_000L : Math.max(3_000L, lastNetwork + 30_000L - monotonic());
+        }
+        handler.postDelayed(() -> {
+            synchronized (backoff) {
+                networkPending = false;
+                lastNetwork = monotonic();
+            }
+            if (!running) return;
+            LogStore.log(TAG, "změna sítě → zkouším všechna zařízení");
+            connectAll();
+        }, delay);
+    }
+
+    private void ensureConnected(String peerId, boolean urgent) {
         Contact ct = app.db.getContact(peerId);
         if (ct == null || ct.removed()) return;
         Connection primary = connections.get(peerId);
@@ -1084,6 +1219,12 @@ public final class Engine implements Connection.Host {
         // LAN i BLE se udržují souběžně. Data jdou primárně přes LAN,
         // BLE zůstává připravené jako trvalá záloha.
         if (lanOk && (btOk || !wantBt)) return;
+        long mono = monotonic();
+        List<HostPort> hosts = lanOk ? new ArrayList<>() : readyHosts(peerId, ct, urgent);
+        if (urgent) backoff.forget(bleKey(peerId));
+        boolean dialBt = wantBt && !btOk
+                && backoff.ready(bleKey(peerId), mono, lanOk ? Backoff.BACKUP : Backoff.OFFLINE);
+        if (hosts.isEmpty() && !dialBt) return;
         Long last = connectAttempts.get(peerId);
         long now = System.currentTimeMillis();
         if (last != null && now - last < 10_000) return;
@@ -1092,27 +1233,42 @@ public final class Engine implements Connection.Host {
         LogStore.log(TAG, "plán připojení peer=" + NetInfo.shortId(peerId)
                 + " LAN=" + (lanOk ? "navázáno" : "chybí")
                 + " Bluetooth: " + btState(peerId)
-                + " → " + (lanOk ? "LAN ponecháno" : "zkusit LAN adresy")
-                + (wantBt && !btOk ? " + připojit Bluetooth" : "")
+                + " → " + (lanOk ? "LAN ponecháno" : "zkusit LAN adresy: " + hosts.size())
+                + (dialBt ? " + připojit Bluetooth" : "")
                 + " | důvod: " + (lanOk
                 ? "LAN aktivní, doplňuje se trvalé Bluetooth jako záloha"
                 : "LAN není dostupná, Bluetooth je náhradní cesta"));
         pool.execute(() -> {
             try {
-                if (!lanOk) {
-                    for (String a : candidateAddresses(peerId, ct)) {
-                        HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
-                        if (hp == null) continue;
-                        if (connectHost(hp, peerId)) break;
-                    }
-                }
-                if (wantBt && !hasBleConnection(peerId)) {
+                dial(hosts, peerId);
+                if (dialBt && !hasBleConnection(peerId)) {
+                    backoff.tried(bleKey(peerId), monotonic());
                     reconnectBluetooth(peerId, ct);
                 }
             } finally {
                 connecting.remove(peerId);
             }
         });
+    }
+
+    /** Adresy zařízení, které už mohou přijít na řadu. */
+    private List<HostPort> readyHosts(String peerId, Contact ct, boolean urgent) {
+        List<HostPort> out = new ArrayList<>();
+        long mono = monotonic();
+        for (String a : candidateAddresses(peerId, ct)) {
+            HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
+            if (hp == null) continue;
+            if (urgent) backoff.forget(hp.host);
+            if (backoff.ready(hp.host, mono, Backoff.OFFLINE)) out.add(hp);
+        }
+        return out;
+    }
+
+    private void dial(List<HostPort> hosts, String peerId) {
+        for (HostPort hp : hosts) {
+            backoff.tried(hp.host, monotonic());
+            if (connectHost(hp, peerId)) return;
+        }
     }
 
     /** Naváže BLE spojení s kontaktem, pokud už není otevřené. */
@@ -1172,13 +1328,8 @@ public final class Engine implements Connection.Host {
         lanUpgrades.put(peerId, now);
         Contact ct = app.db.getContact(peerId);
         if (ct == null) return;
-        pool.execute(() -> {
-            for (String a : candidateAddresses(peerId, ct)) {
-                HostPort hp = NetInfo.parseHostPort(a, NetInfo.DEFAULT_PORT);
-                if (hp == null) continue;
-                if (connectHost(hp, peerId)) return;
-            }
-        });
+        List<HostPort> hosts = readyHosts(peerId, ct, false);
+        if (!hosts.isEmpty()) pool.execute(() -> dial(hosts, peerId));
     }
 
     /** Připojí se na ruční adresu a po handshaku pošle žádost o kontakt. */
@@ -1220,7 +1371,7 @@ public final class Engine implements Connection.Host {
         }
         ct = app.db.getContact(peer.id);
         if (!connecting && ct != null && ct.status == Protocol.CONTACT_PENDING) {
-            ensureConnected(peer.id);
+            connectNow(peer.id);
         }
     }
 
@@ -1278,7 +1429,7 @@ public final class Engine implements Connection.Host {
             return ADDR_CONNECTED;
         }
         Long r = hostResults.get(hp.host);
-        if (r != null && r < 0 && System.currentTimeMillis() + r < 5 * 60_000L) return ADDR_FAILED;
+        if (r != null && r < 0) return ADDR_FAILED;
         return ADDR_TRYING;
     }
 
@@ -1286,7 +1437,7 @@ public final class Engine implements Connection.Host {
     public void setSavedAddresses(String peerId, List<String> addresses) {
         app.db.setSavedAddresses(peerId, addresses);
         connectAttempts.remove(peerId);
-        ensureConnected(peerId);
+        connectNow(peerId);
         Bus.post(Bus.REFRESH, null);
     }
 
@@ -1520,7 +1671,7 @@ public final class Engine implements Connection.Host {
         }
         Connection primary = connections.get(pid);
         if (primary != null && primary.handshaken) acceptedConnected(primary);
-        ensureConnected(pid);
+        connectNow(pid);
         Bus.post(Bus.PAIR, p);
         Bus.post(Bus.REFRESH, null);
     }
@@ -1837,7 +1988,7 @@ public final class Engine implements Connection.Host {
                 sendContactAccept(c);
                 acceptedConnected(c);
             }
-            ensureConnected(inv.peerId);
+            connectNow(inv.peerId);
             Bus.toast(ctx.getString(R.string.contact_added));
             Bus.post(Bus.REFRESH, null);
             return inv;
@@ -1852,7 +2003,7 @@ public final class Engine implements Connection.Host {
         }
         LogStore.log(TAG, "contact invite scanned from " + NetInfo.shortId(inv.peerId)
                 + ", waiting for response QR");
-        ensureConnected(inv.peerId);
+        connectNow(inv.peerId);
         Bus.post(Bus.REFRESH, null);
         return inv;
     }
@@ -2191,7 +2342,7 @@ public final class Engine implements Connection.Host {
             app.db.updateMessageState(id, Protocol.STATE_SENT);
             m = app.db.getMessage(id);
         } else {
-            ensureConnected(peerId);
+            connectNow(peerId);
         }
         scheduleReceiptRetry(id);
         Bus.post(Bus.REFRESH, null);
@@ -2223,7 +2374,7 @@ public final class Engine implements Connection.Host {
                 if (c.send(Protocol.TEXT, payload)) any = true;
             }
             sent = any;
-            if (!sent) ensureConnected(m.peerId);
+            if (!sent) connectNow(m.peerId);
         }
         if (sent) app.db.updateMessageState(id, Protocol.STATE_SENT);
         scheduleReceiptRetry(id);
@@ -2321,6 +2472,9 @@ public final class Engine implements Connection.Host {
         if (!running || messageId == null) return;
         long due = System.currentTimeMillis() + 5_000L;
         receiptRetries.putIfAbsent(messageId, new long[]{due, 0});
+        synchronized (receiptRetries) {
+            receiptRetries.notifyAll();
+        }
     }
 
     private void clearReceiptRetry(String messageId) {
@@ -2330,7 +2484,12 @@ public final class Engine implements Connection.Host {
     private void receiptRetryLoop() {
         while (running) {
             try {
-                Thread.sleep(1_500L);
+                // Spí do nejbližšího opakování, bez čekajících zpráv 15 s (průchod frontou).
+                synchronized (receiptRetries) {
+                    long wait = 15_000L, now = System.currentTimeMillis();
+                    for (long[] r : receiptRetries.values()) wait = Math.min(wait, r[0] - now);
+                    receiptRetries.wait(Math.max(1_500L, wait));
+                }
             } catch (InterruptedException e) {
                 return;
             }
@@ -2350,6 +2509,7 @@ public final class Engine implements Connection.Host {
 
     private long lastQueueSweep;
     private int queueSweepRound;
+    private static final long DAY_MS = 24 * 3_600_000L;
 
     /**
      * Každých 15 s projde Frontu (čeká / selhalo) a zprávy, které právě
@@ -2363,6 +2523,8 @@ public final class Engine implements Connection.Host {
         if (now - lastQueueSweep < 15_000L) return;
         lastQueueSweep = now;
         boolean connect = (queueSweepRound++ % 4) == 0;
+        // Čerstvá zpráva nemá čekat na nejdelší rozestup: každých 10 min zkusit všechny adresy.
+        boolean hurry = queueSweepRound % 40 == 1;
         List<Message> queued = app.db.getOutgoingQueueAll(200);
         if (queued.isEmpty()) return;
         String selfId = IdentityStore.get(ctx).id;
@@ -2383,13 +2545,13 @@ public final class Engine implements Connection.Host {
                     if (mem.status != Protocol.MEMBER_JOINED || mem.peerId.equals(selfId)) continue;
                     if (app.db.hasPostReceipt(m.id, mem.peerId)) continue;
                     if (sendEverywhere(mem.peerId, Protocol.GROUP_POST, payload)) sent = true;
-                    else if (connect) ensureConnected(mem.peerId);
+                    else if (connect) ensureConnected(mem.peerId, hurry && now - m.timestamp < DAY_MS);
                 }
             } else {
                 Contact ct = app.db.getContact(m.peerId);
                 if (ct == null || !ct.accepted()) continue;
                 sent = sendEverywhere(m.peerId, Protocol.TEXT, textPayload(m));
-                if (!sent && connect) ensureConnected(m.peerId);
+                if (!sent && connect) ensureConnected(m.peerId, hurry && now - m.timestamp < DAY_MS);
             }
             if (sent) {
                 Message cur = app.db.getMessage(m.id);
@@ -5326,7 +5488,7 @@ public final class Engine implements Connection.Host {
         if (m.group) {
             Member author = app.db.getMember(m.groupId, m.authorId);
             if (author != null) {
-                ensureConnected(peer);
+                connectNow(peer);
             }
             for (Member mem : app.db.getMembers(m.groupId)) {
                 if (mem.status == Protocol.MEMBER_JOINED && !mem.peerId.equals(IdentityStore.get(ctx).id)
@@ -5335,9 +5497,9 @@ public final class Engine implements Connection.Host {
                     return;
                 }
             }
-            ensureConnected(peer);
+            connectNow(peer);
         } else {
-            ensureConnected(peer);
+            connectNow(peer);
         }
         Bus.toast(ctx.getString(R.string.attachment_downloading));
     }
@@ -5602,6 +5764,6 @@ public final class Engine implements Connection.Host {
     }
 
     public void reconnectAll() {
-        for (Contact c : app.db.getContacts()) ensureConnected(c.id);
+        for (Contact c : app.db.getContacts()) connectNow(c.id);
     }
 }

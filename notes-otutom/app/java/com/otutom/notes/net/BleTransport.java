@@ -52,6 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.otutom.notes.core.ChunkInput;
 import com.otutom.notes.IdentityStore;
 import com.otutom.notes.LogStore;
+import com.otutom.notes.core.Backoff;
 
 /**
  * Skutečné BLE (GATT) spojení. Každé zařízení vystupuje současně jako
@@ -133,8 +134,8 @@ public final class BleTransport {
         boolean isKnownBleTag(int tag);
         /** Reklama v okolí – Engine se rozhodne, zda se připojit. */
         void onBleNearby(String mac, int tag, int rssi);
-        /** Pravidelný tik pro doplnění spojení se známými kontakty. */
-        void onBleTick();
+        /** Jak dlouho teď čekat mezi skeny; do 10 s = aplikace je na obrazovce a hledá se naplno. */
+        long scanPauseMs();
     }
 
     private final Context ctx;
@@ -164,7 +165,8 @@ public final class BleTransport {
     private final Map<String, Long> lastReset = new ConcurrentHashMap<>();
     /** Starší Android: hodnota sdílené TX charakteristiky se nastavuje a posílá naráz. */
     private final Object legacyTxLock = new Object();
-    private int scanCycles;
+    private final Object scanLock = new Object();
+    private boolean scanWake;
 
     private volatile boolean running;
     private volatile boolean advertising;
@@ -174,7 +176,6 @@ public final class BleTransport {
     private BluetoothLeAdvertiser advertiser;
     private BluetoothLeScanner scanner;
     private Thread scanThread;
-    private Thread connectThread;
     private Thread monitorThread;
 
     private final Object serverLock = new Object();
@@ -255,9 +256,6 @@ public final class BleTransport {
         scanThread = new Thread(this::scanLoop, "vatra-ble-scan");
         scanThread.setDaemon(true);
         scanThread.start();
-        connectThread = new Thread(this::connectLoop, "vatra-ble-connect");
-        connectThread.setDaemon(true);
-        connectThread.start();
         monitorThread = new Thread(this::monitorLoop, "vatra-ble-monitor");
         monitorThread.setDaemon(true);
         monitorThread.start();
@@ -287,13 +285,23 @@ public final class BleTransport {
         lastSkipLog.clear();
         lastReset.clear();
         if (scanThread != null) scanThread.interrupt();
-        if (connectThread != null) connectThread.interrupt();
         if (monitorThread != null) monitorThread.interrupt();
-        scanThread = connectThread = monitorThread = null;
+        scanThread = monitorThread = null;
     }
 
+    /** Příští connectTo proběhne hned; rozestupy hlídá volající. */
     public void resetAttempt(String mac) {
-        if (mac != null) attempts.remove(mac.toUpperCase());
+        if (mac == null) return;
+        attempts.remove(mac.toUpperCase());
+        misses.remove(mac.toUpperCase());
+    }
+
+    /** Změnila se situace (ztráta spojení, síť, obrazovka): přepočítat pauzu mezi skeny. */
+    public void wakeScan() {
+        synchronized (scanLock) {
+            scanWake = true;
+            scanLock.notifyAll();
+        }
     }
 
     private List<Link> allLinks() {
@@ -532,7 +540,9 @@ public final class BleTransport {
                 return;
             }
             AdvertiseSettings settings = new AdvertiseSettings.Builder()
-                    .setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
+                    // Reklama běží pořád; 250 ms stačí i úspornému skenu druhého zařízení.
+                    .setAdvertiseMode(ownId == null ? AdvertiseSettings.ADVERTISE_MODE_BALANCED
+                            : AdvertiseSettings.ADVERTISE_MODE_LOW_LATENCY)
                     .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_MEDIUM)
                     .setConnectable(true)
                     .setTimeout(0)
@@ -598,6 +608,8 @@ public final class BleTransport {
         // Nejdřív necháme doběhnout advertising, aby se obě role nepraly.
         try { Thread.sleep(2500); } catch (InterruptedException e) { return; }
         boolean logNext = true;
+        int scans = 0;
+        long scanned = 0, since = SystemClock.elapsedRealtime();
         while (running) {
             try {
                 BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
@@ -615,22 +627,32 @@ public final class BleTransport {
                 ScanFilter filter = new ScanFilter.Builder()
                         .setServiceUuid(new ParcelUuid(uuids.service))
                         .build();
+                boolean full = listener.scanPauseMs() <= 10_000L;
                 ScanSettings settings = new ScanSettings.Builder()
-                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        .setScanMode(full ? ScanSettings.SCAN_MODE_LOW_LATENCY
+                                : ScanSettings.SCAN_MODE_LOW_POWER)
                         .setReportDelay(0)
                         .build();
                 scanner.startScan(Collections.singletonList(filter), settings, scanCallback);
-                scanCycles++;
-                // Do logu jen první cyklus, po chybě a pak jednou za ~10 min
-                // (dřív dva řádky každých 20 s – tisíce řádků denně).
-                if (logNext || scanCycles % 30 == 0) {
-                    LogStore.log(logTag, "BLE skenování běží (12 s sken / 8 s pauza, cyklus "
-                            + scanCycles + ") | hledám službu " + uuids.service);
+                long begun = SystemClock.elapsedRealtime();
+                if (logNext) {
+                    LogStore.log(logTag, "BLE skenování běží (" + (full ? "naplno" : "úsporně")
+                            + ") | hledám službu " + uuids.service);
                     logNext = false;
                 }
-                Thread.sleep(12_000L);
+                Thread.sleep(full ? Backoff.SCAN_VISIBLE_MS : Backoff.SCAN_BACKGROUND_MS);
                 stopScan();
-                Thread.sleep(8_000L);
+                long stopped = SystemClock.elapsedRealtime();
+                scans++;
+                scanned += stopped - begun;
+                if (stopped - since >= 3_600_000L) {
+                    LogStore.log(logTag, "BLE skenování za " + (stopped - since) / 60_000L + " min: "
+                            + scans + "×, celkem " + scanned / 1000 + " s");
+                    scans = 0;
+                    scanned = 0;
+                    since = stopped;
+                }
+                pauseScan(stopped);
             } catch (InterruptedException e) {
                 return;
             } catch (Throwable t) {
@@ -638,6 +660,20 @@ public final class BleTransport {
                 logNext = true;
                 LogStore.warn(logTag, "BLE skenování selhalo", t);
                 try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+            }
+        }
+    }
+
+    /** Pauza se přepočítá po wakeScan() a nejpozději za minutu (čas ve spánku procesoru se jinak nepočítá). */
+    private void pauseScan(long from) throws InterruptedException {
+        while (running) {
+            synchronized (scanLock) {
+                scanWake = false;
+            }
+            long left = from + listener.scanPauseMs() - SystemClock.elapsedRealtime();
+            if (left <= 0) return;
+            synchronized (scanLock) {
+                if (!scanWake) scanLock.wait(Math.min(left, 60_000L));
             }
         }
     }
@@ -876,21 +912,7 @@ public final class BleTransport {
         }
     };
 
-    // ------------------------------------------------------------------ doplňování spojení
-
-    private void connectLoop() {
-        while (running) {
-            try {
-                Thread.sleep(25_000L);
-                if (!running) return;
-                listener.onBleTick();
-            } catch (InterruptedException e) {
-                return;
-            } catch (Throwable t) {
-                Log.w(logTag, "BLE connect loop", t);
-            }
-        }
-    }
+    // ------------------------------------------------------------------ hlídání
 
     private void monitorLoop() {
         while (running) {

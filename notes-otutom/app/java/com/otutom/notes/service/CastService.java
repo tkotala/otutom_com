@@ -23,6 +23,7 @@ import com.otutom.notes.LogStore;
 import com.otutom.notes.MainActivity;
 import com.otutom.notes.R;
 import com.otutom.notes.cast.CastHub;
+import com.otutom.notes.core.Backoff;
 import com.otutom.notes.net.BleTransport;
 
 /** Služba na popředí po dobu vysílání: drží Wi-Fi vzhůru a ukazuje adresu s tlačítkem Zastavit. */
@@ -76,7 +77,7 @@ public final class CastService extends Service {
         @Override public void onBleNearby(String mac, int tag, int rssi) { hub.bleNearby(mac, tag); }
         @Override public boolean isBleConnected(String mac) { return false; }
         @Override public boolean isKnownBleTag(int tag) { return false; }
-        @Override public void onBleTick() { }
+        @Override public long scanPauseMs() { return Backoff.scanPause(true, false, 0); }
     }
 
     /** Spustí vysílání (když neběží) a přidá kanál. Mimo UI vlákno. false = plno nebo stejné heslo. */
