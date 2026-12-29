@@ -134,7 +134,7 @@ public sealed class NotesView : UserControl
         }
     }
 
-    public string HeaderSubtitle => Lang.T("{0} poznámek", _noteCount);
+    public string HeaderSubtitle => Lang.N(_noteCount, "poznámka", "poznámky", "poznámek");
 
     /// <summary>Ikony lišty v pořadí Androidu: řazení, mřížka/seznam, štítek, lupa, ⋮.</summary>
     public List<(string Glyph, string Tip, Action<FrameworkElement> Run)> HeaderActions()

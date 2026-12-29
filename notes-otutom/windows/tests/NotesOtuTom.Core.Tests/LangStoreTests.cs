@@ -53,7 +53,7 @@ public sealed class LangStoreTests : IDisposable
         var s = new LangStore(Path.Combine(_dir, "j"));
         Assert.Equal(new[] { "cs", "cs", "en", "cs", "en" }, new[] { s.Resolve("", "cs-CZ"), s.Resolve("", "sk-SK"), s.Resolve("", "de-AT"), s.Resolve("de", "cs"), s.Resolve("en", "cs") });
         Assert.Equal(new[] { "no", "pt", "" }, new[] { LangStore.SystemCode("nb-NO"), LangStore.SystemCode("pt_BR"), LangStore.SystemCode(null) });
-        Assert.Equal(new[] { "de", "es", "fr" }, LangStore.Web.Select(w => w.Code));
+        Assert.Equal(new[] { "da", "de", "es", "fr", "it", "nl", "no", "pl", "pt", "ro", "sk", "fi", "sv" }, LangStore.Web.Select(w => w.Code));
         Assert.Equal("Svenska", LangStore.Name("sv"));
         PluginPackage p = Pack("otutom.jazyk.de", De);
         Assert.Contains("0.9.49", Assert.ThrowsAny<IOException>(() => s.Install(p, "0.9.48-win")).Message);

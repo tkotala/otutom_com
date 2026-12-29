@@ -12,7 +12,7 @@ public sealed class LangStore(string dir)
     public const string BySystem = "", Cs = "cs", En = "en", FileName = "jazyk.json";
 
     /// <summary>Balíčky, které na webu opravdu jsou (stejně LangStore.java).</summary>
-    private static readonly string[] Ready = { "de", "es", "fr" };
+    private static readonly string[] Ready = { "da", "de", "es", "fr", "it", "nl", "no", "pl", "pt", "ro", "sk", "fi", "sv" };
 
     /// <summary>Kód a název v tom jazyce.</summary>
     private static readonly (string Code, string Name)[] Names =

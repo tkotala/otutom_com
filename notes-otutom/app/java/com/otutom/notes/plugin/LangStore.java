@@ -20,7 +20,7 @@ public final class LangStore {
     public static final String SYSTEM = "", CS = "cs", EN = "en";
     public static final String FILE = "jazyk.json";
     /** Balíčky, které na webu opravdu jsou (stejně LangStore.cs). Doplnit až s nahraným balíčkem, jinak odkaz nikam nevede. */
-    private static final List<String> READY = Arrays.asList("de", "es", "fr");
+    private static final List<String> READY = Arrays.asList("da", "de", "es", "fr", "it", "nl", "no", "pl", "pt", "ro", "sk", "fi", "sv");
     /** Kód a název v tom jazyce. */
     private static final String[][] NAMES = {{"da", "Dansk"}, {"de", "Deutsch"}, {"es", "Español"}, {"fr", "Français"},
             {"it", "Italiano"}, {"nl", "Nederlands"}, {"no", "Norsk"}, {"pl", "Polski"}, {"pt", "Português"}, {"ro", "Română"},

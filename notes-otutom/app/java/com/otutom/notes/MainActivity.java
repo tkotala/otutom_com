@@ -848,7 +848,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         if (nb != null && !nb.notebook()) nb = null;
         if (nb == null) selectNotebook(null);
         String title = (nb == null ? getString(R.string.notes) : nb.name) + " ▾";
-        bar.setTitle(title, getString(R.string.note_count, app.db.countNotes(notesNotebookId)));
+        bar.setTitle(title, Lang.n(app.db.countNotes(notesNotebookId), "poznámka", "poznámky", "poznámek"));
         bar.titleBox.setClickable(true);
         bar.titleBox.setBackground(Ui.selectable(this));
         bar.titleBox.setOnClickListener(v -> showNotebookChooser());

@@ -49,7 +49,7 @@ public final class LangStoreTest {
             PluginStoreTest.check(s.resolve("", "cs-CZ").equals("cs") && s.resolve("", "sk-SK").equals("cs") && s.resolve("", "de-AT").equals("en")
                     && s.resolve("de", "cs").equals("cs") && s.resolve("en", "cs").equals("en"), "výběr bez balíčků");
             PluginStoreTest.check(LangStore.system("nb-NO").equals("no") && LangStore.system("pt_BR").equals("pt") && LangStore.system(null).isEmpty(), "kód systému");
-            PluginStoreTest.check(LangStore.onWeb().equals(Arrays.asList("de", "es", "fr")) && "Svenska".equals(LangStore.name("sv")), "nabídka jen hotových");
+            PluginStoreTest.check(LangStore.onWeb().equals(Arrays.asList("da", "de", "es", "fr", "it", "nl", "no", "pl", "pt", "ro", "sk", "fi", "sv")) && "Svenska".equals(LangStore.name("sv")), "nabídka jen hotových");
             String de = "{\"kod\":\"de\",\"nazev\":\"Deutsch\",\"verze\":\"0.9.49\",\"texty\":{\"Zpět\":\"Zurück\"}}";
             PluginPackage p = read(pack("otutom.jazyk.de", "de", "0.9.49", de));
             PluginStoreTest.fails("starší aplikace", "0.9.49", () -> s.install(p, "0.9.48"));
