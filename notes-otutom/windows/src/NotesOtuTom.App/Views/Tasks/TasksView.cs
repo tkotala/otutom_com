@@ -211,6 +211,8 @@ internal sealed class TasksView : UserControl
             arrow.Padding = new Thickness(4, 0, 4, 0);
             arrow.Margin = new Thickness(4, 0, -8, 0);
             arrow.VerticalAlignment = VerticalAlignment.Center;
+            // Text už je obsahem tlačítka; bez odpojení by ho panel odmítl a sekce Úkoly by spadla.
+            b.Content = null;
             b.Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { text, arrow } };
         }
         b.Padding = new Thickness(14, 7, 14, 7);

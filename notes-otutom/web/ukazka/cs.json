@@ -1,0 +1,10 @@
+{
+"ja": "Jana",
+"kontakty": ["Lukášův telefon", "Tablet doma", "Petr"],
+"chat": [["o", "Našel jsem ten návod na polici, posílám"], ["o", "Rozměry jsou 80 × 30 cm"], ["j", "Super, díky! Prkna koupím v sobotu"], ["o", "Vezmi prosím i vruty 4 × 50, ty doma nejsou"], ["j", "Přidávám do nákupního seznamu 👍"]],
+"skupiny": [["Rodina", [["Petr", "V kolik v neděli vyrážíme?"], ["j", "V devět, ať stihneme vláček"], ["Petr", "Vezmu svačinu a deku"], ["j", "Já termosku a hru do vlaku"], ["Petr", "Tak v neděli ráno u nás"]]], ["Zahrada", [["Petr", "Rajčata už jsou venku"]]]],
+"sesity": [["Domácnost", [["Filmy na zimu", "Půjčit si od Petra trilogii"], ["Nákup", "[x] Mléko\n[x] Chléb\n[ ] Rajčata\n[ ] Vruty 4 × 50"], ["Hodnoty na kole", "Přední pneumatika 2,4 baru\nZadní 2,6 baru"], ["Bublanina", "# Suroviny\n- 2 hrnky polohrubé mouky\n- 1 hrnek cukru\n- 1 hrnek mléka\n- 2 vejce\n- **500 g** třešní nebo borůvek\n\n# Postup\nVejce vyšlehat s cukrem, přidat mléko a mouku. Těsto nalít na plech a posypat ovocem.\n\nPéct **30 minut na 180 °C**."], ["Měření elektroměru", "1. 11.  4 812\n1. 12.  5 046"]]], ["Dovolená", [["Co s sebou", "[ ] Stan a spacáky\n[ ] Vařič\n[x] Mapa\n[ ] Lékárnička"], ["Trasa", "# Sobota\nCesta vlakem, odpoledne k jezeru\n\n# Neděle\nOkruh kolem jezera, **14 km**"]]]],
+"projekty": [["Stěhování dílny", [["Vyklidit sklep", "", 0, "", -1, ""], ["Roztřídit nářadí", "DONE", 1, "", -1, ""], ["Odvézt starý stůl", "NEXT", 1, "", 0, "16:00"], ["Postavit police", "TODO", 0, "A", 1, ""], ["Koupit prkna a vruty", "NEXT", 1, "", 1, "09:00"], ["Přidělat ke zdi", "TODO", 1, "", 3, ""], ["Zapojit světlo", "TODO", 0, "", 5, ""]]], ["Domácnost", [["Zaplatit vodné", "TODO", 0, "A", 0, ""], ["Objednat revizi kotle", "TODO", 0, "", 2, ""], ["Vyměnit filtr v digestoři", "TODO", 0, "", 6, ""]]]],
+"plan": ["Běhání", [5, 0, 6, 0, 5, 0, 10], ["", "", "po ránu", "", "s Petrem"]],
+"poznamka": "Bublanina"
+}
