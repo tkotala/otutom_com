@@ -69,6 +69,8 @@ public final class PluginPackage {
     /** true = podepsal autor aplikace, false = cizí doplněk. */
     public final boolean byAuthor;
     private final Map<String, byte[]> files;
+    /** Překlady údajů pro zobrazení (od 0.9.53): kód jazyka → {název, popis, název sekce}, "" = není. */
+    private final Map<String, String[]> translations = new LinkedHashMap<>();
 
     private PluginPackage(Map<?, ?> m, Map<String, byte[]> files, boolean byAuthor) throws IOException {
         this.files = files;
@@ -101,6 +103,27 @@ public final class PluginPackage {
         String svg = sec == null ? "" : text((Map<?, ?>) sec, "svg", 100, false);
         sectionSvg = svg.isEmpty() ? null : SvgIcon.read(files.get(svg));
         collections = Collections.unmodifiableList(collections(m.get("kolekce")));
+        Object tr = m.get("preklady");
+        if (tr != null && !(tr instanceof Map)) throw bad("preklady");
+        if (tr != null) for (Map.Entry<?, ?> e : ((Map<?, ?>) tr).entrySet()) {
+            if (!LangStore.validCode(String.valueOf(e.getKey())) || !(e.getValue() instanceof Map)) throw bad("preklady");
+            Map<?, ?> t = (Map<?, ?>) e.getValue();
+            translations.put(String.valueOf(e.getKey()), new String[]{text(t, "nazev", 60, false), text(t, "popis", 500, false), text(t, "sekce", 60, false)});
+        }
+    }
+
+    /** Název v jazyce aplikace. Porovnávat a posílat jiným zařízením se smí jen {@link #name}. */
+    public String title() { return shown(0, name); }
+
+    /** Název sekce v jazyce aplikace, null = doplněk sekci nemá. */
+    public String sectionTitle() { return section == null ? null : shown(2, section); }
+
+    /** Bez překladu do jazyka aplikace platí angličtina, bez ní původní text. */
+    private String shown(int i, String source) {
+        if (Lang.code().equals("cs")) return source;
+        String[] t = translations.get(Lang.code());
+        if (t == null || t[i].isEmpty()) t = translations.get("en");
+        return t == null || t[i].isEmpty() ? source : t[i];
     }
 
     public static PluginPackage read(byte[] zip) throws IOException {

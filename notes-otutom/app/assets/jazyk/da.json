@@ -2,7 +2,7 @@
  "kod": "da",
  "mnozne": "da",
  "nazev": "Dansk",
- "verze": "0.9.52",
+ "verze": "0.9.53",
  "texty": {
   "Lokální messenger bez serveru": "Lokal messenger uden server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Krypteret messenger til LAN, Tailscale og Bluetooth.",
@@ -282,7 +282,7 @@
   "Systém může omezovat běh na pozadí.": "Systemet kan begrænse kørslen i baggrunden.",
   "Nastavení baterie": "Batteriindstillinger",
   "Chyba": "Fejl",
-  "Upozornění": "Advarsel",
+  "Upozornění": "Påmindelse",
   "Opravdu?": "Er du sikker?",
   "Ano": "Ja",
   "Ne": "Nej",

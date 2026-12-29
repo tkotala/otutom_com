@@ -413,7 +413,7 @@ public final class SideMenu {
             case MenuLayout.LINE: return a.getString(R.string.menu_line);
             default:
                 PluginStore.Installed p = app.plugins.get(key.substring(MenuLayout.PLUGIN.length()));
-                return p != null && p.pkg.section != null ? p.pkg.section : key;
+                return p != null && p.pkg.section != null ? p.pkg.sectionTitle() : key;
         }
     }
 

@@ -53,7 +53,7 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
             });
             string msg = Lang.T("Záznamů v souboru: {0}\n\nZáznamy, které už v doplňku jsou, se přepíšou podle souboru.", rows.Count);
             if (engine.Db.GetGroup(engine.Db.PluginSpace(p.SpaceId)) != null) msg += Lang.T("\n\nData dostanou i zařízení, se kterými doplněk sdílíte.");
-            if (!Dialogs.Confirm(win, Lang.T("Načíst data do doplňku „{0}“?", p.Package.Name), msg, Lang.T("Načíst"))) return;
+            if (!Dialogs.Confirm(win, Lang.T("Načíst data do doplňku „{0}“?", p.Package.Title), msg, Lang.T("Načíst"))) return;
             int n = await Task.Run(() => engine.ImportPluginRecords(p.SpaceId, p.Package.Id, rows));
             Bus.Toast(Lang.T("Načteno: {0}, beze změny: {1}", n, rows.Count - n));
         }
@@ -79,13 +79,13 @@ internal sealed class PluginManager(Window? win, Engine engine, Action changed)
         if (p.Package.Permissions.Contains("data")) items.Add((Lang.T("Načíst data ze souboru"), () => ImportPluginData(p)));
         items.Add((Lang.T("Odinstalovat"), () =>
         {
-            int c = Dialogs.Choice(win, Lang.T("Odinstalovat „{0}“", p.Package.Name), Lang.T("Data můžete ponechat, po nové instalaci se znovu zobrazí. Smazání dat platí jen pro toto zařízení."), Lang.T("Smazat i data"), Lang.T("Ponechat data"));
+            int c = Dialogs.Choice(win, Lang.T("Odinstalovat „{0}“", p.Package.Title), Lang.T("Data můžete ponechat, po nové instalaci se znovu zobrazí. Smazání dat platí jen pro toto zařízení."), Lang.T("Smazat i data"), Lang.T("Ponechat data"));
             if (c < 0) return;
             engine.Plugins.Uninstall(p.Package.Id, c == 1);
             if (c == 1) engine.DeletePluginSpace(p.SpaceId);
             changed();
         }));
-        int pick = NoteDialogs.Choose(win, p.Package.Name, items.Select(i => i.Label).ToArray());
+        int pick = NoteDialogs.Choose(win, p.Package.Title, items.Select(i => i.Label).ToArray());
         if (pick >= 0 && pick < items.Count) Attempt(items[pick].Run);
     }
 

@@ -2,7 +2,7 @@
  "kod": "es",
  "mnozne": "es",
  "nazev": "Español",
- "verze": "0.9.52",
+ "verze": "0.9.53",
  "texty": {
   "Lokální messenger bez serveru": "Mensajería local sin servidor",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Mensajería cifrada para LAN, Tailscale y Bluetooth.",
@@ -282,7 +282,7 @@
   "Systém může omezovat běh na pozadí.": "El sistema puede limitar la ejecución en segundo plano.",
   "Nastavení baterie": "Ajustes de batería",
   "Chyba": "Error",
-  "Upozornění": "Advertencia",
+  "Upozornění": "Recordatorio",
   "Opravdu?": "¿Seguro?",
   "Ano": "Sí",
   "Ne": "No",

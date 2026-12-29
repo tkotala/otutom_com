@@ -137,7 +137,7 @@ public sealed class PluginHost
         if (op == "prehled_doplnky")
             return all.Select(p => new Dictionary<string, object>
             {
-                ["id"] = p.Package.Id, ["nazev"] = p.Package.Name, ["sekce"] = p.Package.Section ?? "", ["verze"] = p.Package.Version,
+                ["id"] = p.Package.Id, ["nazev"] = p.Package.Title, ["sekce"] = p.Package.SectionTitle ?? "", ["verze"] = p.Package.Version,
                 ["autor"] = p.Package.Author, ["cizi"] = !p.Package.ByAuthor, ["zapnuto"] = p.Enabled,
                 ["manifest"] = System.Text.Encoding.UTF8.GetString(p.Package.File(PluginPackage.Manifest)!)
             }).ToList();

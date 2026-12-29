@@ -134,12 +134,12 @@ internal sealed class PluginView : UserControl
         {
             string who = _engine.Db.GetContact(inv.PeerId)?.Name ?? inv.PeerId[..8];
             Window? win = Window.GetWindow(this);
-            if (!Dialogs.Confirm(win, Lang.T("Sdílet „{0}“?", _plugin.Package.Name),
+            if (!Dialogs.Confirm(win, Lang.T("Sdílet „{0}“?", _plugin.Package.Title),
                     Lang.T("{0} vás zve ke sdílení dat tohoto doplňku. Po přijetí uvidíte a budete upravovat společná data; vaše dosavadní se k nim přidají.", who), Lang.T("Přijmout")))
                 return false;
             if (!_engine.AnswerGroupInvite(inv.GroupId, true) || _engine.Db.GetGroup(inv.GroupId) == null)
             {
-                Dialogs.Info(win, _plugin.Package.Name, Lang.T("Pozvánku se nepodařilo přijmout."));
+                Dialogs.Info(win, _plugin.Package.Title, Lang.T("Pozvánku se nepodařilo přijmout."));
                 return false;
             }
             return UseSpace(inv.GroupId);
@@ -171,7 +171,7 @@ internal sealed class PluginView : UserControl
         }
     }
 
-    public string HeaderTitle => PluginScreen.Str(_shown, "nazev") is { Length: > 0 } t ? t : _plugin.Package.Section ?? _plugin.Package.Name;
+    public string HeaderTitle => PluginScreen.Str(_shown, "nazev") is { Length: > 0 } t ? t : _plugin.Package.SectionTitle ?? _plugin.Package.Title;
     public string HeaderSubtitle => PluginScreen.Str(_shown, "podnazev");
 
     /// <summary>Klepnutí na nadpis, null = nic nedělá.</summary>
@@ -194,7 +194,7 @@ internal sealed class PluginView : UserControl
             else more.Add((Lang.T("Sdílet se zařízeními"), Share));
         }
         if (HasSettings) more.Add((Lang.T("Nastavení"), OpenSettings));
-        if (more.Count > 0) yield return ("\uE712", Lang.T("Další volby"), () => Menu(_plugin.Package.Name, more));
+        if (more.Count > 0) yield return ("\uE712", Lang.T("Další volby"), () => Menu(_plugin.Package.Title, more));
     }
 
     public void GoBack()
@@ -267,7 +267,7 @@ internal sealed class PluginView : UserControl
         if (_closed) return;
         Close();
         LogStore.Log("Doplněk", _plugin.Package.Id + ": " + message);
-        Dialogs.Info(Window.GetWindow(this), _plugin.Package.Name, message);
+        Dialogs.Info(Window.GetWindow(this), _plugin.Package.Title, message);
         Failed?.Invoke();
     }
 
@@ -289,7 +289,7 @@ internal sealed class PluginView : UserControl
         if (error.Length > 0)
         {
             LogStore.Log("Doplněk", _plugin.Package.Id + ": " + error);
-            Dialogs.Info(Window.GetWindow(this), _plugin.Package.Name, error);
+            Dialogs.Info(Window.GetWindow(this), _plugin.Package.Title, error);
         }
         foreach (JsonElement e in PluginScreen.Maps(PluginScreen.Get(r, "ucinky")))
             if (!_closed) RunEffect(PluginScreen.Str(e, "druh"), PluginScreen.Get(e, "data"));

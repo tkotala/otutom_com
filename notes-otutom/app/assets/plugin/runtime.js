@@ -3,9 +3,9 @@
 // {obrazovka, cislo, zpet, ucinky, chyba}; cislo se mění s každou otevřenou obrazovkou. Funkce v popisu obrazovky se předávají jako {"$f": id}.
 (function (g) {
   'use strict';
-  var call = g.__host;
+  var call = g.__host, jazyk = String(g.__jazyk || 'cs');
   // Síť doplňky nemají; WebView ji zakazuje i sám.
-  ['__host', 'RTCPeerConnection', 'webkitRTCPeerConnection', 'WebSocket', 'XMLHttpRequest', 'fetch', 'EventSource', 'Worker'].forEach(function (n) {
+  ['__host', '__jazyk', 'RTCPeerConnection', 'webkitRTCPeerConnection', 'WebSocket', 'XMLHttpRequest', 'fetch', 'EventSource', 'Worker'].forEach(function (n) {
     try { delete g[n]; } catch (e) { /* nejde smazat, přepíše se níže */ }
     if (n in g) { try { Object.defineProperty(g, n, { value: undefined }); } catch (e) { g[n] = undefined; } }
   });
@@ -91,6 +91,8 @@
   }
 
   g.notes = Object.freeze({
+    /** Kód jazyka aplikace: 'cs', 'en', 'de'… (od 0.9.53; ve starší aplikaci undefined, tam je všechno česky). */
+    jazyk: jazyk,
     /** Úvodní obrazovka sekce; funkce vrací {nazev, akce, obsah}. */
     section: function (render) { stack = [screen(render)]; },
     /** Obrazovka nastavení doplňku (od 0.9.25); aplikace ji otevře z ⋮ i z Nastavení → Doplňky. */

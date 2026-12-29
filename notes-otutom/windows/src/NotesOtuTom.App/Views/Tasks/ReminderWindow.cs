@@ -114,7 +114,7 @@ internal sealed class ReminderWindow : Window
         DockPanel.SetDock(icon, Dock.Left);
         head.Children.Add(icon);
         var text = new StackPanel { Cursor = Cursors.Hand, Background = Brushes.Transparent };
-        text.Children.Add(TaskUi.Label(r.Title.Length == 0 ? p.Package.Name : r.Title, 16, "TextBrush", true));
+        text.Children.Add(TaskUi.Label(r.Title.Length == 0 ? p.Package.Title : r.Title, 16, "TextBrush", true));
         if (r.Text.Length > 0) text.Children.Add(TaskUi.Label(r.Text, 14, "Text2Brush"));
         text.MouseLeftButtonUp += (_, _) =>
         {

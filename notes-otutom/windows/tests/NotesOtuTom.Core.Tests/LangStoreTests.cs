@@ -47,6 +47,25 @@ public sealed class LangStoreTests : IDisposable
         Assert.Equal("tr('Zpět')", Lang.Asset("a.css", "tr('Zpět')"));
     }
 
+    /// <summary>Překlad názvu doplňku (od 0.9.53): jazyk aplikace, pak angličtina, pak původní; Name se nemění, porovnává se s ním mezi zařízeními.</summary>
+    [Fact]
+    public void Plugin_Title_Follows_Language()
+    {
+        var o = new MemoryStream();
+        using (var z = new ZipArchive(o, ZipArchiveMode.Create))
+            foreach (var (name, text) in new[] { ("main.js", ""), ("doplnek.json", """{"id":"con","nazev":"Test","verze":"1","autor":"A","minAplikace":"0.9.10","platformy":["windows"],"vstup":"main.js","sekce":{"nazev":"Sekce"},"preklady":{"en":{"nazev":"Exam","sekce":"Section"},"de":{"nazev":"Probe"}}}""") })
+            {
+                using Stream s = z.CreateEntry(name).Open();
+                s.Write(Encoding.UTF8.GetBytes(text));
+            }
+        PluginPackage p = PluginPackage.Read(o.ToArray());
+        Assert.Equal(("Test", "Sekce"), (p.Title, p.SectionTitle));
+        Lang.Load("{\"kod\":\"de\",\"texty\":{}}");
+        Assert.Equal(("Probe", "Section", "Test"), (p.Title, p.SectionTitle, p.Name));
+        Lang.Load("{\"kod\":\"pl\",\"texty\":{}}");
+        Assert.Equal("Exam", p.Title);
+    }
+
     [Fact]
     public void Language_Is_Resolved_Installed_And_Survives_Damage()
     {

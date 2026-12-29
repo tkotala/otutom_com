@@ -121,7 +121,7 @@ public final class TaskReminders extends BroadcastReceiver {
                 .setData(Uri.fromParts("doplnek", p.pkg.id, null)), flags());
         Notification.Builder b = new Notification.Builder(c, Notifier.CH_TASKS)
                 .setSmallIcon(R.drawable.ic_alarm)
-                .setContentTitle(r.title.isEmpty() ? p.pkg.name : r.title)
+                .setContentTitle(r.title.isEmpty() ? p.pkg.title() : r.title)
                 .setContentIntent(open)
                 .setAutoCancel(true)
                 .setCategory(Notification.CATEGORY_REMINDER)

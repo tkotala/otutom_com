@@ -64,7 +64,7 @@ public final class PluginReminder {
             if (!known) throw new IOException(Lang.t("Doplněk nemá kolekci {0}", kolekce));
         }
         String title = text(m.get("nazev")), body = text(m.get("text"));
-        if (title.isEmpty()) title = pkg != null ? pkg.name : "";
+        if (title.isEmpty()) title = pkg != null ? pkg.title() : "";
         return new PluginReminder(LocalTime.of(Integer.parseInt(hm[0]), Integer.parseInt(hm[1])), title, body, (String) kolekce);
     }
 

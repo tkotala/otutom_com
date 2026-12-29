@@ -29,7 +29,7 @@ public sealed partial class SettingsView
         foreach (InstalledPlugin p in _engine.Plugins.List())
         {
             string info = p.Package.Version + " · " + p.Package.Author + (p.Enabled ? "" : " · vypnuto");
-            Border row = OtherUi.ActionRow(p.Package.Name, info, () => Manager().Menu(p));
+            Border row = OtherUi.ActionRow(p.Package.Title, info, () => Manager().Menu(p));
             if (!p.Package.ByAuthor && row.Child is Grid { Children: [StackPanel col, ..] })
             {
                 col.Children.Add(new TextBlock

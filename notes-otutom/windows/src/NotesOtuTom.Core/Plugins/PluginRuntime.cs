@@ -34,6 +34,7 @@ public sealed class PluginRuntime : IDisposable
         _js = new Jint.Engine(o => o.TimeoutInterval(timeout ?? TimeSpan.FromSeconds(10))
             .LimitMemory(256_000_000).LimitRecursion(500));
         _js.SetValue("__host", new Func<string, string>(host.Call));
+        _js.SetValue("__jazyk", Lang.Code);
         Guard(() =>
         {
             _js.Execute(Encoding.UTF8.GetString(Asset("runtime.js")), "runtime.js");

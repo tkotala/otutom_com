@@ -50,6 +50,8 @@ public sealed class PluginPackage
     /// <summary>true = podepsal autor aplikace, false = cizí doplněk.</summary>
     public bool ByAuthor { get; }
     private readonly Dictionary<string, byte[]> _files;
+    /// <summary>Překlady údajů pro zobrazení (od 0.9.53): kód jazyka → název, popis, název sekce; "" = není.</summary>
+    private readonly Dictionary<string, string[]> _translations = new(StringComparer.Ordinal);
 
     private PluginPackage(JsonElement m, Dictionary<string, byte[]> files, bool byAuthor)
     {
@@ -82,6 +84,30 @@ public sealed class PluginPackage
             if (svg.Length > 0) SectionSvg = SvgIcon.Read(files.TryGetValue(svg, out byte[]? b) ? b : null);
         }
         Collections = ReadCollections(Field(m, "kolekce"));
+        if (Field(m, "preklady") is { } tr)
+        {
+            if (tr.ValueKind != JsonValueKind.Object) throw Bad("preklady");
+            foreach (JsonProperty t in tr.EnumerateObject())
+            {
+                if (!LangStore.ValidCode(t.Name) || t.Value.ValueKind != JsonValueKind.Object) throw Bad("preklady");
+                _translations[t.Name] = new[] { Text(t.Value, "nazev", 60, false), Text(t.Value, "popis", 500, false), Text(t.Value, "sekce", 60, false) };
+            }
+        }
+    }
+
+    /// <summary>Název v jazyce aplikace. Porovnávat a posílat jiným zařízením se smí jen <see cref="Name"/>.</summary>
+    public string Title => Shown(0, Name);
+
+    /// <summary>Název sekce v jazyce aplikace, null = doplněk sekci nemá.</summary>
+    public string? SectionTitle => Section == null ? null : Shown(2, Section);
+
+    /// <summary>Bez překladu do jazyka aplikace platí angličtina, bez ní původní text.</summary>
+    private string Shown(int i, string source)
+    {
+        if (Lang.Code == "cs") return source;
+        string[]? t = _translations.GetValueOrDefault(Lang.Code);
+        if (t == null || t[i].Length == 0) t = _translations.GetValueOrDefault("en");
+        return t == null || t[i].Length == 0 ? source : t[i];
     }
 
     /// <summary>Doplněk, který je součástí aplikace (přehled Doplňky); podpis nepotřebuje.</summary>

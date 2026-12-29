@@ -74,7 +74,7 @@ final class PluginSettings {
         for (PluginStore.Installed p : App.get(a).plugins.list()) {
             String info = p.pkg.version + " · " + p.pkg.author
                     + (p.enabled ? "" : " · " + a.getString(R.string.plugin_off));
-            LinearLayout row = a.valueRow(p.pkg.name, info, () -> menu(a, p));
+            LinearLayout row = a.valueRow(p.pkg.title(), info, () -> menu(a, p));
             if (!p.pkg.byAuthor) {
                 ((LinearLayout) row.getChildAt(0)).addView(
                         Ui.text(a, a.getString(R.string.plugin_foreign_note), 12, Ui.WARN, false));
@@ -216,7 +216,7 @@ final class PluginSettings {
             String msg = a.getString(R.string.plugin_import_msg, rows.size());
             if (app.db.getGroup(app.db.pluginSpace(p.spaceId)) != null) msg += "\n\n" + a.getString(R.string.plugin_import_shared);
             String text = msg;
-            onUi(a, () -> Dialogs.confirm(a, a.getString(R.string.plugin_import_title, p.pkg.name), text,
+            onUi(a, () -> Dialogs.confirm(a, a.getString(R.string.plugin_import_title, p.pkg.title()), text,
                     a.getString(R.string.plugin_import_yes), () -> background(a, () -> {
                         int n = app.engine.importPluginRecords(p.spaceId, p.pkg.id, rows);
                         onUi(a, () -> Ui.toast(a, a.getString(R.string.plugin_imported, n, rows.size() - n)));
@@ -264,7 +264,7 @@ final class PluginSettings {
         }
         labels.add(a.getString(R.string.plugin_uninstall));
         actions.add(() -> new Dialogs.Builder(a)
-                .setTitle(a.getString(R.string.plugin_uninstall) + " „" + p.pkg.name + "“")
+                .setTitle(a.getString(R.string.plugin_uninstall) + " „" + p.pkg.title() + "“")
                 .setMessage(R.string.plugin_uninstall_msg)
                 .setDanger(true)
                 .setPositiveButton(R.string.plugin_delete_data, (d, w) -> uninstall(a, p, true))
@@ -272,7 +272,7 @@ final class PluginSettings {
                 .setNegativeButton(R.string.cancel, null)
                 .show());
         new Dialogs.Builder(a)
-                .setTitle(p.pkg.name)
+                .setTitle(p.pkg.title())
                 .setItems(labels.toArray(new String[0]), (d, which) -> attempt(a, actions.get(which)))
                 .setNegativeButton(R.string.cancel, null)
                 .show();
@@ -288,7 +288,7 @@ final class PluginSettings {
             return;
         }
         new Dialogs.Builder(a)
-                .setTitle(p.pkg.name)
+                .setTitle(p.pkg.title())
                 .setItems(labels.toArray(new String[0]), (d, which) -> attempt(a, actions.get(which)))
                 .setNegativeButton(R.string.cancel, null)
                 .show();
@@ -301,7 +301,7 @@ final class PluginSettings {
         actions.add(() -> {
             if (app.db.getGroup(space) == null) {
                 if (app.db.getContacts().isEmpty()) {
-                    Dialogs.info(a, p.pkg.name, a.getString(R.string.no_contacts_for_group));
+                    Dialogs.info(a, p.pkg.title(), a.getString(R.string.no_contacts_for_group));
                     return;
                 }
                 app.engine.sharePluginSpace(space, p.pkg.name, null);

@@ -97,7 +97,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     private void buildUi() {
         LinearLayout root = Ui.linear(this, LinearLayout.VERTICAL);
         root.setBackgroundColor(Ui.BG);
-        bar = Ui.appBar(this, R.drawable.ic_back, this::onBackPressed, plugin.pkg.section, null);
+        bar = Ui.appBar(this, R.drawable.ic_back, this::onBackPressed, plugin.pkg.sectionTitle(), null);
         bar.titleBox.setOnClickListener(v -> fire(PluginScreen.fn(shown, "onNazev"), null));
         bar.titleBox.setClickable(false);
         root.addView(bar.root);
@@ -306,7 +306,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         String error = PluginScreen.str(r, "chyba");
         if (!error.isEmpty()) {
             LogStore.log("Doplněk", plugin.pkg.id + ": " + error);
-            Dialogs.info(this, plugin.pkg.name, error);
+            Dialogs.info(this, plugin.pkg.title(), error);
         }
         for (Map<?, ?> e : PluginScreen.maps(r.get("ucinky"))) effect(PluginScreen.str(e, "druh"), e.get("data"));
         if (PluginScreen.yes(r, "konec") && getIntent().hasExtra(EXTRA_RECORD)) {
@@ -337,7 +337,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         runtime = null;
         LogStore.log("Doplněk", plugin.pkg.id + ": " + message);
         if (isFinishing()) return;
-        new Dialogs.Builder(this).setTitle(plugin.pkg.name).setMessage(message)
+        new Dialogs.Builder(this).setTitle(plugin.pkg.title()).setMessage(message)
                 .setPositiveButton(R.string.close, null).setOnDismissListener(d -> finish()).show();
     }
 
@@ -350,7 +350,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }
         shown = s;
         String title = PluginScreen.str(s, "nazev");
-        bar.setTitle(title.isEmpty() ? plugin.pkg.section : title, PluginScreen.str(s, "podnazev"));
+        bar.setTitle(title.isEmpty() ? plugin.pkg.sectionTitle() : title, PluginScreen.str(s, "podnazev"));
         bar.titleBox.setClickable(PluginScreen.fn(s, "onNazev") >= 0);
         buildActions(PluginScreen.maps(s.get("akce")));
         Object plus = s.get("plus");
@@ -421,7 +421,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         Map<String, Object> settingsItem = Collections.singletonMap("text", getString(R.string.settings));
         if (hasSettings) more.add(settingsItem);
         if (more.isEmpty()) return;
-        bar.addAction(this, R.drawable.ic_more, getString(R.string.plugin_more), () -> menu(plugin.pkg.name, more, i -> {
+        bar.addAction(this, R.drawable.ic_more, getString(R.string.plugin_more), () -> menu(plugin.pkg.title(), more, i -> {
             if (more.get(i) == shareItem) share();
             else if (more.get(i) == settingsItem) openSettings();
             else fire(PluginScreen.fn(more.get(i), "onClick"), null);
@@ -453,7 +453,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         if (inv != null && app.db.getGroup(inv.groupId) == null) {
             com.otutom.notes.data.Contact from = app.db.getContact(inv.peerId);
             String who = from == null ? com.otutom.notes.net.NetInfo.shortId(inv.peerId) : from.name;
-            new Dialogs.Builder(this).setTitle(getString(R.string.plugin_invite_title, plugin.pkg.name))
+            new Dialogs.Builder(this).setTitle(getString(R.string.plugin_invite_title, plugin.pkg.title()))
                     .setMessage(getString(R.string.plugin_invite_msg, who))
                     .setPositiveButton(R.string.accept, (d, w) -> {
                         if (!app.engine.answerGroupInvite(inv.groupId, true) || app.db.getGroup(inv.groupId) == null) {
@@ -616,7 +616,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             return;
         }
         if ("kopie".equals(kind)) {
-            Ui.copy(this, plugin.pkg.name, String.valueOf(data));
+            Ui.copy(this, plugin.pkg.title(), String.valueOf(data));
             return;
         }
         if ("odkaz".equals(kind)) {

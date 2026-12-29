@@ -69,7 +69,7 @@ internal static class PluginSharing
     public static void Show(Window? win, Engine engine, InstalledPlugin p, Action changed)
     {
         List<(string Label, Action Run)> items = Items(win, engine, p, changed);
-        int pick = items.Count == 1 ? 0 : NoteDialogs.Choose(win, p.Package.Name, items.Select(i => i.Label).ToArray());
+        int pick = items.Count == 1 ? 0 : NoteDialogs.Choose(win, p.Package.Title, items.Select(i => i.Label).ToArray());
         if (pick < 0 || pick >= items.Count) return;
         try { items[pick].Run(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
@@ -89,7 +89,7 @@ internal static class PluginSharing
                 {
                     if (engine.Db.GetContacts().Count == 0)
                     {
-                        Dialogs.Info(win, p.Package.Name, Lang.T("Nejdřív přidejte alespoň jedno zařízení."));
+                        Dialogs.Info(win, p.Package.Title, Lang.T("Nejdřív přidejte alespoň jedno zařízení."));
                         return;
                     }
                     engine.SharePluginSpace(space, p.Package.Name, null);

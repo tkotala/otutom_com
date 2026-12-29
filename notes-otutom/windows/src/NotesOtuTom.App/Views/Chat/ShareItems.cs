@@ -116,7 +116,7 @@ internal static class ShareItems
         if (!g.PluginSpace()) return g.Name;
         List<string> ids = engine.Db.GetPluginIds(g.Id);
         if (ids.Contains(TaskItem.Plugin)) return g.Name;
-        return Installed(engine, g)?.Package.Name ?? (ids.Contains("otutom.lide") ? Lang.T("Vděčnost") : g.Name);
+        return Installed(engine, g)?.Package.Title ?? (ids.Contains("otutom.lide") ? Lang.T("Vděčnost") : g.Name);
     }
 
     /// <summary>Kdo v ní je, když je stejně pojmenovaných víc (doplněk sdílený zvlášť s různými lidmi), jinak prázdné.</summary>

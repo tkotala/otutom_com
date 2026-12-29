@@ -2,7 +2,7 @@
  "kod": "sk",
  "mnozne": "cs",
  "nazev": "Slovenčina",
- "verze": "0.9.52",
+ "verze": "0.9.53",
  "texty": {
   "Lokální messenger bez serveru": "Lokálny messenger bez servera",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Šifrovaný messenger pre LAN, Tailscale a Bluetooth.",
@@ -282,7 +282,7 @@
   "Systém může omezovat běh na pozadí.": "Systém môže obmedzovať beh na pozadí.",
   "Nastavení baterie": "Nastavenia batérie",
   "Chyba": "Chyba",
-  "Upozornění": "Varovanie",
+  "Upozornění": "Upozornenie",
   "Opravdu?": "Naozaj?",
   "Ano": "Áno",
   "Ne": "Nie",

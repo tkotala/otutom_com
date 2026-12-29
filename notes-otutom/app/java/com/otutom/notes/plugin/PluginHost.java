@@ -19,7 +19,7 @@ public final class PluginHost {
 
     /** Spustí doplněk a vrátí první obrazovku. Chyba při načtení se vrátí jako běžná odpověď, ne jen do konzole. */
     public static String startScript(String runtime, String code) {
-        return "(function(){try{window.__host=function(t){return __most.call(t)};\n" + runtime
+        return "(function(){try{window.__host=function(t){return __most.call(t)};window.__jazyk=" + Json.quote(Lang.code()) + ";\n" + runtime
                 + "\n(0,eval)(" + Json.quote(code).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
                 + ");return __notes.render()}catch(e){return JSON.stringify({chyba:String(e&&e.message||e)})}})()";
     }
@@ -181,8 +181,8 @@ public final class PluginHost {
         if (op.equals("prehled_doplnky")) {
             StringBuilder b = new StringBuilder("[");
             for (PluginStore.Installed p : all) {
-                b.append(b.length() > 1 ? "," : "").append("{\"id\":").append(Json.quote(p.pkg.id)).append(",\"nazev\":").append(Json.quote(p.pkg.name))
-                        .append(",\"sekce\":").append(Json.quote(p.pkg.section == null ? "" : p.pkg.section)).append(",\"verze\":").append(Json.quote(p.pkg.version))
+                b.append(b.length() > 1 ? "," : "").append("{\"id\":").append(Json.quote(p.pkg.id)).append(",\"nazev\":").append(Json.quote(p.pkg.title()))
+                        .append(",\"sekce\":").append(Json.quote(p.pkg.section == null ? "" : p.pkg.sectionTitle())).append(",\"verze\":").append(Json.quote(p.pkg.version))
                         .append(",\"autor\":").append(Json.quote(p.pkg.author)).append(",\"cizi\":").append(!p.pkg.byAuthor).append(",\"zapnuto\":").append(p.enabled)
                         .append(",\"manifest\":").append(Json.quote(PluginPackage.utf8(p.pkg.file(PluginPackage.MANIFEST)))).append('}');
             }

@@ -868,10 +868,12 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         bar.titleBox.setBackground(Ui.selectable(this));
         bar.titleBox.setOnClickListener(v -> showNotebookChooser());
 
-        bar.addAction(this, R.drawable.ic_sort, getString(R.string.notes_sort),
-                this::showNotesSort);
-        bar.addAction(this, prefs.notesGrid() ? R.drawable.ic_list : R.drawable.ic_grid,
-                getString(R.string.notes_layout), this::toggleNotesLayout);
+        if (!narrowNotesBar()) {
+            bar.addAction(this, R.drawable.ic_sort, getString(R.string.notes_sort),
+                    this::showNotesSort);
+            bar.addAction(this, prefs.notesGrid() ? R.drawable.ic_list : R.drawable.ic_grid,
+                    getString(R.string.notes_layout), this::toggleNotesLayout);
+        }
         bar.addAction(this, R.drawable.ic_tag, getString(R.string.notes_filter_tag),
                 this::showNotesTags);
         bar.addAction(this, R.drawable.ic_search, getString(R.string.search),
@@ -879,6 +881,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         bar.addAction(this, R.drawable.ic_more, getString(R.string.notebook_menu),
                 this::showNotesMenu);
     }
+
+    /** Na úzkém displeji by pět ikon zkrátilo název sešitu; řazení a rozvržení jsou pak v menu. */
+    private boolean narrowNotesBar() { return getResources().getConfiguration().screenWidthDp < 520; }
 
     private View buildNotes() {
         ScrollView scroll = new ScrollView(this);
@@ -1258,15 +1263,27 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     }
 
     private void showNotesMenu() {
-        String[] items = {getString(R.string.notebook_members),
-                getString(R.string.invite_members), getString(R.string.leave_notebook)};
+        List<String> items = new ArrayList<>();
+        if (narrowNotesBar()) {
+            items.add(getString(R.string.notes_sort));
+            items.add(getString(R.string.notes_layout));
+        }
+        int first = items.size();
+        items.add(getString(R.string.notebook_members));
+        items.add(getString(R.string.invite_members));
+        items.add(getString(R.string.leave_notebook));
         new Dialogs.Builder(this)
                 .setTitle(R.string.notebook_menu)
-                .setItems(items, (d, which) -> {
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which < first) {
+                        if (which == 0) showNotesSort();
+                        else toggleNotesLayout();
+                        return;
+                    }
                     Group nb = requireNotebook();
                     if (nb == null) return;
-                    if (which == 0) showMembers(nb.id);
-                    else if (which == 1) inviteNotebookMember(nb.id);
+                    if (which == first) showMembers(nb.id);
+                    else if (which == first + 1) inviteNotebookMember(nb.id);
                     else Dialogs.confirm(this, getString(R.string.leave_notebook),
                             getString(R.string.leave_notebook_q, nb.name),
                             getString(R.string.leave_notebook), () -> {
@@ -2248,6 +2265,15 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     // ------------------------------------------------------------------ adaptéry
 
+    /** Čas vpravo v řádku. Bez vlastní šířky by ho sloupec zúžil na odznak nepřečtených a „1 min“ se ořízlo. */
+    private TextView rowTime(long at) {
+        TextView t = Ui.text(this, Ui.listTime(at), 11, Ui.TEXT2, false);
+        t.setSingleLine(true);
+        t.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return t;
+    }
+
     private final class ContactAdapter extends BaseAdapter {
         @Override public int getCount() { return contacts.size(); }
         @Override public Object getItem(int position) { return contacts.get(position); }
@@ -2297,8 +2323,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
             LinearLayout right = Ui.linear(MainActivity.this, LinearLayout.VERTICAL);
             right.setGravity(Gravity.END);
-            TextView time = Ui.text(MainActivity.this, Ui.listTime(c.lastMessageTime), 11, Ui.TEXT2, false);
-            right.addView(time);
+            right.addView(rowTime(c.lastMessageTime));
             if (c.unread > 0) {
                 TextView badge = Ui.badge(MainActivity.this, c.unread);
                 LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
@@ -2356,7 +2381,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             row.addView(col, clp);
             LinearLayout right = Ui.linear(MainActivity.this, LinearLayout.VERTICAL);
             right.setGravity(Gravity.END);
-            right.addView(Ui.text(MainActivity.this, Ui.listTime(g.lastMessageTime), 11, Ui.TEXT2, false));
+            right.addView(rowTime(g.lastMessageTime));
             if (g.unread > 0) {
                 LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                         Ui.dp(MainActivity.this, 20), Ui.dp(MainActivity.this, 20));

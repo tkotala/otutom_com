@@ -2,7 +2,7 @@
  "kod": "ro",
  "mnozne": "ro",
  "nazev": "Română",
- "verze": "0.9.52",
+ "verze": "0.9.53",
  "texty": {
   "Lokální messenger bez serveru": "Mesager local fără server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Mesager criptat pentru LAN, Tailscale și Bluetooth.",
@@ -282,7 +282,7 @@
   "Systém může omezovat běh na pozadí.": "Sistemul poate limita rularea în fundal.",
   "Nastavení baterie": "Setări baterie",
   "Chyba": "Eroare",
-  "Upozornění": "Avertisment",
+  "Upozornění": "Memento",
   "Opravdu?": "Sigur doriți?",
   "Ano": "Da",
   "Ne": "Nu",

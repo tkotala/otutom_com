@@ -68,6 +68,14 @@ public sealed class PluginRuntimeTests
         public string Revision() => string.Join(",", Rows.Rows.Values);
     }
 
+    /// <summary>Doplněk zná jazyk aplikace (od 0.9.53) a pomocný údaj hostitele nevidí.</summary>
+    [Fact]
+    public void Plugin_Knows_Language()
+    {
+        var r = new PluginRuntime(Package("notes.section(function () { return { nazev: notes.jazyk + ' ' + typeof __jazyk, obsah: [] }; });"), new Memory());
+        Assert.Equal(Lang.Code + " undefined", r.Render().GetProperty("obrazovka").GetProperty("nazev").GetString());
+    }
+
     /// <summary>Přehled Doplňky (od 0.9.40) v Jint: záznam jen ze zapnutého doplňku, štítek, verš, otevření; cizí doplněk přehled číst nesmí.</summary>
     [Fact]
     public void Overview_Lists_Records_By_Tag_And_Verse()

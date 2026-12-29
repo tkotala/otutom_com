@@ -233,5 +233,30 @@
   "nazev": "ikona sekce není text",
   "ok": false,
   "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\", \"ikona\": 5}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}]}"
+ },
+ {
+  "nazev": "překlady",
+  "ok": true,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"odkazy\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"preklady\": {\"en\": {\"nazev\": \"People\", \"popis\": \"About people\", \"sekce\": \"People\"}, \"de\": {\"nazev\": \"Leute\"}}}"
+ },
+ {
+  "nazev": "překlady nejsou objekt",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"odkazy\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"preklady\": [\"en\"]}"
+ },
+ {
+  "nazev": "překlad s chybným kódem",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"odkazy\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"preklady\": {\"EN!\": {\"nazev\": \"x\"}}}"
+ },
+ {
+  "nazev": "překlad není objekt",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"odkazy\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"preklady\": {\"en\": \"People\"}}"
+ },
+ {
+  "nazev": "překlad s dlouhým názvem",
+  "ok": false,
+  "manifest": "{\"id\": \"jan.lide\", \"nazev\": \"Lidé\", \"verze\": \"1.2.0\", \"autor\": \"OtuTom\", \"popis\": \"\", \"minAplikace\": \"0.9.10\", \"platformy\": [\"android\", \"windows\"], \"opravneni\": [\"data\", \"odkazy\"], \"vstup\": \"main.js\", \"sekce\": {\"nazev\": \"Lidé\"}, \"kolekce\": [{\"id\": \"osoby\", \"nazev\": \"Osoby\"}, {\"id\": \"poznamky\", \"nazev\": \"Poznámky\", \"vyzaduje\": [\"osoby\"]}], \"preklady\": {\"en\": {\"nazev\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}}"
  }
 ]

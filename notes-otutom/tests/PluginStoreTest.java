@@ -62,6 +62,15 @@ public final class PluginStoreTest {
             catch (IOException e) { ok = false; }
             check(ok == (Boolean) m.get("ok"), "manifest: " + m.get("nazev"));
         }
+        // Překlad názvu (od 0.9.53): jazyk aplikace, pak angličtina, pak původní; name se nemění, porovnává se s ním mezi zařízeními.
+        PluginPackage tr = PluginPackage.read(zip("doplnek.json", manifest("1", "0.9.10", "android").replace("\"vstup\"",
+                "\"sekce\":{\"nazev\":\"Sekce\"},\"preklady\":{\"en\":{\"nazev\":\"Exam\",\"sekce\":\"Section\"},\"de\":{\"nazev\":\"Probe\"}},\"vstup\""), "main.js", ""));
+        check(tr.title().equals("Test") && tr.sectionTitle().equals("Sekce"), "čeština");
+        com.otutom.notes.core.Lang.load("{\"kod\":\"de\",\"texty\":{}}", null);
+        check(tr.title().equals("Probe") && tr.sectionTitle().equals("Section") && tr.name.equals("Test"), "němčina, sekce anglicky");
+        com.otutom.notes.core.Lang.load("{\"kod\":\"pl\",\"texty\":{}}", null);
+        check(tr.title().equals("Exam") && PluginPackage.read(pkg("1")).title().equals("Test"), "bez překladu");
+        com.otutom.notes.core.Lang.load(null, null);
         Map<?, ?> signed = (Map<?, ?>) Json.parse(Files.readString(Paths.get(a[1])));
         for (Object o : (List<?>) signed.get("balicky")) {
             Map<?, ?> m = (Map<?, ?>) o;

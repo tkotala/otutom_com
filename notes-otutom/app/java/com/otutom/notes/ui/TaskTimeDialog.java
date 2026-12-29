@@ -171,7 +171,9 @@ public final class TaskTimeDialog {
             date = d;
             render();
         });
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        // Úzké okraje: delší slovo (Tomorrow) se jinak rozdělí na dva řádky.
+        b.setPadding(Ui.dp(a, 4), b.getPaddingTop(), Ui.dp(a, 4), b.getPaddingBottom());
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
         if (row.getChildCount() > 0) lp.leftMargin = Ui.dp(a, 8);
         row.addView(b, lp);
     }

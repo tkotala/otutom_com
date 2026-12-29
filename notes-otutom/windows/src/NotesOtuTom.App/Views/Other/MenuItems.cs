@@ -24,7 +24,7 @@ internal static class MenuItems
         MenuLayout.Font => Lang.T("Velikost písma"),
         MenuLayout.Settings => Lang.T("Nastavení"),
         MenuLayout.Line => Lang.T("Zelená čára"),
-        _ => engine.Plugins.Get(key[Math.Min(key.Length, MenuLayout.Plugin.Length)..])?.Package.Section ?? key
+        _ => engine.Plugins.Get(key[Math.Min(key.Length, MenuLayout.Plugin.Length)..])?.Package.SectionTitle ?? key
     };
 
     /// <summary>Systémové ikony Windows 11 (Segoe Fluent Icons), na Windows 10 Segoe MDL2 Assets.</summary>

@@ -382,7 +382,7 @@ public partial class MainWindow : Window
                 }
                 HeaderInfo.Visibility = Visibility.Collapsed;
                 HeaderActions.Children.Clear();
-                HeaderTitle.Text = plugin.Package.Section;
+                HeaderTitle.Text = plugin.Package.SectionTitle;
                 _pluginView = new NotesOtuTom.App.Views.Plugins.PluginView(_engine, _prefs, plugin);
                 _pluginView.HeaderChanged += ApplyPluginHeader;
                 _pluginView.Failed += () =>
