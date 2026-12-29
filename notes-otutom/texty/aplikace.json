@@ -99,8 +99,8 @@
   "cs": "Nastavení",
   "kde": [
    "android",
-   "MainWindow.xaml.cs",
    "MenuItems.cs",
+   "SettingsView.Pages.cs",
    "PluginView.cs"
   ]
  },
@@ -1389,6 +1389,7 @@
   "cs": "Noční klid",
   "kde": [
    "android",
+   "SettingsView.Pages.cs",
    "SettingsView.Quiet.cs"
   ]
  },
@@ -1479,6 +1480,7 @@
   "cs": "Úsporný režim",
   "kde": [
    "android",
+   "SettingsView.Pages.cs",
    "SettingsView.cs"
   ]
  },
@@ -2763,14 +2765,14 @@
   "cs": "Hledat v nastavení",
   "kde": [
    "android",
-   "SettingsView.cs"
+   "SettingsView.Pages.cs"
   ]
  },
  "settings_search_none": {
   "cs": "Nic neodpovídá hledanému textu.",
   "kde": [
    "android",
-   "SettingsView.cs"
+   "SettingsView.Pages.cs"
   ]
  },
  "queue_hint_invite": {
@@ -3439,8 +3441,7 @@
  "note_count": {
   "cs": "{0} poznámek",
   "kde": [
-   "android",
-   "NotesView.cs"
+   "android"
   ]
  },
  "note_tags_edit": {
@@ -3468,36 +3469,6 @@
   "kde": [
    "android",
    "NotesView.cs"
-  ]
- },
- "settings_update_confirm": {
-  "cs": "Odeslat aktualizaci {0} jiným zařízením se starší verzí?",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_send_selected": {
-  "cs": "Vybrat zařízení k odeslání…",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_no_selection": {
-  "cs": "Vyberte alespoň jedno zařízení.",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_contacts": {
-  "cs": "Verze u zařízení",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_pick_hint": {
-  "cs": "Zařízení bez známé verze jsou označená „neznámá verze“.",
-  "kde": [
-   "android"
   ]
  },
  "settings_notes_hint": {
@@ -3567,78 +3538,6 @@
  },
  "settings_update_current": {
   "cs": "Nainstalovaná verze: {0}",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_install_here": {
-  "cs": "Nainstalovat / přeinstalovat na tomto zařízení",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_install_here_desc": {
-  "cs": "Otevře systémový instalátor s APK této verze",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_send_all": {
-  "cs": "Odeslat aktualizaci do jiných zařízení",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_send_all_desc": {
-  "cs": "Všem zařízením se starší nebo neznámou verzí",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_pick": {
-  "cs": "Odeslat aktualizaci vybranému…",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_share": {
-  "cs": "Sdílet APK mimo Notes OtuTom…",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_share_desc": {
-  "cs": "Otevře systémové Sdílet; samo nic neodešle",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_none": {
-  "cs": "Na všech zařízeních už běží stejná nebo novější verze.",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_sent": {
-  "cs": "Aktualizace odešla do zařízení: {0}",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_unknown": {
-  "cs": "neznámá verze",
-  "kde": [
-   "android"
-  ]
- },
- "update_message": {
-  "cs": "Aktualizace Notes OtuTom {0}. Klepnutím na přílohu nainstalujte.",
-  "kde": [
-   "android"
-  ]
- },
- "settings_update_hint": {
-  "cs": "„Nainstalovat / přeinstalovat“ otevře instalátor na tomto zařízení. Do jiného zařízení se APK posílá jako příloha do přímého chatu; tam se nainstaluje klepnutím na přílohu (povolte neznámé zdroje).",
   "kde": [
    "android"
   ]
@@ -4161,25 +4060,6 @@
    "PluginView.cs"
   ]
  },
- "update_verified": {
-  "cs": "Soubor ověřen (SHA-256 sedí) – klepněte na přílohu a nainstalujte",
-  "kde": [
-   "android"
-  ]
- },
- "update_corrupt": {
-  "cs": "Soubor nesouhlasí s kontrolním součtem – neinstalujte",
-  "kde": [
-   "android"
-  ]
- },
- "update_ready_title": {
-  "cs": "Aktualizace připravena k instalaci",
-  "kde": [
-   "android",
-   "Engine.Files.cs"
-  ]
- },
  "download": {
   "cs": "Stáhnout",
   "kde": [
@@ -4406,6 +4286,7 @@
    "android",
    "ShareItems.cs",
    "MenuItems.cs",
+   "SettingsView.Pages.cs",
    "SettingsView.Plugins.cs",
    "PluginManager.cs",
    "PluginSharing.cs",
@@ -5618,11 +5499,172 @@
    "LangSettings.cs"
   ]
  },
- "t_cbe89859c2": {
-  "cs": "Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Jazyk.",
+ "t_098201247d": {
+  "cs": "Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Vzhled a menu.",
   "kde": [
    "LangSettings.java",
    "LangSettings.cs"
+  ]
+ },
+ "t_61fec6ff1e": {
+  "cs": "Profil a identita",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_3591155630": {
+  "cs": "Vzhled a menu",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_f13773857e": {
+  "cs": "Připojení",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_cfd36e82b1": {
+  "cs": "LAN a Bluetooth zapnuté",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_d5351d3cb9": {
+  "cs": "Zapnutá jen LAN",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_bfa8b14785": {
+  "cs": "Zapnuté jen Bluetooth",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_ce65e46d48": {
+  "cs": "Všechno vypnuté",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_facb0561ff": {
+  "cs": "Běh na pozadí a baterie",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_2a4faa7367": {
+  "cs": "Zapnutý",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_46c7d94069": {
+  "cs": "Vypnutý",
+  "kde": [
+   "MainActivity.java",
+   "QuietSettings.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_870ba267e8": {
+  "cs": "Poznámky, úkoly a přílohy",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_09df9a40d8": {
+  "cs": "Písmo {0} sp, obrázky do {1}",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_4505782ef8": {
+  "cs": "Nainstalováno: {0}",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_bc1e185a41": {
+  "cs": "Úložiště a logy",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_b356e761fb": {
+  "cs": "logy zapnuté",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_8f78937b80": {
+  "cs": "logy vypnuté",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_3da7045d0a": {
+  "cs": "Aktualizace a o aplikaci",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.Pages.cs"
+  ]
+ },
+ "t_d85912e6af": {
+  "cs": "K dispozici je verze {0}",
+  "kde": [
+   "MainActivity.java",
+   "Notifier.java"
+  ]
+ },
+ "t_236f73aa34": {
+  "cs": "Upozornění přesně na minutu",
+  "kde": [
+   "MainActivity.java"
+  ]
+ },
+ "t_22b5671135": {
+  "cs": "Bez povolení v systému mohou přijít později.",
+  "kde": [
+   "MainActivity.java"
+  ]
+ },
+ "t_b7de100fc9": {
+  "cs": "Všechna data",
+  "kde": [
+   "MainActivity.java",
+   "SettingsView.cs"
+  ]
+ },
+ "t_cbf7c05afc": {
+  "cs": "Ochrana soukromí",
+  "kde": [
+   "MainActivity.java"
+  ]
+ },
+ "n_03a3acac11": {
+  "cs": "poznámka|poznámky|poznámek",
+  "kde": [
+   "MainActivity.java",
+   "TagPicker.java",
+   "TagPicker.cs",
+   "NotesView.cs"
   ]
  },
  "t_e93e228a74": {
@@ -6127,12 +6169,6 @@
    "Engine.Files.cs"
   ]
  },
- "t_6cbfb6ca34": {
-  "cs": "APK je příliš velké",
-  "kde": [
-   "Engine.java"
-  ]
- },
  "t_b699e4a94e": {
   "cs": "Odpověď není platný JSON.",
   "kde": [
@@ -6580,13 +6616,6 @@
   "kde": [
    "ShareItems.java",
    "ShareItems.cs"
-  ]
- },
- "n_03a3acac11": {
-  "cs": "poznámka|poznámky|poznámek",
-  "kde": [
-   "TagPicker.java",
-   "TagPicker.cs"
   ]
  },
  "n_f45c4f234c": {
@@ -7306,6 +7335,12 @@
    "SearchView.cs"
   ]
  },
+ "t_91a7408608": {
+  "cs": "🔍  Hledat v nastavení",
+  "kde": [
+   "SettingsView.Pages.cs"
+  ]
+ },
  "t_1c79877d7e": {
   "cs": "Co se ukáže u úkolu v projektu a v Agendě",
   "kde": [
@@ -7334,12 +7369,6 @@
   "cs": "Zadejte čas jako 22:00.",
   "kde": [
    "SettingsView.Quiet.cs"
-  ]
- },
- "t_91a7408608": {
-  "cs": "🔍  Hledat v nastavení",
-  "kde": [
-   "SettingsView.cs"
   ]
  },
  "t_a06ca4b4df": {
@@ -7378,18 +7407,6 @@
    "SettingsView.cs"
   ]
  },
- "t_1e66492c5b": {
-  "cs": "Běh na pozadí zapnut",
-  "kde": [
-   "SettingsView.cs"
-  ]
- },
- "t_f76d13de70": {
-  "cs": "Běh na pozadí vypnut",
-  "kde": [
-   "SettingsView.cs"
-  ]
- },
  "t_5885773528": {
   "cs": "Porty",
   "kde": [
@@ -7404,6 +7421,18 @@
  },
  "t_0aeee0ee8e": {
   "cs": "Aktivní spojení",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_1e66492c5b": {
+  "cs": "Běh na pozadí zapnut",
+  "kde": [
+   "SettingsView.cs"
+  ]
+ },
+ "t_f76d13de70": {
+  "cs": "Běh na pozadí vypnut",
   "kde": [
    "SettingsView.cs"
   ]
@@ -7651,6 +7680,12 @@
  },
  "t_6b0a65cc1c": {
   "cs": "✗ Soubor nesouhlasí s kontrolním součtem – neinstalujte",
+  "kde": [
+   "Engine.Files.cs"
+  ]
+ },
+ "t_80494c81ae": {
+  "cs": "Aktualizace připravena k instalaci",
   "kde": [
    "Engine.Files.cs"
   ]

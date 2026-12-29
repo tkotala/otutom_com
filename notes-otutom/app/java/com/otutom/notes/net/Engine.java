@@ -5242,107 +5242,45 @@ public final class Engine implements Connection.Host {
         }
         sendMyDevice(c);
         schedulePluginMerge();
-        autoSendUpdate(c.peerId, version);
+        newVersion(c.peerId, version);
         Bus.post(Bus.REFRESH, null);
     }
 
-    /**
-     * Odešle vlastní instalační APK jako přílohu. Volitelně jen kontaktům
-     * se starší nebo neznámou verzí.
-     */
-    public static final String APK_HASH_PREFIX = "SHA-256: ";
-
-    private static String fileSha256(File f) {
-        try (FileInputStream in = new FileInputStream(f)) {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
-            return Crypto.hex(md.digest());
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /**
-     * Druhé zařízení má starší verzi: pošleme mu naši aktualizaci (jednou za
-     * verzi a zařízení). Limity příloh z Nastavení se na ni nevztahují.
-     */
     /** Web s instalačními soubory pro všechny platformy. */
     public static final String WEB_URL = "https://notes.otutom.com/";
 
-    private void autoSendUpdate(String peerId, String peerVersion) {
+    /** Od téhle verze si Android na novější verzi upozorní sám, podle toho, odkud je nainstalovaný. */
+    private static final String SELF_NOTICE_SINCE = "0.9.52";
+
+    /** Porovná verze: novější u druhého ohlásí tady, starší Windows a starší Android dostanou jednou zprávu s odkazem na web. */
+    private void newVersion(String peerId, String peerVersion) {
         String mine = App.versionName(ctx);
-        if (peerVersion == null || peerVersion.isEmpty() || !App.versionOlder(peerVersion, mine)) return;
         Contact ct = app.db.getContact(peerId);
         if (ct == null || !ct.accepted()) return;
-        if (peerVersion.toLowerCase(java.util.Locale.ROOT).contains("-win")) {
-            // Jiná platforma (Windows): APK nepatří, pošle se jen upozornění s odkazem na web.
-            String key = "update_note:" + peerId + ":" + mine;
-            if (app.prefs.flag(key)) return;
-            app.prefs.setFlag(key);
-            String base = mine.contains("-") ? mine.substring(0, mine.indexOf('-')) : mine;
-            LogStore.log(TAG, "aktualizace: " + NetInfo.shortId(peerId) + " (Windows) má " + peerVersion
-                    + ", posílám odkaz na verzi " + base);
-            pool.execute(() -> {
-                try {
-                    sendText(peerId, Lang.t("Je k dispozici nová verze Notes OtuTom {0} (Windows i Android): {1}", base, WEB_URL), null, null);
-                } catch (Throwable t) {
-                    LogStore.warn(TAG, "upozornění na novou verzi", t);
-                }
-            });
+        if (App.versionOlder(mine, peerVersion)) {
+            String v = baseVersion(peerVersion), known = app.newerVersion();
+            if (known != null && !App.versionOlder(known, v)) return;
+            app.prefs.raw().edit().putString("newer_version", v).apply();
+            LogStore.log(TAG, "aktualizace: " + NetInfo.shortId(peerId) + " má novější " + v);
+            Notifier.update(ctx, v);
             return;
         }
-        String key = "apk_sent:" + peerId + ":" + mine;
+        if (!App.versionOlder(peerVersion, mine)) return;
+        if (!peerVersion.toLowerCase(java.util.Locale.ROOT).contains("-win") && !App.versionOlder(peerVersion, SELF_NOTICE_SINCE)) return;
+        String key = "update_note:" + peerId + ":" + mine;
         if (app.prefs.flag(key)) return;
         app.prefs.setFlag(key);
-        LogStore.log(TAG, "aktualizace: " + NetInfo.shortId(peerId) + " má " + peerVersion
-                + ", posílám " + mine);
+        LogStore.log(TAG, "aktualizace: " + NetInfo.shortId(peerId) + " má " + peerVersion + ", posílám odkaz na verzi " + baseVersion(mine));
         pool.execute(() -> {
             try {
-                sendSelfApk(java.util.Collections.singletonList(peerId));
+                sendText(peerId, Lang.t("Je k dispozici nová verze Notes OtuTom {0} (Windows i Android): {1}", baseVersion(mine), WEB_URL), null, null);
             } catch (Throwable t) {
-                LogStore.warn(TAG, "automatické odeslání aktualizace", t);
+                LogStore.warn(TAG, "upozornění na novou verzi", t);
             }
         });
     }
 
-    public int sendSelfApk(List<String> peerIds) {
-        File src = new File(ctx.getApplicationInfo().sourceDir);
-        if (!src.isFile()) throw new IllegalStateException("APK nenalezeno");
-        String name = "NotesOtuTom-" + App.versionName(ctx) + ".apk";
-        // Jedna zpráva: soubor + jeho SHA-256; příjemce po stažení ověří shodu.
-        String text = ctx.getString(R.string.update_message, App.versionName(ctx))
-                + "\n" + APK_HASH_PREFIX + fileSha256(src);
-        int sent = 0;
-        for (String peerId : peerIds) {
-            Contact ct = app.db.getContact(peerId);
-            if (ct == null || !ct.accepted()) continue;
-            try {
-                File tmp = File.createTempFile("notesotutom-update-", ".apk", ctx.getCacheDir());
-                try (FileInputStream in = new FileInputStream(src);
-                     FileOutputStream out = new FileOutputStream(tmp)) {
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    long total = 0;
-                    while ((n = in.read(buf)) > 0) {
-                        total += n;
-                        if (total > Protocol.MAX_ATTACHMENT) {
-                            throw new IllegalStateException(Lang.t("APK je příliš velké"));
-                        }
-                        out.write(buf, 0, n);
-                    }
-                }
-                PreparedAttachment att = new PreparedAttachment(tmp, name,
-                        "application/vnd.android.package-archive", tmp.length());
-                sendText(peerId, text, null, att);
-                sent++;
-            } catch (Throwable t) {
-                Log.w(TAG, "odeslání APK " + NetInfo.shortId(peerId), t);
-            }
-        }
-        return sent;
-    }
+    private static String baseVersion(String v) { return v.contains("-") ? v.substring(0, v.indexOf('-')) : v; }
 
     // ------------------------------------------------------------------ soubory
 
@@ -5649,24 +5587,6 @@ public final class Engine implements Connection.Host {
         }
     }
 
-    /** Aktualizace: porovná SHA-256 ze zprávy se staženým souborem a výsledek připíše. */
-    private void verifyUpdateMessage(Message m, String actual) {
-        if (m.text == null || m.incoming == false) return;
-        int i = m.text.indexOf(APK_HASH_PREFIX);
-        if (i < 0 || m.text.contains("\n✓") || m.text.contains("\n✗")) return;
-        String expected = m.text.substring(i + APK_HASH_PREFIX.length()).trim();
-        int nl = expected.indexOf('\n');
-        if (nl >= 0) expected = expected.substring(0, nl).trim();
-        boolean ok = expected.equalsIgnoreCase(actual);
-        app.db.updateMessageText(m.id, m.text + "\n" + (ok ? "✓ " + ctx.getString(R.string.update_verified)
-                : "✗ " + ctx.getString(R.string.update_corrupt)));
-        LogStore.log(TAG, "aktualizace " + m.attachmentName + " ověřena=" + ok);
-        if (ok) {
-            Notifier.message(ctx, m.conversationKey(), false, ctx.getString(R.string.update_ready_title),
-                    m.attachmentName == null ? "" : m.attachmentName);
-        }
-    }
-
     private void handleFileEnd(Connection c, byte[] payload) throws Exception {
         Wire.BufIn in = new Wire.BufIn(payload);
         String mid = in.str(64);
@@ -5698,7 +5618,6 @@ public final class Engine implements Connection.Host {
             AttachmentStore.moveIntoPlace(ctx, m.attachmentId, t.temp);
             app.db.updateAttachmentPath(mid, "local");
             clearTransferProgress(mid);
-            verifyUpdateMessage(m, actual);
             Bus.toast(ctx.getString(R.string.attachment_saved));
             Bus.post(Bus.REFRESH, null);
             Bus.post(Bus.MESSAGE, m.conversationKey());

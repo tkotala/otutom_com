@@ -217,6 +217,7 @@ public final class TagPicker {
             dialog.getWindow().setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                     | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
+            Ui.fitBars(dialog.getWindow());
         }
         dialog.setOnDismissListener(d -> {
             if (closed != null) closed.run(confirmed);

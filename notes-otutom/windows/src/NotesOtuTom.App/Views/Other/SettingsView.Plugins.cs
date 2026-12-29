@@ -11,20 +11,20 @@ namespace NotesOtuTom.App.Views.Other;
 public sealed partial class SettingsView
 {
     /// <summary>Úkoly jsou základní funkce, ne doplněk (od 0.9.29 vlastní oddíl).</summary>
-    private void BuildTasks(StackPanel panel)
+    private void BuildTasks()
     {
-        panel.Children.Add(OtherUi.Section(Lang.T("Úkoly")));
+        Section(PageContent, Lang.T("Úkoly"));
         var box = new StackPanel();
         box.Children.Add(OtherUi.ActionRow(Lang.T("Tlačítka po přejetí"), Lang.T("Co se ukáže u úkolu v projektu a v Agendě"),
             () => NotesOtuTom.App.Views.Tasks.TaskSwipe.Settings(Window.GetWindow(this), _prefs, () => { })));
-        panel.Children.Add(OtherUi.Card(box));
+        Add(PageContent, OtherUi.Card(box));
     }
 
     private PluginManager Manager() => new(Window.GetWindow(this), _engine, Reopen);
 
-    private void BuildPlugins(StackPanel panel)
+    private void BuildPlugins()
     {
-        panel.Children.Add(OtherUi.Section(Lang.T("Doplňky")));
+        Section(PagePlugins, Lang.T("Doplňky"));
         var box = new StackPanel();
         foreach (InstalledPlugin p in _engine.Plugins.List())
         {
@@ -44,6 +44,6 @@ public sealed partial class SettingsView
             box.Children.Add(OtherUi.Divider());
         }
         box.Children.Add(OtherUi.ActionRow(Lang.T("Nainstalovat ze souboru"), null, () => Manager().Install()));
-        panel.Children.Add(OtherUi.Card(box));
+        Add(PagePlugins, OtherUi.Card(box));
     }
 }

@@ -66,7 +66,7 @@ internal static class LangSettings
     /// <summary>Jazykový balíček otevřený kteroukoli cestou, kterou se otevírají doplňky.</summary>
     public static void Install(Window? win, Prefs prefs, PluginPackage p)
     {
-        if (!Dialogs.Confirm(win, Lang.T("Nainstalovat jazyk {0}?", p.Name), Lang.T("Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Jazyk."),
+        if (!Dialogs.Confirm(win, Lang.T("Nainstalovat jazyk {0}?", p.Name), Lang.T("Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Vzhled a menu."),
                 Lang.T("Nainstalovat"))) return;
         Use(win, prefs, Store.Install(p, AppInfo.VersionName));
     }

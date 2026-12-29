@@ -37,6 +37,7 @@ public final class App extends Application {
         db = Db.get(this);
         engine = new Engine(this);
         plugins = new PluginStore(new java.io.File(getFilesDir(), "doplnky"), versionName(this), "android");
+        PluginSettings.bundled(this);
         com.otutom.notes.service.TaskReminders.changed(this);
         LogStore.log("App", versionLabel(this) + " připraven");
         com.otutom.notes.service.RunWatch.started(this);
@@ -77,6 +78,28 @@ public final class App extends Application {
      * Porovná verze typu 0.7.0. Neznámá verze je „starší“, aby se APK
      * poslalo i kontaktům, které se ještě neozvaly.
      */
+    /** Aplikaci nainstaloval Obchod Play: novou verzi pak nabízí jen obchod, jinak web. */
+    public static boolean fromPlay(Context c) {
+        try {
+            String by = android.os.Build.VERSION.SDK_INT >= 30 ? c.getPackageManager().getInstallSourceInfo(c.getPackageName()).getInstallingPackageName()
+                    : c.getPackageManager().getInstallerPackageName(c.getPackageName());
+            return "com.android.vending".equals(by);
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            return false;
+        }
+    }
+
+    /** Kde si tohle zařízení vezme novou verzi. */
+    public static String updateUrl(Context c) {
+        return fromPlay(c) ? "https://play.google.com/store/apps/details?id=" + c.getPackageName() : com.otutom.notes.net.Engine.WEB_URL;
+    }
+
+    /** Novější verze, kterou ohlásilo jiné zařízení, nebo null. */
+    public String newerVersion() {
+        String v = prefs.raw().getString("newer_version", null);
+        return v != null && versionOlder(versionName(this), v) ? v : null;
+    }
+
     public static boolean versionOlder(String other, String current) {
         if (other == null || other.trim().isEmpty()) return true;
         int[] a = parseVersion(other);

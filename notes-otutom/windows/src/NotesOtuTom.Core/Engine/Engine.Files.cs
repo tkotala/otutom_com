@@ -947,6 +947,8 @@ public sealed partial class Engine
 
     private void AutoSendUpdate(string peerId, string peerVersion)
     {
+        // Android si od 0.9.52 na novější verzi upozorní sám, podle toho, odkud je nainstalovaný (web, Obchod Play).
+        if (peerVersion != null && !peerVersion.Contains("-win", StringComparison.OrdinalIgnoreCase) && !AppInfo.VersionOlder(peerVersion, "0.9.52")) return;
         // Windows instalační soubory neposílá – jen upozorní na novější verzi odkazem na web
         // (stejně Android → Windows). Platí pro všechny protistrany se starší verzí.
         if (AppInfo.VersionName.EndsWith("-win", StringComparison.Ordinal))

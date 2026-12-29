@@ -4,6 +4,7 @@
   jazyk.py prevzit <jazyk> <složka>  přidá přeložené části (cast-NN.<jazyk>.json), vadné texty vynechá a vypíše
   jazyk.py kontrola [<jazyk>]        1 = něco chybí nebo nesedí
   jazyk.py balicek <jazyk> <soubor>  {"kod","mnozne","nazev","verze","texty":{český text: překlad}}; jen celý a bez chyb
+  jazyk.py pribalit                  balíčky všech hotových jazyků do app/assets/jazyk (po každé změně textů a verze)
   jazyk.py doplnek <jazyk> <složka>  podklad pro nastroje/doplnek.sh: doplnek.json + jazyk.json"""
 import collections, glob, json, os, re, sys
 
@@ -45,7 +46,7 @@ def problem(key, t, lang):
             return "chybí název " + x
     if len(t) > 2.6 * len(cs) + 20:
         return "podezřele dlouhé"
-    if len(cs) > 25 and t == cs:
+    if len(cs) > 25 and t == cs and (lang != "sk" or re.search("[ěřů]", t)):  # slovensky může být správně totéž
         return "nepřeložené"
     if lang != "sk" and re.search("[ěřů]", t):
         return "zbyla čeština"
@@ -101,6 +102,11 @@ elif cmd == "kontrola":
         for k, p in c[:20]:
             print("  ", k, p)
     sys.exit(1 if bad else 0)
+elif cmd == "pribalit":
+    ready = re.search(r"READY = Arrays.asList\((.*?)\)", open("app/java/com/otutom/notes/plugin/LangStore.java", encoding="utf-8").read())[1]
+    for lang in ["en"] + re.findall(r'"([a-z-]+)"', ready):
+        if os.system("%s nastroje/jazyk.py balicek %s app/assets/jazyk/%s.json" % (sys.executable, lang, lang)):
+            sys.exit(1)
 elif cmd in ("balicek", "doplnek") and len(args) == 2:
     lang, out = args
     c = check(lang)

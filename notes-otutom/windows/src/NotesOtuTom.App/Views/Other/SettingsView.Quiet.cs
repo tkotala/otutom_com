@@ -10,9 +10,9 @@ public sealed partial class SettingsView
 {
     private static string[] QuietDays => new[] { Lang.T("po"), Lang.T("út"), Lang.T("st"), Lang.T("čt"), Lang.T("pá"), Lang.T("so"), Lang.T("ne") };
 
-    private void BuildQuiet(StackPanel panel)
+    private void BuildQuiet()
     {
-        panel.Children.Add(OtherUi.Section(Lang.T("Noční klid")));
+        Section(PageQuiet, Lang.T("Noční klid"));
         var box = new StackPanel();
         QuietHours q = QuietHours.Parse(_prefs.QuietHours());
         for (int i = 0; i < q.Rules.Count; i++)
@@ -24,7 +24,7 @@ public sealed partial class SettingsView
         }
         box.Children.Add(OtherUi.ActionRow(Lang.T("Přidat období"), q.Rules.Count == 0 ? Lang.T("V klidu se upozornění pozastaví a ukážou se po jeho konci") : null,
             () => EditQuiet(-1, new QuietHours.Rule(127, new TimeOnly(22, 0), new TimeOnly(6, 0)))));
-        panel.Children.Add(OtherUi.Card(box));
+        Add(PageQuiet, OtherUi.Card(box));
     }
 
     private static string Hm(TimeOnly t) => t.ToString("H:mm", CultureInfo.InvariantCulture);

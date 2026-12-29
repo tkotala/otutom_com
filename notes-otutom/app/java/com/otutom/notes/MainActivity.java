@@ -106,7 +106,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     private GroupAdapter groupAdapter;
     private android.widget.ImageButton fab;
     private String lastUiRevision;
-    private static final String STATE_TAB = "tab";
+    private static final String STATE_TAB = "tab", STATE_PAGE = "settingsPage", STATE_QUERY = "settingsQuery";
 
     // Poznámky
     private String notesNotebookId;
@@ -142,6 +142,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             buildShell();
             if (savedInstanceState != null) {
                 int t = savedInstanceState.getInt(STATE_TAB, -1);
+                if (t == TAB_SETTINGS) {
+                    leaveSettings();
+                    settingsPage = savedInstanceState.getInt(STATE_PAGE, SettingsPages.HOME);
+                    settingsQuery = savedInstanceState.getString(STATE_QUERY, "");
+                }
                 if (t >= 0) switchTab(t);
             }
             LangSettings.offer(this);
@@ -157,6 +162,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         out.putInt(STATE_TAB, tab);
+        out.putInt(STATE_PAGE, settingsPage);
+        out.putString(STATE_QUERY, settingsQuery);
     }
 
     @Override
@@ -184,6 +191,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             menu.updatePlugins(); // doplněk mohl přibýt z chatu
             menu.update();
             if (runSettings != null) runSettings.refresh();
+            if (settings != null) settings.resume();
             applyWideLayout(); // špendlík se mohl změnit na obrazovce doplňku
             menu.applyRail();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
@@ -233,6 +241,8 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         if (menu != null && menu.isOpen()) {
             menu.close();
         } else if (tab == TAB_TASKS && tasksPanel.back()) {
+            return;
+        } else if (tab == TAB_SETTINGS && settings != null && settings.back()) {
             return;
         } else if (tab != 0) {
             switchTab(0);
@@ -451,10 +461,15 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     private void switchTab(int t) {
         if (content == null) return;
-        if (t != TAB_SETTINGS) prefs.setLastKey(SideMenu.keyOf(t));
+        int scroll = settings == null ? 0 : settings.scrollY();
+        if (t != TAB_SETTINGS) {
+            prefs.setLastKey(SideMenu.keyOf(t));
+            leaveSettings();
+        }
         tab = t;
         content.removeAllViews();
         bar.actions.removeAllViews();
+        bar.setBack(this, null);
         // Nadpis je ve výchozím stavu neklikatelný; poznámky si ho zpřístupní.
         bar.titleBox.setOnClickListener(null);
         bar.titleBox.setClickable(false);
@@ -508,9 +523,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             updateTasksBar();
             content.addView(tasksPanel.view());
         } else {
-            bar.setTitle(getString(R.string.settings), null);
             fab.setVisibility(View.GONE);
             content.addView(buildSettings());
+            settings.scrollTo(scroll);
         }
         menu.update();
     }
@@ -1425,13 +1440,22 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     // ------------------------------------------------------------------ nastavení
 
     private View buildSettings() {
-        ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(Ui.BG);
-        LinearLayout box = Ui.linear(this, LinearLayout.VERTICAL);
-        box.setPadding(Ui.dp(this, 14), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 24));
+        SettingsPages s = settings = new SettingsPages(this, bar);
+        s.page(R.drawable.ic_contacts, Lang.t("Profil a identita"), prefs::name);
+        s.page(R.drawable.ic_font_size, Lang.t("Vzhled a menu"), () -> themeLabel() + " · " + getString(R.string.font_size_value, prefs.fontPercent()));
+        s.page(R.drawable.ic_wifi, Lang.t("Připojení"), () -> prefs.lanEnabled() ? prefs.btEnabled() ? Lang.t("LAN a Bluetooth zapnuté") : Lang.t("Zapnutá jen LAN")
+                : prefs.btEnabled() ? Lang.t("Zapnuté jen Bluetooth") : Lang.t("Všechno vypnuté"));
+        s.page(R.drawable.ic_battery, Lang.t("Běh na pozadí a baterie"), () -> (prefs.serviceEnabled() ? Lang.t("Zapnutý") : Lang.t("Vypnutý"))
+                + (prefs.eco() ? " · " + getString(R.string.settings_eco) : ""));
+        s.page(R.drawable.ic_moon, getString(R.string.quiet_title), () -> QuietSettings.summary(this));
+        s.page(R.drawable.ic_notes, Lang.t("Poznámky, úkoly a přílohy"), () -> Lang.t("Písmo {0} sp, obrázky do {1}", prefs.noteFontSp(), Prefs.formatAttachmentLimit(prefs.imageLimit())));
+        s.page(R.drawable.ic_extension, getString(R.string.settings_plugins), () -> Lang.t("Nainstalováno: {0}", app.plugins.list().size()));
+        s.page(R.drawable.ic_save, Lang.t("Úložiště a logy"), () -> AttachmentStore.humanSize(AttachmentStore.dirSize(AttachmentStore.attachmentsDir(this))
+                + getDatabasePath("vatra.db").length()) + " · " + (prefs.diagnosticsEnabled() ? Lang.t("logy zapnuté") : Lang.t("logy vypnuté")));
+        s.page(R.drawable.ic_info, Lang.t("Aktualizace a o aplikaci"), () -> app.newerVersion() == null ? App.versionLabel(this) : Lang.t("K dispozici je verze {0}", app.newerVersion()));
 
         // Profil
-        box.addView(Ui.section(this, getString(R.string.profile)));
+        s.section(SettingsPages.PROFILE, getString(R.string.profile), null);
         LinearLayout profile = Ui.card(this);
         TextView ptitle = Ui.text(this, getString(R.string.settings_name), 16, Ui.TEXT, true);
         profile.addView(ptitle);
@@ -1453,16 +1477,11 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             Ui.toast(this, getString(R.string.name_saved));
             menu.update();
         });
-        box.addView(profile);
+        s.card(SettingsPages.PROFILE, profile);
 
         // Vzhled – barevné téma a velikost písma pro celou aplikaci
-        box.addView(Ui.section(this, getString(R.string.settings_appearance)));
+        s.section(SettingsPages.LOOK, getString(R.string.settings_appearance), getString(R.string.settings_appearance_hint));
         LinearLayout appearance = Ui.card(this);
-        TextView fontHint = Ui.text(this, getString(R.string.settings_appearance_hint),
-                12, Ui.TEXT2, false);
-        fontHint.setLineSpacing(Ui.dp(this, 2), 1f);
-        appearance.addView(fontHint);
-        appearance.addView(Ui.divider(this, Ui.DIVIDER, 1));
         appearance.addView(valueRow(Lang.t("Jazyk"), LangSettings.label(this), () -> LangSettings.show(this)));
         appearance.addView(Ui.divider(this, Ui.DIVIDER, 1));
         appearance.addView(valueRow(getString(R.string.settings_theme),
@@ -1470,14 +1489,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         appearance.addView(Ui.divider(this, Ui.DIVIDER, 1));
         appearance.addView(valueRow(getString(R.string.settings_font_size),
                 getString(R.string.font_size_value, prefs.fontPercent()), this::showFontDialog));
-        box.addView(appearance);
+        s.card(SettingsPages.LOOK, appearance);
 
         // Menu a úvodní obrazovka (0.9.30): pořadí, skrytí a úvodní obrazovka v jednom seznamu jako v menu.
-        box.addView(Ui.section(this, getString(R.string.settings_menu)));
+        s.section(SettingsPages.LOOK, getString(R.string.settings_menu), getString(R.string.settings_menu_hint));
         LinearLayout menuCard = Ui.card(this);
         buildMenuCard(menuCard);
-        box.addView(menuCard);
-        box.addView(Ui.section(this, getString(R.string.settings_my_id)));
+        s.card(SettingsPages.LOOK, menuCard);
+        s.section(SettingsPages.PROFILE, getString(R.string.settings_my_id), null);
         LinearLayout identity = Ui.card(this);
         IdentityStore.Identity id = IdentityStore.get(this);
         TextView idLabel = Ui.text(this, getString(R.string.identity_id), 12, Ui.TEXT2, false);
@@ -1514,10 +1533,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 Ui.toast(this, t.getMessage());
             }
         });
-        box.addView(identity);
+        s.card(SettingsPages.PROFILE, identity);
 
         // Síť
-        box.addView(Ui.section(this, getString(R.string.settings_network)));
+        s.section(SettingsPages.LINK, getString(R.string.settings_network), null);
         LinearLayout network = Ui.card(this);
         network.addView(settingSwitch(getString(R.string.settings_lan),
                 getString(R.string.settings_lan_desc), prefs.lanEnabled(), value -> {
@@ -1535,14 +1554,16 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                     prefs.setBtEnabled(value);
                     engine.applySettings();
                 }));
+        // Moje obvyklé IP (od 0.9.25 vždy vidět): zkoušejí se první a předávají se druhým zařízením.
         network.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        network.addView(settingSwitch(getString(R.string.settings_eco),
-                getString(R.string.settings_eco_desc), prefs.eco(), value -> {
-                    prefs.setEco(value);
-                    engine.applySettings();
-                }));
-        network.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        network.addView(settingSwitch(getString(R.string.settings_service),
+        network.addView(valueRow(getString(R.string.own_addresses_legacy),
+                customAddressesSummary(), this::showCustomAddresses));
+        s.card(SettingsPages.LINK, network);
+
+        // Běh na pozadí a baterie
+        s.section(SettingsPages.RUN, getString(R.string.settings_service), null);
+        LinearLayout background = Ui.card(this);
+        background.addView(settingSwitch(getString(R.string.settings_service),
                 getString(R.string.settings_service_desc), prefs.serviceEnabled(), value -> {
                     prefs.setServiceEnabled(value);
                     if (value) {
@@ -1555,47 +1576,22 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                         Ui.toast(this, getString(R.string.service_stopped));
                     }
                 }));
-        runSettings = new RunSettings(this, network);
-        View warning = runSettings.warning();
-        if (warning != null) box.addView(warning, 0);
-        // Moje obvyklé IP (od 0.9.25 vždy vidět): zkoušejí se první a předávají se druhým zařízením.
-        network.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        network.addView(valueRow(getString(R.string.own_addresses_legacy),
-                customAddressesSummary(), this::showCustomAddresses));
-        box.addView(network);
-
-        // Přílohy – zvlášť strop pro obrázky a zvlášť pro ostatní soubory
-        box.addView(Ui.section(this, getString(R.string.settings_attachments)));
-        LinearLayout attachments = Ui.card(this);
-        TextView attHint = Ui.text(this, getString(R.string.settings_attachments_hint),
-                12, Ui.TEXT2, false);
-        attHint.setLineSpacing(Ui.dp(this, 2), 1f);
-        attachments.addView(attHint);
-        attachments.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        attachments.addView(valueRow(getString(R.string.settings_attachment_images),
-                attachmentLimitLabel(prefs.imageLimit(), Prefs.DEFAULT_IMAGE_LIMIT),
-                () -> showAttachmentLimitDialog(true)));
-        attachments.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        attachments.addView(valueRow(getString(R.string.settings_attachment_files),
-                attachmentLimitLabel(prefs.fileLimit(), Prefs.DEFAULT_FILE_LIMIT),
-                () -> showAttachmentLimitDialog(false)));
-        attachments.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        attachments.addView(valueRow(getString(R.string.settings_attachment_limit_reset),
-                getString(R.string.settings_attachment_limit_reset_desc), () -> {
-                    prefs.resetAttachmentLimits();
-                    Ui.toast(this, getString(R.string.settings_attachment_limit_reset_done));
-                    switchTab(TAB_SETTINGS);
+        background.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        background.addView(settingSwitch(getString(R.string.settings_eco),
+                getString(R.string.settings_eco_desc), prefs.eco(), value -> {
+                    prefs.setEco(value);
+                    engine.applySettings();
                 }));
-        box.addView(attachments);
+        runSettings = new RunSettings(this, background);
+        s.warning(runSettings::warning);
+        background.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        background.addView(valueRow(getString(R.string.battery_optimization),
+                getString(R.string.battery_optimization_desc), this::openBattery));
+        s.card(SettingsPages.RUN, background);
 
         // Poznámky – vzhled editoru
-        box.addView(Ui.section(this, getString(R.string.settings_notes)));
+        s.section(SettingsPages.CONTENT, getString(R.string.settings_notes), getString(R.string.settings_notes_hint));
         LinearLayout notesSection = Ui.card(this);
-        TextView notesHint = Ui.text(this, getString(R.string.settings_notes_hint),
-                12, Ui.TEXT2, false);
-        notesHint.setLineSpacing(Ui.dp(this, 2), 1f);
-        notesSection.addView(notesHint);
-        notesSection.addView(Ui.divider(this, Ui.DIVIDER, 1));
         notesSection.addView(valueRow(getString(R.string.settings_note_font),
                 getString(R.string.settings_note_sp, prefs.noteFontSp()),
                 this::showNoteFontDialog));
@@ -1617,24 +1613,53 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 () -> showNoteSlider(getString(R.string.settings_note_block_space),
                         prefs.noteBlockSpace(), 0, 50, false,
                         prefs::setNoteBlockSpace)));
-        box.addView(notesSection);
+        s.card(SettingsPages.CONTENT, notesSection);
 
         // Úkoly jsou základní funkce, ne doplněk (od 0.9.29 vlastní oddíl).
-        box.addView(Ui.section(this, getString(R.string.nav_tasks)));
+        s.section(SettingsPages.CONTENT, getString(R.string.nav_tasks), null);
         LinearLayout tasksCard = Ui.card(this);
         tasksCard.addView(valueRow(getString(R.string.task_swipe_title), getString(R.string.task_settings_desc),
                 () -> com.otutom.notes.ui.TaskSwipe.settings(this, null)));
-        box.addView(tasksCard);
+        if (!com.otutom.notes.service.TaskReminders.exact(this)) {
+            tasksCard.addView(Ui.divider(this, Ui.DIVIDER, 1));
+            tasksCard.addView(valueRow(Lang.t("Upozornění přesně na minutu"), Lang.t("Bez povolení v systému mohou přijít později."), () -> {
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, android.net.Uri.fromParts("package", getPackageName(), null)));
+                } catch (RuntimeException e) {
+                    Ui.toast(this, getString(R.string.error));
+                }
+            }));
+        }
+        s.card(SettingsPages.CONTENT, tasksCard);
+
+        // Přílohy – zvlášť strop pro obrázky a zvlášť pro ostatní soubory
+        s.section(SettingsPages.CONTENT, getString(R.string.settings_attachments), getString(R.string.settings_attachments_hint));
+        LinearLayout attachments = Ui.card(this);
+        attachments.addView(valueRow(getString(R.string.settings_attachment_images),
+                attachmentLimitLabel(prefs.imageLimit(), Prefs.DEFAULT_IMAGE_LIMIT),
+                () -> showAttachmentLimitDialog(true)));
+        attachments.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        attachments.addView(valueRow(getString(R.string.settings_attachment_files),
+                attachmentLimitLabel(prefs.fileLimit(), Prefs.DEFAULT_FILE_LIMIT),
+                () -> showAttachmentLimitDialog(false)));
+        attachments.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        attachments.addView(valueRow(getString(R.string.settings_attachment_limit_reset),
+                getString(R.string.settings_attachment_limit_reset_desc), () -> {
+                    prefs.resetAttachmentLimits();
+                    Ui.toast(this, getString(R.string.settings_attachment_limit_reset_done));
+                    switchTab(TAB_SETTINGS);
+                }));
+        s.card(SettingsPages.CONTENT, attachments);
 
         // Noční klid (od 0.9.25)
-        box.addView(Ui.section(this, getString(R.string.quiet_title)));
-        box.addView(QuietSettings.card(this));
+        s.section(SettingsPages.QUIET, getString(R.string.quiet_title), null);
+        s.card(SettingsPages.QUIET, QuietSettings.card(this));
 
-        box.addView(Ui.section(this, getString(R.string.settings_plugins)));
-        box.addView(PluginSettings.card(this));
+        s.section(SettingsPages.PLUGINS, getString(R.string.settings_plugins), null);
+        s.card(SettingsPages.PLUGINS, PluginSettings.card(this));
 
         // Úložiště a protokoly
-        box.addView(Ui.section(this, getString(R.string.settings_security)));
+        s.section(SettingsPages.STORAGE, getString(R.string.settings_security), null);
         LinearLayout storage = Ui.card(this);
         long files = AttachmentStore.dirSize(AttachmentStore.attachmentsDir(this));
         long dbSize = getDatabasePath("vatra.db").length();
@@ -1645,16 +1670,10 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         TextView ft = Ui.text(this, getString(R.string.settings_storage_files,
                 AttachmentStore.humanSize(files)), 12, Ui.TEXT2, false);
         storage.addView(ft);
-        storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        storage.addView(valueRow(getString(R.string.battery_optimization),
-                getString(R.string.battery_optimization_desc), this::openBattery));
-        storage.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        storage.addView(valueRow(getString(R.string.settings_delete_all),
-                getString(R.string.settings_delete_all_desc), this::confirmDeleteAll));
-        box.addView(storage);
+        s.card(SettingsPages.STORAGE, storage);
 
         // Logy: stejně ve všech aplikacích (od 0.9.42)
-        box.addView(Ui.section(this, getString(R.string.settings_logs)));
+        s.section(SettingsPages.STORAGE, getString(R.string.settings_logs), null);
         LinearLayout logs = Ui.card(this);
         logs.addView(settingSwitch(getString(R.string.settings_diagnostics), getString(R.string.settings_diagnostics_desc),
                 prefs.diagnosticsEnabled(), value -> {
@@ -1685,45 +1704,37 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                     int n = LogStore.clear();
                     Ui.toast(this, n < 0 ? getString(R.string.logs_failed, "") : getString(R.string.settings_logs_cleared, n));
                 })));
-        box.addView(logs);
+        s.card(SettingsPages.STORAGE, logs);
 
-        // Aktualizace – vlastní APK kontaktům nebo sdílení souboru
-        box.addView(Ui.section(this, getString(R.string.settings_updates)));
+        // Smazání všeho je zvlášť až úplně dole
+        s.section(SettingsPages.STORAGE, Lang.t("Všechna data"), null);
+        LinearLayout wipe = Ui.card(this);
+        wipe.addView(valueRow(getString(R.string.settings_delete_all),
+                getString(R.string.settings_delete_all_desc), this::confirmDeleteAll));
+        s.card(SettingsPages.STORAGE, wipe);
+
+        // Aktualizace – nová verze z webu, nebo z Obchodu Play podle toho, odkud aplikace je
+        s.section(SettingsPages.ABOUT, getString(R.string.settings_updates), null);
         LinearLayout updates = Ui.card(this);
-        TextView current = Ui.text(this, getString(R.string.settings_update_current,
-                App.versionLabel(this)), 14, Ui.TEXT, true);
-        updates.addView(current);
-        TextView upHint = Ui.text(this, getString(R.string.settings_update_hint),
-                12, Ui.TEXT2, false);
-        upHint.setLineSpacing(Ui.dp(this, 2), 1f);
-        upHint.setPadding(0, Ui.dp(this, 6), 0, Ui.dp(this, 4));
-        updates.addView(upHint);
-        updates.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        updates.addView(valueRow(getString(R.string.settings_update_install_here),
-                getString(R.string.settings_update_install_here_desc), this::installSelfApk));
-        updates.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        updates.addView(valueRow(getString(R.string.settings_update_send_all),
-                getString(R.string.settings_update_send_all_desc),
-                this::sendUpdatesToAll));
-        updates.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        updates.addView(valueRow(getString(R.string.settings_update_send_selected),
-                getString(R.string.settings_update_pick_hint),
-                this::sendUpdatesToSelected));
-        updates.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        updates.addView(valueRow(getString(R.string.settings_update_share),
-                getString(R.string.settings_update_share_desc), this::shareSelfApk));
-        box.addView(updates);
+        updates.addView(Ui.text(this, getString(R.string.settings_update_current, App.versionLabel(this)), 14, Ui.TEXT, true));
+        String newer = app.newerVersion();
+        if (newer != null) {
+            updates.addView(Ui.divider(this, Ui.DIVIDER, 1));
+            updates.addView(valueRow(Lang.t("K dispozici je verze {0}", newer), App.fromPlay(this) ? "Google Play" : "notes.otutom.com", () -> openWeb(App.updateUrl(this))));
+        }
+        s.card(SettingsPages.ABOUT, updates);
 
         // O aplikaci
-        box.addView(Ui.section(this, getString(R.string.settings_about)));
+        s.section(SettingsPages.ABOUT, getString(R.string.settings_about), null);
         LinearLayout about = Ui.card(this);
         about.addView(valueRow(getString(R.string.about_title),
                 App.versionLabel(this) + " · " + getString(R.string.about_license),
                 () -> Dialogs.scrollInfo(this, getString(R.string.about_title),
                         getString(R.string.about_text, App.versionLabel(this)))));
         about.addView(Ui.divider(this, Ui.DIVIDER, 1));
-        about.addView(valueRow(getString(R.string.about_web), "notes.otutom.com",
-                () -> openWeb("https://notes.otutom.com/")));
+        about.addView(valueRow(getString(R.string.about_web), "notes.otutom.com", () -> openWeb(com.otutom.notes.net.Engine.WEB_URL)));
+        about.addView(Ui.divider(this, Ui.DIVIDER, 1));
+        about.addView(valueRow(Lang.t("Ochrana soukromí"), "", () -> openWeb(com.otutom.notes.net.Engine.WEB_URL + ("cs".equals(Lang.code()) ? "soukromi.html" : "en/privacy.html"))));
         about.addView(Ui.divider(this, Ui.DIVIDER, 1));
         about.addView(valueRow(getString(R.string.about_source), "github.com/tkotala/otutom_com",
                 () -> openWeb("https://github.com/tkotala/otutom_com")));
@@ -1734,56 +1745,21 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         note.setPadding(0, Ui.dp(this, 10), 0, 0);
         note.setLineSpacing(Ui.dp(this, 2), 1f);
         about.addView(note);
-        box.addView(about);
+        s.card(SettingsPages.ABOUT, about);
 
-        scroll.addView(box);
-
-        // Hledání v Nastavení: filtruje karty a řádky (bez diakritiky a velikosti písmen).
-        LinearLayout wrap = Ui.linear(this, LinearLayout.VERTICAL);
-        wrap.setBackgroundColor(Ui.BG);
-        EditText search = Ui.singleLineInput(this, getString(R.string.settings_search_hint));
-        search.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search, 0, 0, 0);
-        search.setCompoundDrawablePadding(Ui.dp(this, 8));
-        if (search.getCompoundDrawablesRelative()[0] != null) {
-            search.getCompoundDrawablesRelative()[0].setTint(Ui.TEXT2);
-        }
-        search.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        sp.setMargins(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 4));
-        wrap.addView(search, sp);
-        wrap.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        com.otutom.notes.ui.SettingsFilter filter = new com.otutom.notes.ui.SettingsFilter(box);
-        TextView none = Ui.text(this, getString(R.string.settings_search_none), 16, Ui.TEXT2, false);
-        none.setGravity(Gravity.CENTER);
-        none.setPadding(0, Ui.dp(this, 24), 0, 0);
-        none.setVisibility(View.GONE);
-        box.addView(none, 0);
-        Runnable applyFilter = () -> {
-            filter.apply(settingsQuery);
-            boolean any = false;
-            for (int i = 1; i < box.getChildCount(); i++) {
-                if (box.getChildAt(i).getVisibility() == View.VISIBLE) { any = true; break; }
-            }
-            none.setVisibility(any ? View.GONE : View.VISIBLE);
-        };
-        search.setText(settingsQuery);
-        if (!settingsQuery.isEmpty()) applyFilter.run();
-        search.addTextChangedListener(new android.text.TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void onTextChanged(CharSequence c, int a, int b, int d) {}
-            @Override public void afterTextChanged(android.text.Editable e) {
-                settingsQuery = e.toString();
-                applyFilter.run();
-                scroll.scrollTo(0, 0);
-            }
-        });
-        return wrap;
+        return s.finish();
     }
 
-    /** Text hledání v Nastavení; zůstává i po přestavění obrazovky. */
-    private String settingsQuery = "";
+    /** Podstránka a hledání v Nastavení; zůstávají i po přestavění obrazovky, odchodem jinam se zapomenou. */
+    int settingsPage = SettingsPages.HOME;
+    String settingsQuery = "";
+    private SettingsPages settings;
+
+    private void leaveSettings() {
+        settingsPage = SettingsPages.HOME;
+        settingsQuery = "";
+        settings = null;
+    }
 
     private String themeLabel() {
         String t = prefs.theme();
@@ -1844,10 +1820,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             buildMenuCard(card);
             menu.updatePlugins();
         };
-        TextView hint = Ui.text(this, getString(R.string.settings_menu_hint), 13, Ui.TEXT2, false);
-        hint.setLineSpacing(Ui.dp(this, 2), 1f);
-        card.addView(hint);
-        card.addView(Ui.divider(this, Ui.DIVIDER, 1));
         // Poslední otevřená obrazovka (dřív volba „Poslední“).
         boolean last = MenuLayout.LAST.equals(start);
         LinearLayout lastRow = menuRow(last ? R.drawable.ic_home : 0, null,
@@ -2004,125 +1976,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 .show();
     }
 
-    private String contactVersionLabel(Contact c) {
-        String v = app.db.getContactAppVersion(c.id);
-        return v == null || v.trim().isEmpty()
-                ? getString(R.string.settings_update_unknown) : v;
-    }
-
-    private List<Contact> outdatedContacts() {
-        List<Contact> out = new ArrayList<>();
-        String current = App.versionName(this);
-        for (Contact c : app.db.getContacts()) {
-            if (App.versionOlder(app.db.getContactAppVersion(c.id), current)) out.add(c);
-        }
-        return out;
-    }
-
-    private void sendUpdatesToAll() {
-        final List<Contact> targets = outdatedContacts();
-        if (targets.isEmpty()) {
-            Ui.toast(this, getString(R.string.settings_update_none));
-            return;
-        }
-        Dialogs.confirm(this, getString(R.string.settings_update_send_all),
-                getString(R.string.settings_update_confirm, targets.size()),
-                getString(R.string.settings_update_send_all), () -> sendApk(targets));
-    }
-
-    private void sendUpdatesToSelected() {
-        final List<Contact> contacts = app.db.getContacts();
-        if (contacts.isEmpty()) {
-            Ui.toast(this, getString(R.string.notes_no_notebook));
-            return;
-        }
-        String[] items = new String[contacts.size()];
-        final boolean[] checked = new boolean[contacts.size()];
-        for (int i = 0; i < contacts.size(); i++) {
-            Contact c = contacts.get(i);
-            items[i] = getString(R.string.settings_update_contact, c.name,
-                    contactVersionLabel(c));
-        }
-        new Dialogs.Builder(this)
-                .setTitle(R.string.settings_update_send_selected)
-                .setMultiChoiceItems(items, checked,
-                        (d, which, isChecked) -> checked[which] = isChecked)
-                .setPositiveButton(R.string.send, (d, w) -> {
-                    List<Contact> targets = new ArrayList<>();
-                    for (int i = 0; i < contacts.size(); i++) {
-                        if (checked[i]) targets.add(contacts.get(i));
-                    }
-                    if (targets.isEmpty()) {
-                        Ui.toast(this, getString(R.string.settings_update_no_selection));
-                        return;
-                    }
-                    sendApk(targets);
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-    }
-
-    private void sendApk(List<Contact> targets) {
-        try {
-            List<String> ids = new ArrayList<>();
-            for (Contact c : targets) ids.add(c.id);
-            int sent = engine.sendSelfApk(ids);
-            Ui.toast(this, getString(R.string.settings_update_sent, sent));
-        } catch (Throwable t) {
-            Ui.toast(this, getString(R.string.error) + ": " + t.getMessage());
-        }
-    }
-
-    /** Zkopíruje běžící APK do cache, odkud ho může číst instalátor i sdílení. */
-    private java.io.File copySelfApkToShare() throws java.io.IOException {
-        File src = new File(getApplicationInfo().sourceDir);
-        File dir = com.otutom.notes.media.AttachmentProvider.apkShareDir(this);
-        File dst = new File(dir, "NotesOtuTom-" + App.versionName(this) + ".apk");
-        try (java.io.FileInputStream in = new java.io.FileInputStream(src);
-             java.io.FileOutputStream out = new java.io.FileOutputStream(dst)) {
-            byte[] buf = new byte[64 * 1024];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        }
-        return dst;
-    }
-
-    /** Otevře systémový instalátor s vlastním APK – instalace nebo přeinstalace. */
-    private void installSelfApk() {
-        try {
-            copySelfApkToShare();
-            android.net.Uri uri = com.otutom.notes.media.AttachmentProvider.apkUri(this);
-            Intent install = new Intent(Intent.ACTION_VIEW);
-            install.setDataAndType(uri, "application/vnd.android.package-archive");
-            install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(install);
-        } catch (Throwable t) {
-            Ui.toast(this, getString(R.string.error) + ": " + t.getMessage());
-        }
-    }
-
-    private void shareSelfApk() {
-        try {
-            copySelfApkToShare();
-            android.net.Uri uri = com.otutom.notes.media.AttachmentProvider.apkUri(this);
-            Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("application/vnd.android.package-archive");
-            send.putExtra(Intent.EXTRA_STREAM, uri);
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, getString(R.string.settings_update_share)));
-        } catch (Throwable t) {
-            Ui.toast(this, getString(R.string.error) + ": " + t.getMessage());
-        }
-    }
-
     private LinearLayout settingSwitch(String title, String desc, boolean checked, SwitchCallback cb) {
         LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
         LinearLayout col = Ui.linear(this, LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, title, 15, Ui.TEXT, true));
+        col.addView(Ui.text(this, title, 16, Ui.TEXT, true));
         if (desc != null && !desc.isEmpty()) {
-            TextView d = Ui.text(this, desc, 12, Ui.TEXT2, false);
+            TextView d = Ui.text(this, desc, 13, Ui.TEXT2, false);
             d.setLineSpacing(Ui.dp(this, 2), 1f);
             col.addView(d);
         }
@@ -2298,9 +2159,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
         row.setBackground(Ui.selectableRow(this));
         LinearLayout col = Ui.linear(this, LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, title, 15, Ui.TEXT, false));
+        col.addView(Ui.text(this, title, 16, Ui.TEXT, false));
         if (value != null && !value.isEmpty()) {
-            col.addView(Ui.text(this, value, 12, Ui.TEXT2, false));
+            col.addView(Ui.text(this, value, 13, Ui.TEXT2, false));
         }
         row.addView(col, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -2568,6 +2429,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
     @Override
     public void openTab(int t) {
+        leaveSettings();
         switchTab(t);
     }
 
@@ -2626,7 +2488,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         if (it.hasExtra(EXTRA_TAB) && prefs.onboarded()) {
             int t = it.getIntExtra(EXTRA_TAB, 0);
             it.removeExtra(EXTRA_TAB);
-            switchTab(t);
+            openTab(t);
         }
         boolean requests = it.getBooleanExtra("requests", false);
         if (requests) switchTab(0);

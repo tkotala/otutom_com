@@ -131,6 +131,12 @@ public abstract class BaseActivity extends Activity {
         return sideMenu != null && sideMenu.key(e) || super.dispatchKeyEvent(e);
     }
 
+    @Override
+    public void onContentChanged() {
+        super.onContentChanged();
+        Ui.fitBars(getWindow());
+    }
+
     /** Volá se každou sekundu, dokud je obrazovka viditelná. */
     protected void onTick() {
     }

@@ -26,9 +26,21 @@ public final class LangStore {
             {"it", "Italiano"}, {"nl", "Nederlands"}, {"no", "Norsk"}, {"pl", "Polski"}, {"pt", "Português"}, {"ro", "Română"},
             {"sk", "Slovenčina"}, {"fi", "Suomi"}, {"sv", "Svenska"}};
 
-    private final File dir;
+    /** Texty jazyka přibaleného v aplikaci. */
+    public interface Bundled { byte[] read(String code) throws IOException; }
 
-    public LangStore(File dir) { this.dir = dir; }
+    private final File dir;
+    private final Bundled bundled;
+
+    public LangStore(File dir) { this(dir, null); }
+
+    public LangStore(File dir, Bundled bundled) {
+        this.dir = dir;
+        this.bundled = bundled;
+    }
+
+    /** Přibalené jsou právě všechny hotové jazyky, balíček se pro ně nestahuje. */
+    private boolean inside(String code) { return bundled != null && READY.contains(code); }
 
     public static String url(String code) { return "https://notes.otutom.com/jazyky/" + code + PluginPackage.EXTENSION; }
 
@@ -61,21 +73,21 @@ public final class LangStore {
 
     private boolean available(String code) { return CS.equals(code) || EN.equals(code) || installed(code); }
 
-    public boolean installed(String code) { return validCode(code) && file(code).isFile(); }
+    public boolean installed(String code) { return inside(code) || validCode(code) && file(code).isFile(); }
 
     public List<String> installed() {
-        List<String> out = new ArrayList<>();
+        List<String> out = bundled == null ? new ArrayList<>() : onWeb();
         String[] names = dir.list();
         if (names == null) return out;
         Arrays.sort(names);
-        for (String n : names) if (n.endsWith(".json") && validCode(n.substring(0, n.length() - 5))) out.add(n.substring(0, n.length() - 5));
+        for (String n : names) if (n.endsWith(".json") && !inside(n.substring(0, n.length() - 5)) && validCode(n.substring(0, n.length() - 5))) out.add(n.substring(0, n.length() - 5));
         return out;
     }
 
-    /** Verze nainstalovaného balíčku, null = není. */
+    /** Verze nainstalovaného balíčku, null = není nebo je jazyk přibalený. */
     public String version(String code) {
         try {
-            Object v = installed(code) ? ((Map<?, ?>) Json.parse(text(code))).get("verze") : null;
+            Object v = !inside(code) && installed(code) ? ((Map<?, ?>) Json.parse(text(code))).get("verze") : null;
             return v instanceof String ? (String) v : null;
         } catch (IOException | RuntimeException e) {
             return null;
@@ -116,7 +128,7 @@ public final class LangStore {
         Lang.load(english, null);
     }
 
-    private String text(String code) throws IOException { return PluginPackage.utf8(Files.readAllBytes(file(code).toPath())); }
+    private String text(String code) throws IOException { return PluginPackage.utf8(inside(code) ? bundled.read(code) : Files.readAllBytes(file(code).toPath())); }
 
     private File file(String code) { return new File(dir, code + ".json"); }
 

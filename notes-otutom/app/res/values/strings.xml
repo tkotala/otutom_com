@@ -569,11 +569,6 @@
     <string name="note_grid_empty">Zatím žádné poznámky v tomto sešitě.</string>
     <string name="leave_notebook">Opustit sešit</string>
     <string name="leave_notebook_q">Opustit sešit %1$s? Poznámky z něj zmizí z tohoto zařízení.</string>
-    <string name="settings_update_confirm">Odeslat aktualizaci %1$d jiným zařízením se starší verzí?</string>
-    <string name="settings_update_send_selected">Vybrat zařízení k odeslání…</string>
-    <string name="settings_update_no_selection">Vyberte alespoň jedno zařízení.</string>
-    <string name="settings_update_contacts">Verze u zařízení</string>
-    <string name="settings_update_pick_hint">Zařízení bez známé verze jsou označená „neznámá verze“.</string>
 
     <!-- Nastavení poznámek -->
     <string name="settings_notes">Poznámky</string>
@@ -590,19 +585,6 @@
     <!-- Aktualizace -->
     <string name="settings_updates">Aktualizace</string>
     <string name="settings_update_current">Nainstalovaná verze: %1$s</string>
-    <string name="settings_update_install_here">Nainstalovat / přeinstalovat na tomto zařízení</string>
-    <string name="settings_update_install_here_desc">Otevře systémový instalátor s APK této verze</string>
-    <string name="settings_update_send_all">Odeslat aktualizaci do jiných zařízení</string>
-    <string name="settings_update_send_all_desc">Všem zařízením se starší nebo neznámou verzí</string>
-    <string name="settings_update_pick">Odeslat aktualizaci vybranému…</string>
-    <string name="settings_update_share">Sdílet APK mimo Notes OtuTom…</string>
-    <string name="settings_update_share_desc">Otevře systémové Sdílet; samo nic neodešle</string>
-    <string name="settings_update_none">Na všech zařízeních už běží stejná nebo novější verze.</string>
-    <string name="settings_update_sent">Aktualizace odešla do zařízení: %1$d</string>
-    <string name="settings_update_unknown">neznámá verze</string>
-    <string name="settings_update_contact">%1$s · %2$s</string>
-    <string name="update_message">Aktualizace Notes OtuTom %1$s. Klepnutím na přílohu nainstalujte.</string>
-    <string name="settings_update_hint">„Nainstalovat / přeinstalovat“ otevře instalátor na tomto zařízení. Do jiného zařízení se APK posílá jako příloha do přímého chatu; tam se nainstaluje klepnutím na přílohu (povolte neznámé zdroje).</string>
     <string name="select_messages">Označit více zpráv</string>
     <string name="selected_count">Vybráno: %1$d</string>
     <string name="delete_selected">Smazat vybrané</string>
@@ -694,9 +676,6 @@
     <string name="invite_accepted">✓ Přijato</string>
     <string name="invite_declined">Odmítnuto</string>
     <string name="invite_answer_failed">Pozvánku se nepodařilo přijmout.</string>
-    <string name="update_verified">Soubor ověřen (SHA-256 sedí) – klepněte na přílohu a nainstalujte</string>
-    <string name="update_corrupt">Soubor nesouhlasí s kontrolním součtem – neinstalujte</string>
-    <string name="update_ready_title">Aktualizace připravena k instalaci</string>
     <string name="download">Stáhnout</string>
     <string name="saved_to_pictures">Uloženo do Obrázky/Notes OtuTom</string>
     <string name="saved_to_downloads">Uloženo do Stažené/Notes OtuTom</string>

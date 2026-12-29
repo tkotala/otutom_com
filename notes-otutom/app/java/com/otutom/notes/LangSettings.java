@@ -23,7 +23,7 @@ import java.util.List;
 final class LangSettings {
     private LangSettings() {}
 
-    static LangStore store(Context c) { return new LangStore(new File(c.getFilesDir(), "jazyky")); }
+    static LangStore store(Context c) { return new LangStore(new File(c.getFilesDir(), "jazyky"), code -> asset(c, code)); }
 
     /** Volá se dřív než cokoli jiného, proto jen s kontextem od systému. */
     static void load(Context c) {
@@ -37,13 +37,15 @@ final class LangSettings {
 
     private static String systemTag() { return Resources.getSystem().getConfiguration().getLocales().get(0).toLanguageTag(); }
 
-    private static String english(Context c) throws IOException {
-        try (InputStream in = c.getAssets().open("jazyk/en.json")) {
+    private static String english(Context c) throws IOException { return new String(asset(c, LangStore.EN), java.nio.charset.StandardCharsets.UTF_8); }
+
+    private static byte[] asset(Context c, String code) throws IOException {
+        try (InputStream in = c.getAssets().open("jazyk/" + code + ".json")) {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             byte[] buf = new byte[16384];
             int r;
             while ((r = in.read(buf)) > 0) out.write(buf, 0, r);
-            return out.toString("UTF-8");
+            return out.toByteArray();
         }
     }
 
@@ -111,7 +113,7 @@ final class LangSettings {
 
     /** Jazykový balíček otevřený kteroukoli cestou, kterou se otevírají doplňky. */
     static void install(Activity a, PluginPackage p) {
-        Dialogs.confirm(a, Lang.t("Nainstalovat jazyk {0}?", p.name), Lang.t("Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Jazyk."),
+        Dialogs.confirm(a, Lang.t("Nainstalovat jazyk {0}?", p.name), Lang.t("Aplikace se přepne do tohoto jazyka. Změnit ho můžete v Nastavení → Vzhled a menu."),
                 Lang.t("Nainstalovat"), () -> {
                     try {
                         use(a, store(a).install(p, App.versionName(a)));

@@ -52,7 +52,7 @@ internal static class OtherUi
         col.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 15,
+            FontSize = 16,
             Foreground = UiHelpers.Brush("TextBrush"),
             TextWrapping = TextWrapping.Wrap
         });
@@ -61,7 +61,7 @@ internal static class OtherUi
             col.Children.Add(new TextBlock
             {
                 Text = value,
-                FontSize = 12,
+                FontSize = 13,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 0)
@@ -115,7 +115,7 @@ internal static class OtherUi
         col.Children.Add(new TextBlock
         {
             Text = title,
-            FontSize = 15,
+            FontSize = 16,
             FontWeight = FontWeights.SemiBold,
             Foreground = UiHelpers.Brush("TextBrush"),
             TextWrapping = TextWrapping.Wrap
@@ -125,7 +125,7 @@ internal static class OtherUi
             col.Children.Add(new TextBlock
             {
                 Text = description,
-                FontSize = 12,
+                FontSize = 13,
                 Foreground = UiHelpers.Brush("Text2Brush"),
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 2, 0, 0)

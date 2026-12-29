@@ -22,6 +22,7 @@ public final class Notifier {
     public static final String CH_REQUESTS = "requests";
     public static final String CH_TASKS = "tasks";
     public static final int SERVICE_ID = 1001;
+    private static final int UPDATE_ID = 1003;
 
     private Notifier() {}
 
@@ -56,6 +57,18 @@ public final class Notifier {
                 ctx.getString(R.string.nav_tasks), NotificationManager.IMPORTANCE_HIGH);
         tasks.enableVibration(true);
         nm.createNotificationChannel(tasks);
+    }
+
+    /** Nová verze: klepnutí otevře Obchod Play, nebo web, podle toho, odkud aplikace je. */
+    public static void update(Context ctx, String version) {
+        NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm == null) return;
+        String url = com.otutom.notes.App.updateUrl(ctx);
+        PendingIntent pi = PendingIntent.getActivity(ctx, 2, new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        nm.notify(UPDATE_ID, new Notification.Builder(ctx, CH_MESSAGES).setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(Lang.t("K dispozici je verze {0}", version)).setContentText(url)
+                .setContentIntent(pi).setAutoCancel(true).setColor(Color.rgb(124, 179, 66)).build());
     }
 
     public static Notification foreground(Context ctx, int connections) {

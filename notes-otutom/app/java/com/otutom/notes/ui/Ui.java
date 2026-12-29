@@ -369,9 +369,13 @@ public final class Ui {
         public final TextView title;
         public final TextView subtitle;
         public final LinearLayout actions;
-        private ImageButton navButton;
+        private final ImageButton navButton;
+        private final int navIcon;
+        private boolean navVisible = true;
+        private Runnable back;
 
         AppBar(Context c, int navIcon, Runnable nav, String titleText, String subtitleText) {
+            this.navIcon = navIcon;
             root = new LinearLayout(c);
             root.setOrientation(LinearLayout.HORIZONTAL);
             root.setGravity(Gravity.CENTER_VERTICAL);
@@ -382,7 +386,8 @@ public final class Ui {
             root.setLayoutParams(new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             navButton = iconButton(c, navIcon, c.getString(R.string.menu_open), WHITE, 52, v -> {
-                if (nav != null) nav.run();
+                if (back != null) back.run();
+                else if (nav != null) nav.run();
             });
             navButton.setLayoutParams(new LinearLayout.LayoutParams(dp(c, 52), dp(c, 56)));
             root.addView(navButton);
@@ -411,8 +416,18 @@ public final class Ui {
 
         /** Široký displej: menu je trvale vlevo, tlačítko ☰ se skryje a titulek dostane okraj. */
         public void setNavVisible(Context c, boolean visible) {
-            navButton.setVisibility(visible ? View.VISIBLE : View.GONE);
-            titleBox.setPadding(visible ? 0 : dp(c, 20), 0, dp(c, 4), 0);
+            navVisible = visible;
+            boolean show = visible || back != null;
+            navButton.setVisibility(show ? View.VISIBLE : View.GONE);
+            titleBox.setPadding(show ? 0 : dp(c, 20), 0, dp(c, 4), 0);
+        }
+
+        /** Místo ☰ šipka zpět (podstránka), i na širokém displeji; null = zase ☰. */
+        public void setBack(Context c, Runnable r) {
+            back = r;
+            navButton.setImageResource(r == null ? navIcon : R.drawable.ic_back);
+            navButton.setContentDescription(c.getString(r == null ? R.string.menu_open : R.string.back));
+            setNavVisible(c, navVisible);
         }
 
         public ImageButton addAction(Context c, int icon, String desc, Runnable r) {
@@ -671,5 +686,20 @@ public final class Ui {
 
     public static void examine(Activity a) {
         // pomocná metoda pro ladění; záměrně prázdná
+    }
+
+    /** Android 15+ kreslí aplikaci (cíl 35+) i pod lišty: obsah se odsadí o lišty, výřez a klávesnici, pod nimi zůstane barva záhlaví. */
+    public static void fitBars(android.view.Window w) {
+        if (w == null || android.os.Build.VERSION.SDK_INT < 35 || w.getContext().getApplicationInfo().targetSdkVersion < 35) return;
+        View c = w.findViewById(android.R.id.content);
+        if (c == null) return;
+        c.setBackgroundColor(w.getContext().getColor(isDark() ? R.color.navy_darkest : R.color.navy_dark));
+        c.setOnApplyWindowInsetsListener((v, i) -> {
+            android.graphics.Insets s = i.getInsets(android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+            v.setPadding(s.left, s.top, s.right, s.bottom);
+            return android.view.WindowInsets.CONSUMED;
+        });
+        c.requestApplyInsets();
     }
 }

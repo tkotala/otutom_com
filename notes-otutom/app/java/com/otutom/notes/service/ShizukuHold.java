@@ -30,6 +30,9 @@ public final class ShizukuHold {
     private static final int REQUEST = 4711;
     private static final long RENEW = 12 * 3600_000L;
 
+    /** Verze pro Obchod Play má místo této třídy nastroje/play/ShizukuHold.java, která nic nenabízí. */
+    public static final boolean OFFERED = true;
+
     public enum State { MISSING, STOPPED, DENIED, READY }
 
     private ShizukuHold() {}

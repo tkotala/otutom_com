@@ -33,19 +33,6 @@ public final class AttachmentProvider extends ContentProvider {
         return seg.length == 3 && seg[1].matches("[0-9a-f]{64}") ? new File(new File(ctx.getCacheDir(), "cast"), seg[1]) : null;
     }
 
-    /** Sdílení instalačního APK přes systémový „Sdílet“. */
-    public static Uri apkUri(Context ctx) {
-        File dir = apkShareDir(ctx);
-        String name = "NotesOtuTom-" + App.versionName(ctx) + ".apk";
-        return Uri.parse("content://" + AUTHORITY + "/apk/" + Uri.encode(name));
-    }
-
-    public static File apkShareDir(Context ctx) {
-        File d = new File(ctx.getCacheDir(), "share");
-        if (!d.exists()) d.mkdirs();
-        return d;
-    }
-
     public static Uri newCaptureUri(Context ctx) {
         File dir = captureDir(ctx);
         String name = "qr-" + System.currentTimeMillis() + ".jpg";
@@ -99,12 +86,6 @@ public final class AttachmentProvider extends ContentProvider {
                 if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = seg[2];
                 else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
             }
-        } else if ("apk".equals(seg[0])) {
-            File f = new File(apkShareDir(getContext()), new File(seg[1]).getName());
-            for (int i = 0; i < cols.length; i++) {
-                if (OpenableColumns.DISPLAY_NAME.equals(cols[i])) row[i] = f.getName();
-                else if (OpenableColumns.SIZE.equals(cols[i])) row[i] = f.length();
-            }
         }
         c.addRow(row);
         return c;
@@ -120,9 +101,6 @@ public final class AttachmentProvider extends ContentProvider {
         }
         if (seg.length >= 2 && "capture".equals(seg[0])) return "image/jpeg";
         if (seg.length == 3 && "cast".equals(seg[0])) return AttachmentStore.mimeFromName(seg[2]);
-        if (seg.length >= 2 && "apk".equals(seg[0])) {
-            return "application/vnd.android.package-archive";
-        }
         return null;
     }
 
@@ -140,8 +118,6 @@ public final class AttachmentProvider extends ContentProvider {
             file = captureFile(getContext(), uri);
         } else if ("cast".equals(seg[0])) {
             file = castFile(getContext(), seg);
-        } else if ("apk".equals(seg[0])) {
-            file = new File(apkShareDir(getContext()), new File(seg[1]).getName());
         } else {
             throw new FileNotFoundException("bad path");
         }

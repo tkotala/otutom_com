@@ -27,6 +27,12 @@ final class QuietSettings {
 
     private QuietSettings() {}
 
+    /** Stav na úvodu Nastavení: první období, případně kolik je dalších. */
+    static String summary(MainActivity a) {
+        List<QuietHours.Rule> r = QuietHours.parse(App.get(a).prefs.quietHours()).rules;
+        return r.isEmpty() ? Lang.t("Vypnutý") : time(r.get(0).from) + " – " + time(r.get(0).to) + (r.size() > 1 ? " · +" + (r.size() - 1) : "");
+    }
+
     static View card(MainActivity a) {
         LinearLayout card = Ui.card(a);
         QuietHours q = QuietHours.parse(App.get(a).prefs.quietHours());

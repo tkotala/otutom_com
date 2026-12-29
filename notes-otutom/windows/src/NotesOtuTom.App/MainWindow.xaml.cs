@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     private ChatView? _chat;
     private NotesView? _notes;
     private NotesOtuTom.App.Views.Tasks.TasksView? _tasks;
+    private NotesOtuTom.App.Views.Other.SettingsView? _settings;
     private NotesOtuTom.App.Views.Plugins.PluginView? _pluginView;
     private string? _pluginId;
     private Action? _fabAction;
@@ -104,7 +105,11 @@ public partial class MainWindow : Window
         Fab.Content = new TextBlock { Text = "\uE710", FontFamily = IconFont, FontSize = 22, Foreground = Brushes.White };
         Fab.Click += (_, _) => _fabAction?.Invoke();
         MenuButton.Click += (_, _) => OpenDrawer();
-        BackButton.Click += (_, _) => _pluginView?.GoBack();
+        BackButton.Click += (_, _) =>
+        {
+            if (_settings != null) _settings.GoBack();
+            else _pluginView?.GoBack();
+        };
         DrawerScrim.MouseLeftButtonUp += (_, _) => CloseDrawer();
         HeaderTitleBox.MouseLeftButtonUp += (_, _) => _titleAction?.Invoke(HeaderTitleBox);
         SizeChanged += (_, _) => ApplyResponsiveLayout();
@@ -113,6 +118,7 @@ public partial class MainWindow : Window
             if (e.Key != Key.Escape) return;
             if (DrawerOverlay.Visibility == Visibility.Visible) { CloseDrawer(); e.Handled = true; }
             else if (SubPageHost.Children.Count > 0) { CloseSubPage(); e.Handled = true; }
+            else if (_settings?.GoBack() == true) e.Handled = true;
         };
         // Úvodní obrazovka podle Nastavení → Menu (i doplněk).
         OpenKey(MenuLayout.Start(Views.Other.MenuItems.Layout(_engine), _prefs.StartKey(), _prefs.LastKey()));
@@ -307,8 +313,10 @@ public partial class MainWindow : Window
         BtIcon.Foreground = _engine.BtReady() ? green : NavOff;
     }
 
-    private void SwitchTab(int tab)
+    /// <param name="keep">Jen přestavění téže obrazovky: Nastavení zůstane na své podstránce.</param>
+    private void SwitchTab(int tab, bool keep = false)
     {
+        if (!keep) NotesOtuTom.App.Views.Other.SettingsView.Reset();
         CloseChat();
         CloseAllSubPages();
         CloseDrawer();
@@ -319,6 +327,7 @@ public partial class MainWindow : Window
         ContentHost.Children.Clear();
         _notes = null;
         _tasks = null;
+        _settings = null;
         ClosePlugin();
         _titleAction = null;
         HeaderTitleBox.Cursor = null;
@@ -376,17 +385,31 @@ public partial class MainWindow : Window
                 HeaderTitle.Text = plugin.Package.Section;
                 _pluginView = new NotesOtuTom.App.Views.Plugins.PluginView(_engine, _prefs, plugin);
                 _pluginView.HeaderChanged += ApplyPluginHeader;
-                _pluginView.Failed += () => SwitchTab(TabSettings);
+                _pluginView.Failed += () =>
+                {
+                    SwitchTab(TabSettings);
+                    _settings?.Open(NotesOtuTom.App.Views.Other.SettingsView.PagePlugins);
+                };
                 _pluginView.SpaceChanged += () => SwitchTab(TabPlugin);
                 ContentHost.Children.Add(_pluginView);
                 break;
             default:
-                HeaderTitle.Text = Lang.T("Nastavení");
                 HeaderInfo.ToolTip = Lang.T("Profil, síť, přílohy a diagnostika.");
                 HeaderActions.Children.Clear();
-                ContentHost.Children.Add(new NotesOtuTom.App.Views.Other.SettingsView(_engine));
+                _settings = new NotesOtuTom.App.Views.Other.SettingsView(_engine);
+                _settings.HeaderChanged += ApplySettingsHeader;
+                ContentHost.Children.Add(_settings);
+                ApplySettingsHeader();
                 break;
         }
+    }
+
+    private void ApplySettingsHeader()
+    {
+        if (_settings is not { } view) return;
+        HeaderTitle.Text = view.HeaderTitle;
+        BackButton.Visibility = view.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
+        HeaderInfo.Visibility = view.CanGoBack ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void ApplyTasksHeader()
@@ -1351,6 +1374,7 @@ public partial class MainWindow : Window
         SetFab(null, null);
         _notes = null;
         _tasks = null;
+        _settings = null;
         ClosePlugin();
         ContentHost.Children.Clear();
         _chat = new ChatView(this, _engine, _prefs, _db, group, id);
@@ -1585,14 +1609,14 @@ public partial class MainWindow : Window
     {
         if (_chat != null || SubPageHost.Children.Count > 0) return;
         BuildNav();   // mohla přibýt nebo zmizet sekce doplňku
-        SwitchTab(_tab);
+        SwitchTab(_tab, keep: true);
     }
 
     /// <summary>Po změně světlého/tmavého vzhledu znovu sestaví aktuální obrazovku.</summary>
     public void ReloadTheme()
     {
         BuildNav();
-        SwitchTab(_tab);
+        SwitchTab(_tab, keep: true);
     }
 
     public void ShowToast(string text)

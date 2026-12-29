@@ -18,7 +18,7 @@ import com.otutom.notes.service.ShizukuHold;
 import com.otutom.notes.ui.Dialogs;
 import com.otutom.notes.ui.Ui;
 
-/** Nastavení → Síť: stálé oznámení a držení přes Shizuku; nahoře upozornění, jen když se ukončování na tomto zařízení opakuje (0.9.35). */
+/** Nastavení → Běh na pozadí a baterie: stálé oznámení a držení přes Shizuku; nahoře upozornění, jen když se ukončování na tomto zařízení opakuje (0.9.35). */
 final class RunSettings {
     private final MainActivity a;
     private final App app;
@@ -31,8 +31,10 @@ final class RunSettings {
         hold = a.valueRow(a.getString(R.string.run_shizuku), " ", this::openShizuku);
         network.addView(Ui.divider(a, Ui.DIVIDER, 1));
         network.addView(notice);
-        network.addView(Ui.divider(a, Ui.DIVIDER, 1));
-        network.addView(hold);
+        if (ShizukuHold.OFFERED) {
+            network.addView(Ui.divider(a, Ui.DIVIDER, 1));
+            network.addView(hold);
+        }
         refresh();
     }
 

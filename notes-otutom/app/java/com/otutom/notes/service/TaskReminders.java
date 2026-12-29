@@ -135,6 +135,11 @@ public final class TaskReminders extends BroadcastReceiver {
 
     private static long millis(LocalDateTime t) { return t.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(); }
 
+    /** Smí se budit přesně na minutu. Od Androidu 14 to uživatel musí povolit v systému. */
+    public static boolean exact(Context c) {
+        return Build.VERSION.SDK_INT < 31 || ((AlarmManager) c.getSystemService(Context.ALARM_SERVICE)).canScheduleExactAlarms();
+    }
+
     private static void alarm(AlarmManager am, long at, PendingIntent pi) {
         if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi);

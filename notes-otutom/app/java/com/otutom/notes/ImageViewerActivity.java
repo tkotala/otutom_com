@@ -82,6 +82,12 @@ public final class ImageViewerActivity extends Activity {
     protected void attachBaseContext(Context base) { super.attachBaseContext(new LangContext(base)); }
 
     @Override
+    public void onContentChanged() {
+        super.onContentChanged();
+        com.otutom.notes.ui.Ui.fitBars(getWindow());
+    }
+
+    @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Intent it = getIntent();

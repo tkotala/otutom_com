@@ -39,6 +39,29 @@ final class PluginSettings {
         return true;
     }
 
+    /** Přibalené doplňky dostane jen nová instalace, jednou. Kdo aplikaci už má, o svých doplňcích rozhodl sám. */
+    static void bundled(App app) {
+        android.content.SharedPreferences sp = app.prefs.raw();
+        if (sp.contains("bundled_plugins")) return;
+        try {
+            android.content.pm.PackageInfo me = app.getPackageManager().getPackageInfo(app.getPackageName(), 0);
+            if (me.firstInstallTime == me.lastUpdateTime) {
+                String[] names = app.getAssets().list("doplnky");
+                for (String n : names == null ? new String[0] : names) {
+                    try (InputStream in = app.getAssets().open("doplnky/" + n)) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        for (int r; (r = in.read(buf)) > 0; ) out.write(buf, 0, r);
+                        if (app.plugins.get(PluginPackage.read(out.toByteArray()).id) == null) app.plugins.install(out.toByteArray());
+                    }
+                }
+            }
+            sp.edit().putBoolean("bundled_plugins", true).apply();
+        } catch (IOException | android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            LogStore.warn("Doplňky", "přibalené doplňky", e);
+        }
+    }
+
     static void pickPlugin(BaseActivity a) { pick(a, REQ_FILE); }
 
     static void menu(BaseActivity a, String pluginId) {
