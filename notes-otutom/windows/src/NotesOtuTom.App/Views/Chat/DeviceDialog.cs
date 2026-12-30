@@ -12,7 +12,7 @@ using NotesOtuTom.Core.Net;
 namespace NotesOtuTom.App.Views.Chat;
 
 /// <summary>
-/// Detail zařízení (obdoba ui/DeviceDialog.java): stav spojení, uložené adresy
+/// Spojení se zařízením (obdoba ui/DeviceDialog.java): stav spojení, uložené adresy
 /// se stavem, přidání adresy se zaškrtávátky známých IP + Jiná…, otisk pod ⓘ.
 /// </summary>
 public static class DeviceDialog
@@ -35,16 +35,6 @@ internal sealed class DeviceDialogWindow : Window
     private readonly TextBox _details;
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private string? _lastRev;
-    private readonly TextBlock _mineState = new()
-    {
-        FontSize = 14,
-        Foreground = UiHelpers.Brush("Text2Brush"),
-        TextWrapping = TextWrapping.Wrap,
-        Margin = new Thickness(0, 0, 0, 12)
-    };
-
-    private void ShowMine() => _mineState.Text = _engine.Db.MyDevice(_peerId) != 1 ? Lang.T("Štítky se s ním nesynchronizují.")
-        : _engine.Db.MarkedByPeer(_peerId) ? Lang.T("Štítky se synchronizují.") : Lang.T("Čeká se, až druhé zařízení označí za své i toto.");
 
     public DeviceDialogWindow(Window? owner, Engine engine, string peerId)
     {
@@ -81,34 +71,6 @@ internal sealed class DeviceDialogWindow : Window
 
         var content = new StackPanel();
         content.Children.Add(_pills);
-        var mine = new CheckBox
-        {
-            Content = Lang.T("Moje zařízení"),
-            FontSize = 16,
-            Foreground = UiHelpers.Brush("TextBrush"),
-            VerticalContentAlignment = VerticalAlignment.Center,
-            IsChecked = engine.Db.MyDevice(peerId) == 1,
-            Margin = new Thickness(0, 12, 0, 2)
-        };
-        mine.Click += (_, _) =>
-        {
-            if (mine.IsChecked == true) _engine.SetMyDevice(_peerId, true);
-            else
-            {
-                // Přestane být moje: co dostávalo ze sady Moje zařízení, jde rovnou odebrat.
-                HashSet<string> rest = ShareItems.Marked(_engine);
-                rest.Remove(_peerId);
-                if (ShareItems.ConfirmLosses(this, _engine, _engine.DeviceSetLosses(DeviceSets.Mine, rest, null)) is { } kick)
-                    _engine.SaveDeviceSet(DeviceSets.Mine, null, rest, null, kick);
-                else mine.IsChecked = true;
-            }
-            ShowMine();
-        };
-        content.Children.Add(mine);
-        content.Children.Add(_mineState);
-        ShowMine();
-        _timer.Tick += (_, _) => ShowMine();
-
         content.Children.Add(new TextBlock
         {
             Text = Lang.T("Adresy"),

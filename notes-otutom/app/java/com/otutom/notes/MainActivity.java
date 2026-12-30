@@ -105,6 +105,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     private List<Group> groups = new ArrayList<>();
     private GroupAdapter groupAdapter;
     private android.widget.ImageButton fab;
+    /** V Zařízeních je otevřená záložka Sady. */
+    private boolean setsTab;
+    private List<com.otutom.notes.net.Engine.SetInfo> deviceSets = new ArrayList<>();
     private String lastUiRevision;
     private static final String STATE_TAB = "tab", STATE_PAGE = "settingsPage", STATE_QUERY = "settingsQuery";
 
@@ -244,6 +247,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             return;
         } else if (tab == TAB_SETTINGS && settings != null && settings.back()) {
             return;
+        } else if (tab == TAB_DEVICES && setsTab) {
+            setsTab = false;
+            switchTab(TAB_DEVICES);
         } else if (tab != 0) {
             switchTab(0);
         } else {
@@ -609,7 +615,14 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
 
         FrameLayout holder = new FrameLayout(this);
         contacts = app.db.getDeviceList();
-        if (!contacts.isEmpty()) wrap.addView(setsRow());
+        if (contacts.isEmpty()) setsTab = false;
+        else wrap.addView(devicesTabs());
+        fab.setVisibility(setsTab ? View.GONE : View.VISIBLE);
+        if (setsTab) {
+            wrap.addView(setsList(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+            return wrap;
+        }
+        deviceSets = engine.deviceSets();
         contactsList = new ListView(this);
         contactsList.setBackgroundColor(Ui.BG);
         contactsList.setDivider(new ColorDrawable(Ui.DIVIDER));
@@ -640,29 +653,60 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         return wrap;
     }
 
-    /** Sady zařízení nad seznamem: klepnutí otevře, co se s nimi sdílí. */
-    private View setsRow() {
+    /** Záložky Zařízení a Sady nad seznamem. */
+    private View devicesTabs() {
         LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
-        row.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 4), Ui.dp(this, 8));
-        for (com.otutom.notes.net.Engine.SetInfo s : engine.deviceSets()) {
-            row.addView(setChip(s.name, () -> com.otutom.notes.ui.SetDialog.show(this, s.id, this::refreshTab)));
+        row.setBackgroundColor(Ui.NAVY);
+        for (int i = 0; i < 2; i++) {
+            boolean sets = i == 1, on = sets == setsTab;
+            LinearLayout tabBox = Ui.linear(this, LinearLayout.VERTICAL);
+            tabBox.setBackground(Ui.selectable(this));
+            TextView t = Ui.text(this, getString(sets ? R.string.sets : R.string.contacts), 16, on ? Ui.WHITE : 0xFFB8C4CF, on);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, Ui.dp(this, 12), 0, Ui.dp(this, 10));
+            tabBox.addView(t, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            View line = new View(this);
+            line.setBackgroundColor(on ? Ui.ONLINE : 0);
+            tabBox.addView(line, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Ui.dp(this, 3)));
+            tabBox.setSelected(on);
+            tabBox.setOnClickListener(v -> {
+                if (setsTab == sets) return;
+                setsTab = sets;
+                switchTab(TAB_DEVICES);
+            });
+            row.addView(tabBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         }
-        row.addView(setChip("+ " + getString(R.string.set_new), () -> com.otutom.notes.ui.SetDialog.create(this, this::refreshTab)));
-        android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(this);
-        scroll.setHorizontalScrollBarEnabled(false);
-        scroll.addView(row);
-        return scroll;
+        return row;
     }
 
-    private View setChip(String label, Runnable open) {
-        TextView t = Ui.chip(this, label, false);
-        t.setTextSize(16);
-        t.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
-        t.setOnClickListener(v -> open.run());
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.rightMargin = Ui.dp(this, 8);
-        t.setLayoutParams(lp);
-        return t;
+    /** Sady: která zařízení v nich jsou a co mají; klepnutí otevře detail. */
+    private View setsList() {
+        LinearLayout list = Ui.linear(this, LinearLayout.VERTICAL);
+        list.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 24));
+        String selfId = IdentityStore.get(this).id;
+        for (com.otutom.notes.net.Engine.SetInfo s : engine.deviceSets()) {
+            LinearLayout card = Ui.card(this);
+            card.addView(Ui.text(this, s.name, 17, Ui.TEXT, true));
+            List<String> names = new ArrayList<>(), items = new ArrayList<>();
+            for (java.util.Map.Entry<String, String> d : s.devices.entrySet()) names.add(d.getKey().equals(selfId) ? prefs.name() : d.getValue());
+            for (String g : s.shares) {
+                Group group = app.db.getGroup(g);
+                if (group != null) items.add(com.otutom.notes.ui.ShareItems.title(app, group));
+            }
+            if (!names.isEmpty()) card.addView(Ui.text(this, TextUtils.join(", ", names), 14, Ui.TEXT2, false));
+            if (!items.isEmpty()) card.addView(Ui.text(this, getString(R.string.set_has, TextUtils.join(", ", items)), 16, Ui.TEXT, false));
+            card.setClickable(true);
+            card.setOnClickListener(v -> com.otutom.notes.ui.SetActivity.open(this, s.id));
+            list.addView(card);
+        }
+        android.widget.Button add = Ui.button(this, "+ " + getString(R.string.set_new), false);
+        add.setOnClickListener(v -> com.otutom.notes.ui.SetActivity.create(this));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Ui.dp(this, 10);
+        list.addView(add, lp);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(list);
+        return scroll;
     }
 
     private View pendingBanner(List<PendingRequest> reqs, List<Contact> pendingOut) {
@@ -742,28 +786,15 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     }
 
     private void contactMenu(Contact c) {
-        String[] items = {getString(R.string.rename_contact), getString(R.string.device_title),
-                getString(R.string.access), getString(R.string.delete_contact)};
+        String[] items = {getString(R.string.access_all), getString(R.string.device_addresses),
+                getString(R.string.rename_contact), getString(R.string.delete_contact)};
         new Dialogs.Builder(this)
                 .setTitle(c.name)
                 .setItems(items, (d, which) -> {
-                    if (which == 0) {
-                        Dialogs.prompt(this, getString(R.string.rename_contact),
-                                getString(R.string.contact_name), c.name, false, false, text -> {
-                                    if (!text.isEmpty()) {
-                                        app.db.updateContactName(c.id, text);
-                                        refreshTab();
-                                    }
-                                });
-                    } else if (which == 1) {
-                        com.otutom.notes.ui.DeviceDialog.show(this, c.id);
-                    } else if (which == 2) {
-                        com.otutom.notes.ui.AccessDialog.show(this, c.id);
-                    } else {
-                        Dialogs.confirm(this, getString(R.string.delete_contact),
-                                getString(R.string.delete_contact_q, c.name),
-                                getString(R.string.delete), () -> engine.deleteContact(c.id));
-                    }
+                    if (which == 0) com.otutom.notes.ui.DeviceActivity.open(this, c.id);
+                    else if (which == 1) com.otutom.notes.ui.DeviceDialog.show(this, c.id);
+                    else if (which == 2) com.otutom.notes.ui.DeviceDialog.rename(this, c, this::refreshTab);
+                    else com.otutom.notes.ui.DeviceDialog.remove(this, c, this::refreshTab);
                 })
                 .show();
     }
@@ -2311,8 +2342,17 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 pills.addView(Ui.statusPill(MainActivity.this, ip == null ? "IP" : ip, ip != null));
                 pills.addView(Ui.statusPill(MainActivity.this, "BT", engine.hasBleConnection(c.id)));
             }
+            pills.setGravity(Gravity.CENTER_VERTICAL);
+            List<String> in = new ArrayList<>();
+            for (com.otutom.notes.net.Engine.SetInfo s : deviceSets) if (s.devices.containsKey(c.id)) in.add(s.name);
+            if (!in.isEmpty()) {
+                TextView names = Ui.text(MainActivity.this, TextUtils.join(", ", in), 14, Ui.TEXT2, false);
+                names.setSingleLine(true);
+                names.setEllipsize(TextUtils.TruncateAt.END);
+                pills.addView(names, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            }
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             plp.topMargin = Ui.dp(MainActivity.this, 5);
             col.addView(pills, plp);
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
@@ -2324,6 +2364,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             LinearLayout right = Ui.linear(MainActivity.this, LinearLayout.VERTICAL);
             right.setGravity(Gravity.END);
             right.addView(rowTime(c.lastMessageTime));
+            android.widget.ImageButton info = Ui.iconButton(MainActivity.this, R.drawable.ic_info, getString(R.string.access_all),
+                    Ui.TEXT2, 44, v -> com.otutom.notes.ui.DeviceActivity.open(MainActivity.this, c.id));
+            info.setFocusable(false); // jinak by řádek seznamu nešel klepnout
             if (c.unread > 0) {
                 TextView badge = Ui.badge(MainActivity.this, c.unread);
                 LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
@@ -2333,6 +2376,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 right.addView(badge, blp);
             }
             row.addView(right);
+            row.addView(info);
             return row;
         }
     }

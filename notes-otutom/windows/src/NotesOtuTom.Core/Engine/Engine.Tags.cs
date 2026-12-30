@@ -21,7 +21,9 @@ public sealed partial class Engine
     /// <summary>Odpověď uživatele „je to moje zařízení“; druhé straně se řekne hned, nebo po spojení.</summary>
     public void SetMyDevice(string peerId, bool mine)
     {
+        Dictionary<string, long> before = MineSince();
         _db.SetMyDevice(peerId, mine);
+        if (mine) KeepDirect(before);
         _ = Task.Run(() =>
         {
             foreach (Connection x in AllConnections(peerId)) SendMyDevice(x);
@@ -45,7 +47,9 @@ public sealed partial class Engine
         if (r.U8() != 1) return;
         bool on = r.U8() == 1;
         if (c.PeerId is not { } peer || _db.GetContact(peer)?.Accepted() != true) return;
+        Dictionary<string, long> before = MineSince();
         _db.SetMarkedByPeer(peer, on);
+        if (on) KeepDirect(before);
         StartTagSync(c);
         StartSetSync(c);
         if (on) SchedulePluginMerge();

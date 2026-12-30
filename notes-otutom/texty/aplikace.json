@@ -63,8 +63,6 @@
   "kde": [
    "android",
    "MainWindow.xaml.cs",
-   "ChatView.cs",
-   "SetDialog.cs",
    "MembersDialog.cs",
    "MenuItems.cs"
   ]
@@ -145,8 +143,8 @@
    "AddDeviceWindow.cs",
    "Dialogs.cs",
    "ImageViewerWindow.cs",
-   "AccessDialog.cs",
    "DeviceDialog.cs",
+   "SaveWindow.cs",
    "ImageZoomWindow.cs",
    "MembersDialog.cs",
    "ReminderWindow.cs"
@@ -159,7 +157,6 @@
    "MainWindow.xaml.cs",
    "ChatView.cs",
    "Dialogs.cs",
-   "AccessDialog.cs",
    "DeviceDialog.cs",
    "NoteDialogs.cs",
    "NoteEditor.cs",
@@ -185,9 +182,8 @@
   "kde": [
    "android",
    "AddDeviceWindow.cs",
-   "AccessDialog.cs",
    "DeviceDialog.cs",
-   "SetDialog.cs",
+   "SaveWindow.cs",
    "NoteEditor.cs",
    "SettingsView.Quiet.cs",
    "TasksView.cs"
@@ -811,6 +807,7 @@
   "kde": [
    "android",
    "AddDeviceWindow.cs",
+   "ShareItems.cs",
    "NotesView.cs",
    "MainWindow.cs",
    "index.html"
@@ -2654,34 +2651,11 @@
    "MyDevices.cs"
   ]
  },
- "my_device": {
-  "cs": "Moje zařízení",
-  "kde": [
-   "android",
-   "DeviceDialog.cs",
-   "Engine.DeviceSets.cs"
-  ]
- },
- "my_device_on": {
-  "cs": "Štítky se synchronizují.",
-  "kde": [
-   "android",
-   "DeviceDialog.cs"
-  ]
- },
  "my_device_wait": {
   "cs": "Čeká se, až druhé zařízení označí za své i toto.",
   "kde": [
    "android",
-   "DeviceDialog.cs",
    "ShareItems.cs"
-  ]
- },
- "my_device_off": {
-  "cs": "Štítky se s ním nesynchronizují.",
-  "kde": [
-   "android",
-   "DeviceDialog.cs"
   ]
  },
  "tags_unused": {
@@ -3010,45 +2984,11 @@
    "NotesView.cs"
   ]
  },
- "access": {
-  "cs": "Přístupy",
-  "kde": [
-   "android",
-   "MainWindow.xaml.cs",
-   "ChatView.cs"
-  ]
- },
- "access_title": {
-  "cs": "Přístupy – {0}",
-  "kde": [
-   "android",
-   "AccessDialog.cs"
-  ]
- },
  "access_notebooks": {
   "cs": "Sešity poznámek",
   "kde": [
    "android",
    "ShareItems.cs"
-  ]
- },
- "access_no_groups": {
-  "cs": "Žádné skupiny",
-  "kde": [
-   "android"
-  ]
- },
- "access_no_notebooks": {
-  "cs": "Žádné sešity",
-  "kde": [
-   "android"
-  ]
- },
- "access_saved": {
-  "cs": "Změněno přístupů: {0}",
-  "kde": [
-   "android",
-   "AccessDialog.cs"
   ]
  },
  "rename_group": {
@@ -3158,6 +3098,7 @@
   "cs": "Neuložené změny",
   "kde": [
    "android",
+   "SaveWindow.cs",
    "NoteEditor.cs"
   ]
  },
@@ -3172,6 +3113,7 @@
   "cs": "Zahodit",
   "kde": [
    "android",
+   "SaveWindow.cs",
    "NoteEditor.cs"
   ]
  },
@@ -3883,6 +3825,8 @@
   "cs": "Adresy",
   "kde": [
    "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs",
    "DeviceDialog.cs"
   ]
  },
@@ -3951,7 +3895,8 @@
   "kde": [
    "android",
    "MainWindow.xaml.cs",
-   "ChatView.cs"
+   "ChatView.cs",
+   "AccessDialog.cs"
   ]
  },
  "device_removed_toast": {
@@ -4864,10 +4809,18 @@
    "PluginSharing.cs"
   ]
  },
+ "set_mine": {
+  "cs": "Moje zařízení",
+  "kde": [
+   "android",
+   "Engine.DeviceSets.cs"
+  ]
+ },
  "sets": {
   "cs": "Sady",
   "kde": [
    "android",
+   "MainWindow.xaml.cs",
    "AccessDialog.cs",
    "MembersDialog.cs"
   ]
@@ -4876,6 +4829,7 @@
   "cs": "Nová sada",
   "kde": [
    "android",
+   "MainWindow.xaml.cs",
    "SetDialog.cs"
   ]
  },
@@ -4892,17 +4846,12 @@
    "android"
   ]
  },
- "set_saved": {
-  "cs": "Sada uložena",
-  "kde": [
-   "android",
-   "SetDialog.cs"
-  ]
- },
  "set_from": {
   "cs": "ze sady {0}",
   "kde": [
-   "android"
+   "android",
+   "AccessDialog.cs",
+   "MembersDialog.cs"
   ]
  },
  "access_uninstalled": {
@@ -4938,6 +4887,199 @@
   "kde": [
    "android",
    "AccessDialog.cs"
+  ]
+ },
+ "access_add": {
+  "cs": "Přidat přístup",
+  "kde": [
+   "android",
+   "AccessDialog.cs",
+   "SetDialog.cs"
+  ]
+ },
+ "access_add_to": {
+  "cs": "Co přidat pro {0}?",
+  "kde": [
+   "android",
+   "AccessDialog.cs",
+   "SetDialog.cs"
+  ]
+ },
+ "access_has": {
+  "cs": "Už má",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "access_direct": {
+  "cs": "Přímo",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_from_direct": {
+  "cs": "přímo",
+  "kde": [
+   "android",
+   "AccessDialog.cs",
+   "MembersDialog.cs"
+  ]
+ },
+ "access_also_direct": {
+  "cs": "i přímo",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_also_set": {
+  "cs": "i ze sady {0}",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_set_head": {
+  "cs": "Ze sady {0}",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_off_here": {
+  "cs": "vypnuto jen tady",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_will_get": {
+  "cs": "po uložení dostane",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_will_lose": {
+  "cs": "po uložení nebude mít",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "access_all": {
+  "cs": "Sady a přístupy",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs",
+   "ChatView.cs"
+  ]
+ },
+ "kind_group": {
+  "cs": "skupina",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "kind_notebook": {
+  "cs": "sešit",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "kind_plugin": {
+  "cs": "doplněk",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "kind_tasks": {
+  "cs": "úkoly",
+  "kde": [
+   "android",
+   "ShareItems.cs"
+  ]
+ },
+ "set_devices": {
+  "cs": "Zařízení v sadě",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_shares": {
+  "cs": "Co všechna mají",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_has": {
+  "cs": "Mají: {0}",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "set_device_gets": {
+  "cs": "po uložení dostane: {0}",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_device_loses": {
+  "cs": "po uložení přijde o: {0}",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_device_has": {
+  "cs": "už má: {0}",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_device_lacks": {
+  "cs": "nemá: {0}",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_device_restore": {
+  "cs": "Vrátit",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "set_kick_q": {
+  "cs": "{0} to má ze sady {1}. Vypne se to jen tomuto zařízení, v sadě zůstane.",
+  "kde": [
+   "android",
+   "MembersDialog.cs"
+  ]
+ },
+ "save_done": {
+  "cs": "Vše uloženo",
+  "kde": [
+   "android",
+   "SaveWindow.cs"
+  ]
+ },
+ "save_leave_q": {
+  "cs": "Uložit změny přístupů?",
+  "kde": [
+   "android",
+   "SaveWindow.cs"
   ]
  },
  "set_with": {
@@ -4986,13 +5128,6 @@
   "kde": [
    "android",
    "ShareItems.cs"
-  ]
- },
- "access_accepted": {
-  "cs": "přijato",
-  "kde": [
-   "android",
-   "AccessDialog.cs"
   ]
  },
  "access_resend": {
@@ -6701,12 +6836,6 @@
  },
  "t_c4f4f96dac": {
   "cs": "Připravuje se",
-  "kde": [
-   "MainWindow.xaml.cs"
-  ]
- },
- "t_4e83ef4b03": {
-  "cs": "+ Nová sada",
   "kde": [
    "MainWindow.xaml.cs"
   ]

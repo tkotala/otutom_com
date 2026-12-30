@@ -15,13 +15,13 @@ namespace NotesOtuTom.Core.Engine;
 /// </summary>
 public static class DeviceSets
 {
-    /// <summary>Sada, její zařízení, co sdílí, a ruční odebrání (id = skupina/zařízení), které sada nevrátí.</summary>
-    public const char Set = 's', Device = 'd', Share = 'g', Except = 'x';
+    /// <summary>Sada, její zařízení, co sdílí, ruční odebrání (id = skupina/zařízení), které sada nevrátí, a přímý přístup vedle sady (0.9.54).</summary>
+    public const char Set = 's', Device = 'd', Share = 'g', Except = 'x', Direct = 'p';
     public const string Mine = "mine";
     public const int DataRows = 40, MaxRows = 2000, MaxName = 64;
     private const int SumFrame = 0, RowsFrame = 1;
 
-    /// <summary>SetId je u Except prázdné; Id = zařízení, skupina, u Except skupina/zařízení, u Set prázdné.</summary>
+    /// <summary>SetId je u Except a Direct prázdné; Id = zařízení, skupina, u Except a Direct skupina/zařízení, u Set prázdné.</summary>
     public sealed record Row(char Kind, string SetId, string Id, string Name, long Updated, bool Deleted)
     {
         public string Pos() => Kind + ":" + SetId + ":" + Id;
@@ -47,7 +47,7 @@ public static class DeviceSets
     public static bool Valid(Row r, long now)
     {
         if (r.Updated <= 0 || r.Updated > now + TagSync.MaxAhead || r.Name.Length > 255) return false;
-        if (r.Kind == Except) return r.SetId.Length == 0 && Regex.IsMatch(r.Id, @"\A[0-9a-f]{32}/[^/]{1,64}\z");
+        if (r.Kind is Except or Direct) return r.SetId.Length == 0 && Regex.IsMatch(r.Id, @"\A[0-9a-f]{32}/[^/]{1,64}\z");
         if (r.Kind == Share) return IsSet(r.SetId) && Regex.IsMatch(r.Id, @"\A[0-9a-f]{32}\z");
         if (r.SetId == Mine || !IsSet(r.SetId)) return false;
         if (r.Kind == Set) return r.Id.Length == 0 && r.Name.Trim().Length > 0 && r.Name.Length <= MaxName;
@@ -115,15 +115,37 @@ public static class DeviceSets
         return Pairs(result);
     }
 
-    /// <summary>Kdo změnou sad (before → after) ztratí přístup, který mu nedává jiná sada.</summary>
+    /// <summary>Platné záznamy skupina/zařízení druhu Except nebo Direct.</summary>
+    public static HashSet<string> Marks(IEnumerable<Row> rows, char kind) =>
+        rows.Where(r => r.Kind == kind && !r.Deleted).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>Řádky, kterým druhé zařízení rozumí: přímý přístup zná až od 0.9.54, jinak by jim nikdy neseděl součet.</summary>
+    public static List<Row> Known(IEnumerable<Row> rows, bool direct) => rows.Where(r => direct || r.Kind != Direct).ToList();
+
+    /// <summary>Kdo má skupinu dosud jen přímo a změnou sad (before → after) ji dostane i ze sady. Zapíše se (Direct), aby o ni odebráním ze sady nepřišel.</summary>
+    public static List<Pair> Directs(IReadOnlyCollection<Row> before, IReadOnlyDictionary<string, long> mineBefore, IReadOnlyCollection<Row> after,
+        IReadOnlyDictionary<string, long> mineAfter, string self, IReadOnlyDictionary<string, HashSet<string>> members)
+    {
+        var result = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (var s in Live(after, Share))
+            foreach (string peer in Devices(after, s.Key, mineAfter).Keys.Where(p => p != self))
+                foreach (string group in s.Value.Keys)
+                    if (members.TryGetValue(group, out HashSet<string>? inside) && inside.Contains(peer) && !Covers(before, mineBefore, group, peer))
+                        result.Add(group + "/" + peer);
+        return Pairs(result);
+    }
+
+    /// <summary>Kdo změnou sad (before → after) ztratí přístup, který nemá přímo a nedává mu ho jiná sada.</summary>
     public static List<Pair> Losses(IReadOnlyCollection<Row> before, IReadOnlyDictionary<string, long> mineBefore, IReadOnlyCollection<Row> after,
         IReadOnlyDictionary<string, long> mineAfter, string self, IReadOnlyDictionary<string, HashSet<string>> members)
     {
         var result = new SortedSet<string>(StringComparer.Ordinal);
+        HashSet<string> direct = Marks(after, Direct);
         foreach (var s in Live(before, Share))
             foreach (string peer in Devices(before, s.Key, mineBefore).Keys.Where(p => p != self))
                 foreach (string group in s.Value.Keys)
-                    if (members.TryGetValue(group, out HashSet<string>? inside) && inside.Contains(peer) && !Covers(after, mineAfter, group, peer))
+                    if (members.TryGetValue(group, out HashSet<string>? inside) && inside.Contains(peer) && !direct.Contains(group + "/" + peer)
+                        && !Covers(after, mineAfter, group, peer))
                         result.Add(group + "/" + peer);
         return Pairs(result);
     }

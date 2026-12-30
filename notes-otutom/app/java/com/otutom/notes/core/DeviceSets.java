@@ -19,16 +19,16 @@ import java.util.TreeSet;
  * společné případy windows/vectors/device-sets.json, popis windows/spec/09-sady-zarizeni.md.
  */
 public final class DeviceSets {
-    /** Sada, její zařízení, co sdílí, a ruční odebrání (id = skupina/zařízení), které sada nevrátí. */
-    public static final char SET = 's', DEVICE = 'd', SHARE = 'g', EXCEPT = 'x';
+    /** Sada, její zařízení, co sdílí, ruční odebrání (id = skupina/zařízení), které sada nevrátí, a přímý přístup vedle sady (0.9.54). */
+    public static final char SET = 's', DEVICE = 'd', SHARE = 'g', EXCEPT = 'x', DIRECT = 'p';
     public static final String MINE = "mine";
     public static final int DATA_ROWS = 40, MAX_ROWS = 2000, MAX_NAME = 64;
     private static final int SUM = 0, ROWS = 1;
 
     public static final class Row {
         public final char kind;
-        public final String set;   // u EXCEPT prázdné
-        public final String id;    // zařízení, skupina, u EXCEPT skupina/zařízení; u SET prázdné
+        public final String set;   // u EXCEPT a DIRECT prázdné
+        public final String id;    // zařízení, skupina, u EXCEPT a DIRECT skupina/zařízení; u SET prázdné
         public final String name;
         public final long updated;
         public final boolean deleted;
@@ -87,7 +87,7 @@ public final class DeviceSets {
 
     public static boolean valid(Row r, long now) {
         if (r.updated <= 0 || r.updated > now + TagSync.MAX_AHEAD || r.name.length() > 255) return false;
-        if (r.kind == EXCEPT) return r.set.isEmpty() && r.id.matches("[0-9a-f]{32}/[^/]{1,64}");
+        if (r.kind == EXCEPT || r.kind == DIRECT) return r.set.isEmpty() && r.id.matches("[0-9a-f]{32}/[^/]{1,64}");
         if (r.kind == SHARE) return isSet(r.set) && r.id.matches("[0-9a-f]{32}");
         if (r.set.equals(MINE) || !isSet(r.set)) return false;
         if (r.kind == SET) return r.id.isEmpty() && !r.name.trim().isEmpty() && r.name.length() <= MAX_NAME;
@@ -162,16 +162,47 @@ public final class DeviceSets {
         return pairs(out);
     }
 
-    /** Kdo změnou sad (before → after) ztratí přístup, který mu nedává jiná sada. */
+    /** Platné záznamy skupina/zařízení druhu EXCEPT nebo DIRECT. */
+    public static Set<String> marks(Collection<Row> rows, char kind) {
+        Set<String> out = new TreeSet<>();
+        for (Row r : rows) if (r.kind == kind && !r.deleted) out.add(r.id);
+        return out;
+    }
+
+    /** Řádky, kterým druhé zařízení rozumí: přímý přístup zná až od 0.9.54, jinak by jim nikdy neseděl součet. */
+    public static List<Row> known(Collection<Row> rows, boolean direct) {
+        List<Row> out = new ArrayList<>();
+        for (Row r : rows) if (direct || r.kind != DIRECT) out.add(r);
+        return out;
+    }
+
+    /** Kdo má skupinu dosud jen přímo a změnou sad (before → after) ji dostane i ze sady. Zapíše se (DIRECT), aby o ni odebráním ze sady nepřišel. */
+    public static List<Pair> directs(Collection<Row> before, Map<String, Long> mineBefore, Collection<Row> after, Map<String, Long> mineAfter,
+                                     String self, Map<String, Set<String>> members) {
+        TreeSet<String> out = new TreeSet<>();
+        for (Map.Entry<String, Map<String, Row>> s : live(after, SHARE).entrySet()) {
+            for (String peer : devices(after, s.getKey(), mineAfter).keySet()) {
+                if (peer.equals(self)) continue;
+                for (String group : s.getValue().keySet()) {
+                    Set<String> in = members.get(group);
+                    if (in != null && in.contains(peer) && !covers(before, mineBefore, group, peer)) out.add(group + "/" + peer);
+                }
+            }
+        }
+        return pairs(out);
+    }
+
+    /** Kdo změnou sad (before → after) ztratí přístup, který nemá přímo a nedává mu ho jiná sada. */
     public static List<Pair> losses(Collection<Row> before, Map<String, Long> mineBefore, Collection<Row> after, Map<String, Long> mineAfter,
                                     String self, Map<String, Set<String>> members) {
         TreeSet<String> out = new TreeSet<>();
+        Set<String> direct = marks(after, DIRECT);
         for (Map.Entry<String, Map<String, Row>> s : live(before, SHARE).entrySet()) {
             for (String peer : devices(before, s.getKey(), mineBefore).keySet()) {
                 if (peer.equals(self)) continue;
                 for (String group : s.getValue().keySet()) {
                     Set<String> in = members.get(group);
-                    if (in != null && in.contains(peer) && !covers(after, mineAfter, group, peer)) out.add(group + "/" + peer);
+                    if (in != null && in.contains(peer) && !direct.contains(group + "/" + peer) && !covers(after, mineAfter, group, peer)) out.add(group + "/" + peer);
                 }
             }
         }

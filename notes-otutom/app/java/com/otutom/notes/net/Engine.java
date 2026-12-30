@@ -4082,8 +4082,10 @@ public final class Engine implements Connection.Host {
 
     /** Odpověď uživatele „je to moje zařízení“; druhé straně se řekne hned, nebo po spojení. */
     public void setMyDevice(String peerId, boolean mine) {
+        Map<String, Long> before = mineSince();
         app.db.setMyDevice(peerId, mine);
         pool.execute(() -> {
+            if (mine) keepDirect(before);
             for (Connection c : allConnections(peerId)) sendMyDevice(c);
             Connection c = anyConnection(peerId);
             if (c != null) {
@@ -4106,7 +4108,9 @@ public final class Engine implements Connection.Host {
         boolean on = in.u8() == 1;
         Contact ct = app.db.getContact(c.peerId);
         if (ct == null || !ct.accepted()) return;
+        Map<String, Long> before = mineSince();
         app.db.setMarkedByPeer(c.peerId, on);
+        if (on) keepDirect(before);
         startTagSync(c);
         startSetSync(c);
         if (on) schedulePluginMerge();
@@ -4198,6 +4202,8 @@ public final class Engine implements Connection.Host {
 
     /** První verze se sadami zařízení. */
     private static final String SETS_SINCE = "0.9.45";
+    /** Od této verze zná i přímý přístup vedle sady (DeviceSets.DIRECT). */
+    private static final String DIRECT_SINCE = "0.9.54";
 
     /** Sada pro obrazovku. */
     public static final class SetInfo {
@@ -4234,7 +4240,7 @@ public final class Engine implements Connection.Host {
         for (DeviceSets.Row r : rows) {
             String id = r.id;
             if (r.kind == DeviceSets.SHARE) id = app.db.pluginSpace(id);
-            else if (r.kind == DeviceSets.EXCEPT) id = app.db.pluginSpace(id.substring(0, id.indexOf('/'))) + id.substring(id.indexOf('/'));
+            else if (r.kind == DeviceSets.EXCEPT || r.kind == DeviceSets.DIRECT) id = app.db.pluginSpace(id.substring(0, id.indexOf('/'))) + id.substring(id.indexOf('/'));
             out.add(id.equals(r.id) ? r : new DeviceSets.Row(r.kind, r.set, id, r.name, r.updated, r.deleted));
         }
         return out;
@@ -4334,14 +4340,81 @@ public final class Engine implements Connection.Host {
         return out;
     }
 
-    private List<DeviceSets.Pair> losses(List<DeviceSets.Row> raw, List<DeviceSets.Row> changes, String set, java.util.Collection<String> devices) {
+    private static List<DeviceSets.Row> merged(List<DeviceSets.Row> raw, List<DeviceSets.Row> changes) {
         Map<String, DeviceSets.Row> after = new HashMap<>();
         for (DeviceSets.Row r : raw) after.put(r.pos(), r);
         for (DeviceSets.Row r : changes) after.put(r.pos(), r);
+        return new ArrayList<>(after.values());
+    }
+
+    /** Kdo měl dosud přístup jen přímo a teď ho kryje i sada, tomu se zapíše, aby mu po odebrání ze sady zůstal. */
+    private List<DeviceSets.Row> directRows(List<DeviceSets.Row> raw, Map<String, Long> mineBefore, List<DeviceSets.Row> after, Map<String, Long> mineAfter) {
+        List<DeviceSets.Row> rows = resolve(after), out = new ArrayList<>();
+        java.util.Set<String> has = DeviceSets.marks(rows, DeviceSets.DIRECT);
+        long at = nextSetTime(after);
+        for (DeviceSets.Pair p : DeviceSets.directs(resolve(raw), mineBefore, rows, mineAfter, IdentityStore.get(ctx).id, setMembers(rows))) {
+            if (!has.contains(p.toString())) out.add(new DeviceSets.Row(DeviceSets.DIRECT, "", p.toString(), "", at, false));
+        }
+        return out;
+    }
+
+    /** Zařízení právě začalo být moje: co mělo přímo, zapíše se vedle sady Moje zařízení. */
+    private void keepDirect(Map<String, Long> mineBefore) {
+        Map<String, Long> mine = mineSince();
+        if (mine.keySet().equals(mineBefore.keySet())) return;
+        List<DeviceSets.Row> raw = app.db.deviceSetRows();
+        shareSetRows(app.db.putDeviceSetRows(directRows(raw, mineBefore, raw, mine)), null);
+    }
+
+    /** Skupiny, které má zařízení zapsané přímo (DIRECT) nebo se mu ze sady vypnuly či je samo opustilo (EXCEPT). */
+    public java.util.Set<String> setMarks(String peerId, char kind) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String id : DeviceSets.marks(resolve(app.db.deviceSetRows()), kind)) {
+            int i = id.indexOf('/');
+            if (id.substring(i + 1).equals(peerId)) out.add(id.substring(0, i));
+        }
+        return out;
+    }
+
+    /**
+     * Přístupy jednoho zařízení: on = pozvat, i když se mu dřív ze sady vypnuly; off = odebrat a ze sady už nedávat.
+     * Místní prostory v on musí být napřed sdílené. done se zavolá na pozadí, až je hotovo.
+     */
+    public void setAccess(String peerId, java.util.Collection<String> on, java.util.Collection<String> off, Runnable done) {
+        pool.execute(() -> {
+            try {
+                for (String g : off) {
+                    Member m = app.db.getMember(g, peerId);
+                    if (m != null && (m.status == Protocol.MEMBER_JOINED || m.status == Protocol.MEMBER_INVITED)) kickFromGroup(g, peerId, false);
+                    else exceptFromSets(g, peerId);
+                }
+                for (String g : on) {
+                    clearMark(DeviceSets.EXCEPT, g, peerId);
+                    inviteToGroup(g, peerId, false);
+                }
+            } finally {
+                if (done != null) done.run();
+            }
+        });
+    }
+
+    private void clearMark(char kind, String groupId, String peerId) {
+        List<DeviceSets.Row> raw = app.db.deviceSetRows(), out = new ArrayList<>();
+        String key = app.db.pluginSpace(groupId) + "/" + peerId;
+        long at = nextSetTime(raw);
+        for (DeviceSets.Row r : raw) {
+            if (r.kind != kind || r.deleted) continue;
+            int i = r.id.indexOf('/');
+            if ((app.db.pluginSpace(r.id.substring(0, i)) + r.id.substring(i)).equals(key)) out.add(deleted(r, at));
+        }
+        shareSetRows(app.db.putDeviceSetRows(out), null);
+    }
+
+    private List<DeviceSets.Pair> losses(List<DeviceSets.Row> raw, List<DeviceSets.Row> changes, String set, java.util.Collection<String> devices) {
         List<DeviceSets.Row> before = resolve(raw);
         Map<String, Long> mine = mineSince(), mineAfter = new HashMap<>(mine);
         if (set.equals(DeviceSets.MINE) && devices != null) mineAfter.keySet().retainAll(devices);
-        return DeviceSets.losses(before, mine, resolve(after.values()), mineAfter, IdentityStore.get(ctx).id, setMembers(before));
+        return DeviceSets.losses(before, mine, resolve(merged(raw, changes)), mineAfter, IdentityStore.get(ctx).id, setMembers(before));
     }
 
     /** Kdo by změnou sady ztratil přístup (pro dotaz před uložením). */
@@ -4358,6 +4431,8 @@ public final class Engine implements Connection.Host {
                               boolean kick, boolean delete) {
         List<DeviceSets.Row> raw = app.db.deviceSetRows(), changes = setChanges(raw, set, name, devices, shares, delete);
         List<DeviceSets.Pair> losses = kick ? losses(raw, changes, set, devices) : new ArrayList<>();
+        Map<String, Long> mine = mineSince();
+        changes.addAll(directRows(raw, mine, merged(raw, changes), mine));
         List<DeviceSets.Row> changed = app.db.putDeviceSetRows(changes);
         if (set.equals(DeviceSets.MINE) && devices != null) {
             for (Contact c : app.db.getContacts()) {
@@ -4398,6 +4473,7 @@ public final class Engine implements Connection.Host {
     /** Zařízení odešlo nebo ho někdo odebral: sada ho nevrátí, dokud ji uživatel znovu nezmění. */
     private void exceptFromSets(String groupId, String peerId) {
         List<DeviceSets.Row> raw = app.db.deviceSetRows(), rows = resolve(raw);
+        clearMark(DeviceSets.DIRECT, groupId, peerId);
         boolean covered = peerId.equals(IdentityStore.get(ctx).id) ? setGivesMe(rows, groupId)
                 : DeviceSets.covers(rows, mineSince(), app.db.pluginSpace(groupId), peerId);
         if (!covered) return;
@@ -4415,14 +4491,18 @@ public final class Engine implements Connection.Host {
 
     /** Obě strany pošlou součet; komu nesedí, pošle všechny své řádky. */
     private void startSetSync(Connection c) {
-        if (sharesSets(c.peerId)) c.send(Protocol.DEVICE_SETS, DeviceSets.encodeSum(DeviceSets.sum(app.db.deviceSetRows())));
+        if (sharesSets(c.peerId)) c.send(Protocol.DEVICE_SETS, DeviceSets.encodeSum(DeviceSets.sum(setRowsFor(c.peerId, app.db.deviceSetRows()))));
+    }
+
+    private List<DeviceSets.Row> setRowsFor(String peerId, List<DeviceSets.Row> rows) {
+        return DeviceSets.known(rows, !App.versionOlder(app.db.getContactAppVersion(peerId), DIRECT_SINCE));
     }
 
     private void handleDeviceSets(Connection c, byte[] payload) throws Exception {
         if (!sharesSets(c.peerId)) return;
         DeviceSets.Frame f = DeviceSets.decode(payload);
         if (f.rows == null) {
-            List<DeviceSets.Row> all = app.db.deviceSetRows();
+            List<DeviceSets.Row> all = setRowsFor(c.peerId, app.db.deviceSetRows());
             if (DeviceSets.sum(all) != f.sum) sendSetRows(c, all);
             return;
         }
@@ -4445,7 +4525,7 @@ public final class Engine implements Connection.Host {
         for (Contact ct : app.db.getContacts()) {
             if (ct.id.equals(except) || !sharesSets(ct.id)) continue;
             Connection c = anyConnection(ct.id);
-            if (c != null) sendSetRows(c, rows);
+            if (c != null) sendSetRows(c, setRowsFor(ct.id, rows));
         }
     }
 

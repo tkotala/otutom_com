@@ -37,7 +37,8 @@ public final class MembersDialog {
         box.setPadding(pad, Ui.dp(a, 8), pad, Ui.dp(a, 4));
         final Dialogs.Box[] holder = new Dialogs.Box[1];
         box.addView(ShareItems.head(a, a.getString(R.string.sets), true));
-        for (Engine.SetInfo s : engine.deviceSets()) {
+        List<Engine.SetInfo> sets = engine.deviceSets();
+        for (Engine.SetInfo s : sets) {
             boolean on = s.shares.contains(groupId);
             ShareItems.Row r = ShareItems.row(a, s.name, on, () -> {
                 if (holder[0] != null) holder[0].dismiss();
@@ -57,14 +58,16 @@ public final class MembersDialog {
             row.addView(Ui.avatar(a, name, 38));
             LinearLayout col = Ui.linear(a, LinearLayout.VERTICAL);
             boolean self = m.peerId.equals(selfId);
+            List<String> from = ShareItems.setsWith(sets, groupId, m.peerId);
             col.addView(Ui.text(a, self ? name + " (" + a.getString(R.string.group_you) + ")" : name,
                     16, Ui.TEXT, true));
             if (!self) {
                 boolean invited = m.status == Protocol.MEMBER_INVITED;
                 boolean online = engine.isOnline(m.peerId);
-                col.addView(Ui.text(a, invited ? a.getString(R.string.member_invited_waiting)
+                col.addView(Ui.text(a, (invited ? a.getString(R.string.member_invited_waiting)
                                 : online ? a.getString(R.string.member_online)
-                                : a.getString(R.string.member_offline), 13,
+                                : a.getString(R.string.member_offline)) + " · "
+                                + (from.isEmpty() ? a.getString(R.string.access_from_direct) : a.getString(R.string.set_from, ShareItems.names(from))), 13,
                         invited ? Ui.WARN : online ? Ui.GREEN_DARK : Ui.TEXT2, false));
             }
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
@@ -76,7 +79,8 @@ public final class MembersDialog {
                 final String targetName = name;
                 row.addView(Ui.iconButton(a, R.drawable.ic_trash, a.getString(R.string.kick_member),
                         Ui.DANGER, 40, v -> Dialogs.confirm(a, a.getString(R.string.kick_member),
-                                a.getString(R.string.kick_member_q, targetName),
+                                from.isEmpty() ? a.getString(R.string.kick_member_q, targetName)
+                                        : a.getString(R.string.set_kick_q, targetName, ShareItems.names(from)),
                                 a.getString(R.string.kick_member), () -> {
                                     engine.kickFromGroup(groupId, targetId);
                                     if (holder[0] != null) holder[0].dismiss();

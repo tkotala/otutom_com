@@ -22,8 +22,8 @@ import com.otutom.notes.net.Engine;
 import com.otutom.notes.net.NetInfo;
 
 /**
- * Detail zařízení: stav spojení, adresy zadané uživatelem (přidat / smazat,
- * u každé stav) a otisk klíče pod ⓘ.
+ * Spojení se zařízením: stav, adresy zadané uživatelem (přidat / smazat,
+ * u každé stav) a otisk klíče pod ⓘ. Sady a přístupy má DeviceActivity.
  */
 public final class DeviceDialog {
     private DeviceDialog() {}
@@ -39,36 +39,6 @@ public final class DeviceDialog {
         content.setPadding(pad, Ui.dp(a, 8), pad, Ui.dp(a, 4));
         LinearLayout pills = Ui.linear(a, LinearLayout.HORIZONTAL);
         content.addView(pills);
-
-        android.widget.CheckBox mine = new android.widget.CheckBox(a);
-        mine.setText(R.string.my_device);
-        mine.setTextSize(16);
-        mine.setTextColor(Ui.TEXT);
-        mine.setButtonTintList(android.content.res.ColorStateList.valueOf(Ui.GREEN));
-        mine.setChecked(app.db.myDevice(peerId) == 1);
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        mlp.topMargin = Ui.dp(a, 10);
-        content.addView(mine, mlp);
-        TextView mineState = Ui.text(a, "", 14, Ui.TEXT2, false);
-        content.addView(mineState);
-        Runnable showMine = () -> mineState.setText(app.db.myDevice(peerId) != 1 ? R.string.my_device_off
-                : app.db.markedByPeer(peerId) ? R.string.my_device_on : R.string.my_device_wait);
-        showMine.run();
-        mine.setOnClickListener(v -> {
-            if (mine.isChecked()) {
-                engine.setMyDevice(peerId, true);
-                showMine.run();
-                return;
-            }
-            // Přestane být moje: co dostávalo ze sady Moje zařízení, jde rovnou odebrat.
-            java.util.Set<String> rest = ShareItems.marked(app);
-            rest.remove(peerId);
-            ShareItems.confirmLosses(a, engine.deviceSetLosses(com.otutom.notes.core.DeviceSets.MINE, rest, null, false), kick -> {
-                engine.saveDeviceSet(com.otutom.notes.core.DeviceSets.MINE, null, rest, null, kick, false);
-                showMine.run();
-            }, () -> mine.setChecked(true));
-        });
 
         TextView sec = Ui.text(a, a.getString(R.string.device_addresses), 14, Ui.TEXT2, true);
         sec.setPadding(0, Ui.dp(a, 16), 0, Ui.dp(a, 2));
@@ -110,7 +80,6 @@ public final class DeviceDialog {
                     dialog.dismiss();
                     return;
                 }
-                showMine.run();
                 StringBuilder rev = new StringBuilder();
                 String ip = engine.ipTransport(peerId);
                 boolean bt = engine.hasBleConnection(peerId);
@@ -151,6 +120,21 @@ public final class DeviceDialog {
         dialog.setOnDismissListener(d -> h.removeCallbacksAndMessages(null));
         dialog.show();
         render.run();
+    }
+
+    public static void rename(Activity a, Contact c, Runnable done) {
+        Dialogs.prompt(a, a.getString(R.string.rename_contact), a.getString(R.string.contact_name), c.name, false, false, text -> {
+            if (text.isEmpty()) return;
+            App.get(a).db.updateContactName(c.id, text);
+            done.run();
+        });
+    }
+
+    public static void remove(Activity a, Contact c, Runnable done) {
+        Dialogs.confirm(a, a.getString(R.string.delete_contact), a.getString(R.string.delete_contact_q, c.name), a.getString(R.string.delete), () -> {
+            App.get(a).engine.deleteContact(c.id);
+            done.run();
+        });
     }
 
     /** Nabídne všechny známé IP zařízení (zaškrtávátka) + ruční zadání. */

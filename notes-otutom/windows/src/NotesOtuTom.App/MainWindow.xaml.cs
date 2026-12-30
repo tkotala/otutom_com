@@ -755,28 +755,71 @@ public partial class MainWindow : Window
             return;
         }
 
-        list.Children.Add(BuildSetsRow());
+        list.Children.Add(BuildDevicesTabs());
+        if (_setsTab)
+        {
+            BuildSets(list);
+            return;
+        }
+        List<Engine.SetInfo> sets = _engine.GetDeviceSets();
         foreach (DataContact c in devices)
-            list.Children.Add(BuildDeviceRow(c));
+            list.Children.Add(BuildDeviceRow(c, sets));
     }
 
-    /// <summary>Sady zařízení nad seznamem: klepnutí otevře, co se s nimi sdílí.</summary>
-    private WrapPanel BuildSetsRow()
+    /// <summary>V Zařízeních je otevřená záložka Sady.</summary>
+    private bool _setsTab;
+
+    /// <summary>Záložky Zařízení a Sady nad seznamem.</summary>
+    private StackPanel BuildDevicesTabs()
     {
-        var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        void Add(string label, Action open)
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
+        foreach (bool sets in new[] { false, true })
         {
-            var b = UiHelpers.Button(label, "SecondaryButton", (_, _) =>
+            var b = UiHelpers.Button(sets ? Lang.T("Sady") : Lang.T("Zařízení"), sets == _setsTab ? "PrimaryButton" : "SecondaryButton", (_, _) =>
             {
-                open();
+                _setsTab = sets;
                 RefreshCurrent();
             });
-            b.Margin = new Thickness(0, 0, 8, 8);
+            b.Margin = new Thickness(0, 0, 8, 0);
             row.Children.Add(b);
         }
-        foreach (Engine.SetInfo s in _engine.GetDeviceSets()) Add(s.Name, () => SetDialog.Show(this, _engine, s.Id));
-        Add(Lang.T("+ Nová sada"), () => SetDialog.Create(this, _engine));
         return row;
+    }
+
+    /// <summary>Sady: která zařízení v nich jsou a co mají; klepnutí otevře detail.</summary>
+    private void BuildSets(StackPanel list)
+    {
+        SetFab(null, null);
+        string selfId = IdentityStore.Get(_prefs).Id;
+        foreach (Engine.SetInfo s in _engine.GetDeviceSets())
+        {
+            var col = new StackPanel();
+            void Text(string text, double size, bool bold, string brush) => col.Children.Add(new Emoji.Wpf.TextBlock
+            {
+                Text = text, FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, Foreground = UiHelpers.Brush(brush), TextWrapping = TextWrapping.Wrap
+            });
+            Text(s.Name, 17, true, "TextBrush");
+            string devices = string.Join(", ", s.Devices.Select(d => d.Key == selfId ? _prefs.Name() : d.Value));
+            string items = string.Join(", ", s.Shares.Select(_db.GetGroup).OfType<DataGroup>().Select(g => ShareItems.Title(_engine, g)));
+            if (devices.Length > 0) Text(devices, 14, false, "Text2Brush");
+            if (items.Length > 0) Text(Lang.T("Mají: {0}", items), 16, false, "TextBrush");
+            Border card = UiHelpers.Card(col);
+            card.Cursor = Cursors.Hand;
+            card.MouseLeftButtonUp += (_, _) =>
+            {
+                SetDialog.Show(this, _engine, s.Id);
+                RefreshCurrent();
+            };
+            list.Children.Add(card);
+        }
+        var add = UiHelpers.Button("+ " + Lang.T("Nová sada"), "SecondaryButton", (_, _) =>
+        {
+            SetDialog.Create(this, _engine);
+            RefreshCurrent();
+        });
+        add.HorizontalAlignment = HorizontalAlignment.Left;
+        add.Margin = new Thickness(0, 10, 0, 0);
+        list.Children.Add(add);
     }
 
     private Border BuildPendingBanner(List<PendingRequest> reqs, List<DataContact> pendingOut)
@@ -895,11 +938,12 @@ public partial class MainWindow : Window
         };
     }
 
-    private Border BuildDeviceRow(DataContact c)
+    private Border BuildDeviceRow(DataContact c, List<Engine.SetInfo> sets)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         var av = UiHelpers.Avatar(c.Name, 48);
@@ -926,6 +970,9 @@ public partial class MainWindow : Window
             pills.Children.Add(UiHelpers.Pill(ip ?? "IP", ip != null));
             pills.Children.Add(UiHelpers.Pill("BT", _engine.HasBleConnection(c.Id)));
         }
+        string inSets = string.Join(", ", sets.Where(s => s.Devices.ContainsKey(c.Id)).Select(s => s.Name));
+        if (inSets.Length > 0)
+            pills.Children.Add(new Emoji.Wpf.TextBlock { Text = inSets, FontSize = 14, Foreground = UiHelpers.Brush("Text2Brush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
         col.Children.Add(pills);
         Grid.SetColumn(col, 1);
         grid.Children.Add(col);
@@ -967,6 +1014,14 @@ public partial class MainWindow : Window
         }
         Grid.SetColumn(right, 2);
         grid.Children.Add(right);
+        Button detail = HeaderIcon("\uE946", Lang.T("Sady a přístupy"), () =>
+        {
+            AccessDialog.Show(this, _engine, c.Id);
+            RefreshCurrent();
+        });
+        detail.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(detail, 3);
+        grid.Children.Add(detail);
 
         var row = new Border
         {
@@ -998,10 +1053,14 @@ public partial class MainWindow : Window
                 RefreshCurrent();
             }
         };
-        var info = new MenuItem { Header = Lang.T("Zařízení") };
+        var info = new MenuItem { Header = Lang.T("Adresy") };
         info.Click += (_, _) => ShowDeviceInfo(c);
-        var access = new MenuItem { Header = Lang.T("Přístupy") };
-        access.Click += (_, _) => AccessDialog.Show(this, _engine, c.Id);
+        var access = new MenuItem { Header = Lang.T("Sady a přístupy") };
+        access.Click += (_, _) =>
+        {
+            AccessDialog.Show(this, _engine, c.Id);
+            RefreshCurrent();
+        };
         var delete = new MenuItem { Header = Lang.T("Odebrat zařízení") };
         delete.Click += (_, _) =>
         {
@@ -1013,9 +1072,9 @@ public partial class MainWindow : Window
                 RefreshCurrent();
             }
         };
-        menu.Items.Add(rename);
-        menu.Items.Add(info);
         menu.Items.Add(access);
+        menu.Items.Add(info);
+        menu.Items.Add(rename);
         menu.Items.Add(delete);
         return menu;
     }

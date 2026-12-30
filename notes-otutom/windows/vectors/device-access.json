@@ -1,0 +1,646 @@
+[
+ {
+  "co": "beze změny",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ],
+   [
+    "dovolena",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 0,
+  "ma": [
+   "nakupy",
+   "recepty",
+   "dovolena"
+  ]
+ },
+ {
+  "co": "vypnout ze sady jen tady",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "p recepty"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "recepty"
+  ],
+  "zmena": 1,
+  "ma": [
+   "nakupy"
+  ]
+ },
+ {
+  "co": "vypnout a zase zapnout není změna",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "p recepty",
+   "p recepty"
+  ],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 0,
+  "ma": [
+   "nakupy",
+   "recepty"
+  ]
+ },
+ {
+  "co": "zapnout vypnuté",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    0,
+    0,
+    1
+   ]
+  ],
+  "kroky": [
+   "p recepty"
+  ],
+  "zapnout": [
+   "recepty"
+  ],
+  "vypnout": [],
+  "zmena": 1,
+  "ma": [
+   "nakupy",
+   "recepty"
+  ]
+ },
+ {
+  "co": "ven ze sady: přímé zůstane",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    1,
+    0
+   ]
+  ],
+  "kroky": [
+   "s rodina"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "nakupy"
+  ],
+  "zmena": 1,
+  "ma": [
+   "recepty"
+  ]
+ },
+ {
+  "co": "ven ze sady a nechat přímo",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s rodina",
+   "p nakupy"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "recepty"
+  ],
+  "zmena": 1,
+  "ma": [
+   "nakupy"
+  ]
+ },
+ {
+  "co": "ven a zpět není změna, vypnuté zůstane vypnuté",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    0,
+    0,
+    1
+   ]
+  ],
+  "kroky": [
+   "s rodina",
+   "s rodina"
+  ],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 0,
+  "ma": [
+   "nakupy"
+  ]
+ },
+ {
+  "co": "ven z jedné ze dvou sad",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ],
+   [
+    "moje",
+    [
+     "prace",
+     "nakupy"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ],
+   [
+    "prace",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s rodina"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "recepty"
+  ],
+  "zmena": 1,
+  "ma": [
+   "nakupy",
+   "prace"
+  ]
+ },
+ {
+  "co": "poslední sada",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    1,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s rodina"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "nakupy",
+   "recepty"
+  ],
+  "zmena": 1,
+  "ma": []
+ },
+ {
+  "co": "nová sada přijde sama",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    0,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    0,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s rodina"
+  ],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 1,
+  "ma": [
+   "nakupy",
+   "recepty"
+  ]
+ },
+ {
+  "co": "nová sada bez jedné položky",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    0,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    0,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    0,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s rodina",
+   "p recepty"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "recepty"
+  ],
+  "zmena": 1,
+  "ma": [
+   "nakupy"
+  ]
+ },
+ {
+  "co": "nová sada zapne i dřív vypnuté",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy"
+    ],
+    0,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    0,
+    0,
+    1
+   ]
+  ],
+  "kroky": [
+   "s rodina"
+  ],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 1,
+  "ma": [
+   "nakupy"
+  ]
+ },
+ {
+  "co": "přidat a odebrat přímo",
+  "sady": [],
+  "polozky": [
+   [
+    "dovolena",
+    1,
+    0,
+    0
+   ],
+   [
+    "zahrada",
+    0,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "p dovolena",
+   "p zahrada"
+  ],
+  "zapnout": [
+   "zahrada"
+  ],
+  "vypnout": [
+   "dovolena"
+  ],
+  "zmena": 1,
+  "ma": [
+   "zahrada"
+  ]
+ },
+ {
+  "co": "moje bez potvrzení nic nedává",
+  "sady": [
+   [
+    "moje",
+    [
+     "prace"
+    ],
+    0,
+    0
+   ]
+  ],
+  "polozky": [
+   [
+    "prace",
+    0,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s moje"
+  ],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 1,
+  "ma": []
+ },
+ {
+  "co": "moje bez potvrzení: přístup je přímý",
+  "sady": [
+   [
+    "moje",
+    [
+     "prace"
+    ],
+    1,
+    0
+   ]
+  ],
+  "polozky": [
+   [
+    "prace",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "s moje"
+  ],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 1,
+  "ma": [
+   "prace"
+  ]
+ },
+ {
+  "co": "pozvánka ze sady ještě neodešla",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    0,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [],
+  "zapnout": [],
+  "vypnout": [],
+  "zmena": 0,
+  "ma": [
+   "nakupy",
+   "recepty"
+  ]
+ },
+ {
+  "co": "vypnout, co teprve přijde",
+  "sady": [
+   [
+    "rodina",
+    [
+     "nakupy",
+     "recepty"
+    ],
+    1,
+    1
+   ]
+  ],
+  "polozky": [
+   [
+    "nakupy",
+    0,
+    0,
+    0
+   ],
+   [
+    "recepty",
+    1,
+    0,
+    0
+   ]
+  ],
+  "kroky": [
+   "p nakupy"
+  ],
+  "zapnout": [],
+  "vypnout": [
+   "nakupy"
+  ],
+  "zmena": 1,
+  "ma": [
+   "recepty"
+  ]
+ }
+]

@@ -23,6 +23,32 @@ public class DeviceSetsTests
         string.Join(" ", got.Select(p => p.Group + "/" + p.Peer)) == string.Join(" ", c.GetProperty(want).EnumerateArray().Select(x => x.GetString())),
         c.GetProperty("co").GetString() + ": " + string.Join(" ", got));
 
+    /// <summary>Přístupy jednoho zařízení před uložením.</summary>
+    [Fact]
+    public void AccessVectorsMatchJava()
+    {
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(PluginStoreTests.VectorFile("device-access.json")));
+        foreach (JsonElement c in doc.RootElement.EnumerateArray())
+        {
+            string[] Names(JsonElement e) => e.EnumerateArray().Select(x => x.GetString()!).ToArray();
+            string what = c.GetProperty("co").GetString()!;
+            var d = new DeviceAccess(c.GetProperty("sady").EnumerateArray()
+                .Select(r => new DeviceAccess.SetRef(r[0].GetString()!, r[0].GetString()!, Names(r[1]), r[2].GetInt32() == 1, r[3].GetInt32() == 1)).ToList());
+            foreach (JsonElement r in c.GetProperty("polozky").EnumerateArray())
+                d.Add(r[0].GetString()!, r[1].GetInt32() == 1, r[2].GetInt32() == 1, r[3].GetInt32() == 1);
+            foreach (string step in Names(c.GetProperty("kroky")))
+            {
+                if (step.StartsWith("s ")) d.Toggle(d.Sets.Single(s => s.Id == step[2..]));
+                else d.Items.Single(i => i.Id == step[2..]).Want ^= true;
+            }
+            void Same(string part, IEnumerable<string> got) => Assert.True(Names(c.GetProperty(part)).SequenceEqual(got), what + ", " + part + ": " + string.Join(" ", got));
+            Same("zapnout", d.TurnOn());
+            Same("vypnout", d.TurnOff());
+            Same("ma", d.Items.Where(i => i.Want).Select(i => i.Id));
+            Assert.True(d.Dirty == (c.GetProperty("zmena").GetInt32() == 1), what);
+        }
+    }
+
     [Fact]
     public void VectorsMatchJava()
     {
@@ -35,6 +61,8 @@ public class DeviceSetsTests
         }
         foreach (JsonElement c in doc.RootElement.GetProperty("ztrati").EnumerateArray())
             Check(c, "ztrati", DeviceSets.Losses(Rows(c, "pred"), Mine(c, "mojePred"), Rows(c, "po"), Mine(c, "mojePo"), "ja", Members(c)));
+        foreach (JsonElement c in doc.RootElement.GetProperty("primo").EnumerateArray())
+            Check(c, "primo", DeviceSets.Directs(Rows(c, "pred"), Mine(c, "mojePred"), Rows(c, "po"), Mine(c, "mojePo"), "ja", Members(c)));
         JsonElement v = doc.RootElement.GetProperty("platne");
         foreach (JsonElement c in v.GetProperty("radky").EnumerateArray())
             Assert.True(DeviceSets.Valid(Row(c[0]), v.GetProperty("ted").GetInt64()) == (c[1].GetInt32() == 1), c.ToString());

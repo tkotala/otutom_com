@@ -33,10 +33,52 @@ import com.otutom.notes.plugin.PluginStore;
 import com.otutom.notes.tasks.Task;
 import com.otutom.notes.tasks.TaskStore;
 
-/** Společné pro Přístupy zařízení, okno sady a členy: co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou. */
-final class ShareItems {
+/** Společné pro detail zařízení, detail sady a členy: co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou. */
+public final class ShareItems {
     private static final int[] HEADS = {R.string.groups, R.string.access_notebooks, R.string.settings_plugins, R.string.nav_tasks};
     static final int UNINSTALLED = R.string.access_uninstalled;
+
+    /** Jednotné číslo druhu položky podle nadpisu oddílu. */
+    static int kind(int head) {
+        return head == R.string.groups ? R.string.kind_group : head == R.string.access_notebooks ? R.string.kind_notebook
+                : head == R.string.nav_tasks ? R.string.kind_tasks : head == UNINSTALLED ? R.string.access_uninstalled_sub : R.string.kind_plugin;
+    }
+
+    /** Výběr víc položek po druzích; has = co už má („název\nodkud“), jen k přečtení. */
+    static void pick(Activity a, String title, Map<Integer, List<Group>> offer, Collection<String> has, Consumer<List<Group>> done) {
+        LinearLayout box = Ui.linear(a, LinearLayout.VERTICAL);
+        int pad = Ui.dp(a, 24);
+        box.setPadding(pad, 0, pad, Ui.dp(a, 4));
+        Map<Group, Row> rows = new java.util.LinkedHashMap<>();
+        boolean first = true;
+        for (Map.Entry<Integer, List<Group>> s : offer.entrySet()) {
+            box.addView(head(a, a.getString(s.getKey()), first));
+            first = false;
+            for (Group g : s.getValue()) {
+                Row r = row(a, g.name, false, null);
+                r.sub(who(a, g, s.getValue()), Ui.TEXT2);
+                rows.put(g, r);
+                box.addView(r.view);
+            }
+        }
+        if (!has.isEmpty()) box.addView(head(a, a.getString(R.string.access_has), first));
+        for (String h : has) {
+            int nl = h.indexOf('\n');
+            box.addView(Ui.text(a, h.substring(0, nl), 16, Ui.TEXT2, false));
+            TextView from = Ui.text(a, h.substring(nl + 1), 14, Ui.GREEN_DARK, false);
+            from.setPadding(0, 0, 0, Ui.dp(a, 8));
+            box.addView(from);
+        }
+        android.widget.ScrollView scroll = new android.widget.ScrollView(a);
+        scroll.addView(box);
+        Dialogs.Builder b = new Dialogs.Builder(a).setTitle(title).setView(scroll).setNegativeButton(rows.isEmpty() ? R.string.close : R.string.cancel, null);
+        if (!rows.isEmpty()) b.setPositiveButton(R.string.add, (d, w) -> {
+            List<Group> picked = new ArrayList<>();
+            for (Map.Entry<Group, Row> e : rows.entrySet()) if (e.getValue().box.isChecked()) picked.add(e.getKey());
+            if (!picked.isEmpty()) done.accept(picked);
+        });
+        b.show();
+    }
 
     static final class Row {
         final LinearLayout view;
@@ -108,7 +150,7 @@ final class ShareItems {
     }
 
     /** Dnešní jméno: skupina doplňku si drží to, které měl při nasdílení. */
-    static String title(App app, Group g) {
+    public static String title(App app, Group g) {
         if (!g.pluginSpace()) return g.name;
         List<String> ids = app.db.getPluginIds(g.id);
         if (ids.contains(Task.PLUGIN)) return g.name;
@@ -218,9 +260,13 @@ final class ShareItems {
                 .show();
     }
 
-    static void confirmPlugins(Activity a, List<String> plugins, String with, Runnable yes) {
+    static void confirmPlugins(Activity a, List<String> plugins, String with, Runnable yes, Runnable cancel) {
         if (plugins.isEmpty()) yes.run();
-        else MembersDialog.confirmPluginShare(a, names(plugins), with, yes);
+        else new Dialogs.Builder(a).setTitle(a.getString(R.string.plugin_share_title, names(plugins), with))
+                .setMessage(a.getString(R.string.plugin_share_msg, with))
+                .setPositiveButton(R.string.plugin_share_yes, (d, w) -> yes.run())
+                .setNegativeButton(R.string.cancel, (d, w) -> { if (cancel != null) cancel.run(); })
+                .setOnCancelListener(d -> { if (cancel != null) cancel.run(); }).show();
     }
 
     /** Sady s touto položkou navíc nebo bez ní; po dotazech uloží a zavolá done. */
@@ -235,6 +281,13 @@ final class ShareItems {
             ensureShared(app, g);
             app.engine.saveDeviceSet(set.id, null, null, shares, kick, false);
             done.run();
-        }, done));
+        }, done), done);
+    }
+
+    /** Sady, ze kterých zařízení položku dostává. */
+    static List<String> setsWith(List<Engine.SetInfo> sets, String groupId, String peerId) {
+        List<String> out = new ArrayList<>();
+        for (Engine.SetInfo s : sets) if (s.shares.contains(groupId) && s.devices.containsKey(peerId)) out.add(s.name);
+        return out;
     }
 }

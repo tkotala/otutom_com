@@ -815,11 +815,45 @@ public class EngineIntegrationTests
         h.A.SaveDeviceSet(set, null, new[] { h.IdA }, null, false);
         Thread.Sleep(500);
         Assert.True(Joined(h.A, group, h.IdB));
+        // Nechaný přístup je přímý: nové zařazení a smazání sady už ho nevezme.
         h.A.SaveDeviceSet(set, null, new[] { h.IdA, h.IdB }, null, false);
+        Assert.Contains(group, h.A.SetMarks(h.IdB, DeviceSets.Direct));
+        Assert.Empty(h.A.DeviceSetLosses(set, null, null, true));
+        // Vypnout jen jemu: přístup i přímý záznam zmizí a sada ho nevrátí.
+        h.A.SetAccess(h.IdB, Array.Empty<string>(), new[] { group });
+        WaitFor(() => h.B.Db.GetGroup(group) == null, "B zůstal ve skupině");
+        Assert.Contains(group, h.A.SetMarks(h.IdB, DeviceSets.Except));
+        Assert.Empty(h.A.SetMarks(h.IdB, DeviceSets.Direct));
+        h.A.ApplyDeviceSets();
+        Assert.False(h.A.Db.GetMember(group, h.IdB)?.Status is Protocol.MemberInvited or Protocol.MemberJoined);
+        // Zapnout zpátky; teď ho má jen ze sady, takže smazání sady ho vezme.
+        h.A.SetAccess(h.IdB, new[] { group }, Array.Empty<string>());
+        Assert.Empty(h.A.SetMarks(h.IdB, DeviceSets.Except));
+        WaitFor(() => h.B.Db.GetGroupInvite(group)?.State == EngineType.InvitePending, "druhá pozvánka nedorazila");
+        Assert.True(h.B.AnswerGroupInvite(group, true));
+        WaitFor(() => Joined(h.A, group, h.IdB), "A nevidí B zpátky");
         Assert.Single(h.A.DeviceSetLosses(set, null, null, true));
         h.A.SaveDeviceSet(set, null, null, null, true, true);
-        WaitFor(() => h.B.Db.GetGroup(group) == null, "B zůstal ve skupině");
+        WaitFor(() => h.B.Db.GetGroup(group) == null, "B zůstal ve skupině po smazání sady");
         Assert.Single(h.A.GetDeviceSets());
+    }
+
+    /// <summary>Co mělo zařízení přímo, než začalo být moje, mu po vyřazení ze sady zůstane; záznam dostane i druhé moje zařízení.</summary>
+    [Fact]
+    public void Direct_Access_Survives_Being_Mine()
+    {
+        using var h = Harness.Start();
+        h.Pair();
+        string own = h.A.CreateGroup("Přímo", new List<string> { h.IdB })!.Id, set = h.A.CreateGroup("Ze sady", null)!.Id;
+        WaitFor(() => h.B.Db.GetGroupInvite(own)?.State == EngineType.InvitePending, "pozvánka nedorazila");
+        Assert.True(h.B.AnswerGroupInvite(own, true));
+        WaitFor(() => Joined(h.A, own, h.IdB), "A nevidí B");
+        h.A.SaveDeviceSet(DeviceSets.Mine, null, null, new[] { own, set }, false);
+        MarkMine(h);
+        WaitFor(() => Joined(h.A, set, h.IdB), "sada nedala");
+        Assert.Equal(new[] { own }, h.A.SetMarks(h.IdB, DeviceSets.Direct));
+        WaitFor(() => h.B.SetMarks(h.IdB, DeviceSets.Direct).Contains(own), "záznam nedorazil druhému zařízení");
+        Assert.Equal(new[] { new DeviceSets.Pair(set, h.IdB) }, h.A.DeviceSetLosses(DeviceSets.Mine, Array.Empty<string>(), null));
     }
 
     [Fact]

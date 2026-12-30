@@ -17,6 +17,7 @@ Komu se sdílí skupina, sešit, doplněk nebo projekt úkolů najednou. Kód: `
 | `d` | ID sady | ID zařízení | zařízení v sadě |
 | `g` | `mine` nebo ID sady | ID skupiny | co sada sdílí |
 | `x` | prázdné | `skupina/zařízení` | zařízení bylo odebráno ručně nebo samo odešlo |
+| `p` | prázdné | `skupina/zařízení` | zařízení má přístup i přímo, nejen ze sady (od 0.9.54) |
 
 - Prostor doplňku sloučený do jiného (05-doplnky.md) se při čtení převede na ten společný.
 - Čas nové změny je vždy vyšší než nejvyšší uložený, aby neprohrála kvůli opožděným hodinám.
@@ -38,3 +39,11 @@ Součet pošlou obě strany po `MY_DEVICE`; komu nesedí, pošle všechny své �
 
 - Doplněk se pozná podle id, ne podle jména skupiny: ta si drží jméno z doby nasdílení (Lidé = dnešní Vděčnost). Ukazuje se jméno nainstalovaného balíčku.
 - Odinstalovaný doplněk se ke sdílení nenabízí. Když se jeho data ještě sdílejí, jsou zvlášť v oddíle „Odinstalované doplňky“; jdou jen ukončit, po dotazu. Samo se nic nemaže.
+
+## Přímý přístup a vypnutí jen tady (0.9.54)
+- Zařízení má vše ze svých sad, kromě toho, co se mu vypnulo (`x`), a k tomu to, co dostalo přímo.
+- Přímý přístup = člen, kterého žádná sada nekryje. Jakmile ho nějaká sada krýt začne (změna sady, zařízení začne být moje), zapíše se řádek `p`, aby o přístup odebráním ze sady nepřišel. Odebrání nebo odchod ho smaže.
+- Vypnutí jen tady = odebrání a řádek `x`; zapnutí `x` smaže a zařízení pozve. V sadě je u zařízení vidět „nemá: …“ s tlačítkem Vrátit.
+- Starší verze řádek `p` neznají: neposílá se jim a nepočítá se jim do součtu.
+- Rozpracované změny detailu zařízení drží `core/DeviceAccess.java` = `Core/Engine/DeviceAccess.cs`, společné případy `vectors/device-access.json`. Zapisují se až po Uložit.
+- Moje zařízení, které druhá strana ještě nepotvrdila, nic nedává ani nekryje.

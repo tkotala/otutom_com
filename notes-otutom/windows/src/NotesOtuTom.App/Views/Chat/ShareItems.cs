@@ -11,12 +11,48 @@ using DataGroup = NotesOtuTom.Core.Data.Group;
 
 namespace NotesOtuTom.App.Views.Chat;
 
-/// <summary>Společné pro Přístupy zařízení, okno sady a členy (ui/ShareItems.java): co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou.</summary>
+/// <summary>Společné pro detail zařízení, detail sady a členy (ui/ShareItems.java): co jde sdílet, řádek se zaškrtávátkem a dotazy před změnou.</summary>
 internal static class ShareItems
 {
     public static string Uninstalled => Lang.T("Odinstalované doplňky");
     public static string UninstalledSub => Lang.T("doplněk tu není nainstalovaný");
     public static string WaitText => Lang.T("Čeká se, až druhé zařízení označí za své i toto.");
+
+    /// <summary>Jednotné číslo druhu položky podle nadpisu oddílu.</summary>
+    public static string Kind(string head) => head == Lang.T("Skupiny") ? Lang.T("skupina") : head == Lang.T("Sešity poznámek") ? Lang.T("sešit")
+        : head == Lang.T("Úkoly") ? Lang.T("úkoly") : head == Uninstalled ? UninstalledSub : Lang.T("doplněk");
+
+    /// <summary>Výběr víc položek po druzích; has = co už má a odkud, jen k přečtení.</summary>
+    public static List<DataGroup> Pick(Window owner, Engine engine, string title, List<(string Head, DataGroup Group)> offer, List<(string Name, string From)> has)
+    {
+        var box = new StackPanel();
+        var rows = new List<(DataGroup Group, Row Row)>();
+        foreach (var section in offer.GroupBy(o => o.Head))
+        {
+            box.Children.Add(Head(section.Key, box.Children.Count == 0));
+            List<DataGroup> groups = section.Select(o => o.Group).ToList();
+            foreach (DataGroup g in groups)
+            {
+                var r = new Row(g.Name, false);
+                r.Sub(Who(engine, g, groups), "Text2Brush");
+                rows.Add((g, r));
+                box.Children.Add(r.Line);
+            }
+        }
+        if (has.Count > 0) box.Children.Add(Head(Lang.T("Už má"), box.Children.Count == 0));
+        foreach ((string name, string from) in has)
+        {
+            box.Children.Add(new Emoji.Wpf.TextBlock { Text = name, FontSize = 16, Foreground = UiHelpers.Brush("Text2Brush"), TextWrapping = TextWrapping.Wrap });
+            box.Children.Add(new TextBlock { Text = from, FontSize = 14, Foreground = UiHelpers.Brush("AccentDarkBrush"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+        }
+        var scroll = new ScrollViewer { Content = box, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxHeight = 460 };
+        if (rows.Count == 0)
+        {
+            Dialogs.Sheet(owner, title, _ => scroll);
+            return new();
+        }
+        return Dialogs.Form(owner, title, scroll, Lang.T("Přidat")) == 1 ? rows.Where(r => r.Row.Checked).Select(r => r.Group).ToList() : new();
+    }
 
     /// <summary>Řádek se zaškrtávátkem a stavem pod názvem; Line = celý řádek i s případným tlačítkem.</summary>
     public sealed class Row

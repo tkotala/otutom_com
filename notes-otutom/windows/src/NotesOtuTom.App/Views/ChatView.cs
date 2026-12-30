@@ -1413,9 +1413,9 @@ public sealed class ChatView : UserControl
         }
         else
         {
-            var info = new MenuItem { Header = Lang.T("Zařízení") };
+            var info = new MenuItem { Header = Lang.T("Adresy") };
             info.Click += (_, _) => ShowDeviceInfo();
-            var access = new MenuItem { Header = Lang.T("Přístupy") };
+            var access = new MenuItem { Header = Lang.T("Sady a přístupy") };
             access.Click += (_, _) => AccessDialog.Show(Window.GetWindow(this), _engine, _convId);
             var clear = new MenuItem { Header = Lang.T("Vyčistit chat") };
             clear.Click += (_, _) => ClearChat();

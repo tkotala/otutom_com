@@ -53,6 +53,29 @@ public final class Dialogs {
 
     // ------------------------------------------------------------------ Box
 
+    /** Tlačítka vedle sebe; když se nevejdou (dlouhý text, velké písmo), jdou pod sebe a žádné se neuřízne. */
+    private static final class ButtonBar extends LinearLayout {
+        ButtonBar(Context c) {
+            super(c);
+            setGravity(Gravity.CENTER_VERTICAL);
+        }
+
+        @Override protected void onMeasure(int width, int height) {
+            int need = getPaddingLeft() + getPaddingRight(), any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            for (int i = 0; i < getChildCount(); i++) {
+                View v = getChildAt(i);
+                if (!(v instanceof Button)) continue;
+                v.measure(any, any);
+                need += v.getMeasuredWidth() + ((LayoutParams) v.getLayoutParams()).leftMargin;
+            }
+            boolean column = MeasureSpec.getMode(width) != MeasureSpec.UNSPECIFIED && need > MeasureSpec.getSize(width);
+            setOrientation(column ? VERTICAL : HORIZONTAL);
+            setGravity(column ? Gravity.END : Gravity.CENTER_VERTICAL);
+            for (int i = 0; i < getChildCount(); i++) if (!(getChildAt(i) instanceof Button)) getChildAt(i).setVisibility(column ? GONE : VISIBLE);
+            super.onMeasure(width, height);
+        }
+    }
+
     /** Dialog aplikace. Vzniká přes {@link Builder}. */
     public static final class Box extends Dialog {
         private final Button[] buttons = new Button[3]; // pozitivní, negativní, neutrální
@@ -227,8 +250,7 @@ public final class Dialogs {
 
             // Tlačítka: neutrální vlevo, zrušit a potvrdit vpravo (jako v Androidu)
             if (btnText[0] != null || btnText[1] != null || btnText[2] != null) {
-                LinearLayout bar = Ui.linear(c, LinearLayout.HORIZONTAL);
-                bar.setGravity(Gravity.CENTER_VERTICAL);
+                LinearLayout bar = new ButtonBar(c);
                 bar.setPadding(Ui.dp(c, 16), Ui.dp(c, 10), Ui.dp(c, 16), Ui.dp(c, 16));
                 if (btnText[2] != null) bar.addView(makeButton(d, 2));
                 bar.addView(new View(c), new LinearLayout.LayoutParams(0, 1, 1f));

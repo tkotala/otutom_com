@@ -128,6 +128,10 @@ internal sealed class MembersDialogWindow : Window
         Content = root;
     }
 
+    /// <summary>Sady, ze kterých to zařízení dostává.</summary>
+    private string SetsWith(string peerId) => string.Join(", ", _engine.GetDeviceSets()
+        .Where(s => s.Shares.Contains(_groupId) && s.Devices.ContainsKey(peerId)).Select(s => s.Name));
+
     private FrameworkElement BuildMemberRow(DataMember m, DataGroup g)
     {
         string name = string.IsNullOrWhiteSpace(m.Name) ? NetInfo.ShortId(m.PeerId) : m.Name;
@@ -163,10 +167,12 @@ internal sealed class MembersDialogWindow : Window
         {
             string targetId = m.PeerId;
             string targetName = name;
+            string from = SetsWith(targetId);
             var trash = UiHelpers.Button("🗑", "IconButton", (_, _) =>
             {
                 if (!NoteDialogs.Confirm(this, Lang.T("Odebrat člena"),
-                        Lang.T("Odebrat {0}? Ztratí přístup na všech zařízeních, znovu ho lze přidat.", targetName),
+                        from.Length == 0 ? Lang.T("Odebrat {0}? Ztratí přístup na všech zařízeních, znovu ho lze přidat.", targetName)
+                            : Lang.T("{0} to má ze sady {1}. Vypne se to jen tomuto zařízení, v sadě zůstane.", targetName, from),
                         Lang.T("Odebrat člena")))
                     return;
                 _engine.KickFromGroup(_groupId, targetId);
@@ -197,7 +203,8 @@ internal sealed class MembersDialogWindow : Window
             string status = invited ? Lang.T("pozváno – čeká na připojení")
                 : online ? "online" : "offline";
             Brush color = invited ? NoteUi.Warn : online ? NoteUi.GreenDark : NoteUi.Text2;
-            col.Children.Add(NoteUi.Label(status, 13, false, color));
+            string from = SetsWith(m.PeerId);
+            col.Children.Add(NoteUi.Label(status + " · " + (from.Length == 0 ? Lang.T("přímo") : Lang.T("ze sady {0}", from)), 13, false, color));
         }
         row.Children.Add(col);
         return row;

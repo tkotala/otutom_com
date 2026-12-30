@@ -1076,13 +1076,13 @@ public final class ChatActivity extends BaseActivity implements Bus.Listener {
 
     /** Menu přímého chatu: informace o kontaktu, výběr zpráv, vyčištění. */
     private void chatMenu() {
-        String[] items = {getString(R.string.device_title), getString(R.string.access),
+        String[] items = {getString(R.string.access_all), getString(R.string.device_addresses),
                 getString(R.string.select_messages), getString(R.string.clear_chat)};
         new Dialogs.Builder(this)
                 .setTitle(contact.name)
                 .setItems(items, (d, which) -> {
-                    if (which == 0) com.otutom.notes.ui.DeviceDialog.show(this, contact.id);
-                    else if (which == 1) com.otutom.notes.ui.AccessDialog.show(this, contact.id);
+                    if (which == 0) com.otutom.notes.ui.DeviceActivity.open(this, contact.id);
+                    else if (which == 1) com.otutom.notes.ui.DeviceDialog.show(this, contact.id);
                     else if (which == 2) startSelection(null);
                     else clearChat();
                 })

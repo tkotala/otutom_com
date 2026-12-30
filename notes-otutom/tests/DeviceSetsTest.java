@@ -44,6 +44,35 @@ public final class DeviceSetsTest {
         if (!got.toString().equals(want.toString())) throw new AssertionError(name + ": " + got + " místo " + want);
     }
 
+    private static boolean on(List<?> r, int i) { return ((Number) r.get(i)).intValue() == 1; }
+
+    /** Přístupy jednoho zařízení před uložením (DeviceAccess). */
+    private static void access(Map<?, ?> c) {
+        List<DeviceAccess.SetRef> sets = new ArrayList<>();
+        for (Object o : (List<?>) c.get("sady")) {
+            List<?> r = (List<?>) o;
+            List<String> shares = new ArrayList<>();
+            for (Object s : (List<?>) r.get(1)) shares.add((String) s);
+            sets.add(new DeviceAccess.SetRef((String) r.get(0), (String) r.get(0), shares, on(r, 2), on(r, 3)));
+        }
+        DeviceAccess d = new DeviceAccess(sets);
+        for (Object o : (List<?>) c.get("polozky")) {
+            List<?> r = (List<?>) o;
+            d.add((String) r.get(0), on(r, 1), on(r, 2), on(r, 3));
+        }
+        for (Object o : (List<?>) c.get("kroky")) {
+            String step = (String) o, id = step.substring(2);
+            if (step.startsWith("p ")) d.items.get(id).want = !d.items.get(id).want;
+            else for (DeviceAccess.SetRef s : sets) if (s.id.equals(id)) d.toggle(s);
+        }
+        List<String> has = new ArrayList<>();
+        for (DeviceAccess.Item i : d.items.values()) if (i.want) has.add(i.id);
+        check(c.get("co") + ": zapnout", d.turnOn(), c.get("zapnout"));
+        check(c.get("co") + ": vypnout", d.turnOff(), c.get("vypnout"));
+        check(c.get("co") + ": má", has, c.get("ma"));
+        check(c.get("co") + ": změna", d.dirty() ? 1 : 0, ((Number) c.get("zmena")).intValue());
+    }
+
     public static void main(String[] a) throws Exception {
         Map<?, ?> all = (Map<?, ?>) Json.parse(new String(Files.readAllBytes(Paths.get(a[0])), StandardCharsets.UTF_8));
         int n = 0;
@@ -60,6 +89,16 @@ public final class DeviceSetsTest {
             Map<?, ?> c = (Map<?, ?>) o;
             check(c.get("co"), DeviceSets.losses(rows(c.get("pred")), mine(c.get("mojePred")), rows(c.get("po")), mine(c.get("mojePo")), "ja",
                     members(c.get("clenove"))), c.get("ztrati"));
+            n++;
+        }
+        for (Object o : (List<?>) all.get("primo")) {
+            Map<?, ?> c = (Map<?, ?>) o;
+            check(c.get("co"), DeviceSets.directs(rows(c.get("pred")), mine(c.get("mojePred")), rows(c.get("po")), mine(c.get("mojePo")), "ja",
+                    members(c.get("clenove"))), c.get("primo"));
+            n++;
+        }
+        for (Object o : (List<?>) Json.parse(new String(Files.readAllBytes(Paths.get(a[0]).resolveSibling("device-access.json")), StandardCharsets.UTF_8))) {
+            access((Map<?, ?>) o);
             n++;
         }
         Map<?, ?> v = (Map<?, ?>) all.get("platne");
