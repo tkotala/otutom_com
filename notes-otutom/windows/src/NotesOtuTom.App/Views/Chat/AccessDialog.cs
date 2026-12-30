@@ -45,7 +45,7 @@ internal sealed class AccessWindow : SaveWindow
         List<Engine.SetInfo> sets = Engine.GetDeviceSets();
         _sets = sets.ToDictionary(s => s.Id);
         _access = new DeviceAccess(sets.Select(s => new DeviceAccess.SetRef(s.Id, s.Name, s.Shares, ShareItems.InSet(Engine, s, _peerId),
-            s.Id != DeviceSets.Mine || Engine.Db.MarkedByPeer(_peerId))).ToList());
+            !s.Waiting.Contains(_peerId) && (s.Id != DeviceSets.Mine || Engine.Db.MarkedByPeer(_peerId)))).ToList());
         _info.Clear();
         HashSet<string> direct = Engine.SetMarks(_peerId, DeviceSets.Direct), off = Engine.SetMarks(_peerId, DeviceSets.Except);
         int? Status(string id) => Engine.Db.GetMember(id, _peerId)?.Status;
@@ -84,7 +84,8 @@ internal sealed class AccessWindow : SaveWindow
                 ShowAll();
             });
             bool wait = s.On && !s.Gives;
-            r.Sub(wait ? ShareItems.WaitText : string.Join(", ", _info.Values.Where(i => s.Shares.Contains(i.Group.Id)).Select(i => i.Group.Name)), wait ? "WarnBrush" : "Text2Brush");
+            r.Sub(wait ? s.Id == DeviceSets.Mine && !Engine.Db.MarkedByPeer(_peerId) ? ShareItems.WaitText : RosterCard.WaitingText : string.Join(", ", _info.Values.Where(i => s.Shares.Contains(i.Group.Id)).Select(i => i.Group.Name)), wait ? "WarnBrush" : "Text2Brush");
+            if (s.On && !s.Was && !wait) r.Sub(Lang.T("po uložení se zeptá všech zařízení v sadě"), "WarnBrush");
             r.Box.IsEnabled = _canEdit;
             r.AddRight(NotesOtuTom.App.MainWindow.HeaderIcon("\uE76C", s.Name, () =>
             {
@@ -126,7 +127,7 @@ internal sealed class AccessWindow : SaveWindow
         if (from.Count > 0 && i.Direct && i.Want) state.Add(Lang.T("i přímo"));
         if (info.Who.Length > 0) state.Add(info.Who);
         bool off = !i.Want && !i.Changed && from.Count > 0;
-        if (i.Changed) state.Add(i.Want ? Lang.T("po uložení dostane") : Lang.T("po uložení nebude mít"));
+        if (i.Changed) state.Add(i.Want ? from.Count > 0 && from.All(s => !s.Was) ? Lang.T("dostane po potvrzení sady") : Lang.T("po uložení dostane") : Lang.T("po uložení nebude mít"));
         else if (off) state.Add(Lang.T("vypnuto jen tady"));
         else if (i.Want && (info.Invited || !i.Member)) state.Add(Lang.T("pozváno – čeká na připojení"));
         r.Sub(string.Join(" · ", state), i.Changed || off || info.Invited ? "WarnBrush" : "Text2Brush");
@@ -154,6 +155,7 @@ internal sealed class AccessWindow : SaveWindow
             ShareItems.Name(_contact), string.Join(", ", stopped)), Lang.T("Ukončit sdílení"))) return false;
         if (!ShareItems.ConfirmPlugins(this, _access.Items.Where(i => i.Want && !i.Member && i.Changed && ShareItems.IsPlugin(Engine, _info[i.Id].Group))
             .Select(i => _info[i.Id].Group.Name).ToList(), ShareItems.Name(_contact))) return false;
+        if (_access.Sets.Any(s => s.Id == DeviceSets.Mine && s.Changed && !s.On) && !RosterCard.ConfirmUnmark(this, ShareItems.Name(_contact))) return false;
         List<string> on = _access.TurnOn(), off = _access.TurnOff();
         foreach (string g in on) ShareItems.EnsureShared(Engine, _info[g].Group);
         foreach (DeviceAccess.SetRef s in _access.Sets.Where(s => s.Changed))

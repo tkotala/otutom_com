@@ -764,7 +764,20 @@ public final class SideMenu {
         return pass.test(ev);
     }
 
+    /** Tečka na ikoně Zařízení: některá sada čeká na krok tady. */
+    public void updateDot() {
+        for (Item i : items) {
+            if (!MenuLayout.DEVICES.equals(i.key)) continue;
+            boolean on = app.engine.setNeedsMe();
+            if (on == (i.icon.getForeground() != null)) return;
+            int rest = Ui.dp(a, 13);
+            i.icon.setForeground(on ? new android.graphics.drawable.InsetDrawable(Ui.round(Ui.DANGER, Ui.dp(a, 5)), rest, 0, 0, rest) : null);
+            i.row.setContentDescription(on ? i.label.getText() + ", " + a.getString(R.string.roster_wait_dot) : null);
+        }
+    }
+
     public void update() {
+        updateDot();
         updateSelection();
         updateNet();
         name.setText(app.prefs.name());

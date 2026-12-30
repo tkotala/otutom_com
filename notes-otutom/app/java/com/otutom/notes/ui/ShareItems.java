@@ -287,7 +287,7 @@ public final class ShareItems {
     /** Sady, ze kterých zařízení položku dostává. */
     static List<String> setsWith(List<Engine.SetInfo> sets, String groupId, String peerId) {
         List<String> out = new ArrayList<>();
-        for (Engine.SetInfo s : sets) if (s.shares.contains(groupId) && s.devices.containsKey(peerId)) out.add(s.name);
+        for (Engine.SetInfo s : sets) if (s.shares.contains(groupId) && s.devices.containsKey(peerId) && !s.waiting.contains(peerId)) out.add(s.name);
         return out;
     }
 }

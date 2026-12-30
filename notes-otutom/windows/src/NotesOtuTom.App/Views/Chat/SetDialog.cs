@@ -33,6 +33,8 @@ internal sealed class SetWindow : SaveWindow
     private string _savedName = "";
     private readonly List<(string Id, string Name)> _devices = new();
     private readonly List<(DataGroup Group, string Head, string Who)> _items = new();
+    private Engine.RosterInfo? _roster;
+    private HashSet<string> _waiting = new();
     private HashSet<string> _inside = new(), _shares = new(), _newDevices = new(), _newShares = new();
     /// <summary>Zařízení → položky vypnuté jen jemu / které se mu po uložení vrátí.</summary>
     private readonly Dictionary<string, HashSet<string>> _off = new(), _restore = new();
@@ -68,6 +70,8 @@ internal sealed class SetWindow : SaveWindow
         else if (_newName == null) return false;
         Title = _savedName = set?.Name ?? _newName!;
         _inside = _mine ? ShareItems.Marked(Engine) : set?.Devices.Keys.ToHashSet() ?? new HashSet<string>();
+        _roster = set?.Roster;
+        _waiting = set?.Waiting ?? new HashSet<string>();
         _shares = set?.Shares.ToHashSet() ?? new HashSet<string>();
         _newDevices = _inside.ToHashSet();
         if (set == null) _newDevices.Add(_selfId);
@@ -93,6 +97,7 @@ internal sealed class SetWindow : SaveWindow
     protected override void Render()
     {
         _list.Children.Clear();
+        if (_roster != null) _list.Children.Add(RosterCard.State(Engine, _roster, Dirty ? null : () => { if (!Dirty) Reload(); }));
         ILookup<string, string> loses = Engine.DeviceSetLosses(_setId, _newDevices, _newShares).Where(p => Engine.Db.GetGroup(p.Group) != null)
             .ToLookup(p => p.Peer, p => ShareItems.Title(Engine, Engine.Db.GetGroup(p.Group)!));
         StackPanel card = Card(_list, Lang.T("Zařízení v sadě"));
@@ -122,17 +127,21 @@ internal sealed class SetWindow : SaveWindow
         });
         if (id == _selfId) return r.Line;
         var lines = new List<string>();
-        bool waits = _mine && on && !Engine.Db.MarkedByPeer(id);
-        if (waits) lines.Add(ShareItems.WaitText);
+        // Dokud nepotvrdí všichni, zařízení ze sady nic nemá.
+        bool marks = _mine && on && !Engine.Db.MarkedByPeer(id), waits = marks || on && _waiting.Contains(id);
+        if (marks) lines.Add(ShareItems.WaitText);
+        else if (on && !was) lines.Add(Lang.T("po uložení se zeptá všech zařízení v sadě"));
+        if (on && was && !marks && _roster is { Step: not Engine.SetStep.Valid } && _roster.Members.FirstOrDefault(m => m.Id == id) is { } member)
+            lines.Add(RosterCard.Text(member.Step));
         List<DataGroup> missing = on && !waits ? _items.Select(i => i.Group).Where(g => _newShares.Contains(g.Id) && !Member(g.Id, id)).ToList() : new();
         HashSet<string> back = _restore.GetValueOrDefault(id) ?? new();
         List<DataGroup> gets = missing.Where(g => !was || !_shares.Contains(g.Id) || back.Contains(g.Id)).ToList();
         List<DataGroup> lacks = missing.Except(gets).Where(g => _off.TryGetValue(id, out HashSet<string>? off) && off.Contains(g.Id)).ToList();
         string Names(IEnumerable<DataGroup> groups) => string.Join(", ", groups.Select(g => g.Name));
-        if (gets.Count > 0) lines.Add(Lang.T("po uložení dostane: {0}", Names(gets)));
+        if (gets.Count > 0) lines.Add(was ? Lang.T("po uložení dostane: {0}", Names(gets)) : Lang.T("po potvrzení dostane: {0}", Names(gets)));
         if (loses.Count > 0) lines.Add(Lang.T("po uložení přijde o: {0}", string.Join(", ", loses)));
         if (lacks.Count > 0) lines.Add(Lang.T("nemá: {0}", Names(lacks)));
-        r.Sub(string.Join("\n", lines), "WarnBrush");
+        r.Sub(string.Join("\n", lines), lines is [var only] && only == RosterCard.Text(Engine.MemberStep.Confirmed) ? "Text2Brush" : "WarnBrush");
         if (lacks.Count > 0)
         {
             Button b = UiHelpers.Button(Lang.T("Vrátit"), "TextButton", (_, _) =>
@@ -178,6 +187,8 @@ internal sealed class SetWindow : SaveWindow
     {
         List<DataGroup> added = _items.Select(i => i.Group).Where(g => _newShares.Contains(g.Id) && !_shares.Contains(g.Id)).ToList();
         if (!ShareItems.ConfirmPlugins(this, added.Where(g => ShareItems.IsPlugin(Engine, g)).Select(g => g.Name).ToList(), NameNow)) return false;
+        List<string> gone = _mine ? _devices.Where(d => _inside.Contains(d.Id) && !_newDevices.Contains(d.Id)).Select(d => d.Name).ToList() : new();
+        if (gone.Count > 0 && !RosterCard.ConfirmUnmark(this, string.Join(", ", gone))) return false;
         if (ShareItems.ConfirmLosses(this, Engine, Engine.DeviceSetLosses(_setId, _newDevices, _newShares)) is not { } kick) return false;
         foreach (DataGroup g in added) ShareItems.EnsureShared(Engine, g);
         Engine.SaveDeviceSet(_setId, NameNow, _newDevices.ToHashSet(), _newShares.ToHashSet(), kick);

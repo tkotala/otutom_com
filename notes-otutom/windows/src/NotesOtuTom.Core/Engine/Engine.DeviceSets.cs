@@ -14,7 +14,13 @@ public sealed partial class Engine
     private const string DirectSince = "0.9.54";
 
     /// <summary>Sada pro obrazovku: Devices = ID → název zařízení (může tu být i zařízení, které zná jen jiné moje).</summary>
-    public sealed record SetInfo(string Id, string Name, SortedDictionary<string, string> Devices, SortedSet<string> Shares);
+    public sealed record SetInfo(string Id, string Name, SortedDictionary<string, string> Devices, SortedSet<string> Shares)
+    {
+        /// <summary>Zařízení, která na potvrzení teprve čekají, zatím z té sady nic nemají.</summary>
+        public HashSet<string> Waiting { get; init; } = new();
+        /// <summary>Stav společného potvrzení; null = není co potvrzovat.</summary>
+        public RosterInfo? Roster { get; init; }
+    }
 
     private bool SharesSets(string? peerId) =>
         peerId != null && OwnDevice(peerId) && !AppInfo.VersionOlder(_db.GetContactAppVersion(peerId), SetsSince);
@@ -44,11 +50,25 @@ public sealed partial class Engine
         List<DeviceSets.Row> rows = Resolve(_db.DeviceSetRows());
         Dictionary<string, long> mine = MineSince();
         var names = rows.Where(r => r.Kind == DeviceSets.Device).GroupBy(r => r.Id).ToDictionary(g => g.Key, g => g.First().Name);
-        SetInfo Info(string id, string name) => new(id, name, new SortedDictionary<string, string>(DeviceSets.Devices(rows, id, mine).Keys
-            .ToDictionary(p => p, p => _db.GetContact(p)?.Name ?? names.GetValueOrDefault(p, "")), StringComparer.Ordinal), DeviceSets.Shares(rows, id));
+        string selfId = EnsureIdentity().Id;
+        Dictionary<string, RosterInfo> rosters = GetRosters().Where(r => r.Own).ToDictionary(r => r.Set, StringComparer.Ordinal);
+        SetInfo Info(string id, string name)
+        {
+            RosterInfo? roster = rosters.GetValueOrDefault(id);
+            HashSet<string> confirmed = DeviceSets.Devices(rows, id, mine).Keys.ToHashSet(StringComparer.Ordinal);
+            var devices = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (string p in confirmed) devices[p] = _db.GetContact(p)?.Name ?? names.GetValueOrDefault(p, "");
+            foreach (RosterMember m in roster?.Members ?? new()) if (id != DeviceSets.Mine || m.Id != selfId) devices[m.Id] = m.Name;
+            return new(id, name, devices, new SortedSet<string>(rows.Where(r => r.Kind == DeviceSets.Share && r.SetId == id && !r.Deleted).Select(r => r.Id), StringComparer.Ordinal))
+            {
+                Roster = roster,
+                Waiting = devices.Keys.Where(p => !confirmed.Contains(p) || roster?.Members.Any(m => m.Id == p && m.Added) == true).ToHashSet(StringComparer.Ordinal),
+            };
+        }
         var all = new List<SetInfo> { Info(DeviceSets.Mine, Lang.T("Moje zařízení")) };
-        all.AddRange(rows.Where(r => r.Kind == DeviceSets.Set && !r.Deleted).OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase)
-            .Select(r => Info(r.SetId, r.Name)));
+        var named = rows.Where(r => r.Kind == DeviceSets.Set && !r.Deleted).ToDictionary(r => r.SetId, r => r.Name, StringComparer.Ordinal);
+        foreach (RosterInfo r in rosters.Values) if (r.Set != DeviceSets.Mine) named.TryAdd(r.Set, r.Name);
+        all.AddRange(named.OrderBy(r => r.Value, StringComparer.CurrentCultureIgnoreCase).Select(r => Info(r.Key, r.Value)));
         return all;
     }
 
@@ -167,11 +187,23 @@ public sealed partial class Engine
     /// </summary>
     public void SaveDeviceSet(string set, string? name, ICollection<string>? devices, ICollection<string>? shares, bool kick, bool delete = false)
     {
-        List<DeviceSets.Row> raw = _db.DeviceSetRows(), changes = SetChanges(raw, set, name, devices, shares, delete);
+        HashSet<string> shown;
+        string? before;
+        lock (_rosterLock)
+        {
+            shown = Shown(set);
+            before = RosterOf(set)?.Name;
+        }
+        List<DeviceSets.Row> raw = _db.DeviceSetRows();
+        // Nová zařízení i sada samotná dostanou řádek až po potvrzení všemi (SettleRoster).
+        bool fresh = set != DeviceSets.Mine && !raw.Any(r => r.Kind == DeviceSets.Set && r.SetId == set && !r.Deleted);
+        ICollection<string>? kept = set == DeviceSets.Mine || devices == null ? devices : Confirmed(raw, set, devices);
+        List<DeviceSets.Row> changes = SetChanges(raw, set, fresh && (devices ?? shown).Count > 0 ? null : name, kept, shares, delete);
         List<DeviceSets.Pair> losses = kick ? Losses(raw, changes, set, devices) : new List<DeviceSets.Pair>();
         Dictionary<string, long> mine = MineSince();
         changes.AddRange(DirectRows(raw, mine, Merged(raw, changes), mine));
         List<DeviceSets.Row> changed = _db.PutDeviceSetRows(changes);
+        SaveRoster(set, string.IsNullOrWhiteSpace(name) ? before ?? "" : name.Trim(), devices, shown, shares != null || !string.IsNullOrWhiteSpace(name) && name.Trim() != before, delete);
         if (set == DeviceSets.Mine && devices != null)
             foreach (DataContact c in _db.GetContacts())
                 if (devices.Contains(c.Id) != (_db.MyDevice(c.Id) == 1)) SetMyDevice(c.Id, devices.Contains(c.Id));
@@ -181,16 +213,24 @@ public sealed partial class Engine
         Bus.Post(Bus.REFRESH, null);
     }
 
+    /// <summary>Z vybraných zařízení ta, která už sada má potvrzená.</summary>
+    private static HashSet<string> Confirmed(List<DeviceSets.Row> raw, string set, ICollection<string> devices) => raw
+        .Where(r => r.Kind == DeviceSets.Device && r.SetId == set && !r.Deleted && devices.Contains(r.Id)).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+
     public static string NewDeviceSetId() => RandomId();
 
     /// <summary>Podle sad pozve, kdo chybí, a přijme pozvánky do toho, co mi sdílí moje jiné zařízení. Jde opakovat.</summary>
     internal void ApplyDeviceSets()
     {
+        ProposeMissing();
         List<DeviceSets.Row> rows = Resolve(_db.DeviceSetRows());
         if (rows.Count == 0) return;
         Dictionary<string, long> mine = MineSince();
-        foreach (DeviceSets.Pair p in DeviceSets.Invites(rows, mine, EnsureIdentity().Id, SetMembers(rows))) InviteToGroup(p.Group, p.Peer, false);
-        foreach (string peer in mine.Keys)
+        Dictionary<string, SortedSet<string>> confirmed = ConfirmedSets();
+        foreach (DeviceSets.Pair p in DeviceSets.Invites(rows, mine, EnsureIdentity().Id, SetMembers(rows), confirmed)) InviteToGroup(p.Group, p.Peer, false);
+        if (!confirmed.TryGetValue(DeviceSets.Mine, out SortedSet<string>? own)) return;
+        rows = rows.Where(r => r.Kind != DeviceSets.Share || confirmed.ContainsKey(r.SetId)).ToList();
+        foreach (string peer in mine.Keys.Where(own.Contains))
             foreach (NotesOtuTom.Core.Data.GroupInvite i in _db.GetGroupInvitesFor(peer).Values)
                 if (i.State == InvitePending && SetGivesMe(rows, i.GroupId)) AnswerGroupInvite(i.GroupId, true);
     }
@@ -218,6 +258,17 @@ public sealed partial class Engine
         long at = NextSetTime(raw);
         ShareSetRows(_db.PutDeviceSetRows(raw.Where(r => r.Kind == DeviceSets.Device && r.Id == peerId && !r.Deleted)
             .Select(r => r with { Updated = at, Deleted = true }).ToList()), null);
+        var changed = new List<string>();
+        lock (_rosterLock)
+            foreach (string set in _db.RosterSets())
+            {
+                List<SetRoster.Item> items = _db.RosterItems(set);
+                if (!OwnSet(set, items)) continue;
+                RemoveFromRoster(set, new[] { peerId });
+                SettleRoster(set);
+                changed.Add(set);
+            }
+        if (changed.Count > 0) AfterRoster(changed, null);
     }
 
     // ---------------- synchronizace mezi mými zařízeními ----------------
@@ -225,6 +276,7 @@ public sealed partial class Engine
     /// <summary>Obě strany pošlou součet; komu nesedí, pošle všechny své řádky.</summary>
     private void StartSetSync(Connection c)
     {
+        StartSetRoster(c);
         if (SharesSets(c.PeerId)) c.Send(Protocol.DeviceSets, DeviceSets.EncodeSum(DeviceSets.Sum(SetRowsFor(c.PeerId!, _db.DeviceSetRows()))));
     }
 
@@ -244,6 +296,7 @@ public sealed partial class Engine
         List<DeviceSets.Row> changed = _db.PutDeviceSetRows(f.Rows);
         if (changed.Count == 0) return;
         ShareSetRows(changed, c.PeerId);
+        if (!SharesRoster(c.PeerId)) RosterFromOldRows(changed);
         SchedulePluginMerge();
         Bus.Post(Bus.REFRESH, null);
     }

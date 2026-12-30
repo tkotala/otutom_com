@@ -140,21 +140,25 @@ public final class DeviceSets {
 
     /**
      * Koho pozvat. members = skupiny, kde jsem členem → jejich členové a pozvaní. Kdo byl odebrán ručně nebo odešel (EXCEPT)
-     * později, než se sada s položkou či zařízením naposledy změnila, se nezve.
+     * později, než se sada s položkou či zařízením naposledy změnila, se nezve. confirmed = sady se sestavou, kterou potvrdili všichni,
+     * a jejich zařízení; jiná sada nikoho nezve (null = nezkoumat).
      */
-    public static List<Pair> invites(Collection<Row> rows, Map<String, Long> mine, String self, Map<String, Set<String>> members) {
+    public static List<Pair> invites(Collection<Row> rows, Map<String, Long> mine, String self, Map<String, Set<String>> members,
+                                     Map<String, ? extends Set<String>> confirmed) {
         Map<String, Long> except = new HashMap<>();
         for (Row r : rows) if (r.kind == EXCEPT && !r.deleted) except.merge(r.id, r.updated, Math::max);
         TreeSet<String> out = new TreeSet<>();
         for (Map.Entry<String, Map<String, Row>> s : live(rows, SHARE).entrySet()) {
             Map<String, Long> devices = devices(rows, s.getKey(), mine);
+            Set<String> agreed = confirmed == null ? null : confirmed.get(s.getKey());
+            if (confirmed != null && agreed == null) continue;
             for (Row g : s.getValue().values()) {
                 Set<String> in = members.get(g.id);
                 if (in == null) continue;
                 for (Map.Entry<String, Long> d : devices.entrySet()) {
                     String key = g.id + "/" + d.getKey();
                     Long not = except.get(key);
-                    if (d.getKey().equals(self) || in.contains(d.getKey())) continue;
+                    if (d.getKey().equals(self) || in.contains(d.getKey()) || agreed != null && !agreed.contains(d.getKey())) continue;
                     if (not == null || not < Math.max(g.updated, d.getValue())) out.add(key);
                 }
             }

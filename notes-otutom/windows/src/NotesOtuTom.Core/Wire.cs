@@ -70,6 +70,8 @@ public static class Protocol
     public const int MyDevice = 70;
     /// <summary>Sady zařízení, jen mezi mými zařízeními (0.9.45).</summary>
     public const int DeviceSets = 71;
+    /// <summary>Podepsaná sestava sady a souhlasy jejích členů (0.9.55).</summary>
+    public const int SetRoster = 72;
 
     public const int MaxPluginId = 64;
     public const int MaxPluginCollection = 32;

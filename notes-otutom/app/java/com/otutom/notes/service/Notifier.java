@@ -129,6 +129,22 @@ public final class Notifier {
         notify(ctx, ("req:" + peerId).hashCode(), b.build());
     }
 
+    /** Sada zařízení čeká na krok tady, nebo návrh někdo odmítl; otevře sekci Zařízení. */
+    public static void setStep(Context ctx, String set, String title, String text) {
+        Intent open = new Intent(ctx, MainActivity.class).putExtra(MainActivity.EXTRA_TAB, 0);
+        PendingIntent pi = PendingIntent.getActivity(ctx, ("set:" + set).hashCode(), open,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        notify(ctx, ("set:" + set).hashCode(), new Notification.Builder(ctx, CH_REQUESTS)
+                .setSmallIcon(R.drawable.ic_person_add)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(pi)
+                .setAutoCancel(true)
+                .setCategory(Notification.CATEGORY_STATUS)
+                .setColor(Color.rgb(124, 179, 66)).build());
+    }
+
     /** Druhé zařízení chce spárovat – otevře průvodce s kódem. */
     public static void pairing(Context ctx, String peerId, String name) {
         Intent open = new Intent(ctx, com.otutom.notes.AddContactActivity.class)

@@ -12,7 +12,7 @@ namespace NotesOtuTom.Core.Data;
 /// </summary>
 public sealed class Db : IDisposable
 {
-    private const int VERSION = 13;
+    private const int VERSION = 14;
     private const long INVITE_TTL_MS = 7L * 24 * 3600 * 1000;
     private const long UNCONFIRMED_TTL_MS = 7L * 24 * 60 * 60 * 1000;
     private const long DELETED_TTL_MS = 30L * 24 * 60 * 60 * 1000;
@@ -182,6 +182,16 @@ public sealed class Db : IDisposable
             "name TEXT NOT NULL," +
             "updated INTEGER NOT NULL," +
             "deleted INTEGER NOT NULL DEFAULT 0)",
+        // Podepsané záznamy sestav sad (0.9.55, SetRoster); body a sig jako v rámci.
+        "CREATE TABLE IF NOT EXISTS set_roster(" +
+            "pos TEXT PRIMARY KEY," +
+            "set_id TEXT NOT NULL," +
+            "body BLOB NOT NULL," +
+            "sig BLOB NOT NULL)",
+        // Na co se tu už jednou upozornilo.
+        "CREATE TABLE IF NOT EXISTS noted(" +
+            "key TEXT PRIMARY KEY," +
+            "value TEXT NOT NULL)",
         // Prostor doplňku sloučený do jiného (0.9.43): data v něm zůstávají jako záloha, nikde se neukazuje.
         "CREATE TABLE IF NOT EXISTS plugin_merged(" +
             "space_id TEXT PRIMARY KEY," +
@@ -2017,6 +2027,45 @@ public sealed class Db : IDisposable
         }
     }
 
+    // ---------------- sestavy sad (0.9.55) ----------------
+
+    public List<string> RosterSets()
+    {
+        lock (_sync) return QueryList("SELECT DISTINCT set_id FROM set_roster ORDER BY set_id", r => GetStr(r, 0));
+    }
+
+    public List<SetRoster.Item> RosterItems(string set)
+    {
+        lock (_sync)
+            return QueryList("SELECT body, sig FROM set_roster WHERE set_id=$s ORDER BY pos",
+                r => SetRoster.DecodeItem((byte[])r.GetValue(0), (byte[])r.GetValue(1)), ("$s", set));
+    }
+
+    public void ReplaceRosterItems(string set, IEnumerable<SetRoster.Item> items)
+    {
+        lock (_sync)
+        {
+            MarkWrite();
+            using SqliteTransaction tx = _conn.BeginTransaction();
+            ExecNonQuery("DELETE FROM set_roster WHERE set_id=$s", tx, ("$s", set));
+            foreach (SetRoster.Item i in items)
+                ExecNonQuery("INSERT OR REPLACE INTO set_roster(pos,set_id,body,sig) VALUES($p,$s,$b,$g)", tx, ("$p", i.Pos()), ("$s", set), ("$b", i.Body), ("$g", i.Sig));
+            tx.Commit();
+        }
+    }
+
+    /// <summary>true jen poprvé, kdy má klíč tuto hodnotu.</summary>
+    public bool NoteOnce(string key, string value)
+    {
+        lock (_sync)
+        {
+            if (QueryList("SELECT value FROM noted WHERE key=$k", r => GetStr(r, 0), ("$k", key)).FirstOrDefault() == value) return false;
+            MarkWrite();
+            ExecNonQuery("INSERT OR REPLACE INTO noted(key,value) VALUES($k,$v)", null, ("$k", key), ("$v", value));
+            return true;
+        }
+    }
+
     /// <summary>Přidaná zařízení, u kterých uživatel ještě neřekl, jestli jsou jeho.</summary>
     public List<Contact> UndecidedDevices()
     {
@@ -2375,6 +2424,8 @@ public sealed class Db : IDisposable
             ExecNonQuery("DELETE FROM tag_state", tx);
             ExecNonQuery("DELETE FROM my_devices", tx);
             ExecNonQuery("DELETE FROM device_sets", tx);
+            ExecNonQuery("DELETE FROM set_roster", tx);
+            ExecNonQuery("DELETE FROM noted", tx);
             ExecNonQuery("DELETE FROM note_payloads", tx);
             ExecNonQuery("DELETE FROM plugin_data", tx);
             ExecNonQuery("DELETE FROM plugin_merged", tx);

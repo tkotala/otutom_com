@@ -631,6 +631,12 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         contactsList.setClipToPadding(false);
         contactsList.setPadding(0, 0, 0, Ui.dp(this, 88));
         contactAdapter = new ContactAdapter();
+        // Karty sad jsou nad seznamem a posouvají se s ním.
+        LinearLayout steps = rosterSteps();
+        if (steps.getChildCount() > 0) {
+            steps.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), 0);
+            contactsList.addHeaderView(steps, null, false);
+        }
         contactsList.setAdapter(contactAdapter);
         View empty = emptyState(R.drawable.ic_contacts, getString(R.string.no_contacts),
                 getString(R.string.no_contacts_hint), getString(R.string.add_contact),
@@ -641,16 +647,30 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         contactsList.setEmptyView(empty);
         contactsList.setOnItemClickListener((parent, view, position, id) -> {
-            Contact c = contacts.get(position);
-            openChat(c.id, false);
+            Contact c = (Contact) parent.getItemAtPosition(position);
+            if (c != null) openChat(c.id, false);
         });
         contactsList.setOnItemLongClickListener((parent, view, position, id) -> {
-            contactMenu(contacts.get(position));
+            Contact c = (Contact) parent.getItemAtPosition(position);
+            if (c != null) contactMenu(c);
             return true;
         });
         wrap.addView(holder, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         return wrap;
+    }
+
+    /** Sady, které nejsou potvrzené: napřed ty, kde je potřeba něco udělat tady. */
+    private LinearLayout rosterSteps() {
+        LinearLayout box = Ui.linear(this, LinearLayout.VERTICAL);
+        for (boolean waiting : new boolean[]{false, true}) {
+            for (com.otutom.notes.net.Engine.RosterInfo r : engine.rosters()) {
+                if (r.open() && (r.step == com.otutom.notes.net.Engine.SetStep.WAITING) == waiting) {
+                    box.addView(com.otutom.notes.ui.RosterCard.step(this, engine, r, () -> { }));
+                }
+            }
+        }
+        return box;
     }
 
     /** Záložky Zařízení a Sady nad seznamem. */
@@ -684,20 +704,27 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         LinearLayout list = Ui.linear(this, LinearLayout.VERTICAL);
         list.setPadding(Ui.dp(this, 14), Ui.dp(this, 12), Ui.dp(this, 14), Ui.dp(this, 24));
         String selfId = IdentityStore.get(this).id;
+        list.addView(rosterSteps());
         for (com.otutom.notes.net.Engine.SetInfo s : engine.deviceSets()) {
             LinearLayout card = Ui.card(this);
             card.addView(Ui.text(this, s.name, 17, Ui.TEXT, true));
             List<String> names = new ArrayList<>(), items = new ArrayList<>();
-            for (java.util.Map.Entry<String, String> d : s.devices.entrySet()) names.add(d.getKey().equals(selfId) ? prefs.name() : d.getValue());
+            for (java.util.Map.Entry<String, String> d : s.devices.entrySet()) if (!s.waiting.contains(d.getKey())) names.add(d.getKey().equals(selfId) ? prefs.name() : d.getValue());
             for (String g : s.shares) {
                 Group group = app.db.getGroup(g);
                 if (group != null) items.add(com.otutom.notes.ui.ShareItems.title(app, group));
             }
             if (!names.isEmpty()) card.addView(Ui.text(this, TextUtils.join(", ", names), 14, Ui.TEXT2, false));
+            if (s.roster != null && s.roster.step != com.otutom.notes.net.Engine.SetStep.VALID) {
+                card.addView(Ui.text(this, com.otutom.notes.ui.RosterCard.text(this, s.roster), 14, Ui.WARN, false));
+            }
             if (!items.isEmpty()) card.addView(Ui.text(this, getString(R.string.set_has, TextUtils.join(", ", items)), 16, Ui.TEXT, false));
             card.setClickable(true);
             card.setOnClickListener(v -> com.otutom.notes.ui.SetActivity.open(this, s.id));
             list.addView(card);
+        }
+        for (com.otutom.notes.net.Engine.RosterInfo r : engine.rosters()) {
+            if (!r.own && r.inside) list.addView(com.otutom.notes.ui.RosterCard.foreign(this, engine, r));
         }
         android.widget.Button add = Ui.button(this, "+ " + getString(R.string.set_new), false);
         add.setOnClickListener(v -> com.otutom.notes.ui.SetActivity.create(this));
@@ -2344,7 +2371,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             }
             pills.setGravity(Gravity.CENTER_VERTICAL);
             List<String> in = new ArrayList<>();
-            for (com.otutom.notes.net.Engine.SetInfo s : deviceSets) if (s.devices.containsKey(c.id)) in.add(s.name);
+            for (com.otutom.notes.net.Engine.SetInfo s : deviceSets) if (s.devices.containsKey(c.id) && !s.waiting.contains(c.id)) in.add(s.name);
             if (!in.isEmpty()) {
                 TextView names = Ui.text(MainActivity.this, TextUtils.join(", ", in), 14, Ui.TEXT2, false);
                 names.setSingleLine(true);
@@ -2605,6 +2632,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     @Override
     public void onBus(String event, Object data) {
         if (Bus.REFRESH.equals(event)) {
+            menu.updateDot();
             refreshTab();
         } else if (Bus.CONNECTION.equals(event)) {
             menu.update();

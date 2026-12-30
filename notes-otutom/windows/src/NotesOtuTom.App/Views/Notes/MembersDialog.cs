@@ -130,7 +130,7 @@ internal sealed class MembersDialogWindow : Window
 
     /// <summary>Sady, ze kterých to zařízení dostává.</summary>
     private string SetsWith(string peerId) => string.Join(", ", _engine.GetDeviceSets()
-        .Where(s => s.Shares.Contains(_groupId) && s.Devices.ContainsKey(peerId)).Select(s => s.Name));
+        .Where(s => s.Shares.Contains(_groupId) && s.Devices.ContainsKey(peerId) && !s.Waiting.Contains(peerId)).Select(s => s.Name));
 
     private FrameworkElement BuildMemberRow(DataMember m, DataGroup g)
     {

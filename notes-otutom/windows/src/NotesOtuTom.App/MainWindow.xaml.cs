@@ -282,15 +282,27 @@ public partial class MainWindow : Window
         return b;
     }
 
+    /// <summary>Tečka u Zařízení: některá sada čeká na krok tady.</summary>
+    private void UpdateNavDot()
+    {
+        if (_navItems.FirstOrDefault(n => n.Item1 == MenuLayout.Devices).Item2 is not { Content: StackPanel row } b) return;
+        bool on = _engine.SetNeedsMe();
+        if (on == row.Children.Count > 2) return;
+        if (on) row.Children.Add(new System.Windows.Shapes.Ellipse { Width = 10, Height = 10, Fill = UiHelpers.Brush("DangerFillBrush"), Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
+        else row.Children.RemoveAt(2);
+        System.Windows.Automation.AutomationProperties.SetHelpText(b, on ? Lang.T("Sada čeká na potvrzení") : "");
+    }
+
     private void UpdateNavStyle()
     {
+        UpdateNavDot();
         string current = CurrentKey();
         foreach ((string key, Button b) in _navItems)
         {
             bool sel = key == current;
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
             b.Background = sel ? NavSelectedBg : Brushes.Transparent;
-            if (b.Content is StackPanel sp && sp.Children.Count == 2
+            if (b.Content is StackPanel sp && sp.Children.Count >= 2
                 && sp.Children[0] is TextBlock icon && sp.Children[1] is TextBlock label)
             {
                 icon.Foreground = sel ? NavIconSelected : NavIcon;
@@ -745,6 +757,9 @@ public partial class MainWindow : Window
         List<DataContact> pendingOut = _db.GetPendingContacts();
         if (reqs.Count > 0 || pendingOut.Count > 0)
             list.Children.Add(BuildPendingBanner(reqs, pendingOut));
+        List<Engine.RosterInfo> rosters = _engine.GetRosters();
+        foreach (Engine.RosterInfo r in rosters.Where(r => r.Open).OrderBy(r => r.Step == Engine.SetStep.Waiting))
+            list.Children.Add(Views.Chat.RosterCard.Step(_engine, r, RefreshCurrent));
 
         List<DataContact> devices = _db.GetDeviceList();
         if (devices.Count == 0)
@@ -758,7 +773,7 @@ public partial class MainWindow : Window
         list.Children.Add(BuildDevicesTabs());
         if (_setsTab)
         {
-            BuildSets(list);
+            BuildSets(list, rosters);
             return;
         }
         List<Engine.SetInfo> sets = _engine.GetDeviceSets();
@@ -787,7 +802,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Sady: která zařízení v nich jsou a co mají; klepnutí otevře detail.</summary>
-    private void BuildSets(StackPanel list)
+    private void BuildSets(StackPanel list, List<Engine.RosterInfo> rosters)
     {
         SetFab(null, null);
         string selfId = IdentityStore.Get(_prefs).Id;
@@ -799,9 +814,10 @@ public partial class MainWindow : Window
                 Text = text, FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, Foreground = UiHelpers.Brush(brush), TextWrapping = TextWrapping.Wrap
             });
             Text(s.Name, 17, true, "TextBrush");
-            string devices = string.Join(", ", s.Devices.Select(d => d.Key == selfId ? _prefs.Name() : d.Value));
+            string devices = string.Join(", ", s.Devices.Where(d => !s.Waiting.Contains(d.Key)).Select(d => d.Key == selfId ? _prefs.Name() : d.Value));
             string items = string.Join(", ", s.Shares.Select(_db.GetGroup).OfType<DataGroup>().Select(g => ShareItems.Title(_engine, g)));
             if (devices.Length > 0) Text(devices, 14, false, "Text2Brush");
+            if (s.Roster is { Step: not Engine.SetStep.Valid } step) Text(Views.Chat.RosterCard.Text(step), 14, false, "WarnBrush");
             if (items.Length > 0) Text(Lang.T("Mají: {0}", items), 16, false, "TextBrush");
             Border card = UiHelpers.Card(col);
             card.Cursor = Cursors.Hand;
@@ -812,6 +828,8 @@ public partial class MainWindow : Window
             };
             list.Children.Add(card);
         }
+        foreach (Engine.RosterInfo r in rosters.Where(r => !r.Own && r.Inside))
+            list.Children.Add(Views.Chat.RosterCard.Foreign(this, _engine, r, RefreshCurrent));
         var add = UiHelpers.Button("+ " + Lang.T("Nová sada"), "SecondaryButton", (_, _) =>
         {
             SetDialog.Create(this, _engine);
@@ -970,7 +988,7 @@ public partial class MainWindow : Window
             pills.Children.Add(UiHelpers.Pill(ip ?? "IP", ip != null));
             pills.Children.Add(UiHelpers.Pill("BT", _engine.HasBleConnection(c.Id)));
         }
-        string inSets = string.Join(", ", sets.Where(s => s.Devices.ContainsKey(c.Id)).Select(s => s.Name));
+        string inSets = string.Join(", ", sets.Where(s => s.Devices.ContainsKey(c.Id) && !s.Waiting.Contains(c.Id)).Select(s => s.Name));
         if (inSets.Length > 0)
             pills.Children.Add(new Emoji.Wpf.TextBlock { Text = inSets, FontSize = 14, Foreground = UiHelpers.Brush("Text2Brush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
         col.Children.Add(pills);
@@ -1586,6 +1604,7 @@ public partial class MainWindow : Window
                     ShowToast(toast);
                 break;
             case Bus.REFRESH:
+                UpdateNavDot();
                 if (_chat != null) _chat.OnBusRefresh();
                 else RefreshCurrent();
                 break;

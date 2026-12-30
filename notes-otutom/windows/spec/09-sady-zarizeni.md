@@ -6,7 +6,7 @@ Komu se sdílí skupina, sešit, doplněk nebo projekt úkolů najednou. Kód: `
 ## Sady
 - **Moje zařízení** (`mine`) je vždy: zařízení označená oboustranně jako moje (07-stitky.md). Její zařízení se neukládají.
 - Další sady mají název a vybraná zařízení, i cizí. Toto zařízení je v nové sadě předem zaškrtnuté.
-- O sadách vědí jen moje zařízení. Cizí dostane obyčejnou pozvánku a potvrdí ji v chatu jako dosud.
+- Řádky stavu vidí jen moje zařízení. Cizí člen zná podepsanou sestavu (níže); do skupin dostane obyčejnou pozvánku a potvrdí ji v chatu jako dosud.
 
 ## Řádek stavu
 `kind`, `set`, `id`, `name`, `updated`, `deleted`; klíč `kind:set:id`. Platí novější `updated`, při shodě smazaný, pak větší `name`.
@@ -47,3 +47,30 @@ Součet pošlou obě strany po `MY_DEVICE`; komu nesedí, pošle všechny své �
 - Starší verze řádek `p` neznají: neposílá se jim a nepočítá se jim do součtu.
 - Rozpracované změny detailu zařízení drží `core/DeviceAccess.java` = `Core/Engine/DeviceAccess.cs`, společné případy `vectors/device-access.json`. Zapisují se až po Uložit.
 - Moje zařízení, které druhá strana ještě nepotvrdila, nic nedává ani nekryje.
+
+## Společné potvrzení sestavy (0.9.55)
+Sada je použitelná, až o všech členech vědí a souhlasí všichni. Kód: `core/SetRoster.java` = `Core/Engine/SetRoster.cs` (čistá pravidla, společné případy
+`vectors/set-roster.json`, podpisy `vectors/set-roster-signed.txt`), `Engine.java` oddíl „sestava sady“ = `Engine.SetRoster.cs`.
+
+- **Řádky `device_sets` jsou jen potvrzený stav.** Nové zařízení (i nová sada) dostane řádek až po potvrzení, s časem `at` ze sestavy, aby ho všechna moje zařízení
+  zapsala stejně. Starší verze tak dostávají jen potvrzené a součet jim sedí.
+- Pozvánky a automatické přijetí vycházejí jen z platné sestavy. Co se kryje a o co kdo přijde (`Covers`, `Losses`, `Directs`), se počítá z řádků jako dosud.
+
+### SET_ROSTER = 72, jen verze ≥ 0.9.55
+`u8 verze (1)`, `u8 druh`: `0` součet `i64` (XOR prvních 8 bajtů SHA-256 těl záznamů), `1` záznamy `u16` n × (`bytes` tělo, `bytes` podpis).
+Podpis ECDSA P-256/SHA-256 je nad `"notes-set-roster-1\0"` + tělo. Tělo: `u8 typ`, `str(32) sada`, `i64 rev`, `str(64) podepsaný`, `bytes klíč`, dál podle typu:
+- `1` sestava: `str název`, `i64 at`, `i64 base`, `u16` × člen (`str ID`, `str jméno`, `bytes klíč`, `u8 nově přidaný`), `u16` × `str` vlastník. Otisk = SHA-256 těla. U `mine` jsou vlastníci všichni členové.
+- `2` souhlas, `3` odmítnutí: `str(64)` otisk sestavy. Odmítnutí má přednost.
+- `4` odebrání: `str(64)` zařízení, nebo `*` = celá sada. Podepíše ho vlastník, nebo zařízení samo.
+- `5` název a jména sdílených položek pro cizí členy; `rev` = čas, platí novější.
+
+### Co platí
+- Zbývající členové sestavy = členové bez odebraných. Odebrání platí pro sestavy s `rev` ≤ jeho `rev` a také pro novější návrh, který o něm nevěděl (`base` ≤ `rev` odebrání a zařízení v něm není „nově přidané“).
+- Platná je nejvyšší (`rev`, otisk) sestava, kterou potvrdili všichni zbývající a která neztrácí nikoho z předchozí platné. Čekající je nejvyšší nad ní, pokud někoho přidává.
+- Sestava sama nikoho nevynechává. Ztracené nebo vypnuté zařízení proto nic nezasekne: odebere se bez jeho potvrzení a souhlasy ostatních platí dál.
+- Bez dotazu se souhlasí jen tehdy, když v návrhu není nikdo, koho uživatel na tomto zařízení ještě neschválil. Kdo mezitím v sadě nebyl, ptá se znovu.
+- Přebitý souběžný návrh vidí jeho autor a může ho poslat znovu.
+- `mine` má pevné ID. Zařízení bere jen sestavy, kde samo je, a jen od svých zařízení. Návrh vznikne, jakmile se dvě zařízení označí navzájem; dvě skupiny mých zařízení se spojí sjednocením.
+- Vyřazení z `mine` zruší označení i na ostatních mých zařízeních; vyřazené zařízení zruší svoje označení všech.
+- Kdo smí co: moje sady mění jen moje zařízení (označená navzájem nebo potvrzená v `mine`); cizí sadu jen vlastník ze známé sestavy, nebo návrh, který některý vlastník potvrdil.
+- Sady z dřívějška se navrhnou samy. Do potvrzení nikdo o nic nepřijde a nikdo nový nic nedostane. Verze < 0.9.55 potvrdit neumí, čeká se na aktualizaci.

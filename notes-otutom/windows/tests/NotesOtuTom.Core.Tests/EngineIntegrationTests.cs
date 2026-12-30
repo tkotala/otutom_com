@@ -751,6 +751,14 @@ public class EngineIntegrationTests
 
     // ---------------- sady zařízení ----------------
 
+    /// <summary>B potvrdí sadu a A se to dozví.</summary>
+    private static void Confirm(Harness h, string set)
+    {
+        WaitFor(() => h.B.GetRosters().Any(r => r.Set == set && r.Step == EngineType.SetStep.NeedsMe), "sada na B nečeká");
+        h.B.AnswerSet(set, true);
+        WaitFor(() => h.A.GetRosters().Any(r => r.Set == set && r.Step == EngineType.SetStep.Valid && r.Members.Count == 2), "sada na A neplatí");
+    }
+
     private static bool Joined(EngineType e, string group, string peer) => e.Db.GetMember(group, peer)?.Status == Protocol.MemberJoined;
 
     [Fact]
@@ -803,7 +811,8 @@ public class EngineIntegrationTests
         h.Pair();
         string group = h.A.CreateGroup("Skupina", null)!.Id, set = EngineType.NewDeviceSetId();
         h.A.SaveDeviceSet(set, " Rodina ", new[] { h.IdA, h.IdB }, new[] { group }, false);
-        // Cizí zařízení dostane jen obyčejnou pozvánku a o sadách neví.
+        // Cizí zařízení sestavu napřed potvrdí, pak dostane jen obyčejnou pozvánku; řádky mých sad nevidí.
+        Confirm(h, set);
         WaitFor(() => h.B.Db.GetGroupInvite(group)?.State == EngineType.InvitePending, "pozvánka nedorazila");
         Assert.Empty(h.B.Db.DeviceSetRows());
         Assert.True(h.B.AnswerGroupInvite(group, true));
@@ -817,6 +826,7 @@ public class EngineIntegrationTests
         Assert.True(Joined(h.A, group, h.IdB));
         // Nechaný přístup je přímý: nové zařazení a smazání sady už ho nevezme.
         h.A.SaveDeviceSet(set, null, new[] { h.IdA, h.IdB }, null, false);
+        Confirm(h, set);
         Assert.Contains(group, h.A.SetMarks(h.IdB, DeviceSets.Direct));
         Assert.Empty(h.A.DeviceSetLosses(set, null, null, true));
         // Vypnout jen jemu: přístup i přímý záznam zmizí a sada ho nevrátí.

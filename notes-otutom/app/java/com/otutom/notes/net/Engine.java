@@ -35,6 +35,7 @@ import com.otutom.notes.core.Crypto;
 import com.otutom.notes.core.Invite;
 import com.otutom.notes.core.Protocol;
 import com.otutom.notes.core.DeviceSets;
+import com.otutom.notes.core.SetRoster;
 import com.otutom.notes.core.TagSync;
 import com.otutom.notes.core.Wire;
 import com.otutom.notes.data.Contact;
@@ -889,6 +890,9 @@ public final class Engine implements Connection.Host {
                     break;
                 case Protocol.DEVICE_SETS:
                     handleDeviceSets(c, payload);
+                    break;
+                case Protocol.SET_ROSTER:
+                    handleSetRoster(c, payload);
                     break;
                 default:
                     Log.w(TAG, "Neznámý rámec " + type);
@@ -3123,6 +3127,7 @@ public final class Engine implements Connection.Host {
                 || type == Protocol.PLUGIN_SYNC_REQUEST || type == Protocol.PLUGIN_VERSIONS
                 || type == Protocol.PLUGIN_WANT || type == Protocol.TAG_STATE
                 || type == Protocol.TAG_DATA || type == Protocol.MY_DEVICE || type == Protocol.DEVICE_SETS
+                || type == Protocol.SET_ROSTER
                 || type == Protocol.FILE_REQUEST;
     }
 
@@ -4086,6 +4091,7 @@ public final class Engine implements Connection.Host {
         app.db.setMyDevice(peerId, mine);
         pool.execute(() -> {
             if (mine) keepDirect(before);
+            else dropFromMine(peerId);
             for (Connection c : allConnections(peerId)) sendMyDevice(c);
             Connection c = anyConnection(peerId);
             if (c != null) {
@@ -4111,6 +4117,7 @@ public final class Engine implements Connection.Host {
         Map<String, Long> before = mineSince();
         app.db.setMarkedByPeer(c.peerId, on);
         if (on) keepDirect(before);
+        else if (!sharesRoster(c.peerId)) dropFromMine(c.peerId);
         startTagSync(c);
         startSetSync(c);
         if (on) schedulePluginMerge();
@@ -4211,6 +4218,10 @@ public final class Engine implements Connection.Host {
         /** ID → název zařízení (může tu být i zařízení, které zná jen jiné moje). */
         public final Map<String, String> devices = new java.util.TreeMap<>();
         public final java.util.Set<String> shares;
+        /** Zařízení, která na potvrzení teprve čekají, zatím z té sady nic nemají. */
+        public final java.util.Set<String> waiting = new java.util.HashSet<>();
+        /** Stav společného potvrzení; null = není co potvrzovat. */
+        public RosterInfo roster;
 
         SetInfo(String id, String name, java.util.Set<String> shares) {
             this.id = id;
@@ -4268,8 +4279,14 @@ public final class Engine implements Connection.Host {
         Map<String, String> names = new HashMap<>();
         for (DeviceSets.Row r : rows) if (r.kind == DeviceSets.DEVICE) names.putIfAbsent(r.id, r.name);
         List<SetInfo> out = new ArrayList<>();
+        Map<String, RosterInfo> rosters = new HashMap<>();
+        for (RosterInfo r : rosters()) if (r.own) rosters.put(r.set, r);
+        java.util.Set<String> listed = new java.util.HashSet<>();
         for (DeviceSets.Row r : rows) {
-            if (r.kind == DeviceSets.SET && !r.deleted) out.add(new SetInfo(r.set, r.name, DeviceSets.shares(rows, r.set)));
+            if (r.kind == DeviceSets.SET && !r.deleted && listed.add(r.set)) out.add(new SetInfo(r.set, r.name, liveShares(rows, r.set)));
+        }
+        for (RosterInfo r : rosters.values()) {
+            if (!r.mine() && listed.add(r.set)) out.add(new SetInfo(r.set, r.name, liveShares(rows, r.set)));
         }
         java.text.Collator byName = java.text.Collator.getInstance(new java.util.Locale("cs"));
         out.sort((a, b) -> byName.compare(a.name, b.name));
@@ -4279,7 +4296,20 @@ public final class Engine implements Connection.Host {
                 Contact ct = app.db.getContact(peer);
                 s.devices.put(peer, ct != null ? ct.name : names.getOrDefault(peer, ""));
             }
+            s.roster = rosters.get(s.id);
+            if (s.roster == null) continue;
+            for (RosterMember m : s.roster.members) {
+                if (s.mine() && m.id.equals(IdentityStore.get(ctx).id)) continue;
+                if (s.devices.put(m.id, m.name) == null || m.added) s.waiting.add(m.id);
+            }
         }
+        return out;
+    }
+
+    /** Co sada sdílí, i když ještě nemá vlastní řádek (čeká na první potvrzení). */
+    private static java.util.Set<String> liveShares(List<DeviceSets.Row> rows, String set) {
+        java.util.Set<String> out = new java.util.TreeSet<>();
+        for (DeviceSets.Row r : rows) if (r.kind == DeviceSets.SHARE && r.set.equals(set) && !r.deleted) out.add(r.id);
         return out;
     }
 
@@ -4429,11 +4459,23 @@ public final class Engine implements Connection.Host {
      */
     public void saveDeviceSet(String set, String name, java.util.Collection<String> devices, java.util.Collection<String> shares,
                               boolean kick, boolean delete) {
-        List<DeviceSets.Row> raw = app.db.deviceSetRows(), changes = setChanges(raw, set, name, devices, shares, delete);
+        java.util.Set<String> shown = shown(set);
+        RosterInfo now = rosterOf(set);
+        String before = now == null ? "" : now.name, named = name == null ? "" : name.trim();
+        List<DeviceSets.Row> raw = app.db.deviceSetRows();
+        // Nová zařízení i sada samotná dostanou řádek až po potvrzení všemi (settleRoster).
+        boolean fresh = !set.equals(DeviceSets.MINE) && !hasSetRow(set);
+        java.util.Collection<String> kept = devices;
+        if (!set.equals(DeviceSets.MINE) && devices != null) {
+            kept = new java.util.HashSet<>();
+            for (DeviceSets.Row r : raw) if (r.kind == DeviceSets.DEVICE && r.set.equals(set) && !r.deleted && devices.contains(r.id)) kept.add(r.id);
+        }
+        List<DeviceSets.Row> changes = setChanges(raw, set, fresh && !(devices == null ? shown : devices).isEmpty() ? null : name, kept, shares, delete);
         List<DeviceSets.Pair> losses = kick ? losses(raw, changes, set, devices) : new ArrayList<>();
         Map<String, Long> mine = mineSince();
         changes.addAll(directRows(raw, mine, merged(raw, changes), mine));
         List<DeviceSets.Row> changed = app.db.putDeviceSetRows(changes);
+        saveRoster(set, named.isEmpty() ? before : named, devices, shown, shares != null || !named.isEmpty() && !named.equals(before), delete);
         if (set.equals(DeviceSets.MINE) && devices != null) {
             for (Contact c : app.db.getContacts()) {
                 if (devices.contains(c.id) != (app.db.myDevice(c.id) == 1)) setMyDevice(c.id, devices.contains(c.id));
@@ -4452,11 +4494,17 @@ public final class Engine implements Connection.Host {
 
     /** Podle sad pozve, kdo chybí, a přijme pozvánky do toho, co mi sdílí moje jiné zařízení. Jde opakovat. */
     private void applyDeviceSets() {
+        proposeMissing();
         List<DeviceSets.Row> rows = resolve(app.db.deviceSetRows());
         if (rows.isEmpty()) return;
         Map<String, Long> mine = mineSince();
-        for (DeviceSets.Pair p : DeviceSets.invites(rows, mine, IdentityStore.get(ctx).id, setMembers(rows))) inviteToGroup(p.group, p.peer, false);
+        Map<String, java.util.TreeSet<String>> confirmed = confirmedSets();
+        for (DeviceSets.Pair p : DeviceSets.invites(rows, mine, IdentityStore.get(ctx).id, setMembers(rows), confirmed)) inviteToGroup(p.group, p.peer, false);
+        java.util.Set<String> own = confirmed.get(DeviceSets.MINE);
+        if (own == null) return;
+        rows.removeIf(r -> r.kind == DeviceSets.SHARE && !confirmed.containsKey(r.set));
         for (String peer : mine.keySet()) {
+            if (!own.contains(peer)) continue;
             for (com.otutom.notes.data.Db.GroupInvite i : app.db.getGroupInvitesFor(peer).values()) {
                 if (i.state == INVITE_PENDING && setGivesMe(rows, i.groupId)) answerGroupInvite(i.groupId, true);
             }
@@ -4487,10 +4535,21 @@ public final class Engine implements Connection.Host {
         long at = nextSetTime(raw);
         for (DeviceSets.Row r : raw) if (r.kind == DeviceSets.DEVICE && r.id.equals(peerId) && !r.deleted) out.add(deleted(r, at));
         shareSetRows(app.db.putDeviceSetRows(out), null);
+        List<String> changed = new ArrayList<>();
+        synchronized (rosterLock) {
+            for (String set : app.db.rosterSets()) {
+                if (!ownSet(set, app.db.rosterItems(set))) continue;
+                removeFromRoster(set, java.util.Collections.singleton(peerId));
+                settleRoster(set);
+                changed.add(set);
+            }
+        }
+        if (!changed.isEmpty()) afterRoster(changed);
     }
 
     /** Obě strany pošlou součet; komu nesedí, pošle všechny své řádky. */
     private void startSetSync(Connection c) {
+        if (sharesRoster(c.peerId)) c.send(Protocol.SET_ROSTER, SetRoster.encodeSum(SetRoster.sum(rosterFor(c.peerId))));
         if (sharesSets(c.peerId)) c.send(Protocol.DEVICE_SETS, DeviceSets.encodeSum(DeviceSets.sum(setRowsFor(c.peerId, app.db.deviceSetRows()))));
     }
 
@@ -4509,6 +4568,7 @@ public final class Engine implements Connection.Host {
         List<DeviceSets.Row> changed = app.db.putDeviceSetRows(f.rows);
         if (changed.isEmpty()) return;
         shareSetRows(changed, c.peerId);
+        if (!sharesRoster(c.peerId)) rosterFromOldRows(changed);
         schedulePluginMerge();
         Bus.post(Bus.REFRESH, null);
     }
@@ -4527,6 +4587,613 @@ public final class Engine implements Connection.Host {
             Connection c = anyConnection(ct.id);
             if (c != null) sendSetRows(c, setRowsFor(ct.id, rows));
         }
+    }
+
+    // ---------------- sestava sady potvrzená všemi (0.9.55), popis windows/spec/09-sady-zarizeni.md ----------------
+    // Řádky device_sets jsou jen potvrzený stav; co se teprve navrhuje, je jen v záznamech SetRoster.
+
+    /** První verze, která umí sestavu potvrdit. */
+    public static final String ROSTER_SINCE = "0.9.55";
+    private final Object rosterLock = new Object();
+
+    /** Kde sada je: platí, čeká na ostatní, čeká na toto zařízení, někdo odmítl, můj návrh přebil jiný. */
+    public enum SetStep { VALID, WAITING, NEEDS_ME, DECLINED, LOST }
+
+    public enum MemberStep { CONFIRMED, WAITING, DECLINED, NEEDS_UPDATE }
+
+    public static final class RosterMember {
+        public final String id, name;
+        public final MemberStep step;
+        /** Nově ho přidává návrh. */
+        public final boolean added;
+
+        RosterMember(String id, String name, MemberStep step, boolean added) {
+            this.id = id;
+            this.name = name;
+            this.step = step;
+            this.added = added;
+        }
+    }
+
+    /** Sestava sady pro obrazovku. own = smím ji měnit; cizí sadu jde jen potvrdit nebo opustit. */
+    public static final class RosterInfo {
+        public String set, name;
+        public boolean own;
+        /** Toto zařízení v ní už je, nebo s ní souhlasilo. */
+        public boolean inside;
+        public SetStep step;
+        public final List<RosterMember> members = new ArrayList<>();
+        public List<String> shares = new ArrayList<>();
+
+        public boolean mine() { return set.equals(DeviceSets.MINE); }
+
+        /** Patří na kartu nahoře: něco se čeká. Odmítnutý návrh cizí sady řeší jen ten, kdo ji spravuje. */
+        public boolean open() { return step != SetStep.VALID && (own || step != SetStep.DECLINED); }
+
+        /** Jména členů v daném stavu; added = jen noví. */
+        public String names(MemberStep step, boolean added) {
+            StringBuilder b = new StringBuilder();
+            for (RosterMember m : members) if ((step == null || m.step == step) && (!added || m.added)) b.append(b.length() > 0 ? ", " : "").append(m.name);
+            return b.toString();
+        }
+    }
+
+    /** Mění se s každou změnou sad i jejich potvrzení; pro překreslení otevřené obrazovky. */
+    public String setsRevision() {
+        long sum = DeviceSets.sum(app.db.deviceSetRows());
+        for (String set : app.db.rosterSets()) sum = sum * 31 + SetRoster.sum(app.db.rosterItems(set));
+        return Long.toString(sum);
+    }
+
+    /** Čeká některá sada na krok na tomto zařízení? */
+    public boolean setNeedsMe() {
+        for (RosterInfo r : rosters()) if (r.step == SetStep.NEEDS_ME || r.step == SetStep.LOST || r.step == SetStep.DECLINED && r.own) return true;
+        return false;
+    }
+
+    private boolean sharesRoster(String peerId) {
+        Contact ct = peerId == null ? null : app.db.getContact(peerId);
+        return ct != null && ct.accepted() && !App.versionOlder(app.db.getContactAppVersion(peerId), ROSTER_SINCE);
+    }
+
+    /** Zařízení, která smějí měnit moje sady: toto, označená navzájem a potvrzená v Moje zařízení. */
+    private java.util.Set<String> trustedMine() {
+        String self = IdentityStore.get(ctx).id;
+        java.util.Set<String> out = new java.util.TreeSet<>(mineSince().keySet());
+        out.add(self);
+        SetRoster.State s = SetRoster.evaluate(app.db.rosterItems(DeviceSets.MINE));
+        if (s.members.contains(self)) out.addAll(s.members);
+        return out;
+    }
+
+    private boolean hasSetRow(String set) {
+        for (DeviceSets.Row r : app.db.deviceSetRows()) if (r.kind == DeviceSets.SET && r.set.equals(set) && !r.deleted) return true;
+        return false;
+    }
+
+    /** Moje sada (cizí je jen ta, kterou založil někdo jiný a jsem v ní členem). */
+    private boolean ownSet(String set, List<SetRoster.Item> items) {
+        return set.equals(DeviceSets.MINE) || hasSetRow(set) || ownDoc(items, trustedMine());
+    }
+
+    private boolean ownDoc(List<SetRoster.Item> items, java.util.Set<String> trusted) {
+        String self = IdentityStore.get(ctx).id;
+        for (SetRoster.Item i : items) if (i.type == SetRoster.DOC && (i.owns(self) || trusted.contains(i.signer))) return true;
+        return false;
+    }
+
+    /** Potvrzení členové sad: sada → zařízení. Co tu není, nikoho nezve. */
+    private Map<String, java.util.TreeSet<String>> confirmedSets() {
+        Map<String, java.util.TreeSet<String>> out = new HashMap<>();
+        for (String set : app.db.rosterSets()) {
+            SetRoster.State s = SetRoster.evaluate(app.db.rosterItems(set));
+            if (s.valid != null && (!set.equals(DeviceSets.MINE) || s.members.contains(IdentityStore.get(ctx).id))) out.put(set, s.members);
+        }
+        return out;
+    }
+
+    private SetRoster.Item signItem(SetRoster.Item i) {
+        IdentityStore.Identity me = IdentityStore.get(ctx);
+        i.signer = me.id;
+        i.pub = me.pub;
+        try {
+            return SetRoster.signed(i, data -> Crypto.sign(me.priv, data));
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private SetRoster.Item answerItem(SetRoster.Item doc, boolean yes) {
+        SetRoster.Item i = new SetRoster.Item(yes ? SetRoster.YES : SetRoster.NO, doc.set, doc.rev);
+        i.hash = doc.hash;
+        return signItem(i);
+    }
+
+    private SetRoster.Item outItem(String set, String target, long rev) {
+        SetRoster.Item i = new SetRoster.Item(SetRoster.OUT, set, rev);
+        i.target = target;
+        return signItem(i);
+    }
+
+    private static SetRoster.Item infoOf(List<SetRoster.Item> items) {
+        for (SetRoster.Item i : items) if (i.type == SetRoster.INFO) return i;
+        return null;
+    }
+
+    private SetRoster.Item infoItem(String set, String name) {
+        SetRoster.Item last = infoOf(app.db.rosterItems(set));
+        SetRoster.Item i = new SetRoster.Item(SetRoster.INFO, set, Math.max(System.currentTimeMillis(), last == null ? 0 : last.rev + 1));
+        i.name = name;
+        for (String g : liveShares(resolve(app.db.deviceSetRows()), set)) {
+            Group group = app.db.getGroup(g);
+            if (group != null && group.name != null && !group.name.isEmpty() && i.shares.size() < SetRoster.MAX_SHARES) i.shares.add(group.name);
+        }
+        java.util.Collections.sort(i.shares);
+        return signItem(i);
+    }
+
+    /** Zapíše návrh sestavy; koho neznám klíč, toho navrhnout nejde. yes = uživatel ho tu právě uložil. */
+    private boolean propose(String set, String name, java.util.Collection<String> ids, boolean yes, long at) {
+        IdentityStore.Identity me = IdentityStore.get(ctx);
+        List<SetRoster.Item> items = app.db.rosterItems(set);
+        SetRoster.State s = SetRoster.evaluate(items);
+        Map<String, SetRoster.Device> known = new HashMap<>();
+        for (SetRoster.Item d : items) for (SetRoster.Device m : d.members) known.put(m.id, m);
+        SetRoster.Item doc = new SetRoster.Item(SetRoster.DOC, set, s.top + 1);
+        doc.base = s.valid == null ? 0 : s.valid.rev;
+        doc.name = name;
+        doc.at = at;
+        for (String id : new java.util.TreeSet<>(ids)) {
+            Contact ct = app.db.getContact(id);
+            SetRoster.Device k = known.get(id);
+            byte[] pub = id.equals(me.id) ? me.pub : ct != null && ct.pub != null ? ct.pub : k == null ? null : k.pub;
+            if (pub == null) return false;
+            doc.members.add(new SetRoster.Device(id, id.equals(me.id) ? app.prefs.name() : ct != null ? ct.name : k.name, pub, !s.members.contains(id)));
+        }
+        if (doc.members.isEmpty() || doc.members.size() > SetRoster.MAX_MEMBERS) return false;
+        if (!set.equals(DeviceSets.MINE)) for (String id : trustedMine()) if (doc.owners.size() < SetRoster.MAX_MEMBERS) doc.owners.add(id);
+        List<SetRoster.Item> add = new ArrayList<>();
+        add.add(signItem(doc));
+        if (yes && doc.has(me.id)) add.add(answerItem(doc, true));
+        if (!set.equals(DeviceSets.MINE)) add.add(infoItem(set, name));
+        LogStore.log(TAG, "sestava " + set.substring(0, 4) + ": návrh " + doc.rev + ", členů " + doc.members.size());
+        return putItems(set, add);
+    }
+
+    /** Přidá záznamy a zahodí překonané; true = něco se změnilo. */
+    private boolean putItems(String set, List<SetRoster.Item> add) {
+        List<SetRoster.Item> old = app.db.rosterItems(set);
+        Map<String, SetRoster.Item> all = new java.util.LinkedHashMap<>();
+        for (SetRoster.Item i : old) all.put(i.pos(), i);
+        for (SetRoster.Item i : add) {
+            SetRoster.Item o = all.get(i.pos());
+            if (o == null || SetRoster.beats(i, o)) all.put(i.pos(), i);
+        }
+        List<SetRoster.Item> now = SetRoster.prune(all.values());
+        if (now.size() > SetRoster.MAX_ITEMS || SetRoster.sum(now) == SetRoster.sum(old) && now.size() == old.size()) return false;
+        app.db.replaceRosterItems(set, now);
+        return true;
+    }
+
+    // pro obrazovku
+
+    private String rosterName(String set, List<SetRoster.Item> items, SetRoster.State s) {
+        if (set.equals(DeviceSets.MINE)) return ctx.getString(R.string.set_mine);
+        for (DeviceSets.Row r : app.db.deviceSetRows()) if (r.kind == DeviceSets.SET && r.set.equals(set) && !r.deleted) return r.name;
+        SetRoster.Item info = infoOf(items), doc = s.pending != null ? s.pending : s.valid;
+        return info != null ? info.name : doc != null ? doc.name : "";
+    }
+
+    /** Sestavy, kterých se toto zařízení týká; cizí i ty, které ještě neplatí. */
+    public List<RosterInfo> rosters() {
+        String self = IdentityStore.get(ctx).id;
+        List<RosterInfo> out = new ArrayList<>();
+        for (String set : app.db.rosterSets()) {
+            List<SetRoster.Item> items = app.db.rosterItems(set);
+            SetRoster.State s = SetRoster.evaluate(items);
+            boolean own = ownSet(set, items);
+            if (s.ended || s.valid == null && s.pending == null
+                    || !(own && !set.equals(DeviceSets.MINE)) && !s.members.contains(self) && !s.proposed.contains(self)) continue;
+            RosterInfo r = new RosterInfo();
+            r.set = set;
+            r.name = rosterName(set, items, s);
+            r.own = own;
+            r.inside = s.members.contains(self) || Boolean.TRUE.equals(s.answers.get(self));
+            r.step = s.pending == null ? SetRoster.lost(items, s, self) != null ? SetStep.LOST : SetStep.VALID : s.declined() ? SetStep.DECLINED
+                    : s.proposed.contains(self) && !s.answers.containsKey(self) ? SetStep.NEEDS_ME : SetStep.WAITING;
+            SetRoster.Item info = infoOf(items), doc = s.pending != null ? s.pending : s.valid;
+            if (info != null) r.shares = info.shares;
+            for (String id : s.pending != null ? s.proposed : s.members) {
+                Contact ct = app.db.getContact(id);
+                String name = id.equals(self) ? app.prefs.name() : ct != null ? ct.name : "", version = ct == null ? null : app.db.getContactAppVersion(id);
+                if (name.isEmpty()) for (SetRoster.Device m : doc.members) if (m.id.equals(id)) name = m.name;
+                Boolean yes = s.answers.get(id);
+                MemberStep step = s.pending == null || Boolean.TRUE.equals(yes) ? MemberStep.CONFIRMED : yes != null ? MemberStep.DECLINED
+                        : !id.equals(self) && version != null && !version.isEmpty() && App.versionOlder(version, ROSTER_SINCE) ? MemberStep.NEEDS_UPDATE : MemberStep.WAITING;
+                r.members.add(new RosterMember(id, name, step, s.pending != null && !s.members.contains(id)));
+            }
+            out.add(r);
+        }
+        return out;
+    }
+
+    private RosterInfo rosterOf(String set) {
+        for (RosterInfo r : rosters()) if (r.set.equals(set)) return r;
+        return null;
+    }
+
+    /** Zařízení sady i s těmi, která teprve čekají na potvrzení. */
+    private java.util.Set<String> shown(String set) {
+        SetRoster.State s = SetRoster.evaluate(app.db.rosterItems(set));
+        java.util.Set<String> out = new java.util.TreeSet<>(s.members);
+        out.addAll(s.proposed);
+        if (set.equals(DeviceSets.MINE)) out.addAll(mineSince().keySet());
+        else for (DeviceSets.Row r : app.db.deviceSetRows()) if (r.kind == DeviceSets.DEVICE && r.set.equals(set) && !r.deleted) out.add(r.id);
+        return out;
+    }
+
+    /**
+     * Uložená sada: odebraná zařízení hned pryč, nová se navrhnou všem. shown = co uživatel viděl před úpravou.
+     * V Moje zařízení se nové navrhne, až si ho obě strany označí (proposeMissing).
+     */
+    private void saveRoster(String set, String name, java.util.Collection<String> devices, java.util.Set<String> shown, boolean info, boolean delete) {
+        synchronized (rosterLock) {
+            boolean known = hasDoc(app.db.rosterItems(set)), mine = set.equals(DeviceSets.MINE);
+            if (delete) {
+                if (known) putItems(set, java.util.Collections.singletonList(outItem(set, SetRoster.EVERYONE, SetRoster.evaluate(app.db.rosterItems(set)).top)));
+            } else {
+                boolean added = false;
+                if (devices != null) {
+                    List<String> gone = new ArrayList<>();
+                    for (String id : shown) if (!devices.contains(id) && !(mine && id.equals(IdentityStore.get(ctx).id))) gone.add(id);
+                    removeFromRoster(set, gone);
+                    for (String id : devices) added |= !shown.contains(id);
+                }
+                if (!mine && devices != null && (added || !known && !devices.isEmpty())) propose(set, name, devices, true, nextSetTime(app.db.deviceSetRows()));
+                else if (known && info && !mine) putItems(set, java.util.Collections.singletonList(infoItem(set, name)));
+            }
+            settleRoster(set);
+        }
+        afterRoster(java.util.Collections.singletonList(set));
+    }
+
+    private static boolean hasDoc(List<SetRoster.Item> items) {
+        for (SetRoster.Item i : items) if (i.type == SetRoster.DOC) return true;
+        return false;
+    }
+
+    /** Odpověď uživatele na čekající návrh. */
+    public void answerSet(String set, boolean yes) {
+        synchronized (rosterLock) {
+            SetRoster.State s = SetRoster.evaluate(app.db.rosterItems(set));
+            String self = IdentityStore.get(ctx).id;
+            if (s.pending == null || !s.proposed.contains(self) || s.answers.containsKey(self)) return;
+            putItems(set, java.util.Collections.singletonList(answerItem(s.pending, yes)));
+            settleRoster(set);
+        }
+        afterRoster(java.util.Collections.singletonList(set));
+    }
+
+    /** Odmítnutý nebo přebitý návrh znovu všem. */
+    public void proposeSetAgain(String set) {
+        synchronized (rosterLock) {
+            List<SetRoster.Item> items = app.db.rosterItems(set);
+            SetRoster.State s = SetRoster.evaluate(items);
+            java.util.Set<String> ids = new java.util.TreeSet<>(s.members), lost = SetRoster.lost(items, s, IdentityStore.get(ctx).id);
+            ids.addAll(s.proposed);
+            if (lost != null) ids.addAll(lost);
+            if (!propose(set, rosterName(set, items, s), ids, true, nextSetTime(app.db.deviceSetRows()))) return;
+            settleRoster(set);
+        }
+        afterRoster(java.util.Collections.singletonList(set));
+    }
+
+    /** Zahodí návrh: koho přidával, ten v sadě nebude. */
+    public void dropProposal(String set) {
+        synchronized (rosterLock) {
+            List<SetRoster.Item> items = app.db.rosterItems(set), outs = new ArrayList<>();
+            SetRoster.State s = SetRoster.evaluate(items);
+            java.util.Set<String> lost = SetRoster.lost(items, s, IdentityStore.get(ctx).id), added = new java.util.TreeSet<>(s.proposed);
+            added.removeAll(s.members);
+            removeFromRoster(set, added);
+            if (lost != null) for (String id : lost) outs.add(outItem(set, id, s.top));
+            putItems(set, outs);
+            settleRoster(set);
+        }
+        afterRoster(java.util.Collections.singletonList(set));
+    }
+
+    /** Toto zařízení ze sady odejde. Co už má sdílené, mu zůstane. */
+    public void leaveSet(String set) {
+        synchronized (rosterLock) {
+            removeFromRoster(set, java.util.Collections.singleton(IdentityStore.get(ctx).id));
+            settleRoster(set);
+        }
+        afterRoster(java.util.Collections.singletonList(set));
+    }
+
+    /** Zařízení už není moje: ze společné sestavy je hned venku. */
+    private void dropFromMine(String peerId) {
+        synchronized (rosterLock) {
+            SetRoster.State s = SetRoster.evaluate(app.db.rosterItems(DeviceSets.MINE));
+            if (!s.members.contains(peerId) && !s.proposed.contains(peerId)) return;
+            removeFromRoster(DeviceSets.MINE, java.util.Collections.singleton(peerId));
+            settleRoster(DeviceSets.MINE);
+        }
+        afterRoster(java.util.Collections.singletonList(DeviceSets.MINE));
+    }
+
+    /** Odebrání platí hned a žádné potvrzení nepotřebuje, ani toho odebraného. */
+    private void removeFromRoster(String set, java.util.Collection<String> ids) {
+        SetRoster.State s = SetRoster.evaluate(app.db.rosterItems(set));
+        List<SetRoster.Item> outs = new ArrayList<>();
+        java.util.Set<String> gone = new java.util.HashSet<>();
+        for (String id : ids) if ((s.members.contains(id) || s.proposed.contains(id)) && gone.add(id)) outs.add(outItem(set, id, s.top));
+        if (outs.isEmpty()) return;
+        putItems(set, outs);
+        if (set.equals(DeviceSets.MINE)) unmark(gone);
+    }
+
+    /** Kdo z Moje zařízení vypadl, přestane být označený i tady; vypadlo-li toto, zruší se všechna označení ze sestavy. */
+    private void unmark(java.util.Set<String> ids) {
+        if (ids.contains(IdentityStore.get(ctx).id)) {
+            for (SetRoster.Item d : app.db.rosterItems(DeviceSets.MINE)) for (SetRoster.Device m : d.members) ids.add(m.id);
+        }
+        for (String id : ids) {
+            if (app.db.getContact(id) == null || app.db.myDevice(id) != 1) continue;
+            app.db.setMyDevice(id, false);
+            pool.execute(() -> { for (Connection c : allConnections(id)) sendMyDevice(c); });
+        }
+    }
+
+    // přijetí a důsledky
+
+    private List<SetRoster.Item> rosterFor(String peerId) {
+        List<SetRoster.Item> out = new ArrayList<>();
+        for (String set : app.db.rosterSets()) out.addAll(rosterFor(set, peerId));
+        return out;
+    }
+
+    /** Moje další zařízení zná pojmenované sady celé, i když v nich není; ostatní jen sestavy, kterých se týkají. */
+    private List<SetRoster.Item> rosterFor(String set, String peerId) {
+        List<SetRoster.Item> items = app.db.rosterItems(set);
+        return !set.equals(DeviceSets.MINE) && ownDevice(peerId) && ownSet(set, items) ? items : SetRoster.forPeer(items, peerId);
+    }
+
+    private static void sendRoster(Connection c, List<SetRoster.Item> items) {
+        if (!items.isEmpty()) c.send(Protocol.SET_ROSTER, SetRoster.encodeItems(items));
+    }
+
+    private void handleSetRoster(Connection c, byte[] payload) throws Exception {
+        if (!sharesRoster(c.peerId)) return;
+        SetRoster.Frame f = SetRoster.decode(payload);
+        if (f.items == null) {
+            if (SetRoster.sum(rosterFor(c.peerId)) != f.sum) for (String set : app.db.rosterSets()) sendRoster(c, rosterFor(set, c.peerId));
+            return;
+        }
+        Map<String, List<SetRoster.Item>> bySet = new java.util.LinkedHashMap<>();
+        for (SetRoster.Item i : f.items) if (SetRoster.verify(i)) bySet.computeIfAbsent(i.set, k -> new ArrayList<>()).add(i);
+        List<String> changed = new ArrayList<>();
+        for (Map.Entry<String, List<SetRoster.Item>> e : bySet.entrySet()) {
+            synchronized (rosterLock) {
+                if (!receiveRoster(e.getKey(), e.getValue(), c)) continue;
+                settleRoster(e.getKey());
+                changed.add(e.getKey());
+            }
+        }
+        if (!changed.isEmpty()) afterRoster(changed);
+    }
+
+    /** Vezme jen to, co smí odesílatel nebo podepsaný tvrdit; true = něco nového. */
+    private boolean receiveRoster(String set, List<SetRoster.Item> got, Connection c) {
+        String self = IdentityStore.get(ctx).id, from = c.peerId;
+        boolean mine = set.equals(DeviceSets.MINE);
+        List<SetRoster.Item> old = app.db.rosterItems(set), docs = new ArrayList<>(), take = new ArrayList<>(), outs = new ArrayList<>();
+        java.util.Set<String> trusted = trustedMine();
+        for (SetRoster.Item i : old) if (i.type == SetRoster.DOC) docs.add(i);
+        boolean foreign = !ownSet(set, old) && !ownDoc(got, trusted);
+        got.sort((a, b) -> Long.compare(a.rev, b.rev));
+        for (SetRoster.Item d : got) {
+            if (d.type != SetRoster.DOC || !d.has(self) && !d.owns(self) && (foreign || mine)) continue;
+            boolean known = false;
+            for (SetRoster.Item o : docs) known |= o.hash.equals(d.hash);
+            if (known) continue;
+            // Sestavu cizí sady smí změnit jen její vlastník, nebo ji musel aspoň jeden potvrdit.
+            boolean ok = foreign ? docs.isEmpty() || owner(docs, d.signer) : trusted.contains(d.signer) || trusted.contains(from);
+            if (!ok && foreign) for (SetRoster.Item a : got) ok |= a.type == SetRoster.YES && a.hash.equals(d.hash) && owner(docs, a.signer);
+            if (!ok) continue;
+            docs.add(d);
+            take.add(d);
+        }
+        for (SetRoster.Item i : got) {
+            boolean owner = foreign ? owner(docs, i.signer) : trusted.contains(i.signer) || trusted.contains(from) && owner(docs, i.signer);
+            boolean fits = false;
+            for (SetRoster.Item d : docs) {
+                if (i.type == SetRoster.YES || i.type == SetRoster.NO) fits |= d.hash.equals(i.hash) && d.has(i.signer);
+                else if (i.type == SetRoster.OUT) fits |= (d.has(i.target) || i.target.equals(SetRoster.EVERYONE)) && (owner || i.signer.equals(i.target));
+                else if (i.type == SetRoster.INFO) fits |= owner;
+            }
+            if (!fits) continue;
+            take.add(i);
+            if (i.type == SetRoster.OUT) outs.add(i);
+        }
+        java.util.Set<String> had = new java.util.HashSet<>(), fresh = new java.util.HashSet<>();
+        for (SetRoster.Item o : old) if (o.type == SetRoster.OUT) had.add(o.target + "/" + o.rev);
+        // Moje zařízení, které cizí členové ještě neznají: odebrání za něj potvrdí i tohle.
+        if (!foreign && !mine) for (SetRoster.Item o : outs) {
+            if (!o.signer.equals(o.target) && !owner(docs, o.signer) && owner(docs, self) && !had.contains(o.target + "/" + o.rev)) take.add(outItem(set, o.target, o.rev));
+        }
+        // Odebrané zařízení bylo dlouho mimo a drží starou sestavu: řekne se mu to.
+        SetRoster.State s = SetRoster.evaluate(old);
+        if (!foreign && s.valid != null) {
+            boolean stale = false;
+            for (SetRoster.Item i : got) stale |= i.type == SetRoster.DOC && i.rev < s.valid.rev && i.has(from);
+            for (SetRoster.Item i : old) stale &= i.type != SetRoster.DOC || !i.has(from);
+            if (stale) sendRoster(c, java.util.Collections.singletonList(outItem(set, from, s.valid.rev)));
+        }
+        if (take.isEmpty() || !putItems(set, take)) return false;
+        if (mine) {
+            SetRoster.State now = SetRoster.evaluate(app.db.rosterItems(set));
+            for (SetRoster.Item o : outs) {
+                if (!had.contains(o.target + "/" + o.rev) && !now.members.contains(o.target) && !now.proposed.contains(o.target)) fresh.add(o.target);
+            }
+            unmark(fresh);
+        }
+        return true;
+    }
+
+    private static boolean owner(List<SetRoster.Item> docs, String id) {
+        for (SetRoster.Item d : docs) if (d.owns(id)) return true;
+        return false;
+    }
+
+    /** Souhlas bez dotazu, kde není o čem rozhodovat, a řádky sad podle potvrzené sestavy. */
+    private void settleRoster(String set) {
+        String self = IdentityStore.get(ctx).id;
+        boolean mine = set.equals(DeviceSets.MINE);
+        List<SetRoster.Item> items = app.db.rosterItems(set);
+        SetRoster.State s = SetRoster.evaluate(items);
+        List<String> marked = new ArrayList<>();
+        if (mine) for (Contact ct : app.db.getContacts()) if (ct.accepted() && app.db.myDevice(ct.id) == 1) marked.add(ct.id);
+        if (SetRoster.autoYes(items, s, self, marked) && putItems(set, java.util.Collections.singletonList(answerItem(s.pending, true)))) {
+            items = app.db.rosterItems(set);
+            s = SetRoster.evaluate(items);
+        }
+        if (mine) {
+            if (!s.members.contains(self)) return;
+            Map<String, Long> before = mineSince();
+            for (String id : s.members) {
+                Contact ct = id.equals(self) ? null : app.db.getContact(id);
+                if (ct == null || !ct.accepted() || app.db.myDevice(id) == 1) continue;
+                app.db.setMyDevice(id, true);
+                pool.execute(() -> { for (Connection c : allConnections(id)) sendMyDevice(c); });
+            }
+            keepDirectLater(before);
+            return;
+        }
+        if (!ownSet(set, items)) return;
+        List<DeviceSets.Row> raw = app.db.deviceSetRows(), rows = new ArrayList<>(), devices = new ArrayList<>();
+        DeviceSets.Row live = null;
+        for (DeviceSets.Row r : raw) {
+            if (!r.set.equals(set) || r.deleted) continue;
+            if (r.kind == DeviceSets.SET) live = r;
+            else if (r.kind == DeviceSets.DEVICE) devices.add(r);
+        }
+        long at = nextSetTime(raw);
+        if (s.ended) {
+            if (live != null) rows.add(deleted(live, at));
+        } else {
+            java.util.Set<String> has = new java.util.HashSet<>(), outs = new java.util.HashSet<>();
+            for (DeviceSets.Row r : devices) has.add(r.id);
+            for (SetRoster.Item i : items) if (i.type == SetRoster.OUT) outs.add(i.target);
+            if (s.valid != null) {
+                if (live == null) rows.add(new DeviceSets.Row(DeviceSets.SET, set, "", rosterName(set, items, s), newer(raw, DeviceSets.SET, set, "", s.valid.at), false));
+                for (SetRoster.Device m : s.valid.members) {
+                    if (!s.members.contains(m.id) || has.contains(m.id)) continue;
+                    Contact ct = app.db.getContact(m.id);
+                    rows.add(new DeviceSets.Row(DeviceSets.DEVICE, set, m.id, m.id.equals(self) ? app.prefs.name() : ct != null ? ct.name : m.name,
+                            newer(raw, DeviceSets.DEVICE, set, m.id, s.valid.at), false));
+                }
+            }
+            for (DeviceSets.Row r : devices) if (outs.contains(r.id) && !s.members.contains(r.id) && !s.proposed.contains(r.id)) rows.add(deleted(r, at));
+        }
+        if (rows.isEmpty()) return;
+        Map<String, Long> mineNow = mineSince();
+        rows.addAll(directRows(raw, mineNow, merged(raw, rows), mineNow));
+        List<DeviceSets.Row> changed = app.db.putDeviceSetRows(rows);
+        pool.execute(() -> shareSetRows(changed, null));
+    }
+
+    private void keepDirectLater(Map<String, Long> before) { pool.execute(() -> keepDirect(before)); }
+
+    /** Čas z návrhu, aby ho všechna moje zařízení zapsala stejně; dřívější smazání řádku musí přebít. */
+    private static long newer(List<DeviceSets.Row> raw, char kind, String set, String id, long at) {
+        for (DeviceSets.Row r : raw) if (r.kind == kind && r.set.equals(set) && r.id.equals(id)) at = Math.max(at, r.updated + 1);
+        return at;
+    }
+
+    /** Pošle změněné sady všem připojeným, kterých se týkají, a upozorní na krok, který čeká tady. Volá se i z obrazovky, síť jde na pozadí. */
+    private void afterRoster(List<String> sets) {
+        pool.execute(() -> {
+            for (Contact ct : app.db.getContacts()) {
+                Connection c = sharesRoster(ct.id) ? anyConnection(ct.id) : null;
+                if (c != null) for (String set : sets) sendRoster(c, rosterFor(set, ct.id));
+            }
+            for (RosterInfo r : rosters()) if (sets.contains(r.set)) notifyRoster(r);
+            schedulePluginMerge();
+        });
+        Bus.post(Bus.REFRESH, null);
+    }
+
+    /** Jedno upozornění na jeden návrh: tady je potřeba potvrdit, nebo můj návrh někdo odmítl. */
+    private void notifyRoster(RosterInfo r) {
+        SetRoster.Item doc = SetRoster.evaluate(app.db.rosterItems(r.set)).pending;
+        boolean declined = r.step == SetStep.DECLINED;
+        if (doc == null || r.step != SetStep.NEEDS_ME && !(declined && doc.signer.equals(IdentityStore.get(ctx).id))) return;
+        if (!app.db.noteOnce("roster:" + r.set, doc.hash + (declined ? ":no" : ""))) return;
+        StringBuilder who = new StringBuilder();
+        for (RosterMember m : r.members) {
+            if (declined ? m.step == MemberStep.DECLINED : m.added && !m.id.equals(IdentityStore.get(ctx).id)) who.append(who.length() > 0 ? ", " : "").append(m.name);
+        }
+        Notifier.setStep(ctx, r.set, Lang.t("Sada {0}", r.name), declined ? Lang.t("Odmítl: {0}", who.toString())
+                : who.length() > 0 ? Lang.t("Přibude: {0}. Potvrďte to v sekci Zařízení.", who.toString()) : Lang.t("Potvrďte to v sekci Zařízení."));
+    }
+
+    /** Návrhy, které vznikají samy: starší sady bez sestavy a spojení mých zařízení. */
+    private void proposeMissing() {
+        List<String> changed = new ArrayList<>();
+        synchronized (rosterLock) {
+            List<DeviceSets.Row> raw = app.db.deviceSetRows();
+            for (DeviceSets.Row set : raw) {
+                if (set.kind != DeviceSets.SET || set.deleted || hasDoc(app.db.rosterItems(set.set))) continue;
+                List<String> ids = new ArrayList<>();
+                for (DeviceSets.Row r : raw) if (r.kind == DeviceSets.DEVICE && r.set.equals(set.set) && !r.deleted) ids.add(r.id);
+                if (ids.isEmpty() || !propose(set.set, set.name, ids, false, set.updated)) continue;
+                settleRoster(set.set);
+                changed.add(set.set);
+            }
+            List<SetRoster.Item> items = app.db.rosterItems(DeviceSets.MINE);
+            java.util.TreeSet<String> want = SetRoster.union(items, SetRoster.evaluate(items), IdentityStore.get(ctx).id, mineSince().keySet());
+            if (want != null && propose(DeviceSets.MINE, "", want, false, System.currentTimeMillis())) {
+                settleRoster(DeviceSets.MINE);
+                changed.add(DeviceSets.MINE);
+            }
+        }
+        if (!changed.isEmpty()) afterRoster(changed);
+    }
+
+    /** Změna sady ze starší verze, která sestavu neumí: odebrání se podepíše, přidání navrhne. */
+    private void rosterFromOldRows(List<DeviceSets.Row> changed) {
+        List<String> sets = new ArrayList<>();
+        synchronized (rosterLock) {
+            for (DeviceSets.Row one : changed) {
+                if (one.kind != DeviceSets.SET && one.kind != DeviceSets.DEVICE || sets.contains(one.set)) continue;
+                List<SetRoster.Item> items = app.db.rosterItems(one.set);
+                if (!hasDoc(items)) continue;
+                SetRoster.State s = SetRoster.evaluate(items);
+                boolean end = false;
+                java.util.Set<String> gone = new java.util.HashSet<>(), add = new java.util.HashSet<>();
+                for (DeviceSets.Row r : changed) {
+                    if (!r.set.equals(one.set)) continue;
+                    if (r.kind == DeviceSets.SET) end |= r.deleted;
+                    else if (r.kind == DeviceSets.DEVICE && r.deleted) gone.add(r.id);
+                    else if (r.kind == DeviceSets.DEVICE && !s.members.contains(r.id) && !s.proposed.contains(r.id)) add.add(r.id);
+                }
+                if (end) putItems(one.set, java.util.Collections.singletonList(outItem(one.set, SetRoster.EVERYONE, s.top)));
+                else {
+                    removeFromRoster(one.set, gone);
+                    s = SetRoster.evaluate(app.db.rosterItems(one.set));
+                    if (!add.isEmpty()) {
+                        add.addAll(s.members);
+                        add.addAll(s.proposed);
+                        propose(one.set, rosterName(one.set, items, s), add, false, System.currentTimeMillis());
+                    }
+                }
+                settleRoster(one.set);
+                sets.add(one.set);
+            }
+        }
+        if (!sets.isEmpty()) afterRoster(sets);
     }
 
     // ---------------- doplňky ----------------

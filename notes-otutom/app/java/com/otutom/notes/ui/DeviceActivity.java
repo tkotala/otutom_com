@@ -57,7 +57,7 @@ public final class DeviceActivity extends SaveActivity {
         for (Engine.SetInfo s : app.engine.deviceSets()) {
             sets.put(s.id, s);
             refs.add(new DeviceAccess.SetRef(s.id, s.name, s.shares, s.mine() ? app.db.myDevice(peerId) == 1 : s.devices.containsKey(peerId),
-                    !s.mine() || app.db.markedByPeer(peerId)));
+                    !s.waiting.contains(peerId) && (!s.mine() || app.db.markedByPeer(peerId))));
         }
         access = new DeviceAccess(refs);
         groups.clear();
@@ -109,7 +109,8 @@ public final class DeviceActivity extends SaveActivity {
             boolean wait = s.on && !s.gives;
             List<String> names = new ArrayList<>();
             for (Group g : groups.values()) if (s.shares.contains(g.id)) names.add(g.name);
-            r.sub(wait ? getString(R.string.my_device_wait) : ShareItems.names(names), wait ? Ui.WARN : Ui.TEXT2);
+            r.sub(wait ? getString(s.id.equals(DeviceSets.MINE) && !app.db.markedByPeer(peerId) ? R.string.my_device_wait : R.string.roster_waiting) : ShareItems.names(names), wait ? Ui.WARN : Ui.TEXT2);
+            if (s.on && s.changed() && !wait) r.sub(getString(R.string.roster_will_ask), Ui.WARN);
             r.enable(canEdit);
             r.view.addView(Ui.iconButton(this, R.drawable.ic_arrow_right, s.name, Ui.TEXT2, 44, v -> leave(() -> {
                 if (dirty()) reload();
@@ -153,7 +154,9 @@ public final class DeviceActivity extends SaveActivity {
         if (!from.isEmpty() && i.direct && i.want) state.add(getString(R.string.access_also_direct));
         if (!who.get(i.id).isEmpty()) state.add(who.get(i.id));
         boolean off = !i.want && !i.changed() && !from.isEmpty();
-        if (i.changed()) state.add(getString(i.want ? R.string.access_will_get : R.string.access_will_lose));
+        boolean asks = !from.isEmpty();
+        for (DeviceAccess.SetRef s : from) if (!s.changed()) asks = false;
+        if (i.changed()) state.add(getString(i.want ? asks ? R.string.roster_will_get : R.string.access_will_get : R.string.access_will_lose));
         else if (off) state.add(getString(R.string.access_off_here));
         else if (i.want && (wait || !i.member)) state.add(getString(R.string.member_invited_waiting));
         r.sub(android.text.TextUtils.join(" · ", state), i.changed() || off || wait ? Ui.WARN : Ui.TEXT2);
@@ -192,10 +195,15 @@ public final class DeviceActivity extends SaveActivity {
             if (!i.want && i.member && kinds.get(i.id) == ShareItems.UNINSTALLED) stopped.add(g.name);
         }
         Runnable go = () -> ShareItems.confirmPlugins(this, plugins, ShareItems.name(contact), this::write, this::saveCanceled);
-        if (stopped.isEmpty()) go.run();
+        boolean unmark = false;
+        for (DeviceAccess.SetRef s : access.sets) if (s.id.equals(DeviceSets.MINE) && s.changed() && !s.on) unmark = true;
+        Runnable ask = go;
+        if (unmark) go = () -> RosterCard.confirmUnmark(this, ShareItems.name(contact), ask, this::saveCanceled);
+        Runnable next = go;
+        if (stopped.isEmpty()) next.run();
         else new Dialogs.Builder(this).setTitle(R.string.access_stop_title).setDanger(true)
                 .setMessage(getString(R.string.access_stop_text, ShareItems.name(contact), ShareItems.names(stopped)))
-                .setPositiveButton(R.string.access_stop, (d, w) -> go.run())
+                .setPositiveButton(R.string.access_stop, (d, w) -> next.run())
                 .setNegativeButton(R.string.cancel, (d, w) -> saveCanceled())
                 .setOnCancelListener(d -> saveCanceled()).show();
     }

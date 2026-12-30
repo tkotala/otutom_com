@@ -24,6 +24,7 @@ public sealed partial class Engine
         Dictionary<string, long> before = MineSince();
         _db.SetMyDevice(peerId, mine);
         if (mine) KeepDirect(before);
+        else DropFromMine(peerId);
         _ = Task.Run(() =>
         {
             foreach (Connection x in AllConnections(peerId)) SendMyDevice(x);
@@ -33,6 +34,19 @@ public sealed partial class Engine
         });
         SchedulePluginMerge();
         Bus.Post(Bus.REFRESH, null);
+    }
+
+    /// <summary>Zařízení už není moje: ze společné sestavy je hned venku.</summary>
+    private void DropFromMine(string peerId)
+    {
+        lock (_rosterLock)
+        {
+            SetRoster.State s = SetRoster.Evaluate(_db.RosterItems(DeviceSets.Mine));
+            if (!s.Members.Contains(peerId) && !s.Proposed.Contains(peerId)) return;
+            RemoveFromRoster(DeviceSets.Mine, new[] { peerId });
+            SettleRoster(DeviceSets.Mine);
+        }
+        AfterRoster(new[] { DeviceSets.Mine }, null);
     }
 
     private void SendMyDevice(Connection c)
@@ -50,6 +64,7 @@ public sealed partial class Engine
         Dictionary<string, long> before = MineSince();
         _db.SetMarkedByPeer(peer, on);
         if (on) KeepDirect(before);
+        else if (!SharesRoster(peer)) DropFromMine(peer);
         StartTagSync(c);
         StartSetSync(c);
         if (on) SchedulePluginMerge();

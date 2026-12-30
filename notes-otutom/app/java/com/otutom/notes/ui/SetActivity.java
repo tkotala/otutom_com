@@ -37,6 +37,8 @@ public final class SetActivity extends SaveActivity {
     private final Map<String, Group> items = new LinkedHashMap<>();
     private final Map<String, Integer> kinds = new HashMap<>();
     private final Map<String, String> who = new HashMap<>();
+    private Engine.RosterInfo roster;
+    private Set<String> waiting = new HashSet<>();
     private Set<String> inside = new HashSet<>(), shares = new HashSet<>();
     private final Set<String> newDevices = new HashSet<>(), newShares = new HashSet<>();
     /** Zařízení → položky vypnuté jen jemu / které se mu po uložení vrátí. */
@@ -64,6 +66,8 @@ public final class SetActivity extends SaveActivity {
         else if (newName == null) return false;
         savedName = set == null ? newName : set.name;
         inside = mine ? ShareItems.marked(app) : set == null ? new HashSet<>() : new HashSet<>(set.devices.keySet());
+        roster = set == null ? null : set.roster;
+        waiting = set == null ? new HashSet<>() : set.waiting;
         shares = set == null ? new HashSet<>() : new HashSet<>(set.shares);
         newDevices.clear();
         newDevices.addAll(inside);
@@ -128,6 +132,8 @@ public final class SetActivity extends SaveActivity {
     @Override
     void render() {
         list.removeAllViews();
+        // S neuloženými změnami jen text, tlačítka by je zahodila.
+        if (roster != null) list.addView(RosterCard.state(this, app.engine, roster, dirty() ? null : () -> { if (!dirty()) reload(); }));
         Map<String, List<String>> loses = new HashMap<>();
         for (DeviceSets.Pair p : app.engine.deviceSetLosses(setId, newDevices, newShares, false)) {
             Group g = app.db.getGroup(p.group);
@@ -162,8 +168,13 @@ public final class SetActivity extends SaveActivity {
         });
         if (id.equals(selfId)) return r.view;
         List<String> lines = new ArrayList<>();
-        boolean waits = mine && on && !app.db.markedByPeer(id);
-        if (waits) lines.add(getString(R.string.my_device_wait));
+        // Dokud nepotvrdí všichni, zařízení ze sady nic nemá.
+        boolean marks = mine && on && !app.db.markedByPeer(id), waits = marks || on && waiting.contains(id);
+        if (marks) lines.add(getString(R.string.my_device_wait));
+        else if (on && !was) lines.add(getString(R.string.roster_will_ask));
+        if (on && was && !marks && roster != null && roster.step != Engine.SetStep.VALID) {
+            for (Engine.RosterMember m : roster.members) if (m.id.equals(id)) lines.add(getString(RosterCard.text(m.step)));
+        }
         List<String> gets = new ArrayList<>();
         Set<String> lacks = new HashSet<>(), back = restore.getOrDefault(id, new HashSet<>());
         List<String> lackNames = new ArrayList<>();
@@ -177,10 +188,11 @@ public final class SetActivity extends SaveActivity {
                 }
             }
         }
-        if (!gets.isEmpty()) lines.add(getString(R.string.set_device_gets, ShareItems.names(gets)));
+        if (!gets.isEmpty()) lines.add(getString(was ? R.string.set_device_gets : R.string.roster_device_gets, ShareItems.names(gets)));
         if (loses != null) lines.add(getString(R.string.set_device_loses, ShareItems.names(loses)));
         if (!lacks.isEmpty()) lines.add(getString(R.string.set_device_lacks, ShareItems.names(lackNames)));
-        r.sub(android.text.TextUtils.join("\n", lines), Ui.WARN);
+        boolean confirmed = lines.size() == 1 && lines.get(0).equals(getString(R.string.roster_m_confirmed));
+        r.sub(android.text.TextUtils.join("\n", lines), confirmed ? Ui.TEXT2 : Ui.WARN);
         if (!lacks.isEmpty()) {
             TextView b = Ui.text(this, getString(R.string.set_device_restore), 16, Ui.GREEN_DARK, true);
             b.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12));
@@ -232,7 +244,9 @@ public final class SetActivity extends SaveActivity {
             added.add(g);
             if (ShareItems.plugin(app, g)) plugins.add(g.name);
         }
-        ShareItems.confirmPlugins(this, plugins, nameNow(), () -> ShareItems.confirmLosses(this,
+        List<String> gone = new ArrayList<>();
+        if (mine) for (String d : inside) if (!newDevices.contains(d)) gone.add(devices.getOrDefault(d, ""));
+        Runnable go = () -> ShareItems.confirmPlugins(this, plugins, nameNow(), () -> ShareItems.confirmLosses(this,
                 app.engine.deviceSetLosses(setId, newDevices, newShares, false), kick -> {
                     saving();
                     for (Group g : added) ShareItems.ensureShared(app, g);
@@ -243,6 +257,8 @@ public final class SetActivity extends SaveActivity {
                     }
                     saved();
                 }, this::saveCanceled), this::saveCanceled);
+        if (gone.isEmpty()) go.run();
+        else RosterCard.confirmUnmark(this, ShareItems.names(gone), go, this::saveCanceled);
     }
 
     private void delete() {

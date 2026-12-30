@@ -90,10 +90,11 @@ public static class DeviceSets
 
     /// <summary>
     /// Koho pozvat. members = skupiny, kde jsem členem → jejich členové a pozvaní. Kdo byl odebrán ručně nebo odešel (Except)
-    /// později, než se sada s položkou či zařízením naposledy změnila, se nezve.
+    /// později, než se sada s položkou či zařízením naposledy změnila, se nezve. confirmed = sady se sestavou, kterou potvrdili všichni,
+    /// a jejich zařízení; jiná sada nikoho nezve (null = nezkoumat).
     /// </summary>
     public static List<Pair> Invites(IReadOnlyCollection<Row> rows, IReadOnlyDictionary<string, long> mine, string self,
-        IReadOnlyDictionary<string, HashSet<string>> members)
+        IReadOnlyDictionary<string, HashSet<string>> members, IReadOnlyDictionary<string, SortedSet<string>>? confirmed = null)
     {
         var except = new Dictionary<string, long>(StringComparer.Ordinal);
         foreach (Row r in rows) if (r.Kind == Except && !r.Deleted) except[r.Id] = Math.Max(except.GetValueOrDefault(r.Id), r.Updated);
@@ -101,13 +102,15 @@ public static class DeviceSets
         foreach (var s in Live(rows, Share))
         {
             SortedDictionary<string, long> devices = Devices(rows, s.Key, mine);
+            SortedSet<string>? agreed = null;
+            if (confirmed != null && !confirmed.TryGetValue(s.Key, out agreed)) continue;
             foreach (Row g in s.Value.Values)
             {
                 if (!members.TryGetValue(g.Id, out HashSet<string>? inside)) continue;
                 foreach ((string peer, long since) in devices)
                 {
                     string key = g.Id + "/" + peer;
-                    if (peer == self || inside.Contains(peer)) continue;
+                    if (peer == self || inside.Contains(peer) || agreed != null && !agreed.Contains(peer)) continue;
                     if (!except.TryGetValue(key, out long not) || not < Math.Max(g.Updated, since)) result.Add(key);
                 }
             }

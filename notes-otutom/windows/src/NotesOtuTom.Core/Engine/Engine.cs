@@ -1055,6 +1055,9 @@ public sealed partial class Engine
                 case Protocol.DeviceSets:
                     HandleDeviceSets(c, payload);
                     break;
+                case Protocol.SetRoster:
+                    HandleSetRoster(c, payload);
+                    break;
                 default:
                     LogStore.Log(TAG, "Neznámý rámec " + type);
                     break;

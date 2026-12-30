@@ -374,7 +374,8 @@
    "android",
    "MainWindow.xaml.cs",
    "AddDeviceWindow.cs",
-   "ChatView.cs"
+   "ChatView.cs",
+   "RosterCard.cs"
   ]
  },
  "delete_contact": {
@@ -3113,6 +3114,7 @@
   "cs": "Zahodit",
   "kde": [
    "android",
+   "RosterCard.cs",
    "SaveWindow.cs",
    "NoteEditor.cs"
   ]
@@ -4813,7 +4815,8 @@
   "cs": "Moje zařízení",
   "kde": [
    "android",
-   "Engine.DeviceSets.cs"
+   "Engine.DeviceSets.cs",
+   "Engine.SetRoster.cs"
   ]
  },
  "sets": {
@@ -5023,7 +5026,8 @@
   "cs": "Mají: {0}",
   "kde": [
    "android",
-   "MainWindow.xaml.cs"
+   "MainWindow.xaml.cs",
+   "RosterCard.cs"
   ]
  },
  "set_device_gets": {
@@ -5128,6 +5132,200 @@
   "kde": [
    "android",
    "ShareItems.cs"
+  ]
+ },
+ "roster_head": {
+  "cs": "Sada {0}",
+  "kde": [
+   "android",
+   "Engine.java",
+   "RosterCard.cs",
+   "Engine.SetRoster.cs"
+  ]
+ },
+ "roster_adds": {
+  "cs": "Přibude: {0}",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_declined_by": {
+  "cs": "Odmítl: {0}",
+  "kde": [
+   "android",
+   "Engine.java",
+   "RosterCard.cs",
+   "Engine.SetRoster.cs"
+  ]
+ },
+ "roster_waits_for": {
+  "cs": "Čeká na: {0}",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_waits_here": {
+  "cs": "Čeká na potvrzení tady.",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_old": {
+  "cs": "Novou verzi aplikace potřebuje: {0}",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_valid": {
+  "cs": "Platí, potvrdili všichni ({0})",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_lost": {
+  "cs": "Vaši změnu nahradila jiná, provedená ve stejnou chvíli.",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_all": {
+  "cs": "V sadě budou: {0}",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_confirm": {
+  "cs": "Potvrdit",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_again": {
+  "cs": "Poslat znovu",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_waiting": {
+  "cs": "čeká na potvrzení sady",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_wait_dot": {
+  "cs": "Sada čeká na potvrzení",
+  "kde": [
+   "android",
+   "MainWindow.xaml.cs"
+  ]
+ },
+ "roster_m_confirmed": {
+  "cs": "potvrzeno",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_m_waiting": {
+  "cs": "čeká na potvrzení",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_m_declined": {
+  "cs": "odmítnuto",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_m_old": {
+  "cs": "potřebuje novou verzi aplikace",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_will_ask": {
+  "cs": "po uložení se zeptá všech zařízení v sadě",
+  "kde": [
+   "android",
+   "AccessDialog.cs",
+   "SetDialog.cs"
+  ]
+ },
+ "roster_will_get": {
+  "cs": "dostane po potvrzení sady",
+  "kde": [
+   "android",
+   "AccessDialog.cs"
+  ]
+ },
+ "roster_device_gets": {
+  "cs": "po potvrzení dostane: {0}",
+  "kde": [
+   "android",
+   "SetDialog.cs"
+  ]
+ },
+ "roster_foreign": {
+  "cs": "Sadu spravuje jiné zařízení.",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_leave": {
+  "cs": "Opustit sadu",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_leave_q": {
+  "cs": "Opustit sadu „{0}“? Co už toto zařízení ze sady dostalo, mu zůstane.",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_leave_yes": {
+  "cs": "Opustit",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_unmark": {
+  "cs": "Vyřadit z Moje zařízení?",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_unmark_q": {
+  "cs": "{0}: platí to hned i na ostatních vašich zařízeních. Vrátit půjde jen novým označením na obou stranách.",
+  "kde": [
+   "android",
+   "RosterCard.cs"
+  ]
+ },
+ "roster_unmark_yes": {
+  "cs": "Vyřadit",
+  "kde": [
+   "android",
+   "RosterCard.cs"
   ]
  },
  "access_resend": {
@@ -6250,6 +6448,20 @@
   "kde": [
    "Engine.java",
    "Engine.Groups.cs"
+  ]
+ },
+ "t_12e2041dee": {
+  "cs": "Přibude: {0}. Potvrďte to v sekci Zařízení.",
+  "kde": [
+   "Engine.java",
+   "Engine.SetRoster.cs"
+  ]
+ },
+ "t_c96fc330d9": {
+  "cs": "Potvrďte to v sekci Zařízení.",
+  "kde": [
+   "Engine.java",
+   "Engine.SetRoster.cs"
   ]
  },
  "t_793cd1d596": {

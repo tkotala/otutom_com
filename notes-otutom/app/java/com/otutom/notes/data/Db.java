@@ -21,13 +21,14 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.otutom.notes.core.DeviceSets;
+import com.otutom.notes.core.SetRoster;
 import com.otutom.notes.core.Protocol;
 
 import com.otutom.notes.net.PluginCodec;
 
 public final class Db extends SQLiteOpenHelper {
     private static final String NAME = "vatra.db";
-    private static final int VERSION = 14;
+    private static final int VERSION = 15;
     /** Stav štítků pro synchronizaci (core/TagSync); tabulky tags a note_tags z něj vycházejí. */
     private static final String[] TAG_STATE_SQL = {
             "CREATE TABLE IF NOT EXISTS tag_state(" +
@@ -58,6 +59,11 @@ public final class Db extends SQLiteOpenHelper {
                     "updated INTEGER NOT NULL," +
                     "deleted INTEGER NOT NULL DEFAULT 0)",
             "ALTER TABLE my_devices ADD COLUMN since INTEGER NOT NULL DEFAULT 0"};
+
+    /** Podepsané záznamy sestav sad (0.9.55, core/SetRoster), body a sig jako v rámci; noted = na co se tu už jednou upozornilo. */
+    private static final String[] SET_ROSTER_SQL = {
+            "CREATE TABLE IF NOT EXISTS set_roster(pos TEXT PRIMARY KEY, set_id TEXT NOT NULL, body BLOB NOT NULL, sig BLOB NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS noted(key TEXT PRIMARY KEY, value TEXT NOT NULL)"};
 
     /** Data doplňků; pos = kolekce/klíč (pořadí úseků synchronizace). */
     private static final String PLUGIN_DATA_SQL = "CREATE TABLE IF NOT EXISTS plugin_data(" +
@@ -229,6 +235,7 @@ public final class Db extends SQLiteOpenHelper {
         for (String q : TAG_STATE_SQL) db.execSQL(q);
         for (String q : PLUGIN_MERGE_SQL) db.execSQL(q);
         for (String q : DEVICE_SETS_SQL) db.execSQL(q);
+        for (String q : SET_ROSTER_SQL) db.execSQL(q);
     }
 
     @Override
@@ -322,6 +329,7 @@ public final class Db extends SQLiteOpenHelper {
             for (String q : TAG_STATE_SQL) db.execSQL(q);
         }
         if (oldVersion < 14) for (String q : DEVICE_SETS_SQL) db.execSQL(q);
+        if (oldVersion < 15) for (String q : SET_ROSTER_SQL) db.execSQL(q);
     }
 
     /** Dosavadní štítky do společného seznamu; nejstarší možný čas, aby se s jinými zařízeními jen sloučily. */
@@ -1886,6 +1894,49 @@ public final class Db extends SQLiteOpenHelper {
         return changed;
     }
 
+    // ---------------- sestavy sad (0.9.55) ----------------
+
+    public synchronized List<String> rosterSets() {
+        List<String> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT DISTINCT set_id FROM set_roster ORDER BY set_id", null)) {
+            while (c.moveToNext()) out.add(c.getString(0));
+        }
+        return out;
+    }
+
+    public synchronized List<SetRoster.Item> rosterItems(String set) {
+        List<SetRoster.Item> out = new ArrayList<>();
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT body, sig FROM set_roster WHERE set_id=? ORDER BY pos", new String[]{set})) {
+            while (c.moveToNext()) out.add(SetRoster.decodeItem(c.getBlob(0), c.getBlob(1)));
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+        return out;
+    }
+
+    public synchronized void replaceRosterItems(String set, List<SetRoster.Item> items) {
+        SQLiteDatabase db = getWritableDatabase();
+        db.beginTransaction();
+        try {
+            db.delete("set_roster", "set_id=?", new String[]{set});
+            for (SetRoster.Item i : items) {
+                db.execSQL("INSERT OR REPLACE INTO set_roster(pos,set_id,body,sig) VALUES(?,?,?,?)", new Object[]{i.pos(), set, i.body, i.sig});
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    /** true jen poprvé, kdy má klíč tuto hodnotu. */
+    public synchronized boolean noteOnce(String key, String value) {
+        try (Cursor c = getReadableDatabase().rawQuery("SELECT value FROM noted WHERE key=?", new String[]{key})) {
+            if (c.moveToFirst() && value.equals(c.getString(0))) return false;
+        }
+        getWritableDatabase().execSQL("INSERT OR REPLACE INTO noted(key,value) VALUES(?,?)", new Object[]{key, value});
+        return true;
+    }
+
     /** Přidaná zařízení, u kterých uživatel ještě neřekl, jestli jsou jeho. */
     public synchronized List<Contact> undecidedDevices() {
         List<Contact> out = new ArrayList<>();
@@ -2199,6 +2250,8 @@ public final class Db extends SQLiteOpenHelper {
             db.delete("tag_state", null, null);
             db.delete("my_devices", null, null);
             db.delete("device_sets", null, null);
+            db.delete("set_roster", null, null);
+            db.delete("noted", null, null);
             db.delete("messages", null, null);
             db.delete("members", null, null);
             db.delete("groups", null, null);

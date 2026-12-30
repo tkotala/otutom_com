@@ -32,6 +32,9 @@ public interface INotifier
     /// <summary>Druhé zařízení chce spárovat – otevře průvodce s kódem.</summary>
     void Pairing(string peerId, string? name);
 
+    /// <summary>Sada zařízení čeká na krok na tomto zařízení, nebo návrh někdo odmítl.</summary>
+    void SetStep(string title, string text) { }
+
     /// <summary>Zruší oznámení podle klíče konverzace/žádosti.</summary>
     void Cancel(string? key);
 }

@@ -544,7 +544,7 @@ public sealed partial class Engine
         || type == Protocol.PluginSyncRequest || type == Protocol.PluginVersions
         || type == Protocol.PluginWant || type == Protocol.TagState
         || type == Protocol.TagData || type == Protocol.MyDevice
-        || type == Protocol.DeviceSets;
+        || type == Protocol.DeviceSets || type == Protocol.SetRoster;
 
     /// <summary>
     /// Ozvalo se zařízení, které tu není přidané (odebrali jsme ho, nebo mu

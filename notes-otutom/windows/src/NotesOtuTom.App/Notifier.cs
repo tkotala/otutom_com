@@ -71,6 +71,8 @@ public sealed class Notifier : INotifier
             Lang.T("Zařízení {0} chce spárovat. Otevřete NotesOtuTom.", shown), WinForms.ToolTipIcon.Info, true);
     }
 
+    public void SetStep(string title, string text) => Balloon(title, text, WinForms.ToolTipIcon.Info);
+
     public void Cancel(string? key)
     {
         // Balónová oznámení Windows nelze spolehlivě rušit podle klíče.

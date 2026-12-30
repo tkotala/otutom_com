@@ -11,7 +11,6 @@ import android.widget.TextView;
 import com.otutom.notes.App;
 import com.otutom.notes.BaseActivity;
 import com.otutom.notes.R;
-import com.otutom.notes.core.DeviceSets;
 
 /** Obrazovka, kde změny platí až po Uložit: dole je vždy vidět, jestli je uloženo, a neuložený odchod se zeptá. */
 abstract class SaveActivity extends BaseActivity {
@@ -20,7 +19,8 @@ abstract class SaveActivity extends BaseActivity {
     /** Obsah obrazovky pod lištou. */
     LinearLayout box;
     private LinearLayout saveBar;
-    private TextView state, discard;
+    /** Stav vedle tlačítek; když by se slovo lámalo, je místo něj stateTop nad nimi. */
+    private TextView state, stateTop, discard;
     private Button save;
     private boolean saving;
     private String revision = "";
@@ -46,21 +46,27 @@ abstract class SaveActivity extends BaseActivity {
         scroll.addView(box);
         root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
 
-        saveBar = Ui.linear(this, LinearLayout.HORIZONTAL);
-        saveBar.setGravity(Gravity.CENTER_VERTICAL);
+        saveBar = Ui.linear(this, LinearLayout.VERTICAL);
+        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
         saveBar.setBackgroundColor(Ui.CARD);
         saveBar.setElevation(Ui.dp(this, 6));
         saveBar.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 8));
         state = Ui.text(this, "", 16, Ui.TEXT2, true);
-        saveBar.addView(state, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        stateTop = Ui.text(this, "", 16, Ui.TEXT2, true);
+        stateTop.setVisibility(ViewGroup.GONE);
+        saveBar.addView(stateTop);
+        saveBar.addView(row);
+        row.addView(state, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         discard = Ui.text(this, getString(R.string.note_discard), 16, Ui.TEXT2, false);
         discard.setPadding(Ui.dp(this, 12), Ui.dp(this, 12), Ui.dp(this, 16), Ui.dp(this, 12));
         discard.setBackground(Ui.selectable(this));
         discard.setOnClickListener(v -> reload());
-        saveBar.addView(discard);
+        row.addView(discard);
         save = Ui.button(this, getString(R.string.save), true);
         save.setOnClickListener(v -> { if (dirty() && !saving) save(); });
-        saveBar.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        row.addView(save, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        state.addOnLayoutChangeListener((v, l, t, right, b, ol, ot, or, ob) -> fitState(right - l));
         root.addView(saveBar);
         setContentView(root);
         reload();
@@ -69,11 +75,13 @@ abstract class SaveActivity extends BaseActivity {
     final void readOnly() { saveBar.setVisibility(ViewGroup.GONE); }
 
     final void reload() {
+        // Napřed číslo změny, pak data: co přijde během načítání, se tak překreslí při dalším tiku.
+        String at = revision();
         if (!load()) {
             finish();
             return;
         }
-        revision = revision();
+        revision = at;
         show();
     }
 
@@ -83,10 +91,24 @@ abstract class SaveActivity extends BaseActivity {
         showState();
     }
 
+    private void fitState(int width) {
+        float longest = 0;
+        for (String word : state.getText().toString().split(" ")) longest = Math.max(longest, state.getPaint().measureText(word));
+        int top = longest > width ? ViewGroup.VISIBLE : ViewGroup.GONE;
+        // Během rozvržení se viditelnost měnit nesmí.
+        if (stateTop.getVisibility() != top) state.post(() -> {
+            stateTop.setVisibility(top);
+            state.setVisibility(top == ViewGroup.VISIBLE ? ViewGroup.INVISIBLE : ViewGroup.VISIBLE);
+            state.setMaxLines(top == ViewGroup.VISIBLE ? 1 : Integer.MAX_VALUE);
+        });
+    }
+
     final void showState() {
         boolean dirty = dirty();
-        state.setText(dirty ? R.string.note_unsaved_title : R.string.save_done);
-        state.setTextColor(dirty ? Ui.WARN : Ui.GREEN_DARK);
+        for (TextView t : new TextView[]{state, stateTop}) {
+            t.setText(dirty ? R.string.note_unsaved_title : R.string.save_done);
+            t.setTextColor(dirty ? Ui.WARN : Ui.GREEN_DARK);
+        }
         discard.setVisibility(dirty ? ViewGroup.VISIBLE : ViewGroup.GONE);
         save.setEnabled(dirty && !saving);
         save.setAlpha(dirty && !saving ? 1f : 0.45f);
@@ -114,7 +136,7 @@ abstract class SaveActivity extends BaseActivity {
         });
     }
 
-    private String revision() { return app.db.uiRevision() + "/" + DeviceSets.sum(app.db.deviceSetRows()); }
+    private String revision() { return app.db.uiRevision() + "/" + app.engine.setsRevision(); }
 
     @Override
     protected void onTick() {

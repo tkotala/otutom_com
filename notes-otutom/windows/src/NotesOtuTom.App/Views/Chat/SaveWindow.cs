@@ -70,13 +70,15 @@ internal abstract class SaveWindow : Window
 
     protected void Reload()
     {
+        // Napřed číslo změny, pak data: co přijde během načítání, se tak překreslí při dalším tiku.
+        string at = Revision();
         if (!Load())
         {
             _leaving = true;
             if (IsLoaded) Close();
             return;
         }
-        _revision = Revision();
+        _revision = at;
         ShowAll();
     }
 
@@ -117,7 +119,7 @@ internal abstract class SaveWindow : Window
         Close();
     }
 
-    private string Revision() => Engine.Db.UiRevision() + "/" + DeviceSets.Sum(Engine.Db.DeviceSetRows());
+    private string Revision() => Engine.Db.UiRevision() + "/" + Engine.SetsRevision();
 
     protected StackPanel Card(Panel to, string head)
     {

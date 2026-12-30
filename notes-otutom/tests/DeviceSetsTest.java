@@ -79,7 +79,7 @@ public final class DeviceSetsTest {
         for (Object o : (List<?>) all.get("pozvat")) {
             Map<?, ?> c = (Map<?, ?>) o;
             List<DeviceSets.Row> rows = rows(c.get("radky"));
-            check(c.get("co"), DeviceSets.invites(rows, mine(c.get("moje")), "ja", members(c.get("clenove"))), c.get("pozvat"));
+            check(c.get("co"), DeviceSets.invites(rows, mine(c.get("moje")), "ja", members(c.get("clenove")), null), c.get("pozvat"));
             // Rámec tam a zpět nic nezmění.
             List<DeviceSets.Row> back = DeviceSets.decode(DeviceSets.encodeRows(rows)).rows;
             if (back.size() != rows.size() || DeviceSets.sum(back) != DeviceSets.sum(rows)) throw new AssertionError("rámec: " + c.get("co"));
