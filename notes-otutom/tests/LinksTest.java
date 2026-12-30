@@ -21,9 +21,12 @@ public final class LinksTest {
         // Dlouhý text bez konce adresy nesmí zdržet.
         StringBuilder b = new StringBuilder("https://");
         for (int i = 0; i < 20000; i++) b.append('.');
-        long t0 = System.nanoTime();
+        // Čas procesoru, ne hodiny: zatížený počítač nesmí test shodit.
+        java.lang.management.ThreadMXBean cpu = java.lang.management.ManagementFactory.getThreadMXBean();
+        long t0 = cpu.getCurrentThreadCpuTime();
         Links.find(b.toString());
-        if (System.nanoTime() - t0 > 2_000_000_000L) throw new AssertionError("pomalé");
-        System.out.println("Links OK (" + cases.size() + ")");
+        long ms = (cpu.getCurrentThreadCpuTime() - t0) / 1_000_000;
+        if (ms > 2000) throw new AssertionError("pomalé: " + ms + " ms");
+        System.out.println("Links OK (" + cases.size() + "), dlouhý text " + ms + " ms");
     }
 }

@@ -21,7 +21,10 @@ import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanRecord;
 import android.bluetooth.le.ScanResult;
 import android.bluetooth.le.ScanSettings;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.ParcelUuid;
@@ -171,6 +174,8 @@ public final class BleTransport {
     private volatile boolean running;
     private volatile boolean advertising;
     private volatile boolean serverReady;
+    /** Založení serveru a úklid po vypnutí Bluetooth se nesmějí překrýt. */
+    private final Object setupLock = new Object();
     private volatile BluetoothAdapter adapter;
     private BluetoothGattServer server;
     private BluetoothLeAdvertiser advertiser;
@@ -259,14 +264,42 @@ public final class BleTransport {
         monitorThread = new Thread(this::monitorLoop, "vatra-ble-monitor");
         monitorThread.setDaemon(true);
         monitorThread.start();
+        try {
+            ctx.registerReceiver(adapterState, new IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED));
+        } catch (Throwable t) {
+            LogStore.warn(logTag, "BLE: stav adaptéru nelze sledovat", t);
+        }
     }
 
-    public synchronized void stop() {
-        if (!running) return;
-        running = false;
-        LogStore.log(logTag, "BLE (GATT) stop | důvod: vypnuto v nastavení nebo ukončení sítě");
-        stopAdvertising();
-        stopScan();
+    /** Vypnutím Bluetooth server i reklama zaniknou, po zapnutí se musí založit znovu. */
+    private final BroadcastReceiver adapterState = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            int state = intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, BluetoothAdapter.ERROR);
+            if (state == BluetoothAdapter.STATE_TURNING_OFF || state == BluetoothAdapter.STATE_OFF) {
+                control.execute(BleTransport.this::adapterOff);
+            } else if (state == BluetoothAdapter.STATE_ON) {
+                control.execute(() -> {
+                    adapterOff();
+                    setupServer();
+                    wakeScan();
+                });
+            }
+        }
+    };
+
+    private void adapterOff() {
+        synchronized (setupLock) {
+            if (!running) return;
+            boolean was = serverReady || advertising;
+            stopAdvertising();
+            closeServer();
+            for (Link l : allLinks()) l.closeQuietly("Bluetooth vypnuto");
+            if (was) LogStore.log(logTag, "BLE: adaptér vypnut, spojení se ukončují");
+        }
+    }
+
+    private void closeServer() {
         synchronized (serverLock) {
             if (server != null) {
                 try { server.clearServices(); } catch (Throwable ignored) {}
@@ -275,6 +308,16 @@ public final class BleTransport {
             }
             serverReady = false;
         }
+    }
+
+    public synchronized void stop() {
+        if (!running) return;
+        running = false;
+        LogStore.log(logTag, "BLE (GATT) stop | důvod: vypnuto v nastavení nebo ukončení sítě");
+        stopAdvertising();
+        stopScan();
+        try { ctx.unregisterReceiver(adapterState); } catch (Throwable ignored) {}
+        closeServer();
         for (Link l : allLinks()) l.closeQuietly("BLE zastaveno");
         centralLinks.clear();
         peripheralLinks.clear();
@@ -314,7 +357,12 @@ public final class BleTransport {
     // ------------------------------------------------------------------ GATT server (periferní role)
 
     private void setupServer() {
-        if (!running) return;
+        synchronized (setupLock) {
+            if (running && !serverReady) prepareServer();
+        }
+    }
+
+    private void prepareServer() {
         try {
             BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
             if (bm == null) throw new IOException("BluetoothManager není dostupný");
@@ -352,7 +400,7 @@ public final class BleTransport {
             LogStore.log(logTag, "BLE server: GATT služba připravena");
             startAdvertising();
         } catch (Throwable t) {
-            serverReady = false;
+            closeServer();
             LogStore.warn(logTag, "BLE server se nepodařilo připravit | důvod: "
                     + t.getMessage(), t);
         }
@@ -922,10 +970,7 @@ public final class BleTransport {
                 BluetoothManager bm = (BluetoothManager) ctx.getSystemService(Context.BLUETOOTH_SERVICE);
                 adapter = bm == null ? null : bm.getAdapter();
                 if (adapter == null || !adapter.isEnabled()) {
-                    if (advertising) {
-                        advertising = false;
-                        LogStore.log(logTag, "BLE: adaptér vypnut, spojení se ukončují");
-                    }
+                    if (advertising || serverReady) adapterOff();
                     continue;
                 }
                 if (!serverReady) {

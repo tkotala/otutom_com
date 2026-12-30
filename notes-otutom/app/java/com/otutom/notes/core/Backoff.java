@@ -15,6 +15,8 @@ public final class Backoff {
     public static final long[] BACKUP = {5 * MIN, 15 * MIN, 30 * MIN};
     /** Zařízení se právě samo ohlásilo (reklama BLE, UDP). */
     public static final long[] NEARBY = {15_000L, 30_000L, 2 * MIN};
+    /** Ohlášení bez značky (Windows), za kterým bylo naposledy už spojené zařízení. */
+    public static final long[] UNTAGGED = {30 * MIN, 120 * MIN};
 
     public static final long SCAN_VISIBLE_MS = 12_000L, SCAN_BACKGROUND_MS = 10_000L;
     private static final long RECENT_MS = 10 * MIN;

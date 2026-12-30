@@ -23,6 +23,12 @@ public final class BackoffTest {
         is(b.ready("x", 1, Backoff.OFFLINE), "po spojení hned");
         b.tried("x", 0);
         is(b.ready("x", 15_000L, Backoff.NEARBY), "první opakování ohlášeného po 15 s");
+        // Ohlášení bez značky od už spojeného zařízení; po výpadku spojení se zkouší zase hned.
+        is(minutes(Backoff.UNTAGGED, 300).equals("0 30 150 270 "), "bez značky: " + minutes(Backoff.UNTAGGED, 300));
+        b.tried("bez", 0);
+        is(!b.ready("bez", 10 * M, Backoff.UNTAGGED), "změna adresy po 10 min spojení nezkouší");
+        b.forget("bez");
+        is(b.ready("bez", 10 * M, Backoff.UNTAGGED), "po výpadku hned");
         // LAN spadla: kratší rozestup platí hned.
         is(!b.ready("x", 2 * M, Backoff.BACKUP) && b.ready("x", 2 * M, Backoff.OFFLINE), "přechod ze zálohy");
         // Průchod o chvilku dřív než za minutu.

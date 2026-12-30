@@ -75,6 +75,7 @@ public final class Engine implements Connection.Host {
     private final Map<String, long[]> bleUnknownFail = new ConcurrentHashMap<>();
     private static final long BLE_UNKNOWN_BACKOFF_MS = 10 * 60_000L;
     private static final long BLE_UNKNOWN_RETRY_MS = 30_000L;
+    private static final String UNTAGGED = "ble bez značky";
     private final Map<String, Long> connectAttempts = new ConcurrentHashMap<>();
     /** Zařízení, u kterých se právě zkoušejí adresy; nedostupných bývá víc a každá trvá až 8 s. */
     private final Set<String> connecting = ConcurrentHashMap.newKeySet();
@@ -422,6 +423,11 @@ public final class Engine implements Connection.Host {
                     // Když už bylo v poslední době objevené, neopakujeme spojení
                     // kvůli spotřebě – stačí, že je v seznamu.
                     if (!recentlyDiscoveredBle(mac)) {
+                        // Windows značku nevysílají a adresu mění asi po 10 minutách. Když za ní bylo
+                        // zařízení, se kterým už spojení je, na pozadí ji zjišťujeme jen občas. Jiný počítač
+                        // se mezitím připojí sám: hledá pořád a nás podle značky pozná.
+                        if (tag == 0 && !Bus.isAppVisible()
+                                && !backoff.ready(UNTAGGED, monotonic(), Backoff.UNTAGGED)) return;
                         long now = System.currentTimeMillis();
                         long[] f = bleUnknownFail.computeIfAbsent(mac.toUpperCase(), k -> new long[3]);
                         // Odložené zařízení (opakovaně bez handshake) a pokus, který
@@ -632,6 +638,8 @@ public final class Engine implements Connection.Host {
             boolean oldWasPrimary = oldBt != null && connections.get(pid) == oldBt;
             if (oldBt != null && oldBt != c) {
                 boolean keepNew = replaces(oldBt, c, id.id);
+                // Volali jsme zařízení, se kterým už spojení je: jen kvůli reklamě bez značky.
+                if (c.initiator && !oldBt.isClosed()) backoff.tried(UNTAGGED, monotonic());
                 if (!keepNew) {
                     LogStore.log(TAG, "duplicitní BLE spojení uzavřeno peer="
                             + NetInfo.shortId(pid) + " mac=" + c.btMac
@@ -964,6 +972,8 @@ public final class Engine implements Connection.Host {
         // Trvalé spojení: chybějící BLE cesta se hned zkouší znovu,
         // LAN zůstává primární a obnoví se při dalším pokusu.
         if (running && pid != null && !replaced) {
+            // Ztracené zařízení se může vrátit bez značky, hledá se zase hned.
+            if (btLink) backoff.forget(UNTAGGED);
             Contact ct = app.db.getContact(pid);
             if (ct != null && ct.accepted()) {
                 if (!isOnline(pid)) {
@@ -1135,6 +1145,7 @@ public final class Engine implements Connection.Host {
     }
 
     private void connectAll() {
+        backoff.forget(UNTAGGED);
         lastChange = monotonic();
         wakeScan();
         pool.execute(() -> {

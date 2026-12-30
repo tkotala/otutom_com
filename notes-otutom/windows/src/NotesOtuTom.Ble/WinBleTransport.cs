@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices.WindowsRuntime;
-using System.Text.RegularExpressions;
 using System.Threading.Channels;
 using NotesOtuTom.Core.Engine;
 using NotesOtuTom.Core.Net;
@@ -799,6 +798,8 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
                 IsConnectable = true,
                 IsDiscoverable = true
             };
+            // Značka zařízení se k 128bitovému UUID nevejde (zkoušeno přes ServiceData, stav
+            // StartedWithoutAllAdvertisementData), telefon nás pozná až po spojení.
             provider.StartAdvertising(parameters);
             LogStore.Log(Tag, "BLE advertising běží | služba=" + _uuids.Service
                 + ", tag=" + OwnTag().ToString("x"));
@@ -1278,19 +1279,9 @@ public sealed class WinBleTransport : IBleTransport, IBleTransportCallbacks, IDi
         }
     }
 
-    private static readonly Regex MacRegex = new(
-        "(?:[0-9A-Fa-f]{2}[:-]){5}[0-9A-Fa-f]{2}",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     private static string MacFromSession(GattSession? session)
     {
-        string id = SessionKey(session);
-        if (id.Length == 0 || id == "?")
-            return "";
-        Match m = MacRegex.Match(id);
-        if (m.Success)
-            return m.Value.Replace('-', ':').ToUpperInvariant();
-        return "";
+        return BleId.RemoteMac(SessionKey(session));
     }
 
     internal static byte[] BufferToBytes(IBuffer? buffer)
