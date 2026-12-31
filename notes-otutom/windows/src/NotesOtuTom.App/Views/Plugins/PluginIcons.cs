@@ -21,6 +21,9 @@ internal static class PluginIcons
             // F0/F1 = pravidlo výplně v zápisu WPF (výchozí je tam EvenOdd, v SVG nonzero).
             var group = new System.Windows.Media.GeometryGroup { FillRule = svg.EvenOdd ? System.Windows.Media.FillRule.EvenOdd : System.Windows.Media.FillRule.Nonzero };
             foreach (string d in svg.Paths) group.Children.Add(System.Windows.Media.Geometry.Parse((svg.EvenOdd ? "F0 " : "F1 ") + d));
+            // Nekonečné souřadnice (1e999) projdou čtením, ale rozbily by rozvržení okna.
+            System.Windows.Rect r = group.Bounds;
+            if (!double.IsFinite(r.X + r.Y + r.Width + r.Height)) return Get(p.SectionIcon, brush);
             var path = new System.Windows.Shapes.Path { Data = group, Fill = brush, RenderTransform = new System.Windows.Media.TranslateTransform(-svg.X, -svg.Y) };
             var canvas = new System.Windows.Controls.Canvas { Width = svg.Width, Height = svg.Height, Children = { path } };
             return new System.Windows.Controls.Viewbox { Width = 20, Height = 20, Child = canvas };

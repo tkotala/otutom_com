@@ -116,15 +116,15 @@ public partial class App : Application
         Engine.Start();
         _notifier.Foreground(Engine.ConnectionCount());
 
-        MainWin = new MainWindow(this, Engine, Prefs);
+        CreateMainWindow();
         NotesOtuTom.App.Services.AutoStart.Sync(Prefs);
         // Po přihlášení (--background) jen ikona v oznamovací oblasti, okno až na kliknutí.
         bool background = Array.IndexOf(e.Args, NotesOtuTom.App.Services.AutoStart.BackgroundArg) >= 0
             && Prefs.ServiceEnabled();
-        if (!background)
+        if (!background && MainWin is { } win)
         {
-            MainWin.Show();
-            Dispatcher.BeginInvoke(() => NotesOtuTom.App.Views.Other.LangSettings.Offer(MainWin, Prefs), DispatcherPriority.ApplicationIdle);
+            win.Show();
+            Dispatcher.BeginInvoke(() => NotesOtuTom.App.Views.Other.LangSettings.Offer(win, Prefs), DispatcherPriority.ApplicationIdle);
         }
         StartShowWaiter();
         Engine.Reminders = new NotesOtuTom.Core.Tasks.TaskReminders(Engine, (p, t) => Dispatcher.BeginInvoke(() =>
@@ -151,7 +151,7 @@ public partial class App : Application
         if (PluginArg(e.Args) is { } file)
         {
             ShowMainWindow();
-            Dispatcher.BeginInvoke(() => MainWin.OpenPluginFile(file));
+            Dispatcher.BeginInvoke(() => MainWin?.OpenPluginFile(file));
         }
     }
 
@@ -286,8 +286,23 @@ public partial class App : Application
         _showWaiter.Start();
     }
 
+    /// <summary>Když okno nejde vytvořit, uživatel se dozví proč; další pokus je při každém otevření z ikony u hodin.</summary>
+    private void CreateMainWindow()
+    {
+        try
+        {
+            MainWin = new MainWindow(this, Engine, Prefs);
+        }
+        catch (Exception ex)
+        {
+            LogStore.Warn("App", "okno nejde vytvořit", ex);
+            _tray?.ShowBalloonTip(10000, "Notes OtuTom", Lang.T("Chyba: {0}", ex.Message), WinForms.ToolTipIcon.Error);
+        }
+    }
+
     public void ShowMainWindow()
     {
+        if (MainWin is null) CreateMainWindow();
         if (MainWin is null) return;
         if (!MainWin.IsVisible) MainWin.Show();
         if (MainWin.WindowState == WindowState.Minimized)

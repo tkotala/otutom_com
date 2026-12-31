@@ -2,7 +2,7 @@
  "kod": "da",
  "mnozne": "da",
  "nazev": "Dansk",
- "verze": "0.9.56",
+ "verze": "0.9.57",
  "texty": {
   "Lokální messenger bez serveru": "Lokal messenger uden server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Krypteret messenger til LAN, Tailscale og Bluetooth.",

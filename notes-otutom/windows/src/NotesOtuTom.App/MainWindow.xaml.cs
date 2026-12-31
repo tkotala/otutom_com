@@ -84,7 +84,6 @@ public partial class MainWindow : Window
             ToastBorder.Visibility = Visibility.Collapsed;
         };
         _tickTimer.Tick += (_, _) => OnTick();
-        _tickTimer.Start();
 
         AllowDrop = true;
         PreviewDragOver += (_, e) =>
@@ -120,8 +119,7 @@ public partial class MainWindow : Window
             else if (SubPageHost.Children.Count > 0) { CloseSubPage(); e.Handled = true; }
             else if (_settings?.GoBack() == true) e.Handled = true;
         };
-        // Úvodní obrazovka podle Nastavení → Menu (i doplněk).
-        OpenKey(MenuLayout.Start(Views.Other.MenuItems.Layout(_engine), _prefs.StartKey(), _prefs.LastKey()));
+        OpenStart();
 
         Closing += (_, e) =>
         {
@@ -143,6 +141,7 @@ public partial class MainWindow : Window
         Activated += (_, _) => UpdateVisible();
         Deactivated += (_, _) => UpdateVisible();
         Loaded += (_, _) => UpdateVisible();
+        _tickTimer.Start();
     }
 
     private void UpdateVisible()
@@ -167,14 +166,7 @@ public partial class MainWindow : Window
         foreach (MenuLayout.Entry e in MenuLayout.Visible(layout, below))
         {
             Button b = NavButton(Views.Other.MenuItems.Glyph(e.Key), Views.Other.MenuItems.Label(_engine, e.Key));
-            if (e.IsPlugin && b.Content is StackPanel row && row.Children[0] is TextBlock glyph
-                && _engine.Plugins.Get(e.PluginId!) is { } p
-                && Views.Plugins.PluginIcons.Get(p.Package, UiHelpers.Brush("TextBrush")) is { } icon)
-            {
-                icon.Margin = glyph.Margin;
-                icon.Width = icon.Height = 22;
-                row.Children[0] = icon;
-            }
+            if (e.IsPlugin) SetPluginIcon(b, e.PluginId!);
             string key = e.Key;
             if (key == MenuLayout.Font)
             {
@@ -191,6 +183,41 @@ public partial class MainWindow : Window
         }
         UpdateNavStatus();
         UpdateNavStyle();
+    }
+
+    /// <summary>Ikona doplňku místo obecného glyfu. Vadná ikona nesmí zabránit otevření okna, zůstane glyf.</summary>
+    private void SetPluginIcon(Button b, string id)
+    {
+        try
+        {
+            if (b.Content is not StackPanel row || row.Children[0] is not TextBlock glyph
+                || _engine.Plugins.Get(id) is not { } p
+                || Views.Plugins.PluginIcons.Get(p.Package, NavIcon) is not { } icon) return;
+            icon.Margin = glyph.Margin;
+            icon.Width = icon.Height = 24;
+            // Obsazené místo WPF přepsat nedovolí (Children[0] = … vyhodí výjimku), proto odebrat a vložit.
+            row.Children.RemoveAt(0);
+            row.Children.Insert(0, icon);
+        }
+        catch (Exception ex)
+        {
+            LogStore.Warn("Doplňky", "ikona v menu: " + id, ex);
+        }
+    }
+
+    /// <summary>Úvodní obrazovka podle Nastavení → Menu (i doplněk); když ji nejde otevřít, ukážou se Zařízení.</summary>
+    private void OpenStart()
+    {
+        try
+        {
+            OpenKey(MenuLayout.Start(Views.Other.MenuItems.Layout(_engine), _prefs.StartKey(), _prefs.LastKey()));
+        }
+        catch (Exception ex)
+        {
+            LogStore.Warn("App", "úvodní obrazovka", ex);
+            _pluginId = null;
+            SwitchTab(TabDevices);
+        }
     }
 
     /// <summary>Otevře položku menu podle klíče MenuLayout.</summary>
@@ -302,10 +329,11 @@ public partial class MainWindow : Window
             bool sel = key == current;
             // Vybraná položka: bílý tučný text (8:1) a světle zelená ikona na zeleném podkladu (jako Android).
             b.Background = sel ? NavSelectedBg : Brushes.Transparent;
-            if (b.Content is StackPanel sp && sp.Children.Count >= 2
-                && sp.Children[0] is TextBlock icon && sp.Children[1] is TextBlock label)
+            if (b.Content is StackPanel sp && sp.Children.Count >= 2 && sp.Children[1] is TextBlock label)
             {
-                icon.Foreground = sel ? NavIconSelected : NavIcon;
+                Brush tint = sel ? NavIconSelected : NavIcon;
+                if (sp.Children[0] is TextBlock icon) icon.Foreground = tint;
+                else if (sp.Children[0] is Viewbox { Child: Canvas { Children: [System.Windows.Shapes.Path path] } }) path.Fill = tint;
                 label.FontWeight = sel ? FontWeights.Bold : FontWeights.Normal;
             }
         }

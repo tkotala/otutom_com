@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0-windows10.0.19041.0</TargetFramework><UseWPF>true</UseWPF><Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings><AssemblyName>hook</AssemblyName></PropertyGroup>
+<ItemGroup><Reference Include="NotesOtuTom" HintPath="$(B)\NotesOtuTom.dll" Private="false" /><Reference Include="NotesOtuTom.Core" HintPath="$(B)\NotesOtuTom.Core.dll" Private="false" /></ItemGroup></Project>
