@@ -2,7 +2,7 @@
  "kod": "ro",
  "mnozne": "ro",
  "nazev": "Română",
- "verze": "0.9.58",
+ "verze": "0.9.59",
  "texty": {
   "Lokální messenger bez serveru": "Mesager local fără server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Mesager criptat pentru LAN, Tailscale și Bluetooth.",

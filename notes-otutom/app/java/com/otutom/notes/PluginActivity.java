@@ -549,7 +549,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }, kind).start();
     }
 
-    /** notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane jen údaje z manifestu. */
+    /** notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane údaje z manifestu a seznam článků, ne text. */
     private void pickJwpub(int done) {
         if (done < 0) return;
         if (!plugin.pkg.permissions.contains("jwpub")) {
@@ -580,7 +580,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
             String out;
             try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
                 if (in == null) throw new java.io.IOException(Lang.t("prázdný soubor"));
-                out = com.otutom.notes.plugin.JwPub.read(in);
+                out = com.otutom.notes.plugin.JwPubArticles.read(in, getCacheDir());
             } catch (java.io.IOException | RuntimeException e) {
                 LogStore.log("Doplněk", plugin.pkg.id + ": jwpub " + e);
                 out = com.otutom.notes.plugin.RssFeed.error(Lang.t("Soubor nelze přečíst."));

@@ -121,8 +121,9 @@
       fetch: function (url, hotovo) { later('json', { adresa: String(url) }, hotovo); }
     }),
     /**
-     * Uživatel vybere soubor .jwpub (od 0.9.38, oprávnění „jwpub“). Doplněk dostane jen údaje z manifestu:
-     * hotovo({ok, symbol, nazev, rok, cislo, typ, jazyk}), {ok: false, chyba} nebo {ok: false, zruseno: true}.
+     * Uživatel vybere soubor .jwpub (od 0.9.38, oprávnění „jwpub“). Doplněk dostane údaje o publikaci
+     * a od 0.9.59 i seznam článků (i číslo, n název, d nadřazený řádek, v: 1 obálka, tiráž nebo obsah; chybí, když se nedá přečíst), ne text:
+     * hotovo({ok, symbol, nazev, rok, cislo, typ, jazyk, clanky: [{i, n, d, v}]}), {ok: false, chyba} nebo {ok: false, zruseno: true}.
      */
     jwpub: Object.freeze({
       pick: function (hotovo) { later('jwpub', {}, hotovo); }

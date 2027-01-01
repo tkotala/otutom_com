@@ -2,7 +2,7 @@
  "kod": "nl",
  "mnozne": "nl",
  "nazev": "Nederlands",
- "verze": "0.9.58",
+ "verze": "0.9.59",
  "texty": {
   "Lokální messenger bez serveru": "Lokale messenger zonder server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Versleutelde messenger voor LAN, Tailscale en Bluetooth.",

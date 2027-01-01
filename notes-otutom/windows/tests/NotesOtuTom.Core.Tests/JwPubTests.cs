@@ -40,6 +40,18 @@ public class JwPubTests
     }
 
     [Fact]
+    public void ArticlesComeFromDatabase()
+    {
+        JsonArray want = JsonNode.Parse(File.ReadAllText(PluginStoreTests.VectorFile("jwpub-clanky.json")))!["vysledek"]!.AsArray();
+        JsonNode got = JsonNode.Parse(JwPub.Read(File.OpenRead(PluginStoreTests.VectorFile("jwpub-vzor.jwpub"))))!;
+        Assert.Equal("fg", (string)got["symbol"]!);
+        Assert.True(JsonNode.DeepEquals(want, got["clanky"]), got.ToJsonString());
+        foreach (JsonNode? x in want) x!.AsObject().Remove("d"); // starší soubory sloupec ContextTitle nemají
+        got = JsonNode.Parse(JwPub.Read(File.OpenRead(PluginStoreTests.VectorFile("jwpub-vzor-stary.jwpub"))))!;
+        Assert.True(JsonNode.DeepEquals(want, got["clanky"]), got.ToJsonString());
+    }
+
+    [Fact]
     public void JsonFeedChecksText()
     {
         Same("json", JsonFeed.Parse(Encoding.UTF8.GetBytes("\uFEFF{\"a\":[1,\"ž\"]}")), JsonNode.Parse("""{"ok":true,"data":{"a":[1,"ž"]}}"""));

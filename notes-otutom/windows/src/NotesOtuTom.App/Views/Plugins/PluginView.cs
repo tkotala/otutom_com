@@ -420,7 +420,7 @@ internal sealed class PluginView : UserControl
         if (!_closed) Fire(done, result);
     }
 
-    /// <summary>notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane jen údaje z manifestu.</summary>
+    /// <summary>notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane údaje z manifestu a seznam článků, ne text.</summary>
     private async void PickJwPub(Window? win, int done)
     {
         if (done < 0) return;

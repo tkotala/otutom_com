@@ -129,6 +129,9 @@ Vzor: `PluginScreen.java` + `PluginActivity.java`; Windows `Views/Plugins/`. Spo
   odpověď `{ok, data}` / `{ok: false, chyba}` (`JsonFeed`). `notes.jwpub.pick(hotovo)` s oprávněním `jwpub` = účinek `jwpub {onHotovo}`: uživatel
   vybere soubor .jwpub, aplikace přečte jen `manifest.json` (nejvýš 1 MB) a pošle `{ok, symbol, nazev, rok, cislo, typ, jazyk}` / `{ok: false, chyba}` /
   `{ok: false, zruseno: true}`. U časopisů (`cislo` > 0) je `symbol` bez roku (`w97` → `w`). `JwPub`, vektory `windows/vectors/jwpub.json`.
+- Od 0.9.59: výsledek `notes.jwpub.pick` má navíc `clanky: [{i, n, d, v}]` z tabulky Document v databázi publikace (`contents` → `*.db`): `i` = číslo článku
+  (docid v odkazech), `n` = název, `d` = nadřazený řádek, `v: 1` = obálka, tiráž nebo obsah. Když databáze přečíst nejde, pole chybí a zbytek platí.
+  Databáze je jen po dobu čtení v dočasném souboru, text článků se nečte. Vektory `jwpub-clanky.json`, `jwpub-vzor*.jwpub`.
 - Od 0.9.26: `text` `radku` = nejvýš tolik řádků, zbytek se zkrátí „…“ (starší verze vlastnost nezná a ukáže celý text).
 - Od 0.9.33: `text` `radku` + `posuv: true` = celý text, vidět je nejvýš tolik řádků a zbytek se posune (starší verze ho zkrátí „…“).
 - Od 0.9.33: obrazovka `onZpet()` = Zpět (tlačítko, gesto, šipka) nezavře obrazovku, ale zavolá funkci; ta se zeptá, nebo zavolá
