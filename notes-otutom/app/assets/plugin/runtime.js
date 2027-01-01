@@ -126,7 +126,16 @@
      * hotovo({ok, symbol, nazev, rok, cislo, typ, jazyk, clanky: [{i, n, d, v}]}), {ok: false, chyba} nebo {ok: false, zruseno: true}.
      */
     jwpub: Object.freeze({
-      pick: function (hotovo) { later('jwpub', {}, hotovo); }
+      pick: function (hotovo) { later('jwpub', {}, hotovo); },
+      /**
+       * Server publikací (od 0.9.60, oprávnění „jwpub“, „json“ a „data“): tohle zařízení samo na pozadí stahuje seznam publikací a články
+       * a výsledek zapisuje do kolekce doplňku. get() = {nastaveni: {cas, wifi, nabijecka, kolekce, stavy} | null, stav: {hotovo, celkem, stav, kdy, co, potiz} | null};
+       * set(nastavení) zapne nebo změní, set(null) vypne.
+       */
+      server: Object.freeze({
+        get: function () { return host('server_cti'); },
+        set: function (o) { host('server_uloz', o === undefined || o === null ? null : JSON.stringify(o)); }
+      })
     }),
     /**
      * Denní upozornění (od 0.9.29, oprávnění „upozorneni“): {cas: 'HH:MM', nazev, text, kolekce}. Aplikace ho v čas ukáže,

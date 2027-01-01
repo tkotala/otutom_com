@@ -139,6 +139,7 @@ public partial class App : Application
                 ShowMainWindow();
                 MainWin?.OpenPlugin(id);
             }));
+        Engine.Publications = new NotesOtuTom.Core.Plugins.JwServerJob(Engine, AppInfo.DataDir, NotesOtuTom.App.Services.PublicationsWhen.Ready);
         _reminderTimer = new Timer(_ =>
         {
             try
@@ -147,6 +148,8 @@ public partial class App : Application
                 _notifier?.FlushHeld();
             }
             catch (Exception ex) { LogStore.Warn("Úkoly", "upozornění", ex); }
+            try { Engine.Publications?.Check(); }
+            catch (Exception ex) { LogStore.Warn("Publikace", "plánování", ex); }
         }, null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(10));
         if (PluginArg(e.Args) is { } file)
         {
@@ -338,6 +341,7 @@ public partial class App : Application
         if (IsExiting) return;
         IsExiting = true;
         _reminderTimer?.Dispose();
+        Engine?.Publications?.Close();
         try { _tray!.Visible = false; _tray.Dispose(); } catch { }
         try { _appIcon?.Dispose(); _appIcon = null; } catch { }
         try { Engine?.Stop(); } catch { }

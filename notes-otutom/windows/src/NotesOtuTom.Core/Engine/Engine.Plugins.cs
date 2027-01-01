@@ -17,6 +17,8 @@ public sealed partial class Engine
     public NotesOtuTom.Core.Plugins.PluginStore Plugins { get; }
     /// <summary>Upozornění úkolů; zapojí je okno aplikace.</summary>
     public NotesOtuTom.Core.Tasks.TaskReminders? Reminders { get; set; }
+    /// <summary>Server publikací (JwServerWork); zapojí ho okno aplikace.</summary>
+    public JwServerJob? Publications { get; set; }
     /// <summary>První verze, která umí data doplňků.</summary>
     private const string PluginsSince = "0.9.10";
 
@@ -194,7 +196,13 @@ public sealed partial class Engine
 
         public string? Local(string key) => Owner.Plugins.GetLocal(P.Package.Id, key);
 
-        public void SetLocal(string key, string? json) => Owner.Plugins.SetLocal(P.Package.Id, key, json);
+        public void SetLocal(string key, string? json)
+        {
+            Owner.Plugins.SetLocal(P.Package.Id, key, json);
+            if (key == JwServer.LocalKey) Owner.Publications?.Changed();
+        }
+
+        public string Device() => Owner.Prefs.Name();
     }
 
     private bool PluginPeerAllowed(string spaceId, string? peerId)

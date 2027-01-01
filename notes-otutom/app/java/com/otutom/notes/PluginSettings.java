@@ -257,6 +257,7 @@ final class PluginSettings {
         labels.add(a.getString(p.enabled ? R.string.plugin_turn_off : R.string.plugin_turn_on));
         actions.add(() -> {
             app.plugins.setEnabled(p.pkg.id, !p.enabled);
+            com.otutom.notes.service.JwServerJob.ensure(app);
             a.refreshSettings();
         });
         if (p.enabled && app.prefs.pluginHasSettings(p.pkg.id)) {

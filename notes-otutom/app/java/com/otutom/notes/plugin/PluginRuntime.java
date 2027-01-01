@@ -219,7 +219,11 @@ public final class PluginRuntime {
             public void setLocal(String key, String json) throws IOException {
                 app.plugins.setLocal(p.pkg.id, key, json);
                 if (PluginReminder.LOCAL_KEY.equals(key)) com.otutom.notes.service.TaskReminders.changed(app);
+                if (JwServer.LOCAL_KEY.equals(key)) com.otutom.notes.service.JwServerJob.changed(app);
             }
+
+            @Override
+            public String device() { return app.prefs.name(); }
         };
     }
 

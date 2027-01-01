@@ -1,0 +1,1499 @@
+[
+{
+"op": "otisk",
+"vstup": [
+[
+"Na",
+"80",
+"81",
+"80"
+],
+[
+"začátku",
+"80",
+"81",
+"81"
+],
+[
+"bylo",
+"80",
+"82",
+"8286"
+],
+[
+"slovo",
+"8083",
+"824881",
+"8385808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff00810181028103810481058106810781088109810a810b810c810d810e810f8110811181128113811481158116811781188119811a811b811c811d811e811f8120812181228123812481258126812781288129812a812b812c812d812e812f8130813181328133813481358136813781388139813a813b813c813d813e813f8140814181428143814481458146814781"
+],
+[
+"a",
+"8084",
+"8181",
+"8480"
+],
+[
+"u",
+"80",
+"81",
+"87"
+],
+[
+"Boha",
+"80",
+"81",
+"88"
+],
+[
+"žluťoučký",
+"83",
+"81",
+"4881"
+],
+[
+"kůň",
+"83",
+"81",
+"4981"
+],
+[
+"𝄞",
+"83",
+"81",
+"4a81"
+],
+[
+"b",
+"84",
+"81",
+"81"
+],
+[
+"konec",
+"0487",
+"81",
+"80"
+]
+],
+"vystup": {
+"0": "rf0c32df3b1eaf5a19",
+"3": "r8437d346b14cabfdcb",
+"4": "r59b7623d78a6575c2",
+"900": "r195b917e287239001"
+}
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"konec",
+"0487",
+"81",
+"80"
+],
+[
+"b",
+"84",
+"81",
+"81"
+],
+[
+"𝄞",
+"83",
+"81",
+"4a81"
+],
+[
+"kůň",
+"83",
+"81",
+"4981"
+],
+[
+"žluťoučký",
+"83",
+"81",
+"4881"
+],
+[
+"Boha",
+"80",
+"81",
+"88"
+],
+[
+"u",
+"80",
+"81",
+"87"
+],
+[
+"a",
+"8084",
+"8181",
+"8480"
+],
+[
+"slovo",
+"8083",
+"824881",
+"8385808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff00810181028103810481058106810781088109810a810b810c810d810e810f8110811181128113811481158116811781188119811a811b811c811d811e811f8120812181228123812481258126812781288129812a812b812c812d812e812f8130813181328133813481358136813781388139813a813b813c813d813e813f8140814181428143814481458146814781"
+],
+[
+"bylo",
+"80",
+"82",
+"8286"
+],
+[
+"začátku",
+"80",
+"81",
+"81"
+],
+[
+"Na",
+"80",
+"81",
+"80"
+]
+],
+"vystup": {
+"0": "rf0c32df3b1eaf5a19",
+"3": "r8437d346b14cabfdcb",
+"4": "r59b7623d78a6575c2",
+"900": "r195b917e287239001"
+}
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"Na",
+"80",
+"81",
+"80"
+],
+[
+"začátku",
+"80",
+"81",
+"81"
+],
+[
+"bylo",
+"80",
+"82",
+"8286"
+],
+[
+"slovo",
+"8083",
+"824881",
+"8385808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff00810181028103810481058106810781088109810a810b810c810d810e810f8110811181128113811481158116811781188119811a811b811c811d811e811f8120812181228123812481258126812781288129812a812b812c812d812e812f8130813181328133813481358136813781388139813a813b813c813d813e813f8140814181428143814481458146814781"
+],
+[
+"a",
+"8084",
+"8181",
+"8481"
+],
+[
+"u",
+"80",
+"81",
+"87"
+],
+[
+"Boha",
+"80",
+"81",
+"88"
+],
+[
+"žluťoučký",
+"83",
+"81",
+"4881"
+],
+[
+"kůň",
+"83",
+"81",
+"4981"
+],
+[
+"𝄞",
+"83",
+"81",
+"4a81"
+],
+[
+"b",
+"84",
+"81",
+"80"
+],
+[
+"konec",
+"0487",
+"81",
+"80"
+]
+],
+"vystup": {
+"0": "rf0c32df3b1eaf5a19",
+"3": "r8437d346b14cabfdcb",
+"4": "r9d5f74c6d936e92c2",
+"900": "r195b917e287239001"
+}
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"a",
+"81",
+"82",
+"81"
+]
+],
+"vystup": null
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"a",
+"81",
+"81",
+"8182"
+]
+],
+"vystup": null
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"a",
+"01",
+"81",
+"81"
+]
+],
+"vystup": null
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"a",
+"8181",
+"81",
+"81"
+]
+],
+"vystup": null
+},
+{
+"op": "otisk",
+"vstup": [
+[
+"a",
+"81",
+"81",
+"010101010181"
+]
+],
+"vystup": null
+},
+{
+"op": "obsah",
+"vstup": "",
+"vystup": "oe3b0c44298fc1c14"
+},
+{
+"op": "obsah",
+"vstup": "00ff10",
+"vystup": "o2da45f2cd1f9c8e6"
+},
+{
+"op": "sloucit",
+"vstup": {
+"stare": [
+[
+1,
+"A",
+"x",
+"",
+0
+],
+[
+2,
+"B",
+"y",
+"2026-12-01",
+1
+],
+[
+3,
+"C",
+"z",
+"",
+0
+]
+],
+"nove": [
+[
+1,
+"A2",
+"x"
+],
+[
+2,
+"B",
+"y"
+],
+[
+3,
+"C",
+"z"
+]
+],
+"sledovat": true
+},
+"vystup": [
+false,
+[
+[
+"",
+0
+],
+[
+"2026-12-01",
+1
+],
+[
+"",
+0
+]
+]
+]
+},
+{
+"op": "sloucit",
+"vstup": {
+"stare": [
+[
+1,
+"A",
+"x",
+"",
+0
+],
+[
+2,
+"B",
+"y",
+"2026-12-01",
+1
+],
+[
+3,
+"C",
+"z",
+"",
+0
+]
+],
+"nove": [
+[
+1,
+"A",
+"x1"
+],
+[
+2,
+"B",
+"y1"
+],
+[
+3,
+"C",
+"z"
+],
+[
+4,
+"D",
+"q"
+]
+],
+"sledovat": true
+},
+"vystup": [
+true,
+[
+[
+"2027-01-02",
+0
+],
+[
+"2027-01-02",
+0
+],
+[
+"",
+0
+],
+[
+"2027-01-02",
+1
+]
+]
+]
+},
+{
+"op": "sloucit",
+"vstup": {
+"stare": [
+[
+1,
+"A",
+"x",
+"",
+0
+],
+[
+2,
+"B",
+"y",
+"2026-12-01",
+1
+],
+[
+3,
+"C",
+"z",
+"",
+0
+]
+],
+"nove": [
+[
+1,
+"A",
+"x"
+],
+[
+2,
+"B",
+"y"
+]
+],
+"sledovat": true
+},
+"vystup": [
+true,
+[
+[
+"",
+0
+],
+[
+"2026-12-01",
+1
+]
+]
+]
+},
+{
+"op": "sloucit",
+"vstup": {
+"stare": [
+[
+1,
+"A",
+"x",
+"",
+0
+],
+[
+2,
+"B",
+"y",
+"2026-12-01",
+1
+],
+[
+3,
+"C",
+"z",
+"",
+0
+]
+],
+"nove": [
+[
+1,
+"A",
+"jiny"
+],
+[
+2,
+"B",
+"jiny"
+],
+[
+4,
+"D",
+"q"
+]
+],
+"sledovat": false
+},
+"vystup": [
+false,
+[
+[
+"",
+0
+],
+[
+"2026-12-01",
+1
+],
+[
+"",
+0
+]
+]
+]
+},
+{
+"op": "sloucit",
+"vstup": {
+"stare": [],
+"nove": [
+[
+1,
+"A",
+"x"
+]
+],
+"sledovat": false
+},
+"vystup": [
+false,
+[
+[
+"",
+0
+]
+]
+]
+},
+{
+"op": "clanek",
+"vstup": [
+5,
+"T",
+" <b>K&amp;L</b>\n m ",
+"N&#225;d",
+"40"
+],
+"vystup": [
+"K&L m",
+"Nád"
+]
+},
+{
+"op": "clanek",
+"vstup": [
+5,
+"T",
+"",
+null,
+null
+],
+"vystup": [
+"T",
+""
+]
+},
+{
+"op": "clanek",
+"vstup": [
+5,
+"T",
+"x",
+"",
+"39"
+],
+"vystup": null
+},
+{
+"op": "clanek",
+"vstup": [
+5,
+"T",
+"x",
+"",
+"18"
+],
+"vystup": null
+},
+{
+"op": "clanek",
+"vstup": [
+5,
+"T",
+"x",
+"",
+"68"
+],
+"vystup": null
+},
+{
+"op": "clanek",
+"vstup": [
+5,
+"",
+" ",
+"",
+"40"
+],
+"vystup": null
+},
+{
+"op": "clanek",
+"vstup": [
+0,
+"T",
+"x",
+"",
+"40"
+],
+"vystup": null
+},
+{
+"op": "zaznamy",
+"vstup": {
+"soubor": "w-2026",
+"pub": {
+"w_20260200": [
+[
+1,
+"A \"1\"",
+"x",
+"",
+0
+],
+[
+2,
+"B",
+"y",
+"2027-01-01",
+1
+]
+],
+"w_20260100": [
+[
+7,
+"C",
+"x",
+"",
+0
+],
+[
+8,
+"D",
+"x",
+"",
+0
+]
+],
+"w_20260300": [
+[
+9,
+"sám",
+"x",
+"",
+0
+]
+]
+}
+},
+"vystup": {
+"c.w-2026": {
+"d": {
+"w_20260100": [
+{
+"i": 7,
+"n": "C"
+},
+{
+"i": 8,
+"n": "D"
+}
+],
+"w_20260200": [
+{
+"i": 1,
+"n": "A \"1\""
+},
+{
+"i": 2,
+"n": "B",
+"z": "2027-01-01",
+"j": 1
+}
+]
+}
+}
+}
+},
+{
+"op": "zaznamy",
+"vstup": {
+"soubor": "lff",
+"pub": {
+"lff": [
+[
+9,
+"sám",
+"x",
+"",
+0
+]
+]
+}
+},
+"vystup": {}
+},
+{
+"op": "rozsahy",
+"vstup": {
+"5": "b",
+"6": "b",
+"40": "=a",
+"41": "b",
+"1102027001": "w-2027"
+},
+"vystup": {
+"s": "=a b w-2027",
+"t": "5.1 z.0 1.1 i849g0.2"
+}
+},
+{
+"op": "rozsahy",
+"vstup": {},
+"vystup": {
+"s": "",
+"t": ""
+}
+},
+{
+"op": "katalog",
+"vstup": [
+[
+"w",
+20260200,
+14,
+"Strážná věž",
+"Strážná věž, únor 2026",
+"Strážná věž,  únor 2026",
+"Strážná věž",
+0,
+9,
+"2027-01-02"
+],
+[
+"w",
+19970108,
+14,
+"Strážná věž",
+"",
+"Proč?",
+"Strážná věž",
+1997,
+0,
+""
+],
+[
+"lff",
+0,
+2,
+"Žijte <i>navždy</i>",
+"x",
+"y",
+"z",
+2021,
+1,
+""
+],
+[
+"nwt",
+0,
+1,
+"Bible",
+"",
+"",
+"",
+2019,
+0,
+""
+],
+[
+"xx",
+0,
+99,
+"Jiné",
+"",
+"",
+"",
+-1,
+3,
+""
+]
+],
+"vystup": {
+"k.1": {
+"p": [
+{
+"s": "nwt",
+"t": 1,
+"r": 2019,
+"n": "Bible"
+}
+]
+},
+"k.2": {
+"p": [
+{
+"s": "lff",
+"t": 2,
+"r": 2021,
+"n": "Žijte navždy"
+}
+]
+},
+"k.14.1990": {
+"p": [
+{
+"s": "w",
+"t": 14,
+"r": 1997,
+"n": "Strážná věž",
+"c": 19970108,
+"o": "Proč?"
+}
+]
+},
+"k.14.2020": {
+"p": [
+{
+"s": "w",
+"t": 14,
+"r": 2026,
+"n": "Strážná věž, únor 2026",
+"c": 20260200,
+"a": 9,
+"z": "2027-01-02"
+}
+]
+},
+"k.99": {
+"p": [
+{
+"s": "xx",
+"t": 99,
+"r": 0,
+"n": "Jiné",
+"a": 3
+}
+]
+},
+"katalog": {
+"dily": [
+"k.1",
+"k.2",
+"k.14.1990",
+"k.14.2020",
+"k.99"
+],
+"kategorie": [
+[
+1,
+"Bible"
+],
+[
+2,
+"Knihy"
+],
+[
+4,
+"Brožury"
+],
+[
+10,
+"Letáky a pozvánky"
+],
+[
+22,
+"Série článků"
+],
+[
+14,
+"Strážná věž"
+],
+[
+13,
+"Probuďte se!"
+],
+[
+30,
+"Pracovní sešity"
+],
+[
+7,
+"Služba Království"
+],
+[
+31,
+"Programy"
+],
+[
+6,
+"Studijní nástroje"
+],
+[
+17,
+"Manuály a pokyny"
+],
+[
+99,
+"Ostatní (99)"
+]
+],
+"rady": {
+"w": [
+14,
+"Strážná věž"
+]
+},
+"pocet": 5
+}
+}
+},
+{
+"op": "katalog-radek",
+"vstup": [
+"a/b",
+0,
+2,
+"X",
+"",
+"",
+"",
+1
+],
+"vystup": null
+},
+{
+"op": "katalog-radek",
+"vstup": [
+"",
+0,
+2,
+"X",
+"",
+"",
+"",
+1
+],
+"vystup": null
+},
+{
+"op": "katalog-radek",
+"vstup": [
+"a",
+0,
+2,
+" ",
+"",
+"",
+"",
+1
+],
+"vystup": null
+},
+{
+"op": "poradi",
+"vstup": {
+"pub": [
+[
+"lff",
+0,
+2,
+"L",
+"",
+"",
+"",
+2021
+],
+[
+"w",
+20250100,
+14,
+"W",
+"",
+"",
+"",
+0
+],
+[
+"w",
+20261200,
+14,
+"W",
+"",
+"",
+"",
+0
+],
+[
+"w",
+20260100,
+14,
+"W",
+"",
+"",
+"",
+0
+],
+[
+"g",
+20260100,
+13,
+"G",
+"",
+"",
+"",
+0
+],
+[
+"nwt",
+0,
+1,
+"B",
+"",
+"",
+"",
+2030
+]
+],
+"rozectene": []
+},
+"vystup": [
+"g_20260100",
+"w_20261200",
+"w_20260100",
+"w_20250100",
+"lff"
+]
+},
+{
+"op": "poradi",
+"vstup": {
+"pub": [
+[
+"lff",
+0,
+2,
+"L",
+"",
+"",
+"",
+2021
+],
+[
+"w",
+20250100,
+14,
+"W",
+"",
+"",
+"",
+0
+],
+[
+"w",
+20261200,
+14,
+"W",
+"",
+"",
+"",
+0
+],
+[
+"w",
+20260100,
+14,
+"W",
+"",
+"",
+"",
+0
+],
+[
+"g",
+20260100,
+13,
+"G",
+"",
+"",
+"",
+0
+],
+[
+"nwt",
+0,
+1,
+"B",
+"",
+"",
+"",
+2030
+]
+],
+"rozectene": [
+"w_20250100",
+"nwt"
+]
+},
+"vystup": [
+"w_20250100",
+"g_20260100",
+"w_20261200",
+"w_20260100",
+"lff"
+]
+},
+{
+"op": "adresa-katalogu",
+"vstup": "{\"version\":1,\"current\":\"0c0ba9d3-5c2e-4a6b-9f3e-1a2b3c4d5e6f\"}",
+"vystup": "https://app.jw-cdn.org/catalogs/publications/v4/0c0ba9d3-5c2e-4a6b-9f3e-1a2b3c4d5e6f/catalog.db.gz"
+},
+{
+"op": "adresa-katalogu",
+"vstup": "{\"current\":\"../../x/abcdefgh\"}",
+"vystup": null
+},
+{
+"op": "adresa-katalogu",
+"vstup": "{}",
+"vystup": null
+},
+{
+"op": "adresa-katalogu",
+"vstup": "[]",
+"vystup": null
+},
+{
+"op": "adresa-katalogu",
+"vstup": "<html>",
+"vystup": null
+},
+{
+"op": "adresa-odkazu",
+"vstup": [
+"w",
+20260200
+],
+"vystup": "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?pub=w&langwritten=B&fileformat=JWPUB&output=json&issue=20260200"
+},
+{
+"op": "adresa-odkazu",
+"vstup": [
+"lff",
+0
+],
+"vystup": "https://b.jw-cdn.org/apis/pub-media/GETPUBMEDIALINKS?pub=lff&langwritten=B&fileformat=JWPUB&output=json"
+},
+{
+"op": "adresa-souboru",
+"vstup": "{\"files\": {\"B\": {\"JWPUB\": [{\"file\": {\"url\": \"https://cfp2.jw-cdn.org/a/67f0d5/1/o/w_B_202602.jwpub\", \"checksum\": \"x\"}}]}}}",
+"vystup": "https://cfp2.jw-cdn.org/a/67f0d5/1/o/w_B_202602.jwpub"
+},
+{
+"op": "adresa-souboru",
+"vstup": "{\"files\": {\"B\": {\"JWPUB\": [{\"file\": {\"url\": \"http://cfp2.jw-cdn.org/a\", \"checksum\": \"x\"}}]}}}",
+"vystup": null
+},
+{
+"op": "adresa-souboru",
+"vstup": "{\"files\": {\"B\": {\"JWPUB\": [{\"file\": {\"url\": \"https://jw-cdn.org.zly.cz/a\", \"checksum\": \"x\"}}]}}}",
+"vystup": null
+},
+{
+"op": "adresa-souboru",
+"vstup": "{\"files\": {\"B\": {\"JWPUB\": [{\"file\": {\"url\": \"https://zly.cz/jw.org/a\", \"checksum\": \"x\"}}]}}}",
+"vystup": null
+},
+{
+"op": "adresa-souboru",
+"vstup": "{\"files\": {\"E\": {\"JWPUB\": [{\"file\": {\"url\": \"https://cfp2.jw-cdn.org/a/67f0d5/1/o/w_B_202602.jwpub\", \"checksum\": \"x\"}}]}}}",
+"vystup": null
+},
+{
+"op": "adresa-souboru",
+"vstup": "{\"files\":[]}",
+"vystup": null
+},
+{
+"op": "adresa-souboru",
+"vstup": "",
+"vystup": null
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"a\", \"od\": 5}",
+"{\"id\": \"b\", \"od\": 6}"
+],
+"vystup": true
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"b\", \"od\": 6}",
+"{\"id\": \"a\", \"od\": 5}"
+],
+"vystup": false
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"a\", \"od\": 5}",
+"{\"id\": \"a\", \"od\": 9}"
+],
+"vystup": false
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"a\", \"od\": 5}",
+"{\"id\": \"b\", \"od\": 5}"
+],
+"vystup": true
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"b\", \"od\": 5}",
+"{\"id\": \"a\", \"od\": 5}"
+],
+"vystup": false
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"a\", \"od\": 5}",
+null
+],
+"vystup": false
+},
+{
+"op": "nahrazen",
+"vstup": [
+"{\"id\": \"a\", \"od\": 5}",
+"{\"x\":1}"
+],
+"vystup": false
+},
+{
+"op": "pristi",
+"vstup": [
+"03:00",
+"2027-01-01T02:59"
+],
+"vystup": "2027-01-01T03:00"
+},
+{
+"op": "pristi",
+"vstup": [
+"03:00",
+"2027-01-01T03:00"
+],
+"vystup": "2027-01-02T03:00"
+},
+{
+"op": "pristi",
+"vstup": [
+"23:30",
+"2027-12-31T23:45"
+],
+"vystup": "2028-01-01T23:30"
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\"}",
+null
+],
+"vystup": {
+"cas": "03:00",
+"wifi": true,
+"nabijecka": true,
+"kolekce": "seznamy",
+"stavy": "",
+"id": "n",
+"od": 77
+}
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\", \"cas\": \"4:05\", \"wifi\": false, \"nabijecka\": false, \"stavy\": \"stav\", \"id\": \"podvrh\", \"od\": 1}",
+null
+],
+"vystup": {
+"cas": "04:05",
+"wifi": false,
+"nabijecka": false,
+"kolekce": "seznamy",
+"stavy": "stav",
+"id": "n",
+"od": 77
+}
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\"}",
+"{\"cas\": \"03:00\", \"wifi\": true, \"nabijecka\": true, \"kolekce\": \"seznamy\", \"stavy\": \"\", \"id\": \"stary\", \"od\": 5}"
+],
+"vystup": {
+"cas": "03:00",
+"wifi": true,
+"nabijecka": true,
+"kolekce": "seznamy",
+"stavy": "",
+"id": "stary",
+"od": 5
+}
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\"}",
+"{\"cas\": \"03:00\", \"wifi\": true, \"nabijecka\": true, \"kolekce\": \"stav\", \"stavy\": \"\", \"id\": \"stary\", \"od\": 5}"
+],
+"vystup": {
+"cas": "03:00",
+"wifi": true,
+"nabijecka": true,
+"kolekce": "seznamy",
+"stavy": "",
+"id": "n",
+"od": 77
+}
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{}",
+null
+],
+"vystup": null
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"cizi\"}",
+null
+],
+"vystup": null
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\", \"cas\": \"25:00\"}",
+null
+],
+"vystup": null
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\", \"cas\": 3}",
+null
+],
+"vystup": null
+},
+{
+"op": "nastaveni",
+"vstup": [
+"{\"kolekce\": \"seznamy\", \"stavy\": \"cizi\"}",
+null
+],
+"vystup": null
+},
+{
+"op": "nastaveni",
+"vstup": [
+"[]",
+null
+],
+"vystup": null
+},
+{
+"op": "uplny",
+"vstup": [
+1499,
+0
+],
+"vystup": false
+},
+{
+"op": "uplny",
+"vstup": [
+1500,
+0
+],
+"vystup": true
+},
+{
+"op": "uplny",
+"vstup": [
+2267,
+2280
+],
+"vystup": true
+},
+{
+"op": "uplny",
+"vstup": [
+2267,
+2288
+],
+"vystup": false
+},
+{
+"op": "rozectena",
+"vstup": "{\"stav\":\"rozecteno\"}",
+"vystup": true
+},
+{
+"op": "rozectena",
+"vstup": "{\"stav\":\"docteno\"}",
+"vystup": false
+},
+{
+"op": "rozectena",
+"vstup": "x",
+"vystup": false
+}
+]

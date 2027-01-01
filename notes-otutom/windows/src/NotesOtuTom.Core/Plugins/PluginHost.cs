@@ -18,6 +18,8 @@ public interface IPluginData
     string? Local(string key);
     /// <summary>json null = smazat.</summary>
     void SetLocal(string key, string? json);
+    /// <summary>Jméno tohoto zařízení.</summary>
+    string Device();
     /// <summary>Společné štítky u záznamů kolekce (od 0.9.37): klíč → štítky.</summary>
     IReadOnlyDictionary<string, List<string>> Tags(string collection);
     IReadOnlyList<TagList.Entry> TagEntries(string collection);
@@ -61,6 +63,41 @@ public sealed class PluginHost
         }
     }
 
+    internal static bool HasCollection(PluginPackage pkg, string collection) => pkg.Collections.Any(x => x.Id == collection);
+
+    /// <summary>Server publikací (od 0.9.60, JwServer): nastavení jen v tomto zařízení, sdílený je jen záznam, kdo a jak daleko je.</summary>
+    private object? Server(string op, JsonElement r)
+    {
+        JwServer.Allowed(_pkg);
+        JwServer.Config? old = JwServer.Parse(_data.Local(JwServer.LocalKey));
+        if (op == "server_cti")
+        {
+            string? state = old == null ? null : _data.Local(JwServer.StateKey);
+            return new Dictionary<string, object?> { ["nastaveni"] = Element(old?.Json()), ["stav"] = Element(state) };
+        }
+        if (op != "server_uloz") throw new IOException(Lang.T("Neznámé volání {0}", op));
+        string? json = r.GetArrayLength() > 1 && r[1].ValueKind == JsonValueKind.String ? r[1].GetString() : null;
+        if (json == null)
+        {
+            _data.SetLocal(JwServer.LocalKey, null);
+            _data.SetLocal(JwServer.StateKey, null);
+            if (old != null && JwServer.Parse(_data.Get(old.Collection, JwServer.KeyServer))?.Id == old.Id) _data.Put(old.Collection, JwServer.KeyServer, null);
+            return null;
+        }
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        JwServer.Config c = JwServer.Normalize(_pkg, json, old, Crypto.Hex(Crypto.Random(8)), now);
+        _data.Put(c.Collection, JwServer.KeyServer, JwServer.Record(c, _data.Device(), 0, 0, "ceka", now));
+        _data.SetLocal(JwServer.LocalKey, c.Json());
+        return null;
+    }
+
+    private static object? Element(string? json)
+    {
+        if (json == null) return null;
+        using JsonDocument d = JsonDocument.Parse(json);
+        return d.RootElement.Clone();
+    }
+
     private object? Run(JsonElement r)
     {
         string? op = r[0].GetString();
@@ -88,7 +125,8 @@ public sealed class PluginHost
             _data.SetLocal(PluginReminder.LocalKey, PluginReminder.Normalize(_pkg, value));
             return null;
         }
-        if (op!.StartsWith("prehled_", StringComparison.Ordinal)) return Overview(op, r);
+        if (op!.StartsWith("server_", StringComparison.Ordinal)) return Server(op, r);
+        if (op.StartsWith("prehled_", StringComparison.Ordinal)) return Overview(op, r);
         if (!_pkg.Permissions.Contains("data")) throw new IOException(Lang.T("Doplněk nemá oprávnění k datům"));
         string? c = r[1].GetString();
         if (c == null || _pkg.Collections.All(x => x.Id != c)) throw new IOException(Lang.T("Doplněk nemá kolekci {0}", c));

@@ -98,21 +98,24 @@ internal class StartupHook
             bool Seznam() => Videt().EndsWith("instalovat");
             void Otevri(string key) { Ui(() => { t.GetMethod("OpenKey", F)!.Invoke(w, new object[] { key }); return 0; }); Klid(); Thread.Sleep(500); }
 
+            // Přehled všech doplňků se na vytíženém počítači kreslí déle; čeká se na výsledek, ne pevnou dobu.
+            string Ceka(Func<bool> f) { var s = System.Diagnostics.Stopwatch.StartNew(); while (!Ui(f) && s.ElapsedMilliseconds < 8000) Thread.Sleep(50); Klid(); return " (" + s.ElapsedMilliseconds + " ms)"; }
+
             Zavri(); Otevri(MenuLayout.Settings);
-            Ui(() => { ((NotesOtuTom.App.Views.Other.SettingsView)Set()).Open(2); return 0; }); Klid(); Radek(); Klid(); Thread.Sleep(900);
-            Ok(Ui(Key) == prehled && Ui(Seznam), "Nastavení → Doplňky otevře sekci na seznamu doplňků: " + Ui(Key) + " " + Ui(Videt));
+            Ui(() => { ((NotesOtuTom.App.Views.Other.SettingsView)Set()).Open(2); return 0; }); Klid(); Radek(); Klid(); string cas = Ceka(() => Key() == prehled && Seznam());
+            Ok(Ui(Key) == prehled && Ui(Seznam), "Nastavení → Doplňky otevře sekci na seznamu doplňků: " + Ui(Key) + " " + Ui(Videt) + cas);
             Ok(Ui(() => back.IsVisible), "v sekci z Nastavení je vidět Zpět"); Ui(() => { Shot("z-nastaveni", w); return 0; });
             Ui(() => { back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); return 0; }); Klid();
             Ok(Ui(Key) == MenuLayout.Settings && Ui(Page) == 2, "Zpět vrátí do Nastavení na stejnou podstránku: " + Ui(Key) + " " + Ui(Page));
             // Hledání najde doplňky i instalaci dál, řádek vede do sekce a Zpět hledání zachová.
             Ui(() => { ((TextBox)st.GetField("_search", F)!.GetValue(Set())!).Text = "nainstalovat ze"; return 0; }); Klid();
-            int radku = Ui(() => { var l = Radky((Panel)st.GetField("_groups", F)!.GetValue(Set())!).ToList(); if (l.Count == 1) Klik(l[0]); return l.Count; }); Klid(); Thread.Sleep(900);
-            Ok(radku == 1 && Ui(Key) == prehled && Ui(Seznam), "řádek z hledání v Nastavení otevře sekci: řádků " + radku);
+            int radku = Ui(() => { var l = Radky((Panel)st.GetField("_groups", F)!.GetValue(Set())!).ToList(); if (l.Count == 1) Klik(l[0]); return l.Count; }); Klid(); cas = Ceka(() => Key() == prehled && Seznam());
+            Ok(radku == 1 && Ui(Key) == prehled && Ui(Seznam), "řádek z hledání v Nastavení otevře sekci: řádků " + radku + cas);
             Ok(Ui(() => (bool)t.GetMethod("BackToSettings", F)!.Invoke(w, null)!) && Ui(() => (string)st.GetField("_query", F)!.GetValue(null)!) == "nainstalovat ze", "Zpět zachová hledání");
             Otevri(prehled); Ok(Ui(Key) == prehled && !Ui(() => back.IsVisible), "sekce z menu Zpět nemá");
             if (Env("ZK_VADNE") == "1")
             {
-                Otevri(MenuLayout.Plugin + "cizi.program"); Thread.Sleep(500); Zavri(); Ok(Ui(Key) == prehled && Ui(Seznam), "selhání doplňku ukáže seznam doplňků: " + Ui(Key));
+                Otevri(MenuLayout.Plugin + "cizi.program"); Thread.Sleep(500); Zavri(); cas = Ceka(() => Key() == prehled && Seznam()); Ok(Ui(Key) == prehled && Ui(Seznam), "selhání doplňku ukáže seznam doplňků: " + Ui(Key) + cas);
             }
             // Selhání samotné sekce: náhradní seznam v Nastavení, odkud jde doplněk vypnout.
             Ui(() => { object v = t.GetField("_pluginView", F)!.GetValue(w)!; w.Dispatcher.BeginInvoke(() => v.GetType().GetMethod("OnFailed", F)!.Invoke(v, new object[] { "zkouška" })); return 0; }); Thread.Sleep(500); Zavri();

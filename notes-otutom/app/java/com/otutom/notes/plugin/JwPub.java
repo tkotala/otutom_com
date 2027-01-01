@@ -97,7 +97,7 @@ public final class JwPub {
         return articles.isEmpty() ? manifest : manifest.substring(0, manifest.length() - 1) + ",\"clanky\":[" + String.join(",", articles) + "]}";
     }
 
-    private static String clean(String s, int max) {
+    static String clean(String s, int max) {
         if (s == null) return "";
         Matcher m = ENTITY.matcher(s);
         StringBuffer b = new StringBuffer();

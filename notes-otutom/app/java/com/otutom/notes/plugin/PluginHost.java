@@ -36,6 +36,8 @@ public final class PluginHost {
         String local(String key) throws IOException;
         /** json null = smazat. */
         void setLocal(String key, String json) throws IOException;
+        /** Jméno tohoto zařízení, jak ho vidí ostatní. */
+        default String device() { return ""; }
         /** Společné štítky u záznamů kolekce (od 0.9.37): klíč → štítky. */
         Map<String, List<String>> tags(String collection);
         List<TagList.Entry> tagList(String collection);
@@ -98,6 +100,7 @@ public final class PluginHost {
             store.setLocal(PluginReminder.LOCAL_KEY, PluginReminder.normalize(pkg, r.size() > 1 ? (String) r.get(1) : null));
             return "null";
         }
+        if (op.startsWith("server_")) return server(op, r);
         if (op.startsWith("prehled_")) return overview(op, r);
         if (!pkg.permissions.contains("data")) throw new IOException(Lang.t("Doplněk nemá oprávnění k datům"));
         String c = (String) r.get(1);
@@ -152,6 +155,31 @@ public final class PluginHost {
             default:
                 throw new IOException(Lang.t("Neznámé volání {0}", op));
         }
+    }
+
+    /** Server publikací (od 0.9.60, JwServer): nastavení a průběh jen v tomto zařízení, ostatní vidí záznam KEY_SERVER. */
+    private String server(String op, List<?> r) throws IOException {
+        JwServer.allowed(pkg);
+        JwServer.Config old = JwServer.parse(store.local(JwServer.LOCAL_KEY));
+        if (op.equals("server_cti")) {
+            String state = old == null ? null : store.local(JwServer.STATE_KEY);
+            return "{\"nastaveni\":" + (old == null ? "null" : old.json()) + ",\"stav\":" + (state == null ? "null" : state) + "}";
+        }
+        if (!op.equals("server_uloz")) throw new IOException(Lang.t("Neznámé volání {0}", op));
+        String json = r.size() > 1 ? (String) r.get(1) : null;
+        if (json == null) {
+            store.setLocal(JwServer.LOCAL_KEY, null);
+            store.setLocal(JwServer.STATE_KEY, null);
+            if (old != null) {
+                JwServer.Config shared = JwServer.parse(store.get(old.collection, JwServer.KEY_SERVER));
+                if (shared != null && shared.id.equals(old.id)) store.put(old.collection, JwServer.KEY_SERVER, null);
+            }
+            return "null";
+        }
+        JwServer.Config c = JwServer.normalize(pkg, json, old, Crypto.hex(Crypto.random(8)), System.currentTimeMillis());
+        store.setLocal(JwServer.LOCAL_KEY, c.json());
+        store.put(c.collection, JwServer.KEY_SERVER, JwServer.record(c, store.device(), 0, 0, "ceka", System.currentTimeMillis()));
+        return "null";
     }
 
     private static String rows(Store store, String c) {

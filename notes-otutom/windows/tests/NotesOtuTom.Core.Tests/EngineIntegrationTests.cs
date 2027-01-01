@@ -436,6 +436,38 @@ public class EngineIntegrationTests
         WaitFor(() => target.Db.GetPluginCollection(space, Plugin, "osoby").Count == count, "nepřenesly se všechny stránky");
     }
 
+    /// <summary>Server publikací: velké seznamy dojdou druhému zařízení celé a další běh beze změny nic neposílá.</summary>
+    [Fact]
+    public void Publication_Lists_Reach_Other_Device()
+    {
+        const string jw = "otutom.jw";
+        using var h = Harness.Start();
+        h.Pair();
+        string space = new('7', 32);
+        h.A.SharePluginSpace(space, "JW", new List<string> { h.IdB });
+        WaitFor(() => h.B.Db.GetGroupInvite(space) != null, "B nedostal pozvánku do prostoru");
+        Assert.True(h.B.AnswerGroupInvite(space, true));
+
+        var l = Enumerable.Range(1, 6000).Select(i => new NotesOtuTom.Core.Plugins.JwServer.Article { Id = i, Title = "Článek s delším názvem číslo " + i }).ToList();
+        List<KeyValuePair<string, string>> Lists() => NotesOtuTom.Core.Plugins.JwServer.ArticleRecords("it", new Dictionary<string, List<NotesOtuTom.Core.Plugins.JwServer.Article>> { ["it"] = l });
+        void Save() => h.A.ImportPluginRecords(space, jw, Lists().Select(x => new NotesOtuTom.Core.Plugins.PluginImportRow("seznamy", x.Key, x.Value)).ToList());
+        Dictionary<string, (string? Json, long Updated)> State(EngineType e) => Lists().ToDictionary(x => x.Key,
+            x => e.Db.GetPluginRecord(space, jw, "seznamy/" + x.Key) is { } r ? (r.Record.Json, r.Record.Updated) : (null, 0L));
+        bool Same() => State(h.B).All(x => x.Value.Json != null && x.Value == State(h.A)[x.Key]);
+
+        Save();
+        Assert.True(Lists().Count > 1);
+        WaitFor(Same, "B nedostal seznamy článků");
+        var before = State(h.A);
+        Save();
+        Assert.Equal(before, State(h.A)); // beze změny se nic znovu nezapíše
+
+        l[5999].Title = "Nový název";
+        Save();
+        WaitFor(Same, "B nedostal změněný seznam");
+        Assert.Equal(1, State(h.A).Count(x => x.Value.Updated != before[x.Key].Updated)); // jen jeden díl
+    }
+
     private static List<string> TagNames(EngineType e) =>
         e.Db.TagEntries(NotesOtuTom.Core.Data.Db.AllTagScope).Select(x => x.Name).ToList();
 

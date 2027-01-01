@@ -6530,6 +6530,38 @@
    "JwPub.cs"
   ]
  },
+ "t_d7e3eacc01": {
+  "cs": "Doplněk nemá kolekci {0}",
+  "kde": [
+   "JwServer.java",
+   "PluginHost.java",
+   "PluginReminder.java",
+   "JwServer.cs",
+   "PluginHost.cs",
+   "PluginReminder.cs"
+  ]
+ },
+ "t_81611cd535": {
+  "cs": "Doplněk nemá oprávnění ke zpracování publikací",
+  "kde": [
+   "JwServer.java",
+   "JwServer.cs"
+  ]
+ },
+ "t_70ef1cd75e": {
+  "cs": "Nastavení serveru musí být objekt",
+  "kde": [
+   "JwServer.java",
+   "JwServer.cs"
+  ]
+ },
+ "t_8477dad7c7": {
+  "cs": "Čas kontroly musí být HH:MM",
+  "kde": [
+   "JwServer.java",
+   "JwServer.cs"
+  ]
+ },
  "t_8f424607fd": {
   "cs": "Soubor není jazykový balíček",
   "kde": [
@@ -6575,15 +6607,6 @@
    "PluginImport.java",
    "PluginHost.cs",
    "PluginImport.cs"
-  ]
- },
- "t_d7e3eacc01": {
-  "cs": "Doplněk nemá kolekci {0}",
-  "kde": [
-   "PluginHost.java",
-   "PluginReminder.java",
-   "PluginHost.cs",
-   "PluginReminder.cs"
   ]
  },
  "t_05b678d16d": {

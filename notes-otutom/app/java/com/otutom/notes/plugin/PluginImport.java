@@ -22,7 +22,7 @@ public final class PluginImport {
         public final String key;
         public final String json;
 
-        Row(String collection, String key, String json) {
+        public Row(String collection, String key, String json) {
             this.collection = collection;
             this.key = key;
             this.json = json;

@@ -37,6 +37,7 @@ public sealed class PluginRuntimeTests
         {
             foreach ((string k, List<string> l) in tags) foreach (string t in l) SetTag(c, new[] { k }, t, true);
         }
+        public string Device() => "Zkouška";
         public readonly Dictionary<string, string> Locals = new();
         public string? Local(string key) => Locals.GetValueOrDefault(key);
         public void SetLocal(string key, string? json) { if (json == null) Locals.Remove(key); else Locals[key] = json; }
@@ -74,6 +75,37 @@ public sealed class PluginRuntimeTests
     {
         var r = new PluginRuntime(Package("notes.section(function () { return { nazev: notes.jazyk + ' ' + typeof __jazyk, obsah: [] }; });"), new Memory());
         Assert.Equal(Lang.Code + " undefined", r.Render().GetProperty("obrazovka").GetProperty("nazev").GetString());
+    }
+
+    /// <summary>Server publikací přes hostitele (server_cti, server_uloz) jako tests/doplnky-server.sh: nastavení, sdílený záznam, vypnutí, oprávnění.</summary>
+    [Fact]
+    public void Publication_Server_Settings()
+    {
+        static JsonElement Call(PluginHost h, string r) => JsonDocument.Parse(h.Call(r)).RootElement;
+        Assert.Contains("oprávnění", Error(Call(new PluginHost(Package("1"), new Memory()), """["server_cti"]""")));
+        var data = new Memory();
+        var host = new PluginHost(Package("1", "\"data\",\"json\",\"jwpub\""), data);
+        JsonElement Settings() => Call(host, """["server_cti"]""").GetProperty("v").GetProperty("nastaveni");
+        Assert.Equal(JsonValueKind.Null, Settings().ValueKind);
+        static string Save(string time, string collection = "osoby") => JsonSerializer.Serialize(new[] { "server_uloz",
+            "{\"cas\":\"" + time + "\",\"wifi\":true,\"nabijecka\":false,\"kolekce\":\"" + collection + "\"}" });
+        Assert.Null(Error(Call(host, Save("14:00"))));
+        string id = Settings().GetProperty("id").GetString()!;
+        Assert.Equal("14:00", Settings().GetProperty("cas").GetString());
+        Assert.False(Settings().GetProperty("nabijecka").GetBoolean());
+        JsonElement shared = JsonDocument.Parse(data.Rows["server"]).RootElement;
+        Assert.Equal("ceka", shared.GetProperty("stav").GetString());
+        Assert.Equal("Zkouška", shared.GetProperty("zarizeni").GetString());
+        Assert.Contains("HH:MM", Error(Call(host, Save("25:00"))));
+        Assert.Contains("kolekci", Error(Call(host, Save("14:00", "jina"))));
+        Assert.Contains("objekt", Error(Call(host, """["server_uloz","[]"]""")));
+        Assert.Null(Error(Call(host, Save("3:05"))));
+        Assert.Equal("03:05", Settings().GetProperty("cas").GetString());
+        Assert.Equal(id, Settings().GetProperty("id").GetString()); // změna nastavení není nový server
+        Assert.Null(Error(Call(host, """["server_uloz",null]""")));
+        Assert.Equal(JsonValueKind.Null, Settings().ValueKind);
+        Assert.Empty(data.Rows);
+        Assert.Empty(data.Locals);
     }
 
     /// <summary>Přehled Doplňky (od 0.9.40) v Jint: záznam jen ze zapnutého doplňku, štítek, verš, otevření; cizí doplněk přehled číst nesmí.</summary>

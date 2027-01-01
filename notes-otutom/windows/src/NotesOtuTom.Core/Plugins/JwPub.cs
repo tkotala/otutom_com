@@ -17,7 +17,10 @@ public static class JwPub
     public const int MaxManifest = 1_000_000, MaxArticles = 10_000;
     private const long MaxContents = 600_000_000, MaxDb = 300_000_000;
 
-    public static string Read(Stream file)
+    public static string Read(Stream file) => Read(file, null);
+
+    /// <summary>S db místo článků uloží databázi publikace; když v souboru není nebo je moc velká, soubor db nevznikne.</summary>
+    internal static string Read(Stream file, string? db)
     {
         try
         {
@@ -33,7 +36,10 @@ public static class JwPub
                 if (b.Length > MaxManifest) return Bad();
             }
             string r = Manifest(b.ToArray());
-            return r.StartsWith("{\"ok\":true", StringComparison.Ordinal) ? WithArticles(r, Articles(zip.GetEntry("contents"))) : r;
+            if (!r.StartsWith("{\"ok\":true", StringComparison.Ordinal)) return r;
+            if (db == null) return WithArticles(r, Articles(zip.GetEntry("contents")));
+            if (!Database(zip.GetEntry("contents"), db + ".zip", db)) File.Delete(db);
+            return r;
         }
         catch (Exception e) when (e is IOException or InvalidDataException or JsonException or ArgumentException or NotSupportedException)
         {
@@ -45,19 +51,12 @@ public static class JwPub
     private static List<string> Articles(ZipArchiveEntry? contents)
     {
         var list = new List<string>();
-        if (contents == null || contents.Length > MaxContents) return list;
         string dir = Path.Combine(Path.GetTempPath(), "notes-jwpub-" + Guid.NewGuid().ToString("N"));
         try
         {
             Directory.CreateDirectory(dir);
-            string inner = Path.Combine(dir, "contents"), db = Path.Combine(dir, "p.db");
-            if (!Extract(contents, inner, MaxContents)) return list;
-            using (ZipArchive z = ZipFile.OpenRead(inner))
-            {
-                ZipArchiveEntry? e = z.Entries.FirstOrDefault(x => x.FullName.EndsWith(".db", StringComparison.Ordinal));
-                if (e == null || !Extract(e, db, MaxDb)) return list;
-            }
-            ReadArticles(db, list);
+            string db = Path.Combine(dir, "p.db");
+            if (Database(contents, Path.Combine(dir, "contents"), db)) ReadArticles(db, list);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or SqliteException or InvalidOperationException or UnauthorizedAccessException
             or NotSupportedException or InvalidCastException)
@@ -70,6 +69,23 @@ public static class JwPub
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         }
         return list;
+    }
+
+    /// <summary>inner = pomocný soubor pro vnitřní zip.</summary>
+    private static bool Database(ZipArchiveEntry? contents, string inner, string db)
+    {
+        if (contents == null || contents.Length > MaxContents) return false;
+        try
+        {
+            if (!Extract(contents, inner, MaxContents)) return false;
+            using ZipArchive z = ZipFile.OpenRead(inner);
+            ZipArchiveEntry? e = z.Entries.FirstOrDefault(x => x.FullName.EndsWith(".db", StringComparison.Ordinal));
+            return e != null && Extract(e, db, MaxDb);
+        }
+        finally
+        {
+            File.Delete(inner);
+        }
     }
 
     private static bool Extract(ZipArchiveEntry e, string path, long max)
@@ -121,7 +137,7 @@ public static class JwPub
     private static string WithArticles(string manifest, List<string> articles) =>
         articles.Count == 0 ? manifest : manifest[..^1] + ",\"clanky\":[" + string.Join(",", articles) + "]}";
 
-    private static string Clean(string? s, int max) => s == null ? "" : Tidy(Entity.Replace(s, m =>
+    internal static string Clean(string? s, int max) => s == null ? "" : Tidy(Entity.Replace(s, m =>
     {
         if (m.Groups[3].Success) return m.Groups[3].Value switch { "amp" => "&", "lt" => "<", "gt" => ">", "quot" => "\"", "apos" => "'", _ => " " };
         int x = m.Groups[1].Success ? int.Parse(m.Groups[1].Value) : Convert.ToInt32(m.Groups[2].Value, 16);

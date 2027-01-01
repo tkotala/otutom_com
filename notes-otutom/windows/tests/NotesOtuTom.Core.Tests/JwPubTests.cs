@@ -51,6 +51,33 @@ public class JwPubTests
         Assert.True(JsonNode.DeepEquals(want, got["clanky"]), got.ToJsonString());
     }
 
+    /// <summary>Server publikací čte tutéž databázi: bez obálky a tiráže, otisk bez rejstříku je z obsahu.</summary>
+    [Fact]
+    public void ServerReadsArticles()
+    {
+        string db = Path.GetTempFileName();
+        try
+        {
+            foreach (string name in new[] { "jwpub-vzor.jwpub", "jwpub-vzor-stary.jwpub" })
+            {
+                File.Delete(db);
+                using (Stream s = File.OpenRead(PluginStoreTests.VectorFile(name))) Assert.StartsWith("{\"ok\":true", JwPub.Read(s, db));
+                using (var k = new Microsoft.Data.Sqlite.SqliteConnection("Data Source=" + db + ";Pooling=False")) // vzor sloupec s obsahem nemá, skutečné soubory ano
+                {
+                    k.Open();
+                    using var c = k.CreateCommand();
+                    c.CommandText = "ALTER TABLE Document ADD COLUMN Content BLOB";
+                    c.ExecuteNonQuery();
+                }
+                List<JwServer.Article> l = JwServerWork.Articles(db);
+                Assert.Equal(new long[] { 1102012152, 1102012153 }, l.Select(a => a.Id));
+                Assert.Equal("Lekce 1 Co je dobrá zpráva?", l[0].Title);
+                Assert.All(l, a => Assert.Matches("^[or][0-9a-f]{16,}$", a.Print));
+            }
+        }
+        finally { File.Delete(db); }
+    }
+
     [Fact]
     public void JsonFeedChecksText()
     {
