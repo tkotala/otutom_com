@@ -549,6 +549,19 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }, kind).start();
     }
 
+    /** notes.jwpub.articles (od 0.9.61): články jedné publikace přímo z jw.org. */
+    private void jwpubArticles(Map<?, ?> m, int done) {
+        if (done < 0) return;
+        Object issue = m.get("cislo");
+        int number = issue instanceof Number ? ((Number) issue).intValue() : 0;
+        String symbol = PluginScreen.str(m, "symbol");
+        boolean metered = Boolean.TRUE.equals(m.get("mobilni"));
+        new Thread(() -> {
+            String result = com.otutom.notes.plugin.JwPubFetch.articles(getApplicationContext(), plugin.pkg, symbol, number, metered);
+            runOnUiThread(() -> { if (!isFinishing()) fire(done, result); });
+        }, "jwpub-clanky").start();
+    }
+
     /** notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane údaje z manifestu a seznam článků, ne text. */
     private void pickJwpub(int done) {
         if (done < 0) return;
@@ -659,6 +672,10 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         }
         if ("jwpub".equals(kind)) {
             pickJwpub(PluginScreen.fn(m, "onHotovo"));
+            return;
+        }
+        if ("jwpub_clanky".equals(kind)) {
+            jwpubArticles(m, PluginScreen.fn(m, "onHotovo"));
             return;
         }
         if ("stitky".equals(kind) || "stitky_filtr".equals(kind)) {

@@ -77,6 +77,26 @@ public sealed class PluginRuntimeTests
         Assert.Equal(Lang.Code + " undefined", r.Render().GetProperty("obrazovka").GetProperty("nazev").GetString());
     }
 
+    /// <summary>notes.jwpub.articles: oprávnění a zkratka se ověří před sítí; skutečné stažení jen s NOTES_SIT=1.</summary>
+    [Fact]
+    public void Publication_Articles_On_Demand()
+    {
+        static JsonElement Get(PluginPackage p, string symbol, int issue) => JsonDocument.Parse(JwServerWork.FetchArticles(p, symbol, issue)).RootElement;
+        PluginPackage ok = Package("1", "\"data\",\"json\",\"jwpub\"");
+        Assert.Contains("oprávnění", Get(Package("1"), "w", 20260100).GetProperty("chyba").GetString());
+        foreach (string s in new[] { "", "w&issue=1", "../w", "w\n" }) Assert.False(Get(ok, s, 0).GetProperty("ok").GetBoolean());
+        Assert.False(Get(ok, "w", -1).GetProperty("ok").GetBoolean());
+        if (Environment.GetEnvironmentVariable("NOTES_SIT") != "1") return;
+        foreach ((string symbol, int issue) in new[] { ("w", 20260900), ("lff", 0) })
+        {
+            JsonElement r = Get(ok, symbol, issue);
+            Assert.True(r.GetProperty("ok").GetBoolean(), r.ToString());
+            Assert.True(r.GetProperty("clanky").GetArrayLength() > 3, symbol);
+        }
+        Assert.True(Get(ok, "neexistuje", 0).GetProperty("neni").GetBoolean());
+        Assert.Empty(Directory.GetFiles(Path.GetTempPath(), "jwpub-*.jwpub"));
+    }
+
     /// <summary>Server publikací přes hostitele (server_cti, server_uloz) jako tests/doplnky-server.sh: nastavení, sdílený záznam, vypnutí, oprávnění.</summary>
     [Fact]
     public void Publication_Server_Settings()

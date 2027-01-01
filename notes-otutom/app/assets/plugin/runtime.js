@@ -128,6 +128,14 @@
     jwpub: Object.freeze({
       pick: function (hotovo) { later('jwpub', {}, hotovo); },
       /**
+       * Články jedné české publikace hned a přímo z jw.org (od 0.9.61, oprávnění „jwpub“, „json“ a „data“); soubor po přečtení zmizí.
+       * cislo = číslo časopisu nebo 0. hotovo dostane totéž co pick, {ok: false, neni: true} = publikace soubor nemá,
+       * {ok: false, mobilni: true, velikost} = velký soubor přes mobilní data: znovu s {mobilni: true}, až to uživatel potvrdí; jinak {ok: false, chyba}.
+       */
+      articles: function (symbol, cislo, hotovo, moznosti) {
+        later('jwpub_clanky', { symbol: String(symbol), cislo: Number(cislo) || 0, mobilni: !!(moznosti && moznosti.mobilni) }, hotovo);
+      },
+      /**
        * Server publikací (od 0.9.60, oprávnění „jwpub“, „json“ a „data“): tohle zařízení samo na pozadí stahuje seznam publikací a články
        * a výsledek zapisuje do kolekce doplňku. get() = {nastaveni: {cas, wifi, nabijecka, kolekce, stavy} | null, stav: {hotovo, celkem, stav, kdy, co, potiz} | null};
        * set(nastavení) zapne nebo změní, set(null) vypne.

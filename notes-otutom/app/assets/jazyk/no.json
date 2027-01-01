@@ -2,7 +2,7 @@
  "kod": "no",
  "mnozne": "no",
  "nazev": "Norsk",
- "verze": "0.9.60",
+ "verze": "0.9.61",
  "texty": {
   "Lokální messenger bez serveru": "Lokal meldingsapp uten server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Kryptert meldingsapp for LAN, Tailscale og Bluetooth.",

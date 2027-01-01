@@ -630,10 +630,44 @@ public sealed class JwServerWork
         }
     }
 
-    private string Text(string url, int max)
+    /// <summary>
+    /// notes.jwpub.articles (od 0.9.61, JwPubFetch.java): články jedné publikace hned na vyžádání, přímo z jw.org a na kterémkoli zařízení.
+    /// Soubor je v zařízení jen po dobu čtení.
+    /// </summary>
+    public static string FetchArticles(PluginPackage pkg, string symbol, int issue)
+    {
+        try { JwServer.Allowed(pkg); }
+        catch (IOException e) { return RssFeed.Error(e.Message); }
+        if (!JwServer.Symbol(symbol) || issue < 0) return RssFeed.Error(Lang.T("Soubor nelze přečíst."));
+        const string missing = "{\"ok\":false,\"neni\":true}"; // jw.org k publikaci žádný soubor nemá
+        string? f = null;
+        try
+        {
+            string? url = JwServer.FileUrl(Text(JwServer.LinkUrl(symbol, issue), 2_000_000, () => false));
+            if (url == null) return missing;
+            f = Path.Combine(Path.GetTempPath(), "jwpub-" + Guid.NewGuid().ToString("N") + ".jwpub");
+            using (HttpResponseMessage r = Get(url)) Save(new Net(r.Content.ReadAsStream(), () => false), f, MaxFile);
+            using FileStream s = File.OpenRead(f);
+            return JwPub.Read(s);
+        }
+        catch (StatusException e) when (e.Code is 404 or 400) { return missing; } // 400 = zkratku jw.org nezná
+        catch (Exception e) when (e is IOException or HttpRequestException or UnauthorizedAccessException)
+        {
+            LogStore.Log("Doplněk", pkg.Id + ": články " + symbol + " " + issue + " " + e.Message);
+            return RssFeed.Error(Lang.T("{0} se nepodařilo stáhnout.", Lang.T("Soubor")));
+        }
+        finally
+        {
+            if (f != null) Remove(f);
+        }
+    }
+
+    private string Text(string url, int max) => Text(url, max, _stop);
+
+    private static string Text(string url, int max, Func<bool> stop)
     {
         using HttpResponseMessage r = Get(url);
-        using var s = new Net(r.Content.ReadAsStream(), _stop);
+        using var s = new Net(r.Content.ReadAsStream(), stop);
         var b = new MemoryStream();
         Copy(s, b, max);
         return Encoding.UTF8.GetString(b.GetBuffer(), 0, (int)b.Length);

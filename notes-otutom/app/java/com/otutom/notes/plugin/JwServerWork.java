@@ -62,7 +62,7 @@ public final class JwServerWork {
     }
 
     /** Server odpověděl chybou. */
-    private static final class Status extends IOException {
+    static final class Status extends IOException {
         final int code;
         Status(int code) { super("HTTP " + code); this.code = code; }
     }
@@ -623,7 +623,9 @@ public final class JwServerWork {
 
     private long free() { return tmp.getUsableSpace(); }
 
-    private HttpURLConnection get(String url) throws IOException {
+    private HttpURLConnection get(String url) throws IOException { return get(app, url); }
+
+    static HttpURLConnection get(android.content.Context app, String url) throws IOException {
         if (!JwServer.safeUrl(url)) throw new IOException("adresa mimo jw.org");
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         boolean ok = false;
@@ -641,7 +643,7 @@ public final class JwServerWork {
         }
     }
 
-    private static byte[] bytes(InputStream in, int max) throws IOException {
+    static byte[] bytes(InputStream in, int max) throws IOException {
         java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
         byte[] buf = new byte[16384];
         for (int n; (n = in.read(buf)) > 0; ) {

@@ -2,7 +2,7 @@
  "kod": "sk",
  "mnozne": "cs",
  "nazev": "Slovenčina",
- "verze": "0.9.60",
+ "verze": "0.9.61",
  "texty": {
   "Lokální messenger bez serveru": "Lokálny messenger bez servera",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Šifrovaný messenger pre LAN, Tailscale a Bluetooth.",

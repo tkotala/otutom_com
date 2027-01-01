@@ -445,6 +445,18 @@ public final class JwServer {
         }
     }
 
+    /** Velikost souboru z téže odpovědi, 0 = neuvedená. */
+    public static long fileSize(String response) {
+        try {
+            Map<?, ?> files = (Map<?, ?>) ((Map<?, ?>) Json.parse(response)).get("files");
+            return ((Number) ((Map<?, ?>) ((List<?>) ((Map<?, ?>) files.get("B")).get("JWPUB")).get(0)).get("filesize")).longValue();
+        } catch (IOException | RuntimeException e) {
+            return 0;
+        }
+    }
+
+    public static boolean symbol(String s) { return s.matches("[A-Za-z0-9_-]{1,60}"); }
+
     public static boolean safeUrl(String u) { return u.matches("https://([a-z0-9-]+\\.)*(jw-cdn\\.org|jw\\.org)/[^\\s]*"); }
 
     private static String string(Object o) { return o instanceof String ? (String) o : ""; }

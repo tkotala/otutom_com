@@ -2,7 +2,7 @@
  "kod": "sv",
  "mnozne": "sv",
  "nazev": "Svenska",
- "verze": "0.9.60",
+ "verze": "0.9.61",
  "texty": {
   "Lokální messenger bez serveru": "Lokal meddelandeapp utan server",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Krypterad meddelandeapp för LAN, Tailscale och Bluetooth.",

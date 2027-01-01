@@ -420,6 +420,16 @@ internal sealed class PluginView : UserControl
         if (!_closed) Fire(done, result);
     }
 
+    /// <summary>notes.jwpub.articles (od 0.9.61): články jedné publikace přímo z jw.org.</summary>
+    private async void JwPubArticles(JsonElement m, int done)
+    {
+        if (done < 0) return;
+        string symbol = PluginScreen.Str(m, "symbol");
+        int issue = m.TryGetProperty("cislo", out JsonElement c) && c.ValueKind == JsonValueKind.Number && c.TryGetInt32(out int n) ? n : 0;
+        string result = await System.Threading.Tasks.Task.Run(() => JwServerWork.FetchArticles(_plugin.Package, symbol, issue));
+        if (!_closed) Fire(done, result);
+    }
+
     /// <summary>notes.jwpub.pick (od 0.9.38): výběr souboru .jwpub, doplněk dostane údaje z manifestu a seznam článků, ne text.</summary>
     private async void PickJwPub(Window? win, int done)
     {
@@ -522,6 +532,9 @@ internal sealed class PluginView : UserControl
                 break;
             case "jwpub":
                 PickJwPub(win, PluginScreen.Fn(m, "onHotovo"));
+                break;
+            case "jwpub_clanky":
+                JwPubArticles(m, PluginScreen.Fn(m, "onHotovo"));
                 break;
             case "rss":
             case "json":

@@ -411,6 +411,8 @@ public static class JwServer
     public static string? FileUrl(string? response) => Read(response, m =>
         Str(m.GetProperty("files").GetProperty("B").GetProperty("JWPUB")[0].GetProperty("file"), "url") is var u && SafeUrl(u) ? u : null);
 
+    public static bool Symbol(string s) => Regex.IsMatch(s, @"\A[A-Za-z0-9_-]{1,60}\z");
+
     public static bool SafeUrl(string u) => Regex.IsMatch(u, @"\Ahttps://([a-z0-9-]+\.)*(jw-cdn\.org|jw\.org)/[^\s]*\z");
 
     /// <summary>Nečitelný nebo jiný tvar = default.</summary>
