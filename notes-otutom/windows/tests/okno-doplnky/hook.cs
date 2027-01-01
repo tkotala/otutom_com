@@ -78,10 +78,49 @@ internal class StartupHook
             bool cizi = id.StartsWith("cizi."); string k = Ui(Key);
             Ok(w.Dispatcher.Invoke(() => w.IsVisible) && (cizi || k == MenuLayout.Plugin + id), "otevřít " + id + " → " + k);
         }
+        Nastaveni();
         Ui(() => { t.GetMethod("OpenDrawer", F)!.Invoke(w, null); return 0; }); Klid(); Thread.Sleep(400); Ui(() => { Shot("menu", w); return 0; });
         // Zavřít a znovu otevřít jako z ikony u hodin.
         Ui(() => { w.Hide(); app.ShowMainWindow(); return 0; }); Klid(); Ok(Ui(() => w.IsVisible), "okno jde znovu otevřít z ikony u hodin");
         Log();
+
+        // Nastavení → Doplňky otevře sekci Doplňky a Zpět vrátí na stejné místo v Nastavení (od 0.9.58).
+        void Nastaveni()
+        {
+            Type st = typeof(NotesOtuTom.App.Views.Other.SettingsView); string prehled = MenuLayout.KeyOfPlugin(PluginRuntime.Overview, PluginRuntime.Overview); int plugins = NotesOtuTom.App.Views.Other.SettingsView.PagePlugins;
+            object Set() => t.GetField("_settings", F)!.GetValue(w)!;
+            int Page() => (int)st.GetField("_page", F)!.GetValue(null)!;
+            Button back = Ui(() => (Button)w.FindName("BackButton"));
+            void Klik(UIElement x) => x.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice, 0, System.Windows.Input.MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
+            void Radek() => Ui(() => { Klik(((Panel)st.GetField("_rows", F)!.GetValue(Set())!).Children.OfType<Border>().Where(b => b.Child is Grid).ElementAt(plugins)); return 0; });
+            void Zavri() { Ui(() => { foreach (Window x in Application.Current.Windows.OfType<Window>().Where(x => x != w && x.IsVisible).ToList()) x.Close(); return 0; }); Klid(); Thread.Sleep(600); }
+            string Videt() { object? v = t.GetField("_pluginView", F)!.GetValue(w); return v == null ? "" : ((System.Text.Json.JsonElement)v.GetType().GetField("_shown", F)!.GetValue(v)!) is { ValueKind: System.Text.Json.JsonValueKind.Object } j ? string.Join("|", j.GetProperty("obsah").EnumerateArray().Where(x => x.ValueKind == System.Text.Json.JsonValueKind.Object).Select(x => x.GetProperty("klic").GetString())) : ""; }
+            bool Seznam() => Videt().EndsWith("instalovat");
+            void Otevri(string key) { Ui(() => { t.GetMethod("OpenKey", F)!.Invoke(w, new object[] { key }); return 0; }); Klid(); Thread.Sleep(500); }
+
+            Zavri(); Otevri(MenuLayout.Settings);
+            Ui(() => { ((NotesOtuTom.App.Views.Other.SettingsView)Set()).Open(2); return 0; }); Klid(); Radek(); Klid(); Thread.Sleep(900);
+            Ok(Ui(Key) == prehled && Ui(Seznam), "Nastavení → Doplňky otevře sekci na seznamu doplňků: " + Ui(Key) + " " + Ui(Videt));
+            Ok(Ui(() => back.IsVisible), "v sekci z Nastavení je vidět Zpět"); Ui(() => { Shot("z-nastaveni", w); return 0; });
+            Ui(() => { back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); return 0; }); Klid();
+            Ok(Ui(Key) == MenuLayout.Settings && Ui(Page) == 2, "Zpět vrátí do Nastavení na stejnou podstránku: " + Ui(Key) + " " + Ui(Page));
+            // Hledání najde doplňky i instalaci dál, řádek vede do sekce a Zpět hledání zachová.
+            Ui(() => { ((TextBox)st.GetField("_search", F)!.GetValue(Set())!).Text = "nainstalovat ze"; return 0; }); Klid();
+            int radku = Ui(() => { var l = Radky((Panel)st.GetField("_groups", F)!.GetValue(Set())!).ToList(); if (l.Count == 1) Klik(l[0]); return l.Count; }); Klid(); Thread.Sleep(900);
+            Ok(radku == 1 && Ui(Key) == prehled && Ui(Seznam), "řádek z hledání v Nastavení otevře sekci: řádků " + radku);
+            Ok(Ui(() => (bool)t.GetMethod("BackToSettings", F)!.Invoke(w, null)!) && Ui(() => (string)st.GetField("_query", F)!.GetValue(null)!) == "nainstalovat ze", "Zpět zachová hledání");
+            Otevri(prehled); Ok(Ui(Key) == prehled && !Ui(() => back.IsVisible), "sekce z menu Zpět nemá");
+            if (Env("ZK_VADNE") == "1")
+            {
+                Otevri(MenuLayout.Plugin + "cizi.program"); Thread.Sleep(500); Zavri(); Ok(Ui(Key) == prehled && Ui(Seznam), "selhání doplňku ukáže seznam doplňků: " + Ui(Key));
+            }
+            // Selhání samotné sekce: náhradní seznam v Nastavení, odkud jde doplněk vypnout.
+            Ui(() => { object v = t.GetField("_pluginView", F)!.GetValue(w)!; w.Dispatcher.BeginInvoke(() => v.GetType().GetMethod("OnFailed", F)!.Invoke(v, new object[] { "zkouška" })); return 0; }); Thread.Sleep(500); Zavri();
+            int nahradni = Ui(() => Radky((Panel)st.GetField("_groups", F)!.GetValue(Set())!).Count());
+            Ok(Ui(Key) == MenuLayout.Settings && Ui(Page) == plugins && nahradni == app.Engine.Plugins.List().Count + 1, "selhání sekce ukáže náhradní seznam: řádků " + nahradni);
+            Ui(() => { Shot("nahradni", w); return 0; }); Otevri(MenuLayout.Devices);
+        }
+        static IEnumerable<Border> Radky(Panel groups) => groups.Children.OfType<Border>().Where(c => c.IsVisible && c.Child is Panel).SelectMany(c => ((Panel)c.Child).Children.OfType<Border>()).Where(b => b.IsVisible && b.Child is Grid);
 
         void Menu(string kdy) => Ui(() =>
         {

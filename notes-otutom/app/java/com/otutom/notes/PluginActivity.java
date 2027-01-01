@@ -63,7 +63,7 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     // Doplněk má vlastní nastavení a uživatel v něm právě není.
     private boolean hasSettings, openSettings;
     /** Vestavěný přehled Doplňky: smí otevírat záznamy a spravovat doplňky. */
-    private boolean overview;
+    private boolean overview, failed;
     private String openRecord;
     // První odpověď přijde na spuštění, které se nikam neposílá.
     private int sent = 1;
@@ -241,7 +241,8 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
     @Override
     protected void refreshSettings() {
         super.refreshSettings();
-        scheduleRefresh();
+        if (failed) showPlainList();
+        else scheduleRefresh();
     }
 
     private static String json(Object value) {
@@ -337,8 +338,22 @@ public final class PluginActivity extends BaseActivity implements Bus.Listener, 
         runtime = null;
         LogStore.log("Doplněk", plugin.pkg.id + ": " + message);
         if (isFinishing()) return;
+        if (overview) {
+            failed = true;
+            canGoBack = false;
+            showPlainList();
+            Dialogs.info(this, plugin.pkg.title(), message);
+            return;
+        }
         new Dialogs.Builder(this).setTitle(plugin.pkg.title()).setMessage(message)
                 .setPositiveButton(R.string.close, null).setOnDismissListener(d -> finish()).show();
+    }
+
+    /** Přehled selhal: doplněk musí jít vypnout nebo odinstalovat i tak. */
+    private void showPlainList() {
+        aboveBox.setVisibility(View.GONE);
+        content.removeAllViews();
+        content.addView(PluginSettings.card(this, null));
     }
 
     private void show(Map<?, ?> s, int no) {

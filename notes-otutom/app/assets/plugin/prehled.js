@@ -160,9 +160,9 @@ function mista(text, volne) {
 
 let data = null;
 function nacti() {
-  const rev = O.revision();
+  // Zapnutí, vypnutí, instalace a odinstalace záznamy nemění, seznam doplňků ano.
+  const doplnky = O.plugins(), zaznamy = [], rev = O.revision() + doplnky.map((p) => '|' + p.id + ' ' + p.verze + ' ' + p.zapnuto).join('');
   if (data && data.rev === rev) return data;
-  const doplnky = O.plugins(), zaznamy = [];
   doplnky.filter((p) => p.zapnuto).forEach((p) => {
     const m = JSON.parse(p.manifest), vypis = {}, radky = {}, stitky = {}, maStitky = (m.opravneni || []).indexOf('stitky') >= 0;
     (m.kolekce || []).forEach((k) => {

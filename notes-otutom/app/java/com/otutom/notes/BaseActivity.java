@@ -6,10 +6,14 @@ import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
 
 import com.otutom.notes.ui.SideMenu;
 import com.otutom.notes.ui.Ui;
@@ -139,5 +143,28 @@ public abstract class BaseActivity extends Activity {
 
     /** Volá se každou sekundu, dokud je obrazovka viditelná. */
     protected void onTick() {
+    }
+
+    /** Řádek karty: název, pod ním hodnota a šipka. */
+    LinearLayout valueRow(String title, String value, Runnable click) {
+        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
+        row.setBackground(Ui.selectableRow(this));
+        LinearLayout col = Ui.linear(this, LinearLayout.VERTICAL);
+        col.addView(Ui.text(this, title, 16, Ui.TEXT, false));
+        if (value != null && !value.isEmpty()) {
+            col.addView(Ui.text(this, value, 13, Ui.TEXT2, false));
+        }
+        row.addView(col, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        ImageView chevron = new ImageView(this);
+        chevron.setImageResource(R.drawable.ic_chevron);
+        chevron.setColorFilter(Ui.TEXT2);
+        row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
+        row.setOnClickListener(v -> {
+            if (click != null) click.run();
+        });
+        return row;
     }
 }

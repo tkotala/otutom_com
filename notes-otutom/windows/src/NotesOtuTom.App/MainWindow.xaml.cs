@@ -107,7 +107,7 @@ public partial class MainWindow : Window
         BackButton.Click += (_, _) =>
         {
             if (_settings != null) _settings.GoBack();
-            else _pluginView?.GoBack();
+            else if (!BackToSettings()) _pluginView?.GoBack();
         };
         DrawerScrim.MouseLeftButtonUp += (_, _) => CloseDrawer();
         HeaderTitleBox.MouseLeftButtonUp += (_, _) => _titleAction?.Invoke(HeaderTitleBox);
@@ -117,7 +117,7 @@ public partial class MainWindow : Window
             if (e.Key != Key.Escape) return;
             if (DrawerOverlay.Visibility == Visibility.Visible) { CloseDrawer(); e.Handled = true; }
             else if (SubPageHost.Children.Count > 0) { CloseSubPage(); e.Handled = true; }
-            else if (_settings?.GoBack() == true) e.Handled = true;
+            else if (_settings?.GoBack() == true || BackToSettings()) e.Handled = true;
         };
         OpenStart();
 
@@ -356,7 +356,11 @@ public partial class MainWindow : Window
     /// <param name="keep">Jen přestavění téže obrazovky: Nastavení zůstane na své podstránce.</param>
     private void SwitchTab(int tab, bool keep = false)
     {
-        if (!keep) NotesOtuTom.App.Views.Other.SettingsView.Reset();
+        if (!keep)
+        {
+            NotesOtuTom.App.Views.Other.SettingsView.Reset();
+            _fromSettings = false;
+        }
         CloseChat();
         CloseAllSubPages();
         CloseDrawer();
@@ -427,6 +431,12 @@ public partial class MainWindow : Window
                 _pluginView.HeaderChanged += ApplyPluginHeader;
                 _pluginView.Failed += () =>
                 {
+                    if (plugin.Package.Id != PluginRuntime.Overview)
+                    {
+                        OpenPluginList(_fromSettings);
+                        return;
+                    }
+                    // Selhal samotný přehled: doplněk musí jít vypnout nebo odinstalovat i tak.
                     SwitchTab(TabSettings);
                     _settings?.Open(NotesOtuTom.App.Views.Other.SettingsView.PagePlugins);
                 };
@@ -476,13 +486,41 @@ public partial class MainWindow : Window
         SwitchTab(TabPlugin);
     }
 
+    /// <summary>Sekce Doplňky otevřená z Nastavení: Zpět vede do Nastavení na stejné místo.</summary>
+    private bool _fromSettings;
+
+    /// <summary>Sekce Doplňky rovnou na seznamu doplňků (Nastavení → Doplňky, selhání doplňku).</summary>
+    public void OpenPluginList(bool fromSettings)
+    {
+        try { _engine.Plugins.SetLocal(PluginRuntime.Overview, "stav", """{"zalozka":"doplnky"}"""); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { LogStore.Warn("Doplňky", "záložka přehledu", e); }
+        _pluginId = PluginRuntime.Overview;
+        _fromSettings = fromSettings;
+        SwitchTab(TabPlugin, keep: fromSettings);
+    }
+
+    private bool LeadsToSettings => _fromSettings && _pluginId == PluginRuntime.Overview && _pluginView is { CanGoBack: false };
+
+    private bool BackToSettings()
+    {
+        if (!LeadsToSettings) return false;
+        _fromSettings = false;
+        SwitchTab(TabSettings, keep: true);
+        return true;
+    }
+
     /// <summary>Klepnutí na záznam v přehledu Doplňky: ukáže ho jeho doplněk, Zpět se vrátí do přehledu.</summary>
     public void OpenPluginRecord(string id, string collection, string key)
     {
-        OpenPlugin(id);
+        _pluginId = id;
+        SwitchTab(TabPlugin, keep: _fromSettings);
         if (_pluginView is not { } view) return;
         view.OpenRecordOnStart(collection, key);
-        view.RecordClosed += () => OpenPlugin(PluginRuntime.Overview);
+        view.RecordClosed += () =>
+        {
+            _pluginId = PluginRuntime.Overview;
+            SwitchTab(TabPlugin, keep: _fromSettings);
+        };
     }
 
     /// <summary>Nastavení → Doplňky → Nastavení doplňku: sekce doplňku otevřená rovnou v jeho nastavení.</summary>
@@ -517,7 +555,7 @@ public partial class MainWindow : Window
         HeaderTitle.Text = view.HeaderTitle;
         HeaderSubtitle.Text = view.HeaderSubtitle;
         HeaderSubtitle.Visibility = view.HeaderSubtitle.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        BackButton.Visibility = view.CanGoBack ? Visibility.Visible : Visibility.Collapsed;
+        BackButton.Visibility = view.CanGoBack || LeadsToSettings ? Visibility.Visible : Visibility.Collapsed;
         Action? title = view.TitleAction;
         _titleAction = title == null ? null : _ => title();
         HeaderTitleBox.Cursor = title == null ? null : Cursors.Hand;

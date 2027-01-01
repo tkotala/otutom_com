@@ -71,6 +71,9 @@ u.pol('zalozky', 'Doplňky');
 assert.deepEqual(u.klic('doplnky').polozky.map((o) => o.popis), ['1.0 · OtuTom', '1.0 · OtuTom', '1.0 · OtuTom', '1.0 · OtuTom\n⚠ Není od autora aplikace', '1.0 · OtuTom · vypnuto']);
 u.pol('doplnky', 'JW Library'); assert.deepEqual(u.ucinky, [{ druh: 'doplnek', data: { doplnek: 'otutom.jw' } }]);
 u.ev(u.klic('instalovat').onClick); assert.equal(u.ucinky[0].druh, 'instalace');
+// Vypnutí a odinstalace záznamy nemění, seznam se přesto hned překreslí. Tak ho otevírá Nastavení → Doplňky.
+const sada = DOPLNKY.map((x) => Object.assign({}, x)), v = spust({ stav: '{"zalozka":"doplnky"}' }, sada), jw = () => v.klic('doplnky').polozky.find((o) => o.klic === 'otutom.jw');
+sada[1].zapnuto = false; v.kresli(); assert.equal(jw().popis, '1.0 · OtuTom · vypnuto'); sada.splice(1, 1); v.kresli(); assert.equal(jw(), undefined);
 // Bez doplňků se otevře rovnou seznam.
 const p = spust({}, []); p.klic('instalovat'); p.pol('zalozky', 'Verše'); p.klic('prazdno'); p.pol('zalozky', 'Štítky'); p.klic('prazdno');
 console.log('prehled: OK');

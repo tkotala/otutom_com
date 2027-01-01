@@ -7,7 +7,7 @@ using NotesOtuTom.Core.Plugins;
 
 namespace NotesOtuTom.App.Views.Other;
 
-// Nastavení → Doplňky (PluginSettings.java): seznam, instalace ze souboru, zapnutí, sdílení a odinstalace.
+// Nastavení → Doplňky otevírá sekci Doplňky. Seznam tady je jen ve výsledcích hledání a jako náhrada, když sekce selže (PluginSettings.card).
 public sealed partial class SettingsView
 {
     /// <summary>Úkoly jsou základní funkce, ne doplněk (od 0.9.29 vlastní oddíl).</summary>
@@ -22,6 +22,12 @@ public sealed partial class SettingsView
 
     private PluginManager Manager() => new(Window.GetWindow(this), _engine, Reopen);
 
+    private void OpenPlugins()
+    {
+        _keepScroll = _scroll.VerticalOffset;
+        (Window.GetWindow(this) as MainWindow)?.OpenPluginList(fromSettings: true);
+    }
+
     private void BuildPlugins()
     {
         Section(PagePlugins, Lang.T("Doplňky"));
@@ -29,7 +35,7 @@ public sealed partial class SettingsView
         foreach (InstalledPlugin p in _engine.Plugins.List())
         {
             string info = p.Package.Version + " · " + p.Package.Author + (p.Enabled ? "" : " · vypnuto");
-            Border row = OtherUi.ActionRow(p.Package.Title, info, () => Manager().Menu(p));
+            Border row = OtherUi.ActionRow(p.Package.Title, info, () => { if (Finding) OpenPlugins(); else Manager().Menu(p); });
             if (!p.Package.ByAuthor && row.Child is Grid { Children: [StackPanel col, ..] })
             {
                 col.Children.Add(new TextBlock
@@ -43,7 +49,7 @@ public sealed partial class SettingsView
             box.Children.Add(row);
             box.Children.Add(OtherUi.Divider());
         }
-        box.Children.Add(OtherUi.ActionRow(Lang.T("Nainstalovat ze souboru"), null, () => Manager().Install()));
+        box.Children.Add(OtherUi.ActionRow(Lang.T("Nainstalovat ze souboru"), null, () => { if (Finding) OpenPlugins(); else Manager().Install(); }));
         Add(PagePlugins, OtherUi.Card(box));
     }
 }

@@ -191,7 +191,7 @@ final class SettingsPages {
             int at = i;
             Page p = pages.get(i);
             if (i > 0) card.addView(Ui.divider(a, Ui.DIVIDER, 1));
-            LinearLayout row = a.valueRow(p.title, p.state.get(), () -> open(at));
+            LinearLayout row = a.valueRow(p.title, p.state.get(), () -> { if (at == PLUGINS) a.openPlugins(); else open(at); });
             row.setMinimumHeight(Ui.dp(a, 60));
             ImageView icon = new ImageView(a);
             icon.setImageResource(p.icon);

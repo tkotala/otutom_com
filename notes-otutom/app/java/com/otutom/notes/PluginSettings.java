@@ -21,7 +21,7 @@ import com.otutom.notes.ui.Dialogs;
 import com.otutom.notes.ui.MembersDialog;
 import com.otutom.notes.ui.Ui;
 
-/** Nastavení → Doplňky a sekce Doplňky: seznam, instalace ze souboru, zapnutí, sdílení a odinstalace. */
+/** Správa doplňků pro sekci Doplňky: instalace ze souboru, zapnutí, sdílení a odinstalace. */
 final class PluginSettings {
     private interface Action { void run() throws Exception; }
 
@@ -69,12 +69,22 @@ final class PluginSettings {
         if (p != null) menu(a, p);
     }
 
-    static View card(MainActivity a) {
+    /** Sekce Doplňky se příště otevře na záložce se seznamem doplňků. */
+    static void startWithList(App app) {
+        try {
+            app.plugins.setLocal(com.otutom.notes.plugin.PluginRuntime.OVERVIEW, "stav", "{\"zalozka\":\"doplnky\"}");
+        } catch (IOException e) {
+            LogStore.warn("Doplňky", "záložka přehledu", e);
+        }
+    }
+
+    /** Seznam doplňků mimo sekci Doplňky: výsledky hledání v Nastavení (open = otevře sekci) a náhrada, když sekce selže (open null). */
+    static View card(BaseActivity a, Runnable open) {
         LinearLayout card = Ui.card(a);
         for (PluginStore.Installed p : App.get(a).plugins.list()) {
             String info = p.pkg.version + " · " + p.pkg.author
                     + (p.enabled ? "" : " · " + a.getString(R.string.plugin_off));
-            LinearLayout row = a.valueRow(p.pkg.title(), info, () -> menu(a, p));
+            LinearLayout row = a.valueRow(p.pkg.title(), info, open != null ? open : () -> menu(a, p));
             if (!p.pkg.byAuthor) {
                 ((LinearLayout) row.getChildAt(0)).addView(
                         Ui.text(a, a.getString(R.string.plugin_foreign_note), 12, Ui.WARN, false));
@@ -82,7 +92,7 @@ final class PluginSettings {
             card.addView(row);
             card.addView(Ui.divider(a, Ui.DIVIDER, 1));
         }
-        card.addView(a.valueRow(a.getString(R.string.plugin_install), null, () -> pickPlugin(a)));
+        card.addView(a.valueRow(a.getString(R.string.plugin_install), null, open != null ? open : () -> pickPlugin(a)));
         return card;
     }
 

@@ -194,7 +194,9 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
             menu.updatePlugins(); // doplněk mohl přibýt z chatu
             menu.update();
             if (runSettings != null) runSettings.refresh();
-            if (settings != null) settings.resume();
+            if (settings != null && pluginsOpened) refreshSettings();
+            else if (settings != null) settings.resume();
+            pluginsOpened = false;
             applyWideLayout(); // špendlík se mohl změnit na obrazovce doplňku
             menu.applyRail();
             // Po návratu z přidávání kontaktu je potřeba zobrazit nové
@@ -1731,7 +1733,7 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         s.card(SettingsPages.QUIET, QuietSettings.card(this));
 
         s.section(SettingsPages.PLUGINS, getString(R.string.settings_plugins), null);
-        s.card(SettingsPages.PLUGINS, PluginSettings.card(this));
+        s.card(SettingsPages.PLUGINS, PluginSettings.card(this, this::openPlugins));
 
         // Úložiště a protokoly
         s.section(SettingsPages.STORAGE, getString(R.string.settings_security), null);
@@ -2228,28 +2230,6 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
         }
     }
 
-    LinearLayout valueRow(String title, String value, Runnable click) {
-        LinearLayout row = Ui.linear(this, LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10));
-        row.setBackground(Ui.selectableRow(this));
-        LinearLayout col = Ui.linear(this, LinearLayout.VERTICAL);
-        col.addView(Ui.text(this, title, 16, Ui.TEXT, false));
-        if (value != null && !value.isEmpty()) {
-            col.addView(Ui.text(this, value, 13, Ui.TEXT2, false));
-        }
-        row.addView(col, new LinearLayout.LayoutParams(0,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        ImageView chevron = new ImageView(this);
-        chevron.setImageResource(R.drawable.ic_chevron);
-        chevron.setColorFilter(Ui.TEXT2);
-        row.addView(chevron, new LinearLayout.LayoutParams(Ui.dp(this, 20), Ui.dp(this, 20)));
-        row.setOnClickListener(v -> {
-            if (click != null) click.run();
-        });
-        return row;
-    }
-
     void openBattery() {
         try {
             startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
@@ -2533,6 +2513,16 @@ public final class MainActivity extends BaseActivity implements Bus.Listener, Si
     public void openPlugin(String id) {
         startActivity(new Intent(this, PluginActivity.class).putExtra(PluginActivity.EXTRA_PLUGIN, id), SideMenu.still(this));
     }
+
+    /** Nastavení → Doplňky: stejná sekce jako v menu, rovnou na seznamu doplňků. Zpět vrátí do Nastavení. */
+    void openPlugins() {
+        pluginsOpened = true;
+        PluginSettings.startWithList(app);
+        openPlugin(com.otutom.notes.plugin.PluginRuntime.OVERVIEW);
+    }
+
+    /** Po návratu ze sekce Doplňky se Nastavení postaví znovu, seznam doplňků se mohl změnit. */
+    private boolean pluginsOpened;
 
     @Override
     public int tab() { return tab; }

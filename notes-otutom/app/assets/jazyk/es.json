@@ -2,7 +2,7 @@
  "kod": "es",
  "mnozne": "es",
  "nazev": "Español",
- "verze": "0.9.57",
+ "verze": "0.9.58",
  "texty": {
   "Lokální messenger bez serveru": "Mensajería local sin servidor",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Mensajería cifrada para LAN, Tailscale y Bluetooth.",

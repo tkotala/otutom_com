@@ -219,7 +219,7 @@ public sealed partial class SettingsView
         {
             int at = i;
             if (i > 0) _rows.Children.Add(OtherUi.Divider());
-            Border row = OtherUi.ActionRow(_pages[i].Title, _pages[i].State(), () => Open(at));
+            Border row = OtherUi.ActionRow(_pages[i].Title, _pages[i].State(), () => { if (at == PagePlugins) OpenPlugins(); else Open(at); });
             var grid = (Grid)row.Child;
             grid.ColumnDefinitions.Insert(0, new ColumnDefinition { Width = new GridLength(38) });
             foreach (UIElement c in grid.Children) Grid.SetColumn(c, Grid.GetColumn(c) + 1);

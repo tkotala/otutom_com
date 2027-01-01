@@ -2,7 +2,7 @@
  "kod": "fi",
  "mnozne": "fi",
  "nazev": "Suomi",
- "verze": "0.9.57",
+ "verze": "0.9.58",
  "texty": {
   "Lokální messenger bez serveru": "Paikallinen pikaviestin ilman palvelinta",
   "Šifrovaný messenger pro LAN, Tailscale a Bluetooth.": "Salattu pikaviestin: LAN, Tailscale ja Bluetooth.",
